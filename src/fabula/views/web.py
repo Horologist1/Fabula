@@ -52,6 +52,7 @@ class StorySetup(BaseModel):
     generos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=1, max_length=4)
     tono: str = Field(default="", max_length=300)
     intensidad: Literal["suave", "media", "intensa"] = "media"
+    fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
     situacion: str = Field(default="", max_length=300)
@@ -81,22 +82,32 @@ def create_world(conversation_id: int):
 
 @app.get("/")
 def index():
-    # el tema elegido se pone ya en la página que se sirve: así no hay un parpadeo del tema claro al arrancar
+    # tema y tamaño de texto elegidos se ponen ya en la página que se sirve: así no hay parpadeo al arrancar
     html = (STATIC / "index.html").read_text(encoding="utf-8")
+    attrs = ""
     theme = {"claro": "light", "oscuro": "dark"}.get(settings.get("tema"))
     if theme:
-        html = html.replace('<html lang="es">', f'<html lang="es" data-theme="{theme}">', 1)
-    return HTMLResponse(html)
+        attrs += f' data-theme="{theme}"'
+    size = settings.get("texto")
+    if isinstance(size, (int, float)) and TEXT_MIN <= size <= TEXT_MAX:
+        attrs += f' style="--fs: {size}"'
+    return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))
 
 
-class ThemeChoice(BaseModel):
-    tema: Literal["claro", "oscuro"]
+TEXT_MIN, TEXT_MAX = 0.85, 3.0  # tamaño del texto: del 85 % al triple
 
 
-@app.put("/preferences/theme")
-def choose_theme(choice: ThemeChoice):
-    """Recuerda el tema elegido (la ventana de escritorio no conserva lo que guarda la página)."""
-    settings.set("tema", choice.tema)
+class Preferences(BaseModel):
+    """Preferencias de la página. Se guardan en Fábula porque la ventana de escritorio no conserva
+    lo que guarda la página entre arranques."""
+    tema: Literal["claro", "oscuro"] | None = None
+    texto: float | None = Field(default=None, ge=TEXT_MIN, le=TEXT_MAX)
+
+
+@app.put("/preferences")
+def save_preferences(prefs: Preferences):
+    for key, value in prefs.model_dump(exclude_none=True).items():
+        settings.set(key, value)
     return {"ok": True}
 
 

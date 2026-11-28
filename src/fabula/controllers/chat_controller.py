@@ -9,7 +9,8 @@ from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
-from fabula.models.world import (ROMANCE_ROLE, adventure_steps, generate as generate_world, narrator_view,
+from fabula.models.used_names import UsedNames
+from fabula.models.world import (FANTASY, ROMANCE_ROLE, adventure_steps, generate as generate_world, narrator_view,
                                  place_line, public_view)
 
 INTENSITY = {  # qué significa cada intensidad para el narrador
@@ -41,6 +42,7 @@ class ChatController:
         self.client = client  # se reciben desde fuera: en los tests se cambian por otros
         self.store = store
         self.stories_dir = stories_dir
+        self.used_names = UsedNames(stories_dir.parent / "nombres_usados.json")  # para no repetirlos entre partidas
         # se reserva un cuarto del contexto para que quepa la respuesta del modelo
         self.history_tokens = max_context_tokens * 3 // 4
         self._analysis_lock = threading.Lock()  # dos análisis a la vez escribirían las mismas fichas
@@ -83,7 +85,7 @@ class ChatController:
         if not self.client.model:
             return {"error": "Primero elige un modelo de IA."}
         try:
-            world, faces = generate_world(self.client, setup)
+            world, faces = generate_world(self.client, setup, used=self.used_names.recent())
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo crear el mundo: {e}"}
         story.save_setup(setup | {"mundo": world})
@@ -95,6 +97,8 @@ class ChatController:
             story.characters.save(Character(face["nombre"], face.get("quien", ""),
                                             sections | {THOUGHTS: "", MEMORIES: ""}))
         story.save_state({})  # la aventura empieza en el primer paso
+        self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
+                            *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces)}
 
     def delete(self, conversation_id: int) -> bool:
@@ -214,6 +218,7 @@ class ChatController:
             lines.append(f"Intensidad {setup['intensidad']}: {INTENSITY[setup['intensidad']]}.")
         if setup["evitar"]:
             lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
+        lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"]))
         who = f", {setup['quien']}" if setup["quien"] else " (invéntale un pasado acorde a la historia)"
@@ -306,8 +311,10 @@ class ChatController:
         turn = state.get("turno", 0) + 1
         characters = story.characters.all()
         thought_turns = state.setdefault("pensado", {})  # turno en que pensó cada personaje por última vez
-        # piensa, por turnos, el que más tiempo lleva sin pensar de los que estaban en escena
-        candidates = self._in_scene(characters, state, player_text + "\n" + narration)
+        # piensa, por turnos, el que más tiempo lleva sin pensar de los que estaban en escena.
+        # Solo los que estaban: que se les nombre no basta (no pueden pensar sobre lo que no han presenciado)
+        was_there = set(state.get("presentes", []))
+        candidates = [c for c in characters if c.name in was_there]
         thinker = min(candidates, key=lambda c: thought_turns.get(c.name, -1), default=None)
 
         setup = story.load_setup() or {}
@@ -325,8 +332,9 @@ class ChatController:
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
         present = self._present_after(analysis, characters, state, turn, story.characters, messages)
+        self.used_names.add(*(content.split("**")[1] for role, content in messages if role == "note" and "**" in content))
 
-        if analysis.thought and thinker:
+        if analysis.thought and thinker and any(thinker is c for c in present):  # si se ha ido, no lo vio entero
             tone, text = analysis.thought
             thinker.add_thought(tone, text)
             thought_turns[thinker.name] = turn

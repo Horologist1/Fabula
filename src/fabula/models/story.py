@@ -28,7 +28,7 @@ from fabula.models.characters import CharacterBook
 STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
-    "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"),
+    "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "evitar": (STORY, "Evitar"),
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),

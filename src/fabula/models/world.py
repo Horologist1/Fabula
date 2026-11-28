@@ -10,29 +10,35 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
 import random
+import re
 
 from fabula.models.conversation import Message
+from fabula.models.narrator_prompt import LANGUAGE
 
-INGREDIENTS = [
-    "mareas de ceniza", "un gremio de cartógrafos ciegos", "un dios que debe dinero", "campanas que nadie toca",
-    "ciudades construidas sobre huesos de gigantes", "el olvido como moneda", "lluvia que borra la tinta",
-    "faros que atraen en vez de guiar", "un tratado firmado con los muertos", "jardines que crecen hacia abajo",
-    "espejos prohibidos", "una luna que se acerca cada año", "el oficio de comprar recuerdos", "trenes que no paran",
-    "bosques que cambian de sitio", "nombres verdaderos que se pueden robar", "un invierno que dura una generación",
-    "máscaras obligatorias en público", "sal sagrada", "una plaga de silencio", "muñecas que heredan almas",
-    "ríos que corren al revés", "un imperio gobernado por niños", "cartas que llegan antes de escribirse",
-    "la sangre como contrato", "una torre que crece cada noche", "ballenas que vuelan entre las nubes",
-    "hambre que se contagia", "relojes que marcan cuánto te queda", "una biblioteca que devora lectores",
-    "deudas que se heredan como apellidos", "humo que guarda voces", "ciudades flotantes atadas con cadenas",
-    "sueños compartidos por todo un pueblo", "un mar de cristal", "la memoria se puede tatuar",
-    "santos que se pudren", "un mercado nocturno de favores", "flores que solo crecen sobre tumbas",
-    "canciones que abren puertas", "un sol que no se pone en una mitad del mundo", "esclavos de la propia sombra",
-    "colmenas humanas", "templos móviles", "un pacto que se renueva con una boda", "ecos que responden",
-    "la lepra de piedra", "estatuas que vigilan", "bestias de carga hechas de niebla", "cuervos mensajeros que mienten",
+INGREDIENTS = [  # conflictos humanos y concretos; unos pocos con un toque inquietante, pero nunca poético
+    "una deuda que pasa de padres a hijos", "un puerto en cuarentena", "una mina que se está agotando",
+    "un juicio amañado", "una boda concertada entre familias enemigas", "una sequía de tres años",
+    "contrabando de medicinas", "un gremio en huelga", "una guerra que acaba de terminar", "un heredero desaparecido",
+    "un toque de queda", "soldados que vuelven sin paga", "un pueblo que depende de un único señor",
+    "racionamiento de agua", "una fábrica que envenena el río", "un culto que da de comer a los pobres",
+    "mercenarios sin contrato", "una cosecha perdida", "un recaudador de impuestos odiado", "una frontera cerrada",
+    "refugiados acampados a las afueras", "un crimen sin resolver de hace veinte años", "una ciudad partida por un muro",
+    "una familia que lo controla todo", "cartas interceptadas", "un médico que experimenta con presos",
+    "una prisión en una isla", "reliquias falsas que se venden como milagrosas", "apuestas ilegales",
+    "un incendio que nadie quiso investigar", "trabajo forzoso por deudas", "un pacto secreto entre dos casas",
+    "una droga que da visiones y crea adicción", "un chantaje", "un espía dentro de la familia",
+    "una revuelta que fracasó", "una mansión a punto de embargarse", "un río que se desborda cada primavera",
+    "cazadores de recompensas", "una caravana perdida", "un barco que no volvió",
+    "lobos que bajan al pueblo en invierno", "un bosque donde desaparece gente", "una brujería que siempre cobra un precio",
+    "un monstruo que caza siempre la misma noche", "cadáveres que no se descomponen", "una enfermedad sin cura conocida",
+    "un invento que da poder a quien lo controla", "un culto que promete resucitar a los muertos",
+    "un testigo al que todos quieren callar",
 ]
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
-                "Elysia", "Mystara", "Shadowfell", "Vex", "Zephyr", "Luna", "Nyx", "Orion", "Aurora", "Draven"]
+                "Elysia", "Mystara", "Shadowfell", "Vex", "Zephyr", "Luna", "Nyx", "Orion", "Aurora", "Draven",
+                # los favoritos de Gemma, que salían en casi todos los mundos
+                "Vultum", "Varkas", "Vark", "Vorgas", "Jurn", "Kest", "Grendel", "Orizel", "Valerius", "Malthi"]
 
 # palabras que los modelos meten en todos los nombres («Bosque de los Susurros», «Torre de las Sombras»)
 BANNED_WORDS = ["Sombra", "Sombras", "Susurros", "Oscuridad", "Estrellas", "Luz", "Eterno", "Olvido", "Olvidados",
@@ -74,9 +80,13 @@ def schema(romance: bool) -> dict:
 
 
 PROMPT = """\
-Diseñas el mundo inicial de una historia interactiva. El mundo se define por sus dos amenazas \
+Diseñas el mundo inicial de una historia interactiva para adultos. El mundo se define por sus dos amenazas \
 y por las personas que se mueven a su alrededor. Original, concreto y con tensión desde el principio.
 Tipo de historia: {genres}. {tone}
+Tono sobrio y con los pies en el suelo, como la buena ficción adulta. {fantasy}
+Nada cursi ni poético: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos en cosas), \
+ni profecías, ni elegidos, ni descripciones grandilocuentes. Las amenazas y los rostros tienen motivos humanos: \
+dinero, poder, miedo, amor, venganza, supervivencia.
 Incluye de forma importante estos dos ingredientes: {ingredients}.
 Protagonista: {player}.
 {answers}
@@ -96,13 +106,26 @@ quiere; oculta (un secreto suyo).
 - localizaciones: 3 lugares para la misión, con nombre, descripcion sensorial (menos de 15 palabras) \
 y objetivo (qué hay que conseguir allí: recoger, destruir, entregar, sabotear, descubrir, rescatar, convencer...).
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
-Nombres inventados, raros y con personalidad; nunca uses: {banned}. \
+Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
-Escribe en español.
+{language}
 """
+# cuánta fantasía cabe en el mundo (selector del formulario); «contenida» por defecto
+FANTASY = {
+    "contenida": "Fantasía contenida: si el tipo de historia es de fantasía, terror, ciencia ficción o cuento, hay "
+                 "exactamente UN elemento fantástico o sobrenatural (una magia, una criatura, una maldición, una "
+                 "tecnología…), con reglas claras y un precio, y está en el centro de las amenazas. Todo lo demás "
+                 "funciona como un mundo real: trabajo, dinero, comida, leyes, familias.",
+    "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales, cada uno con reglas, límites "
+                   "y un precio; la vida diaria sigue siendo creíble.",
+    "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
+}
+
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
                 "no perfecto. Además de lo de los rostros, choque: por qué choca con el protagonista y hace difícil "
-                "la relación.\n")
+                "la relación. Puede ser alguien nuevo o uno de los rostros: si es un rostro, usa exactamente su mismo "
+                "nombre y diséñalo como una sola persona con los dos papeles a la vez (que su quien, quiere y oculta "
+                "encajen con ambos).\n")
 
 
 def wants_romance(setup: dict) -> bool:
@@ -146,9 +169,33 @@ def _places(items) -> list[str]:
     return out
 
 
+def _merge_same_person(faces: list[dict]) -> list[dict]:
+    """Si un mismo nombre tiene dos papeles (p. ej. un rostro que además es el interés romántico),
+    es una sola persona: una ficha con los dos papeles y sin repetir lo que quiere u oculta."""
+    merged: dict[str, dict] = {}
+    for face in faces:
+        same = merged.get(face["nombre"].lower())
+        if same is None:
+            merged[face["nombre"].lower()] = dict(face)
+            continue
+        same["papel"] += " y " + face["papel"]  # el romántico va siempre el último (orden de ROLES + ROMANCE_ROLE)
+        if len(face.get("quien", "")) > len(same.get("quien", "")):  # descripción: la más completa, sin pegar dos
+            same["quien"] = face["quien"]
+        for key in ("quiere", "oculta", "choque"):  # deseos y secretos: se suman, salvo que digan casi lo mismo
+            if face.get(key) and not _similar(face[key], same.get(key, "")):
+                same[key] = (same[key] + " " + face[key]) if same.get(key) else face[key]
+    return list(merged.values())
+
+
+def _similar(a: str, b: str) -> bool:
+    words_a, words_b = set(re.findall(r"\w{4,}", a.lower())), set(re.findall(r"\w{4,}", b.lower()))
+    return bool(words_a and words_b) and len(words_a & words_b) >= 0.6 * min(len(words_a), len(words_b))
+
+
 def parse(data: dict) -> tuple[dict, list[dict]]:
     """Respuesta del modelo → (mundo, rostros). Los rostros se guardan como fichas de personaje."""
-    faces = [p for key, role in [*ROLES.items(), ROMANCE_ROLE] if (p := _person(data.get(key), role))]
+    faces = _merge_same_person([p for key, role in [*ROLES.items(), ROMANCE_ROLE]
+                                if (p := _person(data.get(key), role))])
     start = data.get("arranque") if isinstance(data.get("arranque"), dict) else {}
     mission = data.get("mision") if isinstance(data.get("mision"), dict) else {}
     world = {
@@ -169,8 +216,9 @@ def parse(data: dict) -> tuple[dict, list[dict]]:
     return world, faces
 
 
-def generate(client, setup: dict, rng: random.Random = random) -> tuple[dict, list[dict]]:
-    """Crea un mundo nuevo para la historia. Lanza OSError si Ollama falla y ValueError si no responde JSON."""
+def generate(client, setup: dict, rng: random.Random = random, used: list[str] = ()) -> tuple[dict, list[dict]]:
+    """Crea un mundo nuevo para la historia. `used`: nombres de otras partidas que no debe repetir.
+    Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     tone = " ".join(filter(None, [
         f"Tono: {setup['tono']}." if setup.get("tono") else "",
         f"Intensidad: {setup['intensidad']}." if setup.get("intensidad") else "",
@@ -184,12 +232,15 @@ def generate(client, setup: dict, rng: random.Random = random) -> tuple[dict, li
     player = setup.get("nombre", "") + (f", {setup['quien']}" if setup.get("quien") else "")
     prompt = PROMPT.format(
         genres=", ".join(setup.get("generos") or ["libre"]), tone=tone,
+        fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         ingredients=" y ".join(rng.sample(INGREDIENTS, 2)), player=player,
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         romance=ROMANCE_RULE.format(pref=pref) if romance else "",
-        banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS))
+        banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
+        used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
+        if used else "")
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
-    data = client.chat_json([Message("user", prompt)], schema(romance), temperature=0.9, max_tokens=1600)
+    data = client.chat_json([Message("user", prompt)], schema(romance), temperature=0.8, max_tokens=1600)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data)
@@ -209,7 +260,7 @@ def public_view(world: dict, faces: list[dict]) -> str:
     for p in faces:
         extra = f" *{p['choque']}*" if p.get("choque") else ""
         lines.append(f"- **{p['nombre']}**, {p['papel']}: {p.get('quien', '')}{extra}")
-    lines += ["", f"**Empiezas en** {world['ubicacion']}: {world['objetivo']}", "",
+    lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
               "**Lugares de la misión:** " + ", ".join(_place_names(world)), "",
               "*El narrador guarda un secreto sobre este mundo.*"]
@@ -246,7 +297,12 @@ def adventure_steps(world: dict, player: str, romance_name: str = "") -> list[tu
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
     Prólogo → rostro y misión → una escena por lugar (con el viaje como transición) → la amenaza al acecho
     despierta → clímax → después (juego libre)."""
-    meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella." if romance_name else ""
+    if not romance_name:
+        meet = ""
+    elif romance_name.lower() == world.get("rostro_mision", "").lower():  # el rostro de la misión es el romántico
+        meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
+    else:
+        meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
     steps = [
         ("Prólogo", f"Este turno, 200-250 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
                     f"{world['ubicacion']} y cómo le afecta la amenaza vigente. Termina con el arranque: "

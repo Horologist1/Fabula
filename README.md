@@ -8,6 +8,7 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
 - **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
+- **Texto a tu medida:** botones A− y A+ para hacerlo más pequeño o hasta tres veces más grande.
 
 ## Requisitos
 

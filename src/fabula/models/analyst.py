@@ -6,6 +6,7 @@ Así el narrador solo tiene que contar la historia, sin acordarse de poner etiqu
 from dataclasses import dataclass
 
 from fabula.models.conversation import Message
+from fabula.models.narrator_prompt import LANGUAGE
 
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
@@ -42,6 +43,7 @@ quien (quién es, menos de 12 palabras) y quiere (qué desea, si se intuye; si n
 de menos de 15 palabras, nombrando al personaje. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
 - paso_cumplido: {step}
+{language}
 """
 
 THOUGHT_RULE = ("lo que {name} piensa para sí sobre el jugador, como si {name} escribiera en su diario: "
@@ -98,7 +100,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     step_rule = (f"true si en este turno ya se ha cumplido este objetivo de la historia: «{step}». Si no, false."
                  if step else "false.")
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
-                           step=step_rule)
+                           step=step_rule, language=LANGUAGE)
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
@@ -115,6 +117,7 @@ SUMMARY_PROMPT = """\
 Resume estos turnos de una historia interactiva en 2 o 3 frases, en segunda persona («tú»{player}).
 Conserva solo lo que importa para seguir la historia: qué hiciste y decidiste, nombres de personajes y lugares, \
 promesas, secretos y cómo cambiaron tus relaciones. Sin adornos ni opiniones. Devuelve solo JSON.
+{language}
 """
 SUMMARY_WORDS = 70
 
@@ -122,7 +125,7 @@ SUMMARY_WORDS = 70
 def summarize(client, turns: list[Message], player_name: str = "") -> str:
     """Resume unos turnos en 2-3 frases. Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     text = "\n\n".join(("Jugador: " if m.role == "user" else "Narrador: ") + m.content for m in turns)
-    system = SUMMARY_PROMPT.format(player=f", {player_name}" if player_name else "")
+    system = SUMMARY_PROMPT.format(player=f", {player_name}" if player_name else "", language=LANGUAGE)
     data = client.chat_json([Message("system", system), Message("user", text)], SUMMARY_SCHEMA, max_tokens=250)
     summary = _cut((data or {}).get("resumen", "") if isinstance(data, dict) else "", SUMMARY_WORDS)
     if not summary:

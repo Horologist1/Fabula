@@ -205,7 +205,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
+        "evitar": "arañas", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
         "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
 
 
@@ -448,3 +448,90 @@ def test_lugares_del_panel_con_estas_aqui_visitados_y_descubiertos(tmp_path):
                                             "objetivo": "recoger aceite", "mision": True, "aqui": False, "visitado": True}
     assert not places["La Abadía"]["visitado"]
     assert places["Taberna del Ahogado"]["aqui"] and not places["Taberna del Ahogado"]["mision"]  # descubierto
+
+
+def test_un_rostro_que_tambien_es_el_interes_romantico_es_una_sola_ficha(tmp_path):
+    from fabula.models.world import parse
+    romance = {"nombre": "Bram", "quien": "campanero viejo de manos grandes", "quiere": "que no te vayas",
+               "oculta": "tiene miedo", "choque": "te quiere encerrar para protegerte"}
+    world, faces = parse(WORLD_JSON | {"interes_romantico": romance})
+    assert [f["nombre"] for f in faces] == ["Orsk", "Tieva", "Bram"]  # Bram una sola vez
+    bram = faces[-1]
+    assert bram["papel"] == "intenta cambiar las cosas frente a la amenaza vigente y interés romántico"
+    assert bram["quien"] == "campanero viejo de manos grandes"  # la descripción más completa, no las dos pegadas
+    assert bram["quiere"] == "despejar el valle que no te vayas" and bram["oculta"] == "tiene miedo"
+    assert bram["choque"] == "te quiere encerrar para protegerte"
+    assert world["rostros"][-1].endswith("interés romántico")  # los pasos de la aventura lo reconocen
+
+    class SameFaceClient(WorldClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            return data | {"interes_romantico": romance} if "Diseñas el mundo" in messages[0].content else data
+
+    controller, _ = make(tmp_path, SameFaceClient([analysis()]))
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    assert controller.create_world(conv.id)["world"].count("**Bram**") == 1  # en la vista previa, una vez
+    story = controller.story(conv.id)
+    assert [c.name for c in story.characters.all()] == ["Bram", "Orsk", "Tieva"]
+    assert story.characters.all()[0].sections["Papel"].endswith("y interés romántico")
+
+
+def test_los_nombres_usados_no_se_repiten_en_el_siguiente_mundo(tmp_path):
+    client = WorldClient([analysis(presentes=[MIRA]), analysis(presentes=[MIRA])])
+    controller, _ = make(tmp_path, client)
+    first = controller.create()
+    controller.start_story(first.id, ARIA)
+    controller.create_world(first.id)
+    play(controller, first.id, "uno")
+    play(controller, first.id, "dos")  # Mira aparece dos veces: se le crea ficha
+    used = controller.used_names.all()
+    assert {"Brumagris", "Orsk", "Tieva", "Bram", "Nela", "El Muelle Mudo", "Mira"} <= set(used)
+
+    second = controller.create()
+    controller.start_story(second.id, ARIA)
+    controller.create_world(second.id)
+    assert "Brumagris" in client.world_prompt and "Mira" in client.world_prompt  # prohibidos en el siguiente mundo
+    assert "Varkas" in client.world_prompt  # y los favoritos de Gemma, siempre
+
+
+def test_registro_de_nombres(tmp_path):
+    from fabula.models.used_names import UsedNames
+    names = UsedNames(tmp_path / "n.json")
+    assert names.all() == []
+    names.add("Orsk", "Nela", " ", "orsk")
+    names.add("Bram", "Nela")
+    assert names.all() == ["Orsk", "Bram", "Nela"]  # sin repetir (ni por mayúsculas); lo reciente, al final
+
+
+def test_todo_se_pide_en_espanol_de_espana(tmp_path):
+    from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_PROMPT
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza la historia")
+    assert "español de España" in LANGUAGE
+    assert LANGUAGE in NARRATOR_PROMPT  # narrador (en los tests se usa un prompt de ejemplo)
+    assert LANGUAGE in client.world_prompt  # creador de mundos
+    assert LANGUAGE in client.analyst_calls[-1]  # analista (pensamientos, recuerdos, crónica)
+
+
+def test_solo_piensan_los_que_han_presenciado_lo_ocurrido(tmp_path):
+    nela = {"nombre": "Nela", "quien": "", "quiere": ""}
+    client = WorldClient([
+        analysis(presentes=[nela]),                                            # 1: Nela está
+        analysis(presentes=[], pensamiento=("-", "Se ha ido sin mí.")),       # 2: Nela se marcha a mitad de escena
+        analysis(presentes=[], pensamiento=("=", "Me han hablado de ella.")),  # 3: solo la nombran
+    ])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza la historia")
+    assert play(controller, conv.id, "Me despido de Nela y me voy")["messages"] == []  # se fue: no piensa
+    play(controller, conv.id, "Le pregunto a Bram por Nela")
+    assert "lo que Nela piensa" not in client.analyst_calls[-1]  # nombrarla no basta para que piense
+    nela_card = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
+    assert nela_card.thoughts == []

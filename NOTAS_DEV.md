@@ -274,10 +274,82 @@ El panel se actualiza solo tras cada turno, si está abierto.
 
 ---
 
+## Arreglo — Un rostro que también es el interés romántico (2026-11-28)
+
+Gemma creó a «Vorgas» como rostro y como interés romántico a la vez. Salía dos veces en la vista previa, y como las dos fichas tenían el mismo nombre, la segunda pisaba a la primera (se perdía su papel de rostro).
+
+Ahora es algo intencionado: el prompt permite que el interés romántico sea uno de los rostros, pero pide diseñarlo como **una sola persona con los dos papeles**. Si aun así llegan dos entradas con el mismo nombre, `_merge_same_person` las funde en una ficha («intenta cambiar las cosas… y interés romántico»), con lo que quiere y lo que oculta juntos y sin repetir. Si además es el rostro de la misión, el paso «La misión» le pide al narrador que ese primer encuentro deje huella, en vez de «presentar también» a la misma persona.
+
+---
+
+## Arreglo — Mundos menos cursis (2026-11-28)
+
+**Problema:** los mundos salían demasiado fantasiosos y cursis («un mar de cristal hecho de las lágrimas de un gigante que llora cuando la gente pierde la esperanza»).
+
+**Causas:**
+- Los **ingredientes al azar** eran casi todos poéticos («un mar de cristal», «lluvia que borra la tinta»), y cada mundo tenía que incluir dos.
+- El prompt pedía «original, raro, con personalidad» a temperatura 0,9, y Gemma lo interpretaba como prosa lírica.
+- No había ninguna regla de sobriedad.
+
+**Cambios:**
+- **50 ingredientes nuevos, con los pies en el suelo:** conflictos humanos y concretos (una deuda que pasa de padres a hijos, un puerto en cuarentena, mercenarios sin contrato…) y unos pocos inquietantes pero concretos (un bosque donde desaparece gente, una brujería que siempre cobra un precio).
+- **Regla de tono adulto** en el prompt del mundo: motivos humanos (dinero, poder, miedo, amor, venganza); ni metáforas hechas realidad, ni profecías, ni elegidos. Temperatura 0,9 → 0,8.
+- **Selector «Fantasía»** en el formulario: *contenida* (por defecto: exactamente un elemento fantástico o sobrenatural, con reglas y un precio, que es obligatorio si el tipo de historia es de fantasía, terror, ciencia ficción o cuento), *equilibrada* y *desbordante*. El narrador también recibe esta regla en cada turno.
+- **Narrador más sobrio:** «frases claras, pocas metáforas, nada cursi ni grandilocuente; muestra con hechos y diálogo».
+
+**Lo que se aprendió:** la primera versión de «contenida» decía «si el tipo de historia lo pide», y Gemma quitó toda la fantasía incluso pidiendo fantasía oscura y terror. Hubo que hacer el elemento **obligatorio** en esos géneros. Ahora suele aparecer como la amenaza al acecho, donde da más miedo.
+
+**Fusión de rostros:** si un rostro es también el interés romántico, se conserva la descripción más completa en lugar de pegar las dos, y no se suman deseos o secretos que digan casi lo mismo.
+
+---
+
+## Nombres sin repetir y tamaño del texto (2026-11-29)
+
+### Nombres
+Gemma repetía los mismos nombres de una partida a otra («Vultum», «Varkas», «Jurn», «Kest»…), y una vez «Varkas» llegó a ser el nombre de un mundo.
+- **`models/used_names.py`** guarda en `nombres_usados.json` (junto a las partidas) los nombres de mundos, rostros, lugares y personajes que van apareciendo. Hasta 300, sin repetir y sin distinguir mayúsculas.
+- Al crear un mundo, el prompt incluye los **80 más recientes** («tampoco repitas, ni con variantes parecidas, nombres de otras historias»). Son unos 150 tokens, solo al crear el mundo.
+- Los **favoritos de Gemma** se añadieron a la lista fija de prohibidos.
+- Prueba: dos mundos seguidos salieron con nombres nuevos (Velthun, Dras, Galt… / Osh, Mork, Tulla…). Aún se cuela algún parecido («Vurn» / «Vorn»).
+
+### Tamaño del texto
+- Botones **A−** y **A+** en la cabecera: 85 %, 100 %, 115 %, 130 %, 150 %, 175 %, 200 %, 250 % y 300 %.
+- **Concepto: `rem`.** Todos los tamaños de letra pasaron de píxeles fijos a `rem`, que es relativo al tamaño base de la página (`html { font-size: calc(16px * var(--fs)) }`). Cambiando solo `--fs` crece todo el texto a la vez. La barra lateral, el panel de fichas y el chat se ensanchan un poco con el texto para que no quede apretado.
+- Se recuerda igual que el tema: `PUT /preferences` (que ahora guarda tema y tamaño juntos) lo apunta en `settings.json`, y el servidor lo pone en la etiqueta `<html>` al servir la página, sin parpadeo. Solo acepta valores entre 0,85 y 3.
+
+---
+
+## Español de España y pensamientos solo de testigos (2026-11-29)
+
+### Español de España
+A veces se colaban giros de América («¿qué tan profundo…?», algún «notás» con voseo). Ahora hay **una sola regla de idioma**, `LANGUAGE` en `narrator_prompt.py`: castellano peninsular, tú y vosotros, sin voseo, léxico de España y ningún «¿qué tan…?» ni «ahorita». La usan las cuatro llamadas: narrador, creador de mundos, analista (pensamientos, recuerdos y crónica) y resumen. Antes, el analista y el resumen no tenían ninguna regla de idioma. Si un día se ofrecen otras variantes, solo hay que tocar ese sitio, o convertirlo en una opción del formulario.
+
+### Solo piensa quien lo ha visto
+**Fallo:** personajes que no estaban en escena tenían pensamientos sobre lo ocurrido («Aún no la he visto, pero Grendel dice que…»). El personaje que piensa se elegía entre los presentes del turno anterior *y cualquiera al que se nombrara* en el texto.
+
+**Arreglo:**
+- Solo pueden pensar los que **estaban en escena**; que se les nombre no basta.
+- Si el analista dice que ese personaje ya no está al final del turno (se fue a mitad de escena), su pensamiento se descarta.
+
+Los recuerdos ya funcionaban así: solo los reciben quienes estaban presentes. El narrador sí sigue recibiendo la ficha de alguien a quien se nombra, porque necesita saber quién es aunque no esté.
+
+---
+
 ## Próximas fases
 
-3. **Estadísticas y stages:** afinidad, confianza, atracción, obsesión + 1-2 diseñadas por la IA para cada historia; el ánimo del analista (+/-/=) las mueve; yandere secreto.
-4. **Escenas y crónica:** fase de cada escena (planteamiento → complicación → clímax), cierre con salto de tiempo.
-5. **Arco de 3 actos:** generado al empezar, con beats fijos y de banco.
-6. **Lazos, tensión y giros** entre personajes.
-7. **Panel de personajes** en la página.
+### Mecánicas de Roleína (decidido el 2026-11-28, pendiente de hacer)
+Python tira los dados y lleva las cuentas; la IA solo narra. Créditos: «Mecánicas basadas en Roleína, de Roberto Alhambra (RA Games), licencia Creative Commons».
+
+- **Botón de tirar dados:** el jugador tira cuando quiere arriesgarse, y **se ve el resultado** (los dados, el atributo y el total: «4 + 5 + 1 = 10 → Éxito absoluto»). 2d6 + atributo: 2-6 fracaso con Consecuencia, 7-9 éxito parcial, 10+ éxito absoluto. Pendiente: ¿un «árbitro» que además sugiera tirar cuando haya conflicto?
+- **Atributos según la historia:** al crear el mundo, la IA propone 6 atributos que encajen con ella (clásicos, emocionales u otros) y su reparto (+2, +1, +1, 0, 0, −1). El jugador los acepta o los cambia.
+- **Definidores:** las 5 frases de Roleína (presente, pasado, físico, carácter y futuro), opcionales; si se dejan vacías, las propone la IA.
+- **Consecuencias:** 6 casillas (leves 1-2, moderadas 3-4, graves 5-6), físicas, mentales o sociales. Las leves duran la escena, las moderadas la aventura y las graves siempre.
+- **Muerte opcional:** casilla en el formulario, «El protagonista puede morir». Si está marcada, la sexta consecuencia lleva a un final dramático; si no, el personaje sufre pero no muere.
+- **Puntos de Influencia (3):** sirven para añadir un hecho a la historia, o para usar un Definidor y tirar con ventaja o repetir. Se recuperan aceptando una desventaja que venga de un Definidor.
+- **Por decidir:** con 7-9, ¿elige el jugador con botones («conseguirlo a un precio» / «retirarse sin daño»)? Con 10+, ¿opción de que narre el jugador? ¿Percepción con preguntas? ¿Reloj de 6 casillas en el clímax?
+
+### Otras ideas pendientes
+- **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras.
+- **Relaciones con números** (afinidad, confianza, atracción, obsesión y alguna propia de cada historia), movidas por el ánimo que ya detecta el analista; yandere secreto. Idea traída del motor LW.
+- **Lazos, tensión y giros** entre personajes.
+- **Probar el modelo Ligero** (`gemma4:e4b`).
