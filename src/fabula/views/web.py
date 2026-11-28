@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -48,7 +48,10 @@ class Question(BaseModel):
 
 class StorySetup(BaseModel):
     """Lo que se elige al empezar una historia."""
-    genero: str = Field(min_length=1, max_length=60)
+    generos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=1, max_length=4)
+    tono: str = Field(default="", max_length=300)
+    intensidad: Literal["suave", "media", "intensa"] = "media"
+    evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]
     quien: str = Field(default="", max_length=300)  # vacío: lo inventa el narrador
@@ -59,6 +62,15 @@ def start_story(conversation_id: int, setup: StorySetup):
     if not controller.start_story(conversation_id, setup.model_dump()):
         raise HTTPException(404, "Partida no encontrada")
     return {"ok": True}
+
+
+@app.post("/conversations/{conversation_id}/world")
+def create_world(conversation_id: int):
+    """Genera (o vuelve a generar, con «Otro mundo») el mundo de la historia."""
+    result = controller.create_world(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada o sin historia elegida")
+    return result
 
 
 @app.get("/")

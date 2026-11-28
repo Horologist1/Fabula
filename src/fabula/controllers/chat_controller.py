@@ -2,14 +2,25 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 
-from fabula.models.analyst import analyze
+from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import Character, CharacterBook, mentioned, same_person, slug
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
+from fabula.models.world import generate as generate_world, narrator_view, place_line, public_view
+
+INTENSITY = {  # qué significa cada intensidad para el narrador
+    "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
+    "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
+    "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
+}
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
+MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los vistos más recientemente)
+RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
+SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
+SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 
@@ -45,11 +56,28 @@ class ChatController:
         return self.store.get(conversation_id)
 
     def start_story(self, conversation_id: int, setup: dict) -> bool:
-        """Guarda el género y el protagonista elegidos al empezar. Devuelve False si la partida no existe."""
-        if not self.store.rename(conversation_id, f"{setup['nombre']} · {setup['genero']}"):
+        """Guarda lo elegido al empezar (tipo de historia y protagonista). Devuelve False si la partida no existe.
+        El mundo se borra: hay que generarlo de nuevo para lo elegido."""
+        if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'])}"):
             return False
-        self.story(conversation_id).save_setup(setup)
+        self.story(conversation_id).save_setup(setup | {"mundo": None})
         return True
+
+    def create_world(self, conversation_id: int) -> dict | None:
+        """Genera (o vuelve a generar) el mundo de la historia. Devuelve {"world": markdown sin el secreto}
+        o {"error": ...}; None si la partida no existe o no tiene historia elegida."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if setup is None or self.store.get(conversation_id) is None:
+            return None
+        if not self.client.model:
+            return {"error": "Primero elige un modelo de IA."}
+        try:
+            world = generate_world(self.client, setup)
+        except (OSError, ValueError) as e:
+            return {"error": f"No se pudo crear el mundo: {e}"}
+        story.save_setup(setup | {"mundo": world})
+        return {"world": public_view(world)}
 
     def delete(self, conversation_id: int) -> bool:
         self.story(conversation_id).delete()
@@ -79,11 +107,15 @@ class ChatController:
             yield "*Primero elige un modelo de IA.*"
             return
         story = self.story(conversation.id)
-        extra = [m for m in [self._setup_message(story), self._characters_message(story, text)] if m]
+        state = story.load_state()
+        # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
+        extra = [m for m in [self._setup_message(story), self._summary_message(story)] if m]
+        tail = [m for m in [self._scene_message(story, state, text)] if m]
         conversation.add("user", text)
+        window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
         try:
-            for chunk in self.client.stream_chat(conversation.context_window(self.history_tokens, extra)):
+            for chunk in self.client.stream_chat(window):
                 reply.append(chunk)
                 yield chunk
         except OSError as e:  # URLError y los errores de Ollama son OSError
@@ -91,6 +123,10 @@ class ChatController:
             return  # no se guarda nada: así no queda un turno sin respuesta
         self.store.add_message(conversation.id, "user", text)
         self.store.add_message(conversation.id, "assistant", "".join(reply))
+        if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
+            state = story.load_state()
+            state["tokens_ultimo_turno"] = self.client.last_usage
+            story.save_state(state)
 
     @staticmethod
     def _in_scene(characters: list[Character], state: dict, text: str) -> list[Character]:
@@ -100,29 +136,48 @@ class ChatController:
 
     @staticmethod
     def _setup_message(story: Story) -> Message | None:
-        """Género y protagonista: van en cada turno, no solo en el primero, para que no se olviden."""
+        """Tipo de historia, mundo y protagonista: van en cada turno, no solo en el primero, para que no se olviden."""
         setup = story.load_setup()
         if not setup:
             return None
-        who = f", {setup['quien']}" if setup["quien"] else " (invéntale un pasado acorde al género)"
-        return Message("system", f"Género de la historia: {setup['genero']}.\n"
-                                 f"Protagonista (el jugador, a quien narras como «tú»): {setup['nombre']}{who}. "
-                                 f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
-                                 f"y que los demás personajes le llamen por su nombre.")
+        lines = [f"Tipo de historia: {', '.join(setup['generos']) or 'libre'}."]
+        if setup["tono"]:
+            lines.append(f"Tono: {setup['tono']}")
+        if setup["intensidad"] in INTENSITY:
+            lines.append(f"Intensidad {setup['intensidad']}: {INTENSITY[setup['intensidad']]}.")
+        if setup["evitar"]:
+            lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
+        if setup["mundo"]:
+            lines.append(narrator_view(setup["mundo"]))
+        who = f", {setup['quien']}" if setup["quien"] else " (invéntale un pasado acorde a la historia)"
+        lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {setup['nombre']}{who}. "
+                     f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
+                     f"y que los demás personajes le llamen por su nombre.")
+        return Message("system", "\n".join(lines))
 
-    def _characters_message(self, story: Story, text: str) -> Message | None:
-        """Fichas para el narrador: completas para los que están en escena, una línea para el resto."""
+    @staticmethod
+    def _summary_message(story: Story) -> Message | None:
+        """Lo que pasó en los turnos que ya no se envían enteros."""
+        summary = story.load_summary()[-SUMMARY_SENT:]
+        # ponytail: solo los últimos SUMMARY_SENT trozos; resumir el resumen si las partidas son muy largas
+        return Message("system", "Lo que ha pasado hasta ahora:\n" + "\n".join(summary)) if summary else None
+
+    def _scene_message(self, story: Story, state: dict, text: str) -> Message | None:
+        """Lo que cambia cada turno: el lugar actual y las fichas (completas para los que están en escena,
+        una línea para los vistos hace poco)."""
+        setup = story.load_setup() or {}
+        parts = [line for line in [place_line(setup.get("mundo"), state.get("lugar", ""))] if line]
         characters = story.characters.all()
-        if not characters:
-            return None
-        present = self._in_scene(characters, story.load_state(), text)[:MAX_PRESENT]
-        absent = [c for c in characters if c not in present]
-        parts = ["Fichas de los personajes de esta historia. Respeta su carácter, lo que quieren y lo que recuerdan."]
+        present = self._in_scene(characters, state, text)[:MAX_PRESENT]
+        seen = state.get("visto", {})
+        absent = sorted((c for c in characters if all(c is not p for p in present)),
+                        key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
         if present:
-            parts.append("En escena:\n\n" + "\n\n".join(c.card(text) for c in present))
+            parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
+                         + "\n\n".join(c.card(text) for c in present))
         if absent:
             parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
-        return Message("system", "\n\n".join(parts))
+        return Message("system", "\n\n".join(parts)) if parts else None
 
     # --- paso 2: analizar y actualizar las fichas ---
 
@@ -138,7 +193,24 @@ class ChatController:
             # si la narración falló no se guardó nada: no hay turno nuevo y no se vuelve a analizar el anterior
             if len(turns) < 2 or turns[-1].role != "assistant" or story.load_state().get("analizados") == len(turns):
                 return {"messages": []}
-            return self._update_story(conversation_id, story, turns[-2].content, turns[-1].content, len(turns))
+            result = self._update_story(conversation_id, story, turns[-2].content, turns[-1].content, len(turns))
+            self._summarize_old_turns(story, turns)
+            return result
+
+    def _summarize_old_turns(self, story: Story, turns: list[Message]) -> None:
+        """Si hay más de RECENT_TURNS + SUMMARY_CHUNK turnos sin resumir, resume los SUMMARY_CHUNK más antiguos.
+        Así el narrador recibe siempre entre 6 y 10 turnos enteros y el resto, en pocas frases."""
+        state = story.load_state()
+        done = state.get("resumidos", 0)  # mensajes (jugador + narrador) ya resumidos
+        if len(turns) - done <= 2 * (RECENT_TURNS + SUMMARY_CHUNK):
+            return
+        chunk = turns[done:done + 2 * SUMMARY_CHUNK]
+        try:
+            story.add_summary(summarize(self.client, chunk, (story.load_setup() or {}).get("nombre", "")))
+        except (OSError, ValueError):
+            return  # se reintenta en el próximo turno; mientras, esos turnos siguen yendo enteros
+        state["resumidos"] = done + len(chunk)
+        story.save_state(state)
 
     def _update_story(self, conversation_id: int, story: Story, player_text: str, narration: str,
                       analyzed: int) -> dict:
@@ -152,9 +224,10 @@ class ChatController:
         thinker = min(candidates, key=lambda c: thought_turns.get(c.name, -1), default=None)
 
         setup = story.load_setup() or {}
+        places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("lugares", [])]
         try:
             analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
-                               setup.get("nombre", ""), setup.get("pronombres", ""))
+                               setup.get("nombre", ""), setup.get("pronombres", ""), places)
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -181,6 +254,8 @@ class ChatController:
             if c.name in changed:
                 story.characters.save(c)
         state["presentes"] = [c.name for c in present]
+        state.setdefault("visto", {}).update({c.name: turn for c in present})
+        state["lugar"] = analysis.place or state.get("lugar", "")
         state["turno"] = turn
         story.save_state(state)
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida

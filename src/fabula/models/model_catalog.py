@@ -16,10 +16,11 @@ class ModelOption:
 
 
 DEFAULT_OPTIONS = (
-    ModelOption("qwen2.5:7b", "Ligero", 4.7, 6,
-                "Rápido. Funciona bien en la mayoría de ordenadores."),
-    ModelOption("mistral-nemo:12b", "Potente", 7.1, 10,
-                "Narra con más estilo y recuerda mejor a los personajes. Más lento."),
+    # Gemma 4 (Google): multilingüe, buen español y sigue bien instrucciones y JSON (narrador, analista y mundo)
+    ModelOption("gemma4:e4b", "Ligero", 6.6, 6,
+                "Rápido. Para ordenadores con poca tarjeta gráfica; narra algo más simple."),
+    ModelOption("gemma4:12b", "Potente", 7.7, 10,
+                "Narra con más estilo y recuerda mejor a los personajes. Recomendado con 10 GB de tarjeta o más."),
 )
 
 

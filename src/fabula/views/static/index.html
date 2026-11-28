@@ -98,7 +98,15 @@
   .genres label { display: inline-block; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: 14px; }
   .genres label:has(input:checked) { background: var(--btn); color: var(--btn-fg); border-color: var(--btn-fg); font-weight: 600; }
   .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .genres input { position: absolute; opacity: 0; }  /* el radio sigue siendo accesible con teclado; se ve la etiqueta */
+  .genres input { position: absolute; opacity: 0; }  /* sigue siendo accesible con teclado; se ve la etiqueta */
+  .genres label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+  .story legend small { font-weight: 400; color: var(--muted); }
+  #worldText > :first-child { margin-top: 0; }
+  #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
+  #worldText ul { margin: .3em 0 .8em; padding-left: 1.2em; }
+  #worldText p { margin: .4em 0; }
+  .world-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .world-actions button { padding: 9px 16px; }
 
   /* ventana estrecha (o móvil): la barra lateral se abre por encima con el botón ☰ */
   @media (max-width: 700px) {
@@ -129,12 +137,23 @@
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden>
     <h2>Nueva historia</h2>
-    <p>Soy Fábula, tu narrador. Elige qué historia quieres vivir y quién eres en ella.</p>
+    <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
     <fieldset>
-      <legend>Tipo de historia</legend>
+      <legend>Tipo de historia <small>(elige hasta 3)</small></legend>
       <div class="genres" id="genres"></div>
-      <input type="text" id="genreOther" maxlength="60" placeholder="Escribe el tuyo: western, cyberpunk, cuento de hadas oscuro…" aria-label="Otro tipo de historia" hidden>
+      <input type="text" id="genreOther" maxlength="40" placeholder="¿Otro? Escríbelo: western, cyberpunk, gótico…" aria-label="Otro tipo de historia">
     </fieldset>
+    <label><span>Tono y estilo</span>
+      <textarea id="tone" maxlength="300" rows="2" placeholder="Dark romance lento, con mucho terror psicológico, en un mundo de fantasía oscura…"></textarea>
+      <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
+    </label>
+    <fieldset>
+      <legend>Intensidad</legend>
+      <div class="genres" id="intensity"></div>
+    </fieldset>
+    <label><span>Evitar</span>
+      <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
+    </label>
     <div class="row">
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
@@ -143,10 +162,18 @@
       <textarea id="pcWho" maxlength="300" rows="2" placeholder="Una ladrona que huye de su gremio, desconfiada pero leal…"></textarea>
       <small>Opcional. Si lo dejas vacío, el narrador te inventa un pasado.</small>
     </label>
-    <button id="storyGo">Empezar historia</button>
+    <button id="storyGo">Crear mundo</button>
   </form>
+  <div id="worldCard" class="msg assistant story" hidden>
+    <div id="worldText"></div>
+    <div class="world-actions">
+      <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
+      <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
+      <button type="button" id="worldGo">Empezar historia</button>
+    </div>
+  </div>
   <form id="form">
-    <textarea id="text" placeholder="Elige 1, 2 o 3, o escribe lo que haces (Enter envía)" required></textarea>
+    <textarea id="text" placeholder="¿Qué haces? Escribe tu acción o lo que dices (Enter envía, Mayús+Enter salto de línea)" required></textarea>
     <button id="send">Enviar</button>
   </form>
 </main>
@@ -209,20 +236,39 @@
     $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
   }
 
-  // --- nueva historia: antes del primer turno se elige el género y el protagonista ---
-  const GENRES = ["Fantasía", "Ciencia ficción", "Terror", "Misterio", "Romance", "Aventura", "Histórica", "Otro"];
-  const storyForm = $("story");
-  $("genres").replaceChildren(...GENRES.map((g, i) => {
-    const label = document.createElement("label"), radio = document.createElement("input");
-    radio.type = "radio"; radio.name = "genre"; radio.value = g; radio.defaultChecked = i === 0;  // "default": así reset() vuelve a marcarlo
-    radio.onchange = () => { $("genreOther").hidden = g !== "Otro"; $("genreOther").required = g === "Otro"; };
-    label.append(radio, g);
-    return label;
-  }));
+  // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
+  const GENRES = ["Fantasía", "Fantasía oscura", "Ciencia ficción", "Terror", "Misterio", "Romance", "Dark romance",
+                  "Aventura", "Thriller", "Histórica", "Postapocalíptica", "Cuento de hadas"];
+  const MAX_GENRES = 3;
+  const storyForm = $("story"), worldCard = $("worldCard");
 
-  function showStorySetup() {
-    storyForm.reset();
-    $("genreOther").hidden = true; $("genreOther").required = false;
+  // chips: casillas (varias) para géneros, radios (una) para la intensidad
+  function chips(container, type, name, values, checked) {
+    container.replaceChildren(...values.map((v) => {
+      const label = document.createElement("label"), input = document.createElement("input");
+      input.type = type; input.name = name; input.value = v;
+      input.defaultChecked = checked.includes(v);  // "default": así reset() vuelve a marcarlo
+      label.append(input, v);
+      return label;
+    }));
+  }
+  chips($("genres"), "checkbox", "genre", GENRES, []);
+  chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
+
+  const pickedGenres = () => {
+    const other = $("genreOther").value.trim();
+    return [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+  };
+  function limitGenres() {  // como mucho MAX_GENRES: al llegar, se bloquean los demás
+    const full = pickedGenres().length >= MAX_GENRES;
+    storyForm.querySelectorAll('input[name="genre"]').forEach((i) => { i.disabled = full && !i.checked; });
+  }
+  $("genres").addEventListener("change", limitGenres);
+  $("genreOther").addEventListener("input", limitGenres);
+
+  function showStorySetup(keepAnswers = false) {
+    if (!keepAnswers) storyForm.reset();
+    limitGenres();
     log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
@@ -231,28 +277,55 @@
 
   storyForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const picked = storyForm.querySelector('input[name="genre"]:checked').value;
     const setup = {
-      genero: picked === "Otro" ? $("genreOther").value.trim() : picked,
+      generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
+      intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
+      evitar: $("avoid").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(),
     };
-    if (!setup.genero) return $("genreOther").focus();
+    if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
     if (!setup.nombre) return $("pcName").focus();
     $("storyGo").disabled = true;
     try {
       if (currentId === null) currentId = (await (await api("POST", "/conversations")).json()).id;
       await api("PUT", "/conversations/" + currentId + "/story", setup);
+      refreshList();
     } catch (err) {
-      alert("No se pudo empezar la historia (" + err.message + ").");
+      alert("No se pudo guardar la historia (" + err.message + ").");
       return;
     } finally {
       $("storyGo").disabled = false;
     }
     storyForm.remove();
-    form.hidden = false;
-    await playTurn("Empieza la historia. " + setup.genero + ". Soy " + setup.nombre + " (" + setup.pronombres + ")"
-                   + (setup.quien ? ", " + setup.quien : "") + ".");
+    log.replaceChildren(worldCard);
+    worldCard.hidden = false;
+    await createWorld();
   });
+
+  // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Otro mundo» lo repite
+  async function createWorld() {
+    const buttons = [$("worldBack"), $("worldAgain"), $("worldGo")];
+    buttons.forEach((b) => { b.disabled = true; });
+    $("worldText").innerHTML = render("*Creando un mundo nuevo…*");
+    try {
+      const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
+      $("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+      $("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
+    } catch (err) {
+      $("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
+      $("worldGo").textContent = "Empezar sin mundo";
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  $("worldAgain").onclick = createWorld;
+  $("worldBack").onclick = () => { worldCard.remove(); showStorySetup(true); };
+  $("worldGo").onclick = async () => {
+    worldCard.remove();
+    form.hidden = false;
+    await playTurn("Empieza la historia.");
+  };
 
   function newConversation() {
     currentId = null;

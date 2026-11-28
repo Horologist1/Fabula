@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 THOUGHTS_KEEP = 20   # pensamientos guardados por personaje
-THOUGHTS_SENT = 2    # los que se le recuerdan al narrador
+THOUGHTS_SENT = 1    # los que se le recuerdan al narrador
 MEMORIES_KEEP = 8    # recuerdos guardados por personaje
 MEMORIES_SENT = 2    # los que se le recuerdan al narrador
 THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
@@ -92,9 +92,15 @@ class Character:
     def add_thought(self, tone: str, text: str) -> None:
         self._set_items(THOUGHTS, [f"({tone}) «{text}»"] + self.thoughts[:THOUGHTS_KEEP - 1])
 
-    def add_memory(self, text: str) -> None:
+    def add_memory(self, text: str) -> bool:
+        """Guarda un recuerdo, salvo que diga casi lo mismo que otro (gastaría tokens sin aportar).
+        Devuelve False si no se guardó."""
+        new = _words(text)
+        if any(len(new & old) >= 0.7 * min(len(new), len(old)) for old in map(_words, self.memories) if old and new):
+            return False
         # ponytail: se olvida el más antiguo; LW olvidaba el que menos sale en escena, si se echa de menos
         self._set_items(MEMORIES, (self.memories + [text])[-MEMORIES_KEEP:])
+        return True
 
     def relevant_memories(self, scene: str, n: int = MEMORIES_SENT) -> list[str]:
         """Los recuerdos que más palabras comparten con la escena (por antiguos que sean); a igualdad, los recientes."""

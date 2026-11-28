@@ -1,8 +1,9 @@
 # 📖 Fábula
 
-Narrador de historias de rol **local y privado**, tipo «elige tu propia aventura». Eliges el tipo de historia y quién eres; Fábula narra, te da tres opciones y también acepta cualquier cosa que escribas. Lo importante son los personajes y su relación contigo.
+Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y te pregunta «¿Qué haces?». Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
 
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
+- **Un mundo nuevo en cada partida:** con sus lugares, sus fuerzas enfrentadas y un secreto que solo conoce el narrador.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Fichas editables:** el botón **Fichas** abre la carpeta de la partida; puedes cambiar lo que quieras a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
@@ -11,7 +12,7 @@ Narrador de historias de rol **local y privado**, tipo «elige tu propia aventur
 
 - Windows 10 u 11.
 - 16 GB de RAM recomendados. Una tarjeta gráfica con 6 GB o más hace que vaya mucho más rápido, pero no es obligatoria.
-- Unos 5-7 GB libres para el modelo de IA.
+- Unos 7-8 GB libres para el modelo de IA.
 
 ## Descarga
 
@@ -51,17 +52,18 @@ Se genera `dist\Fabula.exe`, un único archivo que se abre con doble clic y se p
 
 1. Si no tienes **Ollama**, Fábula ofrece instalarlo (usa `winget`, el instalador oficial de Windows).
 2. Elige el modelo de IA. Fábula recomienda el que mejor encaja con tu tarjeta gráfica:
-   - **Ligero** (`qwen2.5:7b`, ~5 GB): rápido, funciona en casi cualquier ordenador.
-   - **Potente** (`mistral-nemo:12b`, ~7 GB): narra con más estilo. Más lento.
+   - **Ligero** (`gemma4:e4b`, ~7 GB): rápido, para ordenadores con poca tarjeta gráfica.
+   - **Potente** (`gemma4:12b`, ~8 GB): narra con más estilo y recuerda mejor. Recomendado con 10 GB de tarjeta gráfica o más.
 
    Se descarga una sola vez; después funciona sin internet. Se puede cambiar desde la barra lateral.
 
 ## Cómo se juega
 
-1. Pulsa **+ Nueva partida**, elige el tipo de historia (fantasía, terror, ciencia ficción…), el nombre y los pronombres de tu personaje y, si quieres, quién es.
-2. Pulsa **Empezar historia**. Al final de cada respuesta tendrás tres opciones: escribe `1`, `2` o `3`, o lo que quieras hacer.
-3. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (💭) y un aviso cuando aparezca alguien nuevo.
-4. **Fichas** abre la carpeta de la partida: `historia.md` (tu personaje), `personajes\*.md` y `cronica.md`.
+1. Pulsa **+ Nueva partida** y cuenta qué historia quieres: hasta 3 tipos combinados (fantasía oscura + dark romance + terror…), el tono con tus palabras, la intensidad y temas a evitar. Después, el nombre y los pronombres de tu personaje y, si quieres, quién es.
+2. Pulsa **Crear mundo**: verás el mundo que ha inventado Fábula. Si no te convence, **Otro mundo**.
+3. Pulsa **Empezar historia**. El narrador describe la escena y te pregunta qué haces: escribe tu acción o lo que dices, como en una partida de rol.
+4. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (💭) y un aviso cuando aparezca alguien nuevo.
+5. **Fichas** abre la carpeta de la partida: `historia.md` (tu historia, tu personaje y el mundo), `personajes\*.md` y `cronica.md`.
 
 Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
 
@@ -70,7 +72,7 @@ Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
 | Variable de entorno | Por defecto | Para qué sirve |
 |---|---|---|
 | `FABULA_MODEL` | *(sin definir)* | Fija un modelo de Ollama y no pregunta (útil para probar otros) |
-| `FABULA_MODEL_LIGERO` / `FABULA_MODEL_POTENTE` | `qwen2.5:7b` / `mistral-nemo:12b` | Modelos que se ofrecen |
+| `FABULA_MODEL_LIGERO` / `FABULA_MODEL_POTENTE` | `gemma4:e4b` / `gemma4:12b` | Modelos que se ofrecen |
 | `FABULA_CONTEXT_TOKENS` | `8192` | Memoria de trabajo del modelo, en tokens |
 | `OLLAMA_URL` | `http://localhost:11434` | Dónde está Ollama |
 | `FABULA_PORT` | `8010` | Puerto del servidor interno |
@@ -95,6 +97,7 @@ src/fabula/
 │   ├── model_catalog.py        los modelos que se ofrecen (Ligero / Potente)
 │   ├── settings.py             preferencias guardadas (modelo elegido)
 │   ├── narrator_prompt.py      instrucciones del narrador (su "personalidad")
+│   ├── world.py                crea el mundo de cada historia (una vez, al empezar)
 │   ├── analyst.py              el analista: tras cada turno, qué ha pasado (JSON)
 │   ├── characters.py           fichas .md de personajes: pensamientos, recuerdos
 │   └── story.py                carpeta de cada partida (historia, fichas, crónica)

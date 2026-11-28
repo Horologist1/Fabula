@@ -116,7 +116,7 @@ class StoryClient(FakeClient):
         self.analyses = list(analyses)
         self.analyst_calls = []
 
-    def chat_json(self, messages, schema):
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
         self.analyst_calls.append(messages[0].content)
         return self.analyses.pop(0)
 
@@ -167,7 +167,8 @@ def test_fichas_pensamientos_y_recuerdos_a_lo_largo_de_la_partida(tmp_path):
     "".join(controller.send(conv.id, "Hablo con Mira"))
     sent = client.received
     assert all(m.role in ("system", "user", "assistant") for m in sent)
-    fichas = next(m.content for m in sent if m.content.startswith("Fichas"))
+    fichas = next(m.content for m in sent if "Personajes en escena" in m.content)
+    assert sent[-2].content == fichas and sent[-1].content == "Hablo con Mira"  # lo que cambia, al final
     assert "### Mira" in fichas and "Por fin alguien amable" in fichas
 
 
@@ -182,7 +183,7 @@ def test_no_se_analiza_dos_veces_el_mismo_turno(tmp_path):
 
 def test_si_el_analista_falla_el_turno_se_conserva(tmp_path):
     class FailingAnalyst(FakeClient):
-        def chat_json(self, messages, schema):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
             raise ValueError("no es JSON")
     controller, store = make(tmp_path, FailingAnalyst())
     conv = controller.create()
@@ -203,7 +204,8 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"genero": "Fantasía", "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
+ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+        "evitar": "arañas", "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
 
 
 def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
@@ -211,13 +213,13 @@ def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
     controller, store = make(tmp_path, client)
     conv = controller.create()
     assert controller.start_story(conv.id, ARIA)
-    assert store.get(conv.id).title == "Aria · Fantasía"
-    assert controller.story(conv.id).load_setup() == ARIA
+    assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"
+    assert controller.story(conv.id).load_setup() == ARIA | {"mundo": None}
     for text in ["Empieza la historia", "Miro alrededor"]:
         play(controller, conv.id, text)
-        setup_msg = next(m.content for m in client.received if m.content.startswith("Género"))
-        assert "Fantasía" in setup_msg and "Aria" in setup_msg and "ladrona" in setup_msg
-    assert store.get(conv.id).title == "Aria · Fantasía"  # el primer mensaje ya no cambia el título
+        setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+        assert all(w in setup_msg for w in ("Fantasía oscura", "Aria", "ladrona", "arañas", "no suavices"))
+    assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"  # el primer mensaje ya no cambia el título
     assert not controller.start_story(999, ARIA)
 
 
@@ -241,3 +243,102 @@ def test_historia_md_editada_a_mano(tmp_path):
     text = story.setup_path.read_text(encoding="utf-8").replace("Aria", "Aria la Roja")
     story.setup_path.write_text(text, encoding="utf-8")
     assert story.load_setup()["nombre"] == "Aria la Roja"
+
+
+WORLD_JSON = {
+    "nombre": "Brumagris", "premisa": "Un valle donde la niebla guarda las voces de los muertos.",
+    "rasgos": ["Nadie habla alto de noche.", "Las bodas se celebran en silencio.", "La sal se paga a precio de oro.",
+               "uno de más"],
+    "lugares": [{"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados"},
+                {"nombre": "La Abadía", "descripcion": "campanas sin badajo"}, "basura"],
+    "facciones": [{"nombre": "Las Hilanderas", "descripcion": "quieren callar la niebla"}],
+    "conflicto": "La niebla avanza hacia el pueblo.", "secreto": "La protagonista ya murió una vez.",
+}
+
+
+class WorldClient(StoryClient):
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Creas el mundo" in messages[0].content:
+            self.world_temperature = temperature
+            return WORLD_JSON
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+def test_el_mundo_se_crea_se_guarda_y_llega_resumido_al_narrador(tmp_path):
+    client = WorldClient([analysis(presentes=[MIRA]) | {"lugar": "El Muelle Mudo"}, analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.create_world(conv.id) is None  # sin historia elegida todavía
+    controller.start_story(conv.id, ARIA)
+    result = controller.create_world(conv.id)
+    assert client.world_temperature > 0  # «Otro mundo» tiene que dar algo distinto
+    assert "Brumagris" in result["world"] and "Las Hilanderas" in result["world"]
+    assert "ya murió" not in result["world"]  # el secreto no se enseña al jugador
+
+    world = controller.story(conv.id).load_setup()["mundo"]
+    assert len(world["rasgos"]) == 3 and len(world["lugares"]) == 2
+    assert world["lugares"][0] == "El Muelle Mudo: tablones húmedos y faroles apagados"
+
+    play(controller, conv.id, "Empieza la historia")
+    first = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Brumagris" in first and "ya murió" in first  # el narrador sí conoce el secreto
+    assert "Lugar actual" not in first  # aún no se sabe dónde está
+    play(controller, conv.id, "Sigo")
+    second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
+    assert "Lugares: El Muelle Mudo, La Abadía" in second
+    assert "Lugar actual: El Muelle Mudo: tablones húmedos" in client.received[-2].content
+
+    controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo: hay que crearlo de nuevo
+    assert controller.story(conv.id).load_setup()["mundo"] is None
+
+
+def test_si_falla_crear_el_mundo_se_avisa(tmp_path):
+    class Broken(FakeClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            raise OSError("apagado")
+    controller, _ = make(tmp_path, Broken())
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    assert "No se pudo crear el mundo" in controller.create_world(conv.id)["error"]
+
+
+def test_historia_md_con_mundo_se_lee_por_secciones(tmp_path):
+    from fabula.models.story import Story
+    from fabula.models.world import parse
+    story = Story(tmp_path / "p")
+    story.save_setup(ARIA | {"mundo": parse(WORLD_JSON)})
+    loaded = story.load_setup()
+    assert loaded["nombre"] == "Aria" and loaded["mundo"]["nombre"] == "Brumagris"  # «Nombre:» en dos secciones
+    assert loaded["generos"] == ["Fantasía oscura", "Dark romance"]
+    assert loaded == ARIA | {"mundo": parse(WORLD_JSON)}
+
+
+class SummaryClient(StoryClient):
+    def __init__(self):
+        super().__init__([])
+        self.summaries = 0
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Resume estos turnos" in messages[0].content:
+            self.summaries += 1
+            assert "turno 1" in messages[1].content and "turno 4" in messages[1].content
+            return {"resumen": "Llegaste al pueblo y le prometiste a Mira volver."}
+        return analysis()
+
+
+def test_los_turnos_antiguos_se_resumen_y_dejan_de_enviarse_enteros(tmp_path):
+    client = SummaryClient()
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    for i in range(1, 11):
+        play(controller, conv.id, f"turno {i}")
+    assert client.summaries == 0  # 10 turnos: aún caben enteros
+    play(controller, conv.id, "turno 11")
+    assert client.summaries == 1
+    story = controller.story(conv.id)
+    assert story.load_summary() == ["Llegaste al pueblo y le prometiste a Mira volver."]
+    play(controller, conv.id, "turno 12")
+    sent = [m.content for m in client.received]
+    assert any(t.startswith("Lo que ha pasado hasta ahora") and "prometiste" in t for t in sent)
+    assert "turno 4" not in sent and "turno 5" in sent  # los 4 primeros ya solo van resumidos

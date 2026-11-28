@@ -34,19 +34,26 @@ class Conversation:
         """Solo lo que dicen el jugador y el narrador."""
         return [m for m in self.messages if m.role in ("user", "assistant")]
 
-    def context_window(self, max_tokens: int, extra: list[Message] = ()) -> list[Message]:
-        """Prompt de sistema + `extra` (p. ej. fichas de personajes) + los mensajes más recientes que quepan.
+    def context_window(self, max_tokens: int, extra: list[Message] = (), tail: list[Message] = (),
+                       skip: int = 0) -> list[Message]:
+        """Prompt de sistema + `extra` + los turnos más recientes que quepan + `tail` + el último mensaje.
 
+        - extra: lo que cambia poco (mundo, resumen). Va arriba: así el principio del mensaje se repite
+          de un turno a otro y Ollama reutiliza lo que ya procesó (caché), en vez de leerlo de nuevo.
+        - tail: lo que cambia en cada turno (lugar actual, fichas). Va justo antes del último mensaje.
+        - skip: turnos antiguos que no se envían porque ya están resumidos.
         El último mensaje se incluye siempre, aunque sea muy largo.
         Los pensamientos y avisos ("thought", "note") son para el jugador: no se envían al modelo.
         """
-        budget = max_tokens - estimate_tokens(self.system_prompt) - sum(estimate_tokens(m.content) for m in extra)
+        fixed = [self.system_prompt, *(m.content for m in extra), *(m.content for m in tail)]
+        budget = max_tokens - sum(estimate_tokens(text) for text in fixed)
         picked: list[Message] = []
-        for message in reversed(self.turns()):
+        for message in reversed(self.turns()[skip:]):
             cost = estimate_tokens(message.content)
             if cost > budget and picked:
                 break
             picked.append(message)
             budget -= cost
+        picked.reverse()
         system = [Message("system", self.system_prompt)] if self.system_prompt else []
-        return system + list(extra) + picked[::-1]
+        return system + list(extra) + picked[:-1] + list(tail) + picked[-1:]

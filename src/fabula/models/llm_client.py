@@ -39,15 +39,19 @@ class OllamaClient:
                                      method="DELETE")
         urllib.request.urlopen(req, timeout=30).close()
 
-    def chat_json(self, messages: list[Message], schema: dict):
+    def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500):
         """Respuesta completa (sin streaming) obligada a seguir el esquema JSON.
+        temperature 0 = siempre la misma respuesta (para analizar); más alta = más creativa (para inventar).
+        max_tokens: tope de longitud. A veces el modelo entra en bucle (espacios o elementos sin fin) y sin tope
+        no terminaría nunca; si se corta a medias, el JSON no es válido y se avisa con ValueError.
         Lanza OSError si Ollama falla y ValueError si la respuesta no es JSON."""
         body = json.dumps({
             "model": self.model,
             "messages": [asdict(m) for m in messages],
             "stream": False,
             "format": schema,  # Ollama obliga al modelo a responder con esta forma
-            "options": {"num_ctx": self.context_tokens, "temperature": 0},  # sin creatividad: es para analizar
+            "think": False,  # modelos que "piensan" (Gemma 4): sin esto gastan el tope pensando y el JSON llega vacío
+            "options": {"num_ctx": self.context_tokens, "temperature": temperature, "num_predict": max_tokens},
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -62,12 +66,16 @@ class OllamaClient:
             "model": self.model,
             "messages": [asdict(m) for m in messages],
             "stream": True,
+            "think": False,  # el razonamiento no se enseña: solo haría esperar más
             "options": {"num_ctx": self.context_tokens},  # tamaño de contexto fijo y conocido
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
+        self.last_usage = None
         with urllib.request.urlopen(req) as resp:
             for line in resp:  # Ollama manda un JSON por línea
                 part = json.loads(line)
                 if "error" in part:
                     raise OSError(part["error"])
+                if part.get("done"):  # el último trozo trae cuántos tokens se usaron de verdad
+                    self.last_usage = {"contexto": part.get("prompt_eval_count"), "respuesta": part.get("eval_count")}
                 yield part.get("message", {}).get("content", "")

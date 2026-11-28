@@ -1,10 +1,23 @@
 """La carpeta de una partida:
 
     partidas/<id>/
-        historia.md       género y protagonista, elegidos al empezar (se pueden editar)
+        historia.md       tipo de historia, protagonista y mundo (se pueden editar a mano)
         personajes/*.md   una ficha por personaje (ver characters.py)
         cronica.md        lo importante que ha pasado, una línea por momento
+        resumen.md        resumen de los turnos antiguos (lo que el narrador ya no recibe entero)
         estado.json       lo que Python necesita recordar entre turnos (no hace falta tocarlo)
+
+historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista y en el mundo:
+
+    # Historia
+    Géneros: Fantasía oscura, Romance
+    Tono: ...
+    ## Protagonista (el jugador)
+    Nombre: Aria
+    ## Mundo
+    Nombre: Velmora
+    ### Lugares
+    - Puerto Ceniza: muelles donde ...
 """
 import json
 import shutil
@@ -12,8 +25,34 @@ from pathlib import Path
 
 from fabula.models.characters import CharacterBook
 
-# clave interna → cómo se escribe en historia.md
-SETUP_LABELS = {"genero": "Género", "nombre": "Nombre", "pronombres": "Pronombres", "quien": "Quién es"}
+STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
+# (sección, etiqueta en el .md) de cada dato
+SETUP_FIELDS = {
+    "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"),
+    "evitar": (STORY, "Evitar"),
+    "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "quien": (PLAYER, "Quién es"),
+}
+WORLD_FIELDS = {"nombre": "Nombre", "premisa": "Premisa", "conflicto": "Conflicto",
+                "secreto": "Secreto (solo lo sabe el narrador)"}
+WORLD_LISTS = {"rasgos": "Rasgos", "lugares": "Lugares", "facciones": "Facciones"}
+
+
+def _one_line(value) -> str:
+    return " ".join(str(value).split())
+
+
+def _parse_sections(text: str) -> dict[str, dict]:
+    """{título de sección: {"fields": {etiqueta en minúsculas: valor}, "items": [líneas con guion]}}"""
+    sections, current = {}, ""
+    for line in text.splitlines():
+        if line.startswith("#"):
+            current = line.lstrip("#").strip()
+        elif line.startswith("- "):
+            sections.setdefault(current, {"fields": {}, "items": []})["items"].append(line[2:].strip())
+        elif ":" in line:
+            label, _, value = line.partition(":")
+            sections.setdefault(current, {"fields": {}, "items": []})["fields"][label.strip().lower()] = value.strip()
+    return sections
 
 
 class Story:
@@ -23,28 +62,45 @@ class Story:
         self.state_path = folder / "estado.json"
         self.chronicle_path = folder / "cronica.md"
         self.setup_path = folder / "historia.md"
+        self.summary_path = folder / "resumen.md"
+
+    # --- historia.md ---
 
     def save_setup(self, setup: dict) -> None:
-        """Guarda el género y el protagonista en historia.md, en líneas «Etiqueta: valor»."""
+        """Guarda tipo de historia, protagonista y (si lo hay) el mundo: setup["mundo"]."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        line = lambda key: f"{SETUP_LABELS[key]}: {' '.join(str(setup.get(key, '')).split())}"
-        self.setup_path.write_text(
-            f"# Historia\n\n{line('genero')}\n\n## Protagonista (el jugador)\n\n"
-            + "\n".join(line(k) for k in ("nombre", "pronombres", "quien")) + "\n", encoding="utf-8")
+        value = lambda key: _one_line(", ".join(setup[key]) if isinstance(setup.get(key), list) else setup.get(key, ""))
+        lines = [f"# {STORY}", ""]
+        for section in (STORY, PLAYER):
+            if section == PLAYER:
+                lines += ["", f"## {PLAYER}", ""]
+            lines += [f"{label}: {value(key)}" for key, (sec, label) in SETUP_FIELDS.items() if sec == section]
+        world = setup.get("mundo")
+        if world:
+            lines += ["", f"## {WORLD}", ""] + [f"{label}: {_one_line(world.get(k, ''))}" for k, label in WORLD_FIELDS.items()]
+            for key, label in WORLD_LISTS.items():
+                lines += ["", f"### {label}"] + [f"- {_one_line(item)}" for item in world.get(key, [])]
+        self.setup_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def load_setup(self) -> dict | None:
-        """El género y el protagonista, o None en partidas sin historia.md (o si se borró)."""
+        """Lo elegido al empezar, con "mundo" (dict o None). None en partidas sin historia.md."""
         try:
-            text = self.setup_path.read_text(encoding="utf-8")
+            sections = _parse_sections(self.setup_path.read_text(encoding="utf-8"))
         except OSError:
             return None
-        by_label = {label.lower(): key for key, label in SETUP_LABELS.items()}
-        setup = {key: "" for key in SETUP_LABELS}
-        for line in text.splitlines():
-            label, _, value = line.partition(":")
-            if label.strip().lower() in by_label:
-                setup[by_label[label.strip().lower()]] = value.strip()
+        empty = {"fields": {}, "items": []}
+        setup = {key: sections.get(sec, empty)["fields"].get(label.lower(), "")
+                 for key, (sec, label) in SETUP_FIELDS.items()}
+        setup["generos"] = [g.strip() for g in setup["generos"].split(",") if g.strip()]
+        world = None
+        if WORLD in sections:
+            fields = sections[WORLD]["fields"]
+            world = {key: fields.get(label.lower(), "") for key, label in WORLD_FIELDS.items()}
+            world |= {key: sections.get(label, empty)["items"] for key, label in WORLD_LISTS.items()}
+        setup["mundo"] = world
         return setup
+
+    # --- estado y crónica ---
 
     def load_state(self) -> dict:
         try:
@@ -55,6 +111,20 @@ class Story:
     def save_state(self, state: dict) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def load_summary(self) -> list[str]:
+        """Resumen de los turnos antiguos, un párrafo corto por cada tramo resumido."""
+        try:
+            text = self.summary_path.read_text(encoding="utf-8")
+        except OSError:
+            return []
+        return [line[2:].strip() for line in text.splitlines() if line.startswith("- ")]
+
+    def add_summary(self, text: str) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        new = not self.summary_path.exists()
+        with self.summary_path.open("a", encoding="utf-8") as f:
+            f.write(("# Lo que ha pasado\n\n" if new else "") + f"- {' '.join(text.split())}\n")
 
     def add_chronicle(self, line: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

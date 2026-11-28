@@ -24,8 +24,9 @@ SCHEMA = {
             "tono": {"type": "string", "enum": ["+", "-", "="]}, "texto": {"type": "string"},
         }, "required": ["tono", "texto"]},
         "cronica": {"type": "string"},
+        "lugar": {"type": "string"},
     },
-    "required": ["presentes", "pensamiento", "cronica"],
+    "required": ["presentes", "pensamiento", "cronica", "lugar"],
 }
 
 PROMPT = """\
@@ -37,7 +38,8 @@ quien (quién es, menos de 12 palabras) y quiere (qué desea, si se intuye; si n
 - pensamiento: {thought_rule}
 - cronica: si ha pasado algo que cambia la relación entre el jugador y algún personaje \
 (una promesa, un regalo, una mentira, una pelea, un secreto...), cuéntalo en una frase en segunda persona \
-de menos de 15 palabras («Le prometiste a Mira volver antes del invierno.»). Si no, "".
+de menos de 15 palabras, nombrando al personaje. Si no, "".
+- lugar: dónde termina la escena, en pocas palabras.{places}
 """
 
 THOUGHT_RULE = ("lo que {name} piensa para sí sobre el jugador, como si {name} escribiera en su diario: "
@@ -54,6 +56,7 @@ class Analysis:
     present: list[dict]                  # {"nombre", "quien", "quiere"}
     thought: tuple[str, str] | None      # (tono, texto)
     chronicle: str
+    place: str = ""
 
 
 def _clean_name(value) -> str:
@@ -77,16 +80,18 @@ def parse(data: dict, thinker: str | None) -> Analysis:
     raw = data.get("pensamiento") or {}
     if thinker and isinstance(raw, dict) and (text := _cut(raw.get("texto", ""), THOUGHT_WORDS)):
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
-    return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS))
+    place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
+    return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place)
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
-            player_name: str = "", pronouns: str = "") -> Analysis:
+            player_name: str = "", pronouns: str = "", places: list[str] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
     rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
-    system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "")
+    known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
+    system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places)
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
@@ -94,3 +99,25 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data, thinker)
+
+
+# --- resumen de turnos antiguos ---
+
+SUMMARY_SCHEMA = {"type": "object", "properties": {"resumen": {"type": "string"}}, "required": ["resumen"]}
+SUMMARY_PROMPT = """\
+Resume estos turnos de una historia interactiva en 2 o 3 frases, en segunda persona («tú»{player}).
+Conserva solo lo que importa para seguir la historia: qué hiciste y decidiste, nombres de personajes y lugares, \
+promesas, secretos y cómo cambiaron tus relaciones. Sin adornos ni opiniones. Devuelve solo JSON.
+"""
+SUMMARY_WORDS = 70
+
+
+def summarize(client, turns: list[Message], player_name: str = "") -> str:
+    """Resume unos turnos en 2-3 frases. Lanza OSError si Ollama falla y ValueError si no responde JSON."""
+    text = "\n\n".join(("Jugador: " if m.role == "user" else "Narrador: ") + m.content for m in turns)
+    system = SUMMARY_PROMPT.format(player=f", {player_name}" if player_name else "")
+    data = client.chat_json([Message("system", system), Message("user", text)], SUMMARY_SCHEMA, max_tokens=250)
+    summary = _cut((data or {}).get("resumen", "") if isinstance(data, dict) else "", SUMMARY_WORDS)
+    if not summary:
+        raise ValueError("resumen vacío")
+    return summary

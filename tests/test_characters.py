@@ -38,9 +38,18 @@ def test_pensamientos_nuevos_arriba_y_con_limite():
 
 def test_recuerdos_con_limite_olvidan_el_mas_antiguo():
     c = Character("Tobin")
-    for i in range(MEMORIES_KEEP + 3):
-        c.add_memory(f"recuerdo {i}")
-    assert c.memories[0] == "recuerdo 3" and len(c.memories) == MEMORIES_KEEP
+    words = ["anillo", "lámpara", "carta", "espada", "promesa", "mentira", "beso", "traición", "secreto", "deuda", "huida"]
+    for w in words:
+        assert c.add_memory(f"Momento importante con la {w}")
+    assert c.memories[0] == f"Momento importante con la {words[-MEMORIES_KEEP]}" and len(c.memories) == MEMORIES_KEEP
+
+
+def test_no_guarda_recuerdos_repetidos():
+    c = Character("Tobin")
+    assert c.add_memory("(Turno 3) Le regalaste un anillo de plata a Tobin.")
+    assert not c.add_memory("(Turno 4) Le regalaste a Tobin un anillo de plata.")  # lo mismo con otras palabras
+    assert c.add_memory("(Turno 5) Le mentiste a Tobin sobre la carta.")
+    assert len(c.memories) == 2
 
 
 def test_recuerdos_relevantes_aunque_sean_antiguos():
@@ -75,3 +84,18 @@ def test_el_analista_filtra_respuestas_raras():
     assert a.present[1] == {"nombre": "Vex", "quien": "guardia", "quiere": ""}
     assert a.thought == ("=", "Otro forastero.") and a.chronicle == ""
     assert parse(data, thinker=None).thought is None  # sin nadie a quien tocase pensar, no hay pensamiento
+
+
+def test_el_mundo_se_recorta_sin_frases_a_medias():
+    from fabula.models.world import _text
+    assert _text("uno dos tres", 5) == "uno dos tres"
+    assert _text("La niebla avanza cada noche. Nadie sabe por qué ni quién la llama", 9) == "La niebla avanza cada noche."
+    assert _text("una dos tres cuatro cinco", 3) == "una dos tres…"
+
+
+def test_facciones_y_lugares_sin_repetir():
+    from fabula.models.world import _named
+    raw = [{"nombre": "Los Curtidores", "descripcion": "Los Curtidores"},
+           {"nombre": "Los Custodios", "descripcion": "preservan linajes"},
+           {"nombre": "Los Custodios", "descripcion": "destruyen muñecas"}]
+    assert _named(raw, 3) == ["Los Curtidores", "Los Custodios: preservan linajes"]

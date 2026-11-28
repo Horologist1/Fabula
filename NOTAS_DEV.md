@@ -122,6 +122,86 @@ Al pulsar «Empezar historia»: se crea la partida, se guarda `historia.md` (`PU
 
 ---
 
+## Fase 2.6 — Historias a medida, mundo original y estilo máster (2026-11-28)
+
+### Formulario de nueva historia
+- **Hasta 3 tipos combinados** (casillas; al llegar a 3 se bloquean las demás) + uno escrito a mano.
+- **Tono y estilo** con tus palabras («dark romance lento con mucho terror psicológico…»).
+- **Intensidad** suave / media / intensa: Python la traduce a una instrucción concreta para el narrador (`INTENSITY` en `chat_controller.py`).
+- **Evitar:** temas que no deben aparecer; va en cada turno como «evita por completo, sin excepciones».
+
+### El mundo: una llamada al empezar, un resumen en cada turno
+`models/world.py` crea una ficha de mundo (nombre, premisa, 3 rasgos, 4 lugares, 2 facciones, conflicto y **un secreto** que solo ve el narrador). Se guarda en `historia.md` (sección `## Mundo`) y se puede editar. El jugador la ve antes de empezar, sin el secreto, con **Otro mundo** y **Cambiar datos**.
+
+**Ahorro de tokens:** el mundo se genera *una vez*. En cada turno el narrador recibe un resumen (~250-300 tokens reales): premisa, rasgos, fuerzas, conflicto, secreto, la descripción **solo del lugar actual** y el nombre de los demás. El lugar actual lo detecta el analista (nuevo campo `lugar`).
+
+**Originalidad sin gastar tokens:**
+- **Ingredientes al azar:** Python sortea 2 de una lista de 50 motivos («un dios que debe dinero», «cartas que llegan antes de escribirse»…) que el mundo tiene que incluir. Así cada partida es distinta aunque se elija lo mismo.
+- **Nombres y palabras prohibidas:** los nombres típicos de IA (Eldoria, Elara, Kael…) y las palabras que acaban en todos los lugares (Sombra, Susurros, Olvido…).
+- **Temperatura 0.9** para inventar (el analista sigue a 0).
+
+**Concepto: `historia.md` por secciones.** «Nombre:» aparece en el protagonista y en el mundo, así que el lector (`_parse_sections` en `story.py`) recuerda en qué sección está cada línea.
+
+### Estilo máster
+Fuera las tres opciones: el narrador deja la escena abierta, con algo que reclame atención, y termina con «¿Qué haces?». El jugador escribe cualquier cosa y el mundo reacciona de forma creíble.
+
+### Lo aprendido probando
+- **Tope de longitud en las respuestas JSON** (`max_tokens` → `num_predict` de Ollama). Con temperatura alta el modelo puede entrar en bucle; sin tope, la pantalla se quedaba esperando.
+- **Recortar sin dejar frases a medias:** `_text` corta en el último punto o termina en «…».
+- **Los ejemplos se copian, también los negativos:** «nunca solo "la posadera" o "el guardia"» produjo personajes llamados «La Posadera» y «El Guardia». Las instrucciones ya no llevan ejemplos concretos.
+- El modelo de 14B casi no cabe en una tarjeta de 12 GB con 8.192 tokens de contexto: parte va a la CPU y tarda 1-2 minutos en crear un mundo.
+
+---
+
+## Fase 2.7 — Ahorrar tokens sin perder descripción (2026-11-28)
+
+**Diagnóstico:** el 75 % de cada turno eran turnos antiguos reenviados enteros (~4.700 de ~6.000 tokens), y a partir del turno ~16 se perdían. La prosa del narrador no era el problema, así que sigue igual de descriptiva.
+
+| Cambio | Ahorro |
+|---|---|
+| **Resumen continuo** (`resumen.md`): el narrador recibe enteros los últimos 6-10 turnos; cada 4 turnos más antiguos se resumen en 2-3 frases (una llamada corta) | ~2.000 tokens por turno, y la historia ya no se olvida |
+| **Instrucciones del narrador** reescritas cortas, mismas reglas | 567 → 314 |
+| **Fichas:** 1 pensamiento en vez de 2; de los ausentes, solo los 6 vistos más recientemente | crece menos con el número de personajes |
+| **Recuerdos repetidos** (70 % de palabras en común) no se guardan | memorias más útiles |
+| **Orden para la caché de Ollama** | menos tiempo de proceso |
+
+Simulación de una partida de 25 turnos con mundo y 5 personajes: **~6.000 → ~3.900 tokens por turno**.
+
+**Concepto: caché de prefijo.** Ollama guarda lo que ya procesó del principio del mensaje. Si el siguiente turno empieza igual, se salta esa parte. Por eso `context_window` ahora coloca:
+
+```
+[instrucciones] [historia + mundo fijo] [resumen]   ← casi nunca cambia: se reutiliza
+[turnos recientes]                                   ← solo se añade el último
+[lugar actual + fichas] [mensaje del jugador]        ← cambia cada turno: al final
+```
+
+Antes, el lugar actual iba dentro del bloque del mundo, y al cambiar de lugar se invalidaba todo lo que venía detrás. Ahora `narrator_view` (fijo) y `place_line` (cambiante) están separados.
+
+**Medir de verdad:** `estado.json` guarda `tokens_ultimo_turno` (`contexto` y `respuesta`), contados por Ollama, no estimados.
+
+---
+
+## Fase 2.8 — Modelo: Gemma 4 (2026-11-28)
+
+**Catálogo:** Ligero = `gemma4:e4b` (~6,6 GB), Potente = `gemma4:12b` (~7,7 GB). Gemma 4 (Google) es multilingüe, escribe bien en español y sigue bien instrucciones y JSON. El mismo modelo hace de narrador, analista y creador de mundos.
+
+**Descartados:**
+- `qwen2.5` / `mistral-nemo`: correctos, pero Gemma 4 es más reciente y se recomienda más para 12 GB.
+- Modelos de rol de Hugging Face (Rocinante X 12B, Qwen3-4B-RPG-Roleplay-V2…): entrenados solo en inglés. El de 4B, además, parte de un modelo *base* que no sigue bien las instrucciones, y Fábula depende de que las siga (JSON, no dar opciones, nombres).
+
+**Prueba real con `gemma4:12b`** (RTX 4070, 12 GB): mundo en 17 s, narración ~9 s, análisis ~5 s. 1.059 tokens reales de contexto en el turno 2, con el mundo incluido.
+
+**Concepto: modelos que «piensan».** Gemma 4 razona antes de responder, en un campo `thinking` que no se ve. En las llamadas JSON se gastaba el tope de longitud pensando (318 tokens frente a 21) y el JSON llegaba **vacío**. Solución: `"think": False` en todas las peticiones (`llm_client.py`). Los modelos que no piensan, como los de Grasp, lo ignoran sin error.
+
+**Truco de descarga:** si el servidor de Ollama falla, el mismo modelo se puede bajar de Hugging Face y ponerle el nombre del catálogo:
+```
+ollama pull hf.co/unsloth/gemma-4-12b-it-GGUF:Q4_K_M
+ollama cp hf.co/unsloth/gemma-4-12b-it-GGUF:Q4_K_M gemma4:12b
+```
+Fábula lo ve entonces como «Potente, ya descargado».
+
+---
+
 ## Próximas fases
 
 3. **Estadísticas y stages:** afinidad, confianza, atracción, obsesión + 1-2 diseñadas por la IA para cada historia; el ánimo del analista (+/-/=) las mueve; yandere secreto.
