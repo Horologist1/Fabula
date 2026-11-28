@@ -13,6 +13,7 @@ import random
 import re
 
 from fabula.models.conversation import Message
+from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
 
 INGREDIENTS = [  # conflictos humanos y concretos; unos pocos con un toque inquietante, pero nunca poético
@@ -54,10 +55,13 @@ ROLES = {
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
 _TEXT = {"type": "string"}
-_PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "quiere", "oculta")},
-           "required": ["nombre", "quien", "quiere", "oculta"]}
-_ROMANCE = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "quiere", "oculta", "choque")},
-            "required": ["nombre", "quien", "quiere", "oculta", "choque"]}
+_PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta")},
+           "required": ["nombre", "quien", "aparenta", "quiere", "oculta"]}
+_ROMANCE = {"type": "object",
+            "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta", "choque")},
+            "required": ["nombre", "quien", "aparenta", "quiere", "oculta", "choque"]}
+_FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
+            "required": ["nombre", "oculto"]}
 
 
 def schema(romance: bool) -> dict:
@@ -73,6 +77,7 @@ def schema(romance: bool) -> dict:
         "localizaciones": {"type": "array", "items": {"type": "object", "properties": {
             k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
         "secreto": _TEXT,
+        "sentimientos_propios": {"type": "array", "items": _FEELING},
     }
     if romance:
         props[ROMANCE_ROLE[0]] = _ROMANCE
@@ -100,12 +105,16 @@ Devuelve solo JSON:
 - rostro_acecho: quien se beneficiaría de la amenaza al acecho.
 - rostro_cambia: quien intenta cambiar las cosas frente a la amenaza vigente.
 {romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (aspecto y carácter, menos de 20 palabras); \
-quiere; oculta (un secreto suyo).
+aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
+quiere; oculta (un secreto suyo o una intención que no confiesa).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de una misión ligada a uno de los rostros, y rostro (su nombre).
 - localizaciones: 3 lugares para la misión, con nombre, descripcion sensorial (menos de 15 palabras) \
 y objetivo (qué hay que conseguir allí: recoger, destruir, entregar, sabotear, descubrir, rescatar, convencer...).
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
+- sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
+confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
+minúscula) y oculto (true si es algo que los personajes esconderían).
 Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
 {language}
@@ -147,7 +156,7 @@ def _person(data, role: str) -> dict | None:
     if not isinstance(data, dict) or not (name := _text(data.get("nombre", ""), 4)):
         return None
     person = {"nombre": name, "papel": role}
-    for key, words in (("quien", 35), ("quiere", 25), ("oculta", 30), ("choque", 40)):
+    for key, words in (("quien", 35), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
         if data.get(key):
             person[key] = _text(data[key], words)
     return person
@@ -169,6 +178,25 @@ def _places(items) -> list[str]:
     return out
 
 
+def _custom_feelings(items) -> list[str]:
+    """Los sentimientos propios de la historia: «miedo» o «rencor (oculto)». Una palabra, como mucho 2."""
+    out = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("nombre", "")).strip().lower().split(" ")[0].strip(".,;:")
+        if name and name not in BASE_FEELINGS and name not in [o.split(" ")[0] for o in out]:
+            out.append(name + (" (oculto)" if item.get("oculto") is True else ""))
+        if len(out) == 2:
+            break
+    return out
+
+
+def custom_feelings(world: dict | None) -> list[tuple[str, bool]]:
+    """[(nombre, oculto)] de los sentimientos propios de la historia."""
+    return [(f.split(" ")[0], f.endswith("(oculto)")) for f in (world or {}).get("sentimientos", [])]
+
+
 def _merge_same_person(faces: list[dict]) -> list[dict]:
     """Si un mismo nombre tiene dos papeles (p. ej. un rostro que además es el interés romántico),
     es una sola persona: una ficha con los dos papeles y sin repetir lo que quiere u oculta."""
@@ -181,7 +209,7 @@ def _merge_same_person(faces: list[dict]) -> list[dict]:
         same["papel"] += " y " + face["papel"]  # el romántico va siempre el último (orden de ROLES + ROMANCE_ROLE)
         if len(face.get("quien", "")) > len(same.get("quien", "")):  # descripción: la más completa, sin pegar dos
             same["quien"] = face["quien"]
-        for key in ("quiere", "oculta", "choque"):  # deseos y secretos: se suman, salvo que digan casi lo mismo
+        for key in ("aparenta", "quiere", "oculta", "choque"):  # se suman, salvo que digan casi lo mismo
             if face.get(key) and not _similar(face[key], same.get(key, "")):
                 same[key] = (same[key] + " " + face[key]) if same.get(key) else face[key]
     return list(merged.values())
@@ -212,6 +240,7 @@ def parse(data: dict) -> tuple[dict, list[dict]]:
         "secreto": _text(data.get("secreto", ""), 30),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
         "localizaciones": _places(data.get("localizaciones")),
+        "sentimientos": _custom_feelings(data.get("sentimientos_propios")),
     }
     return world, faces
 
@@ -243,7 +272,62 @@ def generate(client, setup: dict, rng: random.Random = random, used: list[str] =
     data = client.chat_json([Message("user", prompt)], schema(romance), temperature=0.8, max_tokens=1600)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
-    return parse(data)
+    world, faces = parse(data)
+    return rename_repeated(client, world, faces, [*BANNED_NAMES, *used])
+
+
+# --- nombres prohibidos o ya usados: Gemma a veces ignora la lista, así que se revisa después ---
+
+RENAME_SCHEMA = {"type": "object", "properties": {"nombres": {"type": "array", "items": {
+    "type": "object", "properties": {"viejo": _TEXT, "nuevo": _TEXT}, "required": ["viejo", "nuevo"]}}},
+    "required": ["nombres"]}
+
+
+def _clashes(name: str, forbidden: list[str]) -> bool:
+    """Igual a uno prohibido, o una variante («Vark» / «Varkas»): uno empieza por el otro (4 letras o más)."""
+    n = name.strip().lower()
+    for f in (f.strip().lower() for f in forbidden):
+        if n == f or (min(len(n), len(f)) >= 4 and (n.startswith(f) or f.startswith(n))):
+            return True
+    return False
+
+
+def _replace_names(value, mapping: dict[str, str]):
+    """Sustituye cada nombre viejo por el nuevo en todos los textos (palabras completas)."""
+    if isinstance(value, str):
+        for old, new in mapping.items():
+            value = re.sub(rf"\b{re.escape(old)}\b", new, value)
+        return value
+    if isinstance(value, list):
+        return [_replace_names(v, mapping) for v in value]
+    if isinstance(value, dict):
+        return {k: _replace_names(v, mapping) for k, v in value.items()}
+    return value
+
+
+def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str]) -> tuple[dict, list[dict]]:
+    """Si el mundo trae nombres prohibidos o ya usados, pide otros nuevos en una llamada corta y los sustituye.
+    Si esa llamada falla, se queda como estaba (mejor un nombre repetido que no poder empezar)."""
+    names = [world["nombre"], *(f["nombre"] for f in faces), *(p.partition(":")[0].strip() for p in world["localizaciones"])]
+    repeated = [n for n in dict.fromkeys(names) if n and _clashes(n, forbidden)]
+    if not repeated:
+        return world, faces
+    prompt = (f"Estos nombres de una historia ya están usados o prohibidos: {', '.join(repeated)}. Para cada uno, "
+              f"inventa otro nuevo del mismo tipo (persona, lugar o mundo), con este estilo: {world['estilo_nombres']}. "
+              f"No uses ninguno de estos, ni variantes parecidas: {', '.join([*forbidden, *names])}. Devuelve solo JSON.")
+    try:
+        data = client.chat_json([Message("user", prompt)], RENAME_SCHEMA, temperature=0.9, max_tokens=300)
+        pairs = data.get("nombres", []) if isinstance(data, dict) else []
+    except (OSError, ValueError):
+        return world, faces
+    mapping = {}
+    for pair in pairs:
+        if not isinstance(pair, dict):
+            continue
+        old, new = str(pair.get("viejo", "")).strip(), _text(pair.get("nuevo", ""), 5)
+        if old in repeated and new and not _clashes(new, [*forbidden, *names]):
+            mapping[old] = new
+    return _replace_names(world, mapping), _replace_names(faces, mapping)
 
 
 # --- lo que ve cada uno ---

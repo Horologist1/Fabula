@@ -5,6 +5,7 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
+- **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
 - **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
 - **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.

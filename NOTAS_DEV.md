@@ -349,6 +349,34 @@ Hasta ahora cada versión se compilaba en local y el `.exe` se subía a mano. Ah
 
 ---
 
+## Fase 4 — Sentimientos hacia el protagonista y subtexto (2026-11-29)
+
+> Idea traída del motor LW (`ai-dungeon-affinity-script`): Python lleva los números y la IA solo dice si suben o bajan.
+
+### Sentimientos con números (`models/feelings.py`)
+- Cada ficha tiene una sección **`## Contigo`** con valores del 0 al 10: **afinidad, confianza, atracción, obsesión**, más **1-2 propios de cada historia** que propone el mundo (miedo, rencor, deuda…), algunos marcados como ocultos.
+- **Valores iniciales:** neutros (afinidad 4,5, confianza 3). El interés romántico empieza con atracción 4 y algo menos de confianza.
+- **Cómo se mueven:** para cada personaje presente, el analista devuelve `hacia_ti` con un «+», «-» o «=» por sentimiento (esquema JSON dinámico, porque los sentimientos propios cambian con cada historia). Python mueve **medio punto** por turno, así que nadie pasa del odio al amor de golpe.
+- **Obsesivo secreto:** en una de cada cuatro partidas, el interés romántico (o un rostro al azar) tiene una obsesión que **sube sola** cada turno en que aparece, trate como le trate el protagonista. Solo lo sabe `estado.json`.
+
+### Subtexto: que no se les note
+- **Fachada:** los rostros nacen con una sección `Aparenta` (lo que muestran) además de `Oculta`.
+- **Al narrador nunca le llegan números**, sino palabras: «Siente por ti (que no se le note más de la cuenta): indiferente; recela de ti; le atraes».
+- **Lo oculto llega como lo que se escapa**, según su intensidad: obsesión baja → «lo disimula bien; como mucho, una atención excesiva a tus detalles»; alta → «ya no puede ocultarlo del todo; si se siente amenazado, actúa».
+- **Regla de subtexto** en el narrador: nadie dice lo que siente ni anuncia lo que trama; se nota solo en detalles.
+- **Pensamientos velados:** el analista no confiesa secretos, obsesiones ni intenciones; como mucho, las insinúa.
+
+### En el panel
+Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimientos ocultos solo se ven con «Ver secretos», con la barra rayada. La atracción solo aparece en personajes romanceables o si ya existe.
+
+### Arreglos que salieron al probar
+- **Nombres prohibidos que Gemma ignora** (volvió «Varkas»): tras crear el mundo, `rename_repeated` busca nombres prohibidos o ya usados (también variantes: «Vark» / «Varkas») y, con una llamada corta, pide otros nuevos con el estilo del mundo y los sustituye en todo el texto.
+- **Fichas para oficios** («Guardia»): el analista descarta oficios y palabras genéricas (guardia, soldado, posadera, hombre, desconocido…).
+- **El narrador se pasó a tercera persona** («da un paso hacia ella»): regla explícita de segunda persona.
+- **Barras de desplazamiento** finas y del color del tema (CSS `scrollbar-color` y `::-webkit-scrollbar`), en vez del gris de Windows.
+
+---
+
 ## Próximas fases
 
 ### Mecánicas de Roleína (decidido el 2026-11-28, pendiente de hacer)
@@ -364,6 +392,5 @@ Python tira los dados y lleva las cuentas; la IA solo narra. Créditos: «Mecán
 
 ### Otras ideas pendientes
 - **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras.
-- **Relaciones con números** (afinidad, confianza, atracción, obsesión y alguna propia de cada historia), movidas por el ánimo que ya detecta el analista; yandere secreto. Idea traída del motor LW.
 - **Lazos, tensión y giros** entre personajes.
 - **Probar el modelo Ligero** (`gemma4:e4b`).

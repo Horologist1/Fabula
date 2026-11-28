@@ -6,11 +6,20 @@ Así el narrador solo tiene que contar la historia, sin acordarse de poner etiqu
 from dataclasses import dataclass
 
 from fabula.models.conversation import Message
+from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
 
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
-NOT_CHARACTERS = {"tu", "tú", "yo", "jugador", "el jugador", "protagonista", "el protagonista", "narrador"}
+NOT_CHARACTERS = {"tu", "tú", "yo", "jugador", "protagonista", "narrador"}
+# oficios y palabras genéricas: «el guardia» no es un nombre propio y no merece ficha
+GENERIC = {"guardia", "guardias", "soldado", "soldados", "hombre", "mujer", "niño", "niña", "anciano", "anciana",
+           "posadero", "posadera", "tabernero", "tabernera", "mercader", "comerciante", "vendedor", "vendedora",
+           "sacerdote", "sacerdotisa", "capitán", "capitana", "jefe", "jefa", "desconocido", "desconocida",
+           "extraño", "extraña", "figura", "criatura", "voz", "sombra", "guardián", "guardiana", "funcionario",
+           "funcionaria", "médico", "médica", "ladrón", "ladrona", "mendigo", "mendiga", "cliente", "camarero",
+           "camarera", "oficial", "sargento", "cochero", "criado", "criada", "chico", "chica", "monstruo", "bestia",
+           "multitud", "gente", "alguien", "nadie"}
 
 # Ollama obliga al modelo a responder con esta forma exacta (parámetro "format")
 SCHEMA = {
@@ -20,7 +29,7 @@ SCHEMA = {
             "type": "object",
             "properties": {"nombre": {"type": "string"}, "quien": {"type": "string"}, "quiere": {"type": "string"}},
             "required": ["nombre", "quien", "quiere"],
-        }},
+        }},  # schema() le añade «hacia_ti» con los sentimientos de la historia
         "pensamiento": {"type": "object", "properties": {
             "tono": {"type": "string", "enum": ["+", "-", "="]}, "texto": {"type": "string"},
         }, "required": ["tono", "texto"]},
@@ -36,7 +45,9 @@ Analizas un turno de una historia interactiva. El jugador es «tú»{player} y n
 
 Devuelve solo JSON:
 - presentes: cada personaje con nombre propio que aparece en el turno (sin el jugador), con \
-quien (quién es, menos de 12 palabras) y quiere (qué desea, si se intuye; si no, "").
+quien (quién es, menos de 12 palabras), quiere (qué desea, si se intuye; si no, "") y hacia_ti: para cada \
+sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
+«=» si no cambia. Juzga por cómo le ha tratado el jugador y por lo que ha pasado, aunque el personaje lo disimule.
 - pensamiento: {thought_rule}
 - cronica: si ha pasado algo que cambia la relación entre el jugador y algún personaje \
 (una promesa, un regalo, una mentira, una pelea, un secreto...), cuéntalo en una frase en segunda persona \
@@ -48,11 +59,25 @@ de menos de 15 palabras, nombrando al personaje. Si no, "".
 
 THOUGHT_RULE = ("lo que {name} piensa para sí sobre el jugador, como si {name} escribiera en su diario: "
                 "primera persona («yo»), al jugador lo llama {player_ref}, menos de 20 palabras. "
+                "Velado: no confiesa abiertamente sus secretos, obsesiones ni intenciones ocultas; como mucho, "
+                "los insinúa. "
                 "tono: + si el jugador le agrada, - si le desagrada, = si ninguna de las dos.")
 # sin ejemplo a propósito: los modelos pequeños lo copiaban palabra por palabra
 THOUGHT_REMINDER = ("Pensamiento: escribe lo que piensa {name} de lo que acaba de pasar, "
                     "hablando {name} en primera persona y refiriéndose al jugador como {player_ref}.")
 NO_THOUGHT = 'tono "=" y texto "".'
+
+
+
+def schema(feelings: list[str]) -> dict:
+    """SCHEMA con «hacia_ti»: un «+», «-» o «=» por cada sentimiento de esta historia."""
+    item = SCHEMA["properties"]["presentes"]["items"]
+    towards = {"type": "object", "properties": {f: {"type": "string", "enum": ["+", "-", "="]} for f in feelings},
+               "required": list(feelings)}
+    new_item = item | {"properties": item["properties"] | {"hacia_ti": towards},
+                       "required": item["required"] + ["hacia_ti"]}
+    presentes = SCHEMA["properties"]["presentes"] | {"items": new_item}
+    return SCHEMA | {"properties": SCHEMA["properties"] | {"presentes": presentes}}
 
 
 @dataclass
@@ -66,7 +91,10 @@ class Analysis:
 
 def _clean_name(value) -> str:
     name = " ".join(str(value).split()).strip(" .,:;«»\"'")[:60]
-    return "" if name.lower() in NOT_CHARACTERS else name
+    words = [w for w in name.lower().split() if w not in ("el", "la", "los", "las", "un", "una")]
+    if not words or " ".join(words) in NOT_CHARACTERS or all(w in GENERIC for w in words):
+        return ""
+    return name
 
 
 def _cut(text, words: int) -> str:
@@ -79,8 +107,10 @@ def parse(data: dict, thinker: str | None) -> Analysis:
     present = []
     for item in (data.get("presentes") or [])[:10]:
         if isinstance(item, dict) and (name := _clean_name(item.get("nombre", ""))):
+            towards = item.get("hacia_ti") if isinstance(item.get("hacia_ti"), dict) else {}
             present.append({"nombre": name, "quien": _cut(item.get("quien", ""), 20),
-                            "quiere": _cut(item.get("quiere", ""), 20)})
+                            "quiere": _cut(item.get("quiere", ""), 20),
+                            "hacia_ti": {k.lower(): v for k, v in towards.items() if v in ("+", "-")}})
     thought = None
     raw = data.get("pensamiento") or {}
     if thinker and isinstance(raw, dict) and (text := _cut(raw.get("texto", ""), THOUGHT_WORDS)):
@@ -91,7 +121,8 @@ def parse(data: dict, thinker: str | None) -> Analysis:
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
-            player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "") -> Analysis:
+            player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
+            feelings: list[str] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -99,12 +130,13 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
     step_rule = (f"true si en este turno ya se ha cumplido este objetivo de la historia: «{step}». Si no, false."
                  if step else "false.")
+    feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
-                           step=step_rule, language=LANGUAGE)
+                           step=step_rule, language=LANGUAGE, feelings=", ".join(feelings))
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
-    data = client.chat_json([Message("system", system), Message("user", user)], SCHEMA)
+    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=700)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data, thinker)

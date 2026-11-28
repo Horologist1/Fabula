@@ -77,11 +77,11 @@ def test_carpeta_de_fichas(tmp_path):
 
 def test_el_analista_filtra_respuestas_raras():
     data = {"presentes": [{"nombre": "Mira"}, {"nombre": "tú"}, {"nombre": "  "}, "basura",
-                          {"nombre": "Vex", "quien": "guardia"}],
+                          {"nombre": "Vex", "quien": "guardia", "hacia_ti": {"Afinidad": "+", "confianza": "=", "miedo": "raro"}}],
             "pensamiento": {"tono": "!!", "texto": "Otro forastero."}, "cronica": None}
     a = parse(data, thinker="Mira")
     assert [p["nombre"] for p in a.present] == ["Mira", "Vex"]
-    assert a.present[1] == {"nombre": "Vex", "quien": "guardia", "quiere": ""}
+    assert a.present[1] == {"nombre": "Vex", "quien": "guardia", "quiere": "", "hacia_ti": {"afinidad": "+"}}
     assert a.thought == ("=", "Otro forastero.") and a.chronicle == ""
     assert parse(data, thinker=None).thought is None  # sin nadie a quien tocase pensar, no hay pensamiento
 

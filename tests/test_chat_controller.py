@@ -273,6 +273,8 @@ WORLD_JSON = {
 
 class WorldClient(StoryClient):
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "ya están usados o prohibidos" in messages[0].content:
+            return {"nombres": []}  # renombrado: sin propuestas, el mundo se queda como estaba
         if "Diseñas el mundo" in messages[0].content:
             self.world_temperature = temperature
             self.world_prompt = messages[0].content
@@ -535,3 +537,74 @@ def test_solo_piensan_los_que_han_presenciado_lo_ocurrido(tmp_path):
     assert "lo que Nela piensa" not in client.analyst_calls[-1]  # nombrarla no basta para que piense
     nela_card = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
     assert nela_card.thoughts == []
+
+
+def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
+    from fabula.models.characters import CharacterBook
+
+    class FeelingsClient(WorldClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            if "Diseñas el mundo" in messages[0].content:
+                data = dict(data)
+                data["rostro_cambia"] = data["rostro_cambia"] | {"aparenta": "amable con todos"}
+                data["sentimientos_propios"] = [{"nombre": "Miedo", "oculto": True}, {"nombre": "lealtad", "oculto": False}]
+            return data
+
+    nela = {"nombre": "Nela", "quien": "", "quiere": "", "hacia_ti": {"afinidad": "+", "confianza": "-", "miedo": "+"}}
+    bram = {"nombre": "Bram", "quien": "", "quiere": "", "hacia_ti": {"afinidad": "-"}}
+    client = FeelingsClient([analysis(presentes=[nela, bram]), analysis(presentes=[nela, bram])])
+    controller, _ = make(tmp_path, client)
+    controller.rng.random = lambda: 0.0  # esta vez sí hay obsesivo secreto
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    book = {c.name: c for c in story.characters.all()}
+    assert book["Nela"].feelings == {"afinidad": 4.5, "confianza": 2.5, "atracción": 4.0, "obsesión": 1.0,
+                                     "miedo": 1.0, "lealtad": 1.0}  # interés romántico y, además, obsesiva en secreto
+    assert book["Bram"].sections["Aparenta"] == "amable con todos"
+    assert story.load_state()["obsesivos"] == ["Nela"]
+
+    play(controller, conv.id, "Empieza la historia")
+    play(controller, conv.id, "Le regalo a Nela mi capa")
+    nela_now = CharacterBook.find("Nela", story.characters.all())
+    assert nela_now.feelings == {"afinidad": 5.5, "confianza": 1.5, "atracción": 4.0, "obsesión": 2.0,
+                                 "miedo": 2.0, "lealtad": 1.0}  # medio punto por turno; la obsesión sube sola
+    assert CharacterBook.find("Bram", story.characters.all()).feelings["afinidad"] == 3.5
+
+    "".join(controller.send(conv.id, "Miro a Nela"))
+    scene = client.received[-2].content
+    assert "Aparenta: amable con todos" in scene and "recela de ti" in scene  # palabras, no números
+    assert "5.5" not in scene and "obsesión (cierta" not in scene
+    assert "Oculta: obsesión (una atención excesiva): Lo disimula bien" in scene and "miedo (poco)" in scene
+
+    panel = {c["nombre"]: c for c in controller.sheets(conv.id)["personajes"]}
+    names = [f["nombre"] for f in panel["Nela"]["sentimientos"]]
+    assert names == ["afinidad", "confianza", "atracción", "lealtad"]  # sin spoilers: ni obsesión ni miedo
+    secret = {c["nombre"]: c for c in controller.sheets(conv.id, spoilers=True)["personajes"]}
+    assert {"obsesión", "miedo"} <= {f["nombre"] for f in secret["Nela"]["sentimientos"]}
+    assert "atracción" not in [f["nombre"] for f in panel["Bram"]["sentimientos"]]  # no es romanceable
+
+
+def test_si_gemma_repite_un_nombre_prohibido_se_le_pide_otro_y_se_sustituye_en_todo(tmp_path):
+    from fabula.models.world import rename_repeated, parse
+
+    class Renamer:
+        def __init__(self):
+            self.prompts = []
+
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompts.append(messages[0].content)
+            return {"nombres": [{"viejo": "Orsk", "nuevo": "Tavin"}, {"viejo": "Brumagris", "nuevo": "Cendal"}]}
+
+    world, faces = parse(WORLD_JSON)
+    client = Renamer()
+    world, faces = rename_repeated(client, world, faces, ["Orskel", "Brumagris", "Varkas"])
+    assert client.prompts[0].startswith("Estos nombres de una historia ya están usados o prohibidos: Brumagris, Orsk.")
+    assert world["nombre"] == "Cendal" and world["rostros"][0].startswith("Tavin:")
+    assert faces[0]["nombre"] == "Tavin" and "Orsk" not in str(world) + str(faces)
+    assert faces[1]["nombre"] == "Tieva"  # lo que no estaba repetido no se toca
+
+    client = Renamer()
+    assert rename_repeated(client, world, faces, ["Zzz"]) == (world, faces) and client.prompts == []  # nada repetido

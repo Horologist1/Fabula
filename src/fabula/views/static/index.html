@@ -17,6 +17,12 @@
   /* tamaño del texto: --fs multiplica el tamaño base (lo cambian los botones A− / A+) */
   html { font-size: calc(16px * var(--fs, 1)); }
   * { box-sizing: border-box; }
+  /* barras de desplazamiento finas y del color del tema (no el gris de Windows) */
+  * { scrollbar-width: thin; scrollbar-color: var(--btn) transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--btn); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
   [hidden] { display: none !important; }  /* que ningún display: flex/grid de abajo lo anule */
   body { margin: 0; height: 100dvh; display: flex; background-color: var(--bg); background-image: var(--sky); color: var(--fg); font: 0.9375rem/1.55 system-ui, sans-serif; }
   #theme { display: inline-flex; align-items: center; padding: 6px 9px; }
@@ -153,6 +159,13 @@
   .card details summary { cursor: pointer; font-size: 0.8125rem; color: var(--muted); }
   .card details[open] summary { margin-bottom: 4px; }
   .badge.scene { background: var(--accent); color: var(--bot); }
+  /* barras de sentimientos hacia el protagonista (0-10) */
+  .feelings { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
+  .feelings .name { color: var(--muted); text-transform: capitalize; }
+  .feelings .bar { height: 0.5rem; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .feelings .bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .feelings .secret-bar span { background: repeating-linear-gradient(45deg, var(--accent) 0 4px, var(--btn) 4px 8px); }
+  .feelings .word { color: var(--muted); font-style: italic; }
   .empty-sheet { color: var(--muted); font-size: 0.875rem; margin: 4px 2px; }
   @media (max-width: 1000px) {
     #sheets { position: fixed; inset: 0 0 0 auto; width: min(380px, 100%); z-index: 15; box-shadow: 0 0 24px #0005; }
@@ -642,12 +655,28 @@
     return m ? m[2] + (TONES[m[1]] ? " · " + TONES[m[1]] : "") : raw;
   }
 
+  // una fila por sentimiento: nombre · barra (0-10) · palabra («recela de ti»). Los secretos, rayados
+  function feelingBars(list) {
+    if (!list.length) return null;
+    const box = el("div", "feelings");
+    box.setAttribute("aria-label", "Lo que siente por ti");
+    for (const f of list) {
+      const bar = el("div", "bar" + (f.oculto ? " secret-bar" : "")), fill = el("span");
+      fill.style.width = Math.max(0, Math.min(100, f.valor * 10)) + "%";
+      bar.append(fill);
+      bar.title = f.nombre + ": " + f.valor + " de 10" + (f.oculto ? " (secreto)" : "");
+      box.append(el("span", "name", f.nombre), bar, el("span", "word", f.palabra));
+    }
+    return box;
+  }
+
   function characterCard(c) {
     const h = el("h3", null, c.nombre);
     if (c.papel) h.append(el("span", "badge", c.papel));
     if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
     const [last, ...older] = c.pensamientos;
-    return card(h, c.descripcion && el("p", null, c.descripcion), field("Quiere", c.quiere),
+    return card(h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
+      field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));

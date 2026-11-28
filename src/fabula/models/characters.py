@@ -25,6 +25,8 @@ MEMORIES_KEEP = 8    # recuerdos guardados por personaje
 MEMORIES_SENT = 2    # los que se le recuerdan al narrador
 THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
 ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés romántico, creados con el mundo
+SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
+FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
 
 
 def slug(name: str) -> str:
@@ -90,6 +92,21 @@ class Character:
     def memories(self) -> list[str]:
         return self._items(MEMORIES)
 
+    @property
+    def feelings(self) -> dict[str, float]:
+        """«- afinidad: 4.5» → {"afinidad": 4.5}. Lo que no sea un número se ignora (por si se edita a mano mal)."""
+        out = {}
+        for item in self._items(FEELINGS):
+            name, _, value = item.partition(":")
+            try:
+                out[name.strip().lower()] = float(value.strip().replace(",", "."))
+            except ValueError:
+                continue
+        return out
+
+    def set_feelings(self, feelings: dict[str, float]) -> None:
+        self._set_items(FEELINGS, [f"{name}: {value:g}" for name, value in feelings.items()])
+
     def add_thought(self, tone: str, text: str) -> None:
         self._set_items(THOUGHTS, [f"({tone}) «{text}»"] + self.thoughts[:THOUGHTS_KEEP - 1])
 
@@ -111,12 +128,15 @@ class Character:
 
     # --- lo que ve el narrador ---
 
-    def card(self, scene: str) -> str:
-        """Ficha resumida para un personaje en escena."""
+    def card(self, scene: str, feelings_text: str = "") -> str:
+        """Ficha resumida para un personaje en escena. `feelings_text`: lo que siente, ya en palabras."""
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
-        for section, label in ((ROLE, "Papel"), (WANTS, "Quiere"), (HIDES, "Oculta"), (CLASH, "Choca contigo")):
+        for section, label in ((ROLE, "Papel"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
+                               (CLASH, "Choca contigo")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
+        if feelings_text:
+            lines.append(feelings_text)
         lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
         lines += [f"Recuerda: {m}" for m in self.relevant_memories(scene)]
         return "\n".join(lines)
