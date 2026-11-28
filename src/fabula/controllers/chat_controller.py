@@ -54,7 +54,11 @@ class ChatController:
         return self.store.list()
 
     def create(self) -> Conversation:
-        return self.store.create()
+        conversation = self.store.create()
+        # SQLite reutiliza los números de partidas borradas: si quedó algo de una anterior con este número
+        # (p. ej. Windows no dejó borrar una ficha abierta), se limpia para no heredar sus personajes
+        self.story(conversation.id).delete()
+        return conversation
 
     def get(self, conversation_id: int) -> Conversation | None:
         return self.store.get(conversation_id)

@@ -215,6 +215,16 @@
   const render = (md) => DOMPurify.sanitize(marked.parse(md));
   const $ = (id) => document.getElementById(id);
   const log = $("log"), list = $("list"), form = $("form"), text = $("text"), send = $("send");
+
+  // Si algo falla en la página, se avisa en el chat en vez de quedarse en blanco
+  function showPageError(message) {
+    const div = document.createElement("div");
+    div.className = "msg note";
+    div.textContent = "Algo ha fallado en la página (" + message + "). Pulsa «+ Nueva partida» o vuelve a abrir la partida.";
+    log.append(div);
+  }
+  window.addEventListener("error", (e) => showPageError(e.message));
+  window.addEventListener("unhandledrejection", (e) => showPageError(e.reason?.message || String(e.reason)));
   let currentId = null;  // null = partida nueva que aún no existe en el servidor
 
   async function api(method, url, body) {
@@ -283,9 +293,10 @@
   $("genreOther").addEventListener("input", limitGenres);
 
   function showStorySetup(keepAnswers = false) {
+    // primero vuelve a la página: fuera de ella, $("…") no encuentra sus campos y todo lo demás fallaría
+    log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
     if (!keepAnswers) storyForm.reset();
     limitGenres();
-    log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();

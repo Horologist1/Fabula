@@ -393,3 +393,15 @@ def test_los_turnos_antiguos_se_resumen_y_dejan_de_enviarse_enteros(tmp_path):
     sent = [m.content for m in client.received]
     assert any(t.startswith("Lo que ha pasado hasta ahora") and "prometiste" in t for t in sent)
     assert "turno 4" not in sent and "turno 5" in sent  # los 4 primeros ya solo van resumidos
+
+
+def test_una_partida_nueva_no_hereda_restos_de_una_borrada_con_el_mismo_numero(tmp_path):
+    controller, _ = make(tmp_path)
+    old = controller.create()
+    controller.start_story(old.id, ARIA)
+    leftover = controller.story(old.id).folder
+    controller.store.delete(old.id)  # como si la carpeta no se hubiera podido borrar
+    assert leftover.exists()
+    new = controller.create()
+    assert new.id == old.id  # SQLite reutiliza el número
+    assert controller.story(new.id).load_setup() is None and not leftover.exists()

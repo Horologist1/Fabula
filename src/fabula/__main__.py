@@ -69,7 +69,8 @@ def ensure_ollama(client: OllamaClient) -> bool:
 
 
 def main():
-    if sys.stdout is None:  # .exe sin consola: los mensajes técnicos van a un archivo para poder diagnosticar
+    # .exe (o sin consola): los mensajes técnicos van a un archivo para poder diagnosticar fallos
+    if getattr(sys, "frozen", False) or sys.stdout is None:
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
         log = config.DATA_DIR / "fabula.log"
         sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
