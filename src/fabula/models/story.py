@@ -16,8 +16,8 @@ historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista 
     Nombre: Aria
     ## Mundo
     Nombre: Velmora
-    ### Lugares
-    - Puerto Ceniza: muelles donde ...
+    ### Lugares de la misión
+    - Puerto Ceniza: muelles donde ... | Objetivo: ...
 """
 import json
 import shutil
@@ -30,11 +30,17 @@ STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"),
     "evitar": (STORY, "Evitar"),
+    # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
+    "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
+    "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"),
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "quien": (PLAYER, "Quién es"),
 }
-WORLD_FIELDS = {"nombre": "Nombre", "premisa": "Premisa", "conflicto": "Conflicto",
+WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente": "Amenaza vigente",
+                "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
+                "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
+                "mision": "Misión", "rostro_mision": "Rostro de la misión",
                 "secreto": "Secreto (solo lo sabe el narrador)"}
-WORLD_LISTS = {"rasgos": "Rasgos", "lugares": "Lugares", "facciones": "Facciones"}
+WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión"}
 
 
 def _one_line(value) -> str:

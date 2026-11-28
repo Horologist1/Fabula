@@ -3,12 +3,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import Character, CharacterBook, mentioned, same_person, slug
+from fabula.models.characters import (CLASH, HIDES, MEMORIES, ROLE, THOUGHTS, WANTS, Character, CharacterBook,
+                                      mentioned, same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
-from fabula.models.world import generate as generate_world, narrator_view, place_line, public_view
+from fabula.models.world import (ROMANCE_ROLE, adventure_steps, generate as generate_world, narrator_view,
+                                 place_line, public_view)
 
 INTENSITY = {  # qué significa cada intensidad para el narrador
     "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
@@ -21,6 +23,8 @@ MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los v
 RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
+MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
+MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 
@@ -60,7 +64,9 @@ class ChatController:
         El mundo se borra: hay que generarlo de nuevo para lo elegido."""
         if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'])}"):
             return False
-        self.story(conversation_id).save_setup(setup | {"mundo": None})
+        story = self.story(conversation_id)
+        story.save_setup(setup | {"mundo": None})
+        story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
         return True
 
     def create_world(self, conversation_id: int) -> dict | None:
@@ -73,11 +79,19 @@ class ChatController:
         if not self.client.model:
             return {"error": "Primero elige un modelo de IA."}
         try:
-            world = generate_world(self.client, setup)
+            world, faces = generate_world(self.client, setup)
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo crear el mundo: {e}"}
         story.save_setup(setup | {"mundo": world})
-        return {"world": public_view(world)}
+        story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
+        for face in faces:  # los rostros nacen con su ficha completa
+            sections = {ROLE: face["papel"], WANTS: face.get("quiere", ""), HIDES: face.get("oculta", "")}
+            if face.get("choque"):
+                sections[CLASH] = face["choque"]
+            story.characters.save(Character(face["nombre"], face.get("quien", ""),
+                                            sections | {THOUGHTS: "", MEMORIES: ""}))
+        story.save_state({})  # la aventura empieza en el primer paso
+        return {"world": public_view(world, faces)}
 
     def delete(self, conversation_id: int) -> bool:
         self.story(conversation_id).delete()
@@ -156,6 +170,25 @@ class ChatController:
         return Message("system", "\n".join(lines))
 
     @staticmethod
+    def _steps(setup: dict) -> list[tuple[str, str]]:
+        """Los pasos de la aventura de esta historia (vacío si no tiene mundo)."""
+        world = setup.get("mundo")
+        if not world:
+            return []
+        romance = next((r.partition(":")[0].strip() for r in world.get("rostros", [])
+                        if r.endswith(ROMANCE_ROLE[1])), "")
+        return adventure_steps(world, setup.get("nombre", ""), romance)
+
+    def _step_line(self, setup: dict, state: dict) -> str:
+        steps = self._steps(setup)
+        if not steps:
+            return ""
+        i = min(state.get("paso", 0), len(steps) - 1)
+        title, guide = steps[i]
+        return (f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide} "
+                "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.")
+
+    @staticmethod
     def _summary_message(story: Story) -> Message | None:
         """Lo que pasó en los turnos que ya no se envían enteros."""
         summary = story.load_summary()[-SUMMARY_SENT:]
@@ -166,7 +199,8 @@ class ChatController:
         """Lo que cambia cada turno: el lugar actual y las fichas (completas para los que están en escena,
         una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
-        parts = [line for line in [place_line(setup.get("mundo"), state.get("lugar", ""))] if line]
+        parts = [line for line in [self._step_line(setup, state), place_line(setup.get("mundo"), state.get("lugar", ""))]
+                 if line]
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("visto", {})
@@ -224,10 +258,13 @@ class ChatController:
         thinker = min(candidates, key=lambda c: thought_turns.get(c.name, -1), default=None)
 
         setup = story.load_setup() or {}
-        places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("lugares", [])]
+        places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("localizaciones", [])]
+        steps = self._steps(setup)
+        step = state.get("paso", 0)
         try:
             analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
-                               setup.get("nombre", ""), setup.get("pronombres", ""), places)
+                               setup.get("nombre", ""), setup.get("pronombres", ""), places,
+                               steps[step][1] if step < len(steps) - 1 else "")
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -256,6 +293,12 @@ class ChatController:
         state["presentes"] = [c.name for c in present]
         state.setdefault("visto", {}).update({c.name: turn for c in present})
         state["lugar"] = analysis.place or state.get("lugar", "")
+        if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
+            in_step = state.get("turnos_en_paso", 0) + 1
+            least, most = (1, 1) if step == 0 else (MIN_STEP_TURNS, MAX_STEP_TURNS)  # el prólogo dura un turno
+            if (analysis.step_done and in_step >= least) or in_step >= most:
+                state["paso"], in_step = step + 1, 0
+            state["turnos_en_paso"] = in_step
         state["turno"] = turn
         story.save_state(state)
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida

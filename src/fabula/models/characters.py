@@ -24,6 +24,7 @@ THOUGHTS_SENT = 1    # los que se le recuerdan al narrador
 MEMORIES_KEEP = 8    # recuerdos guardados por personaje
 MEMORIES_SENT = 2    # los que se le recuerdan al narrador
 THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
+ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés romántico, creados con el mundo
 
 
 def slug(name: str) -> str:
@@ -113,8 +114,9 @@ class Character:
     def card(self, scene: str) -> str:
         """Ficha resumida para un personaje en escena."""
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
-        if self.sections.get(WANTS):
-            lines.append(f"Quiere: {self.sections[WANTS]}")
+        for section, label in ((ROLE, "Papel"), (WANTS, "Quiere"), (HIDES, "Oculta"), (CLASH, "Choca contigo")):
+            if self.sections.get(section):
+                lines.append(f"{label}: {self.sections[section]}")
         lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
         lines += [f"Recuerda: {m}" for m in self.relevant_memories(scene)]
         return "\n".join(lines)
@@ -122,7 +124,8 @@ class Character:
     def line(self) -> str:
         """Una línea para un personaje fuera de escena."""
         first = self.description.splitlines()[0] if self.description else ""
-        return f"- {self.name}" + (f": {first}" if first else "")
+        role = f" ({self.sections[ROLE]})" if self.sections.get(ROLE) else ""
+        return f"- {self.name}{role}" + (f": {first}" if first else "")
 
 
 class CharacterBook:
@@ -140,6 +143,11 @@ class CharacterBook:
     def find(name: str, characters: list[Character]) -> Character | None:
         exact = next((c for c in characters if slug(c.name) == slug(name)), None)
         return exact or next((c for c in characters if same_person(c.name, name)), None)
+
+    def clear(self) -> None:
+        """Borra todas las fichas (al crear otro mundo antes de empezar la historia)."""
+        for path in self.folder.glob("*.md") if self.folder.is_dir() else []:
+            path.unlink()
 
     def save(self, character: Character) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

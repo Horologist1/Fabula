@@ -3,7 +3,7 @@
 Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y deja la escena abierta para que tú decidas. Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
 
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
-- **Un mundo nuevo en cada partida:** con sus lugares, sus fuerzas enfrentadas y un secreto que solo conoce el narrador.
+- **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Fichas editables:** el botón **Fichas** abre la carpeta de la partida; puedes cambiar lo que quieras a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
@@ -112,3 +112,5 @@ Las explicaciones de cada decisión están en [`NOTAS_DEV.md`](NOTAS_DEV.md).
 ## Licencia
 
 [AGPL-3.0](LICENSE). Fábula nace de la base de [Grasp](https://github.com/hopensource-st/grasp), un tutor de programación local.
+
+La creación del mundo (amenaza vigente, amenaza al acecho y rostros) se inspira en la «Máquina del Apocalipsis» de *[Caucho y Cromo](https://devir.es/catalogo/rol/caucho-y-cromo)*, de Roberto Alhambra (Devir), adaptada a cualquier género.

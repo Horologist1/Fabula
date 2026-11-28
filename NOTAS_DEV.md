@@ -202,6 +202,48 @@ Fábula lo ve entonces como «Potente, ya descargado».
 
 ---
 
+## Fase 3 — La máquina de mundo y la aventura por pasos (2026-11-28)
+
+> Inspirado en la **Máquina del Apocalipsis** de *Caucho y Cromo* (Roberto Alhambra, Devir), que funciona sobre el sistema Roleína. No se copia su texto, solo la estructura, adaptada a cualquier género.
+
+### La ficha del mundo
+En *Caucho y Cromo* la mesa rellena una ficha antes de jugar. Fábula hace lo mismo (`models/world.py`):
+
+| Pregunta | En Fábula |
+|---|---|
+| ¿Cómo está el mundo? | `situacion` |
+| Amenaza vigente / amenaza al acecho | `amenaza_vigente`, `amenaza_acecho` |
+| Rostro 1: ¿quién se aprovecha de la amenaza vigente? | `rostro_aprovecha` |
+| Rostro 2: ¿quién se beneficiaría de la amenaza al acecho? | `rostro_acecho` |
+| Rostro 3: ¿quién intenta cambiar las cosas? | `rostro_cambia` |
+| La misión (al pie de la ficha) | `mision` + el rostro al que va ligada |
+| (Fábula) Si hay romance | `interes_romantico`, con `choque`: por qué choca con el protagonista |
+| (Fábula) Arranque y lugares | objetivo, motivo y ubicación + 3 lugares con su objetivo |
+
+Se conservan el **secreto** del narrador, los **ingredientes al azar** y los nombres prohibidos. Además, cada mundo inventa su **estilo de nombres** para que todos los personajes suenen del mismo sitio.
+
+**Creación compartida:** el formulario tiene un apartado plegable, «Diseña tú el mundo», con las preguntas de la máquina. Todas son opcionales: lo que respondas se respeta y la IA completa el resto. También hay un campo «Interés romántico» para decir quién te atrae y la dinámica que quieres.
+
+**Los rostros nacen con su ficha** (`personajes/*.md`) con las secciones `Papel`, `Quiere`, `Oculta` y, en el interés romántico, `Choca contigo`. El narrador las ve completas cuando el rostro está en escena; si no, ve una línea con su papel. En la vista previa el jugador ve los rostros, pero no lo que ocultan.
+
+### ¿Qué recibe la IA de todo esto en cada turno?
+- **Bloque fijo** (siempre igual, así Ollama lo reutiliza): mundo y situación, las dos amenazas («la que acecha aún no ha estallado: anúnciala con señales»), estilo de nombres, misión, nombres de los lugares y el secreto. Unos 200 tokens.
+- **Rostros:** como fichas de personaje, completas si están en escena y en una línea si no.
+- **Bloque que cambia:** el paso actual de la aventura y el lugar actual, con su objetivo.
+- Las respuestas que escribiste en el formulario no se reenvían aparte: ya están dentro del mundo generado.
+
+### La aventura por pasos
+`adventure_steps` convierte la ficha en pasos, siguiendo los 7 de *Caucho y Cromo*: **Prólogo** (un turno, 200-250 palabras: tu vida diaria y el arranque) → **La misión** (aparece su rostro y, si hay romance, el primer encuentro con el interés romántico) → **una escena por lugar**, con el viaje como transición → **la amenaza al acecho despierta** → **Clímax** → **Después** (juego libre).
+
+Python lleva la cuenta en `estado.json` (`paso`, `turnos_en_paso`). Se avanza cuando el analista dice `paso_cumplido` y han pasado al menos 2 turnos, o al llegar a 10 aunque no se cumpla. El narrador lo recibe como «llévalo con naturalidad, sin anunciarlo»: el jugador puede desviarse.
+
+### Prueba real (gemma4:12b)
+Mundo de dark romance + terror en 27 s. Salieron 3 rostros con sus papeles y un interés romántico («enemigos a amantes», tal como se pidió) que aparece en el turno 2. Narración ~12 s y análisis ~7 s por turno.
+
+**Pendiente:** con el mundo más rico, el narrador escribe más de las 150 palabras pedidas (unas 250). Los dados, las consecuencias y el cromo de Roleína quedan para otra fase.
+
+---
+
 ## Próximas fases
 
 3. **Estadísticas y stages:** afinidad, confianza, atracción, obsesión + 1-2 diseñadas por la IA para cada historia; el ánimo del analista (+/-/=) las mueve; yandere secreto.

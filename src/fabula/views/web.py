@@ -52,6 +52,11 @@ class StorySetup(BaseModel):
     tono: str = Field(default="", max_length=300)
     intensidad: Literal["suave", "media", "intensa"] = "media"
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
+    # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
+    situacion: str = Field(default="", max_length=300)
+    amenaza_vigente: str = Field(default="", max_length=300)
+    amenaza_acecho: str = Field(default="", max_length=300)
+    interes: str = Field(default="", max_length=200)  # interés romántico deseado
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]
     quien: str = Field(default="", max_length=300)  # vacío: lo inventa el narrador

@@ -205,7 +205,8 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
+        "evitar": "arañas", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
+        "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
 
 
 def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
@@ -246,51 +247,100 @@ def test_historia_md_editada_a_mano(tmp_path):
 
 
 WORLD_JSON = {
-    "nombre": "Brumagris", "premisa": "Un valle donde la niebla guarda las voces de los muertos.",
-    "rasgos": ["Nadie habla alto de noche.", "Las bodas se celebran en silencio.", "La sal se paga a precio de oro.",
-               "uno de más"],
-    "lugares": [{"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados"},
-                {"nombre": "La Abadía", "descripcion": "campanas sin badajo"}, "basura"],
-    "facciones": [{"nombre": "Las Hilanderas", "descripcion": "quieren callar la niebla"}],
-    "conflicto": "La niebla avanza hacia el pueblo.", "secreto": "La protagonista ya murió una vez.",
+    "nombre": "Brumagris",
+    "situacion": "Un valle donde la niebla guarda las voces de los muertos. Nadie habla alto de noche.",
+    "amenaza_vigente": "La niebla avanza cada noche hacia el pueblo.",
+    "amenaza_acecho": "Los muertos de la niebla están a punto de recordar sus nombres.",
+    "estilo_nombres": "Nombres cortos y ásperos: Orsk, Nela, Bram, Tieva.",
+    "rostro_aprovecha": {"nombre": "Orsk", "quien": "contrabandista de faroles", "quiere": "vender luz cara",
+                         "oculta": "alimenta la niebla"},
+    "rostro_acecho": {"nombre": "Tieva", "quien": "médium joven", "quiere": "hablar con su madre muerta",
+                      "oculta": "conoce el nombre de todos"},
+    "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "quiere": "despejar el valle",
+                      "oculta": "tiene miedo"},
+    "interes_romantico": {"nombre": "Nela", "quien": "cazadora de ecos", "quiere": "vengar a su hermano",
+                          "oculta": "trabaja para Orsk", "choque": "cree que la protagonista mató a su hermano"},
+    "arranque": {"objetivo": "conseguir aceite para el farol de casa", "motivo": "sin luz la niebla entra",
+                 "ubicacion": "el pueblo de Grisal"},
+    "mision": {"descripcion": "Encender la vieja campana del valle", "rostro": "Bram"},
+    "localizaciones": [{"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados",
+                        "objetivo": "recoger aceite"},
+                       {"nombre": "La Abadía", "descripcion": "campanas sin badajo", "objetivo": "encontrar el badajo"},
+                       {"nombre": "La Abadía", "descripcion": "repetida"}, "basura"],
+    "secreto": "La protagonista ya murió una vez.",
 }
 
 
 class WorldClient(StoryClient):
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "Creas el mundo" in messages[0].content:
+        if "Diseñas el mundo" in messages[0].content:
             self.world_temperature = temperature
+            self.world_prompt = messages[0].content
+            self.world_schema = schema
             return WORLD_JSON
         return super().chat_json(messages, schema, temperature, max_tokens)
 
 
-def test_el_mundo_se_crea_se_guarda_y_llega_resumido_al_narrador(tmp_path):
-    client = WorldClient([analysis(presentes=[MIRA]) | {"lugar": "El Muelle Mudo"}, analysis()])
+def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
+    client = WorldClient([analysis(presentes=[{"nombre": "Bram", "quien": "", "quiere": ""}]) | {"lugar": "El Muelle Mudo"},
+                          analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
     assert controller.create_world(conv.id) is None  # sin historia elegida todavía
-    controller.start_story(conv.id, ARIA)
+    controller.start_story(conv.id, ARIA | {"amenaza_vigente": "la niebla"})
     result = controller.create_world(conv.id)
     assert client.world_temperature > 0  # «Otro mundo» tiene que dar algo distinto
-    assert "Brumagris" in result["world"] and "Las Hilanderas" in result["world"]
-    assert "ya murió" not in result["world"]  # el secreto no se enseña al jugador
+    assert "Amenaza vigente: la niebla" in client.world_prompt  # la idea del jugador se respeta
+    assert "interes_romantico" in client.world_schema["properties"]  # Dark romance → interés romántico
 
-    world = controller.story(conv.id).load_setup()["mundo"]
-    assert len(world["rasgos"]) == 3 and len(world["lugares"]) == 2
-    assert world["lugares"][0] == "El Muelle Mudo: tablones húmedos y faroles apagados"
+    shown = result["world"]
+    assert all(w in shown for w in ("Brumagris", "Orsk", "Tieva", "Bram", "Nela", "La niebla avanza", "recordar sus nombres"))
+    assert "ya murió" not in shown and "alimenta la niebla" not in shown  # los secretos no se enseñan
+
+    story = controller.story(conv.id)
+    world = story.load_setup()["mundo"]
+    assert world["localizaciones"] == ["El Muelle Mudo: tablones húmedos y faroles apagados | Objetivo: recoger aceite",
+                                       "La Abadía: campanas sin badajo | Objetivo: encontrar el badajo"]
+    faces = {c.name: c for c in story.characters.all()}
+    assert set(faces) == {"Orsk", "Tieva", "Bram", "Nela"}  # los rostros nacen con su ficha
+    assert faces["Nela"].sections["Choca contigo"] == "cree que la protagonista mató a su hermano"
+    assert "Oculta: trabaja para Orsk" in faces["Nela"].card("")
 
     play(controller, conv.id, "Empieza la historia")
     first = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Brumagris" in first and "ya murió" in first  # el narrador sí conoce el secreto
-    assert "Lugar actual" not in first  # aún no se sabe dónde está
+    assert "Brumagris" in first and "ya murió" in first and "médium joven" not in first  # rostros: solo en las fichas
+    scene = client.received[-2].content
+    assert "Paso de la aventura (1/" in scene and "Prólogo" in scene and "Grisal" in scene
+    assert "- Nela (interés romántico)" in scene  # fuera de escena, con su papel
     play(controller, conv.id, "Sigo")
     second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
-    assert "Lugares: El Muelle Mudo, La Abadía" in second
-    assert "Lugar actual: El Muelle Mudo: tablones húmedos" in client.received[-2].content
+    scene = client.received[-2].content
+    assert "La misión" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
+    assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
 
-    controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo: hay que crearlo de nuevo
-    assert controller.story(conv.id).load_setup()["mundo"] is None
+    controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo y sus rostros
+    assert story.load_setup()["mundo"] is None and story.characters.all() == []
+
+
+def test_los_pasos_avanzan_cuando_se_cumplen_o_por_tiempo(tmp_path):
+    done = analysis() | {"paso_cumplido": True}
+    client = WorldClient([analysis(), done, analysis(), done] + [analysis() | {"resumen": "algo pasó"}] * 12)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "prólogo")
+    assert story.load_state()["paso"] == 1  # el prólogo dura un turno
+    play(controller, conv.id, "uno")
+    assert story.load_state()["paso"] == 1  # cumplido, pero aún no lleva los turnos mínimos
+    play(controller, conv.id, "dos")
+    play(controller, conv.id, "tres")
+    assert story.load_state()["paso"] == 2  # cumplido y con los turnos mínimos
+    for i in range(10):
+        play(controller, conv.id, f"vuelta {i}")
+    assert story.load_state()["paso"] == 3  # sin cumplirse, pasa igualmente al llegar al máximo
 
 
 def test_si_falla_crear_el_mundo_se_avisa(tmp_path):
@@ -307,11 +357,12 @@ def test_historia_md_con_mundo_se_lee_por_secciones(tmp_path):
     from fabula.models.story import Story
     from fabula.models.world import parse
     story = Story(tmp_path / "p")
-    story.save_setup(ARIA | {"mundo": parse(WORLD_JSON)})
+    world, _ = parse(WORLD_JSON)
+    story.save_setup(ARIA | {"mundo": world})
     loaded = story.load_setup()
     assert loaded["nombre"] == "Aria" and loaded["mundo"]["nombre"] == "Brumagris"  # «Nombre:» en dos secciones
     assert loaded["generos"] == ["Fantasía oscura", "Dark romance"]
-    assert loaded == ARIA | {"mundo": parse(WORLD_JSON)}
+    assert loaded == ARIA | {"mundo": world}
 
 
 class SummaryClient(StoryClient):

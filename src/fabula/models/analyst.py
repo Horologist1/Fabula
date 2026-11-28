@@ -25,8 +25,9 @@ SCHEMA = {
         }, "required": ["tono", "texto"]},
         "cronica": {"type": "string"},
         "lugar": {"type": "string"},
+        "paso_cumplido": {"type": "boolean"},
     },
-    "required": ["presentes", "pensamiento", "cronica", "lugar"],
+    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido"],
 }
 
 PROMPT = """\
@@ -40,6 +41,7 @@ quien (quién es, menos de 12 palabras) y quiere (qué desea, si se intuye; si n
 (una promesa, un regalo, una mentira, una pelea, un secreto...), cuéntalo en una frase en segunda persona \
 de menos de 15 palabras, nombrando al personaje. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
+- paso_cumplido: {step}
 """
 
 THOUGHT_RULE = ("lo que {name} piensa para sí sobre el jugador, como si {name} escribiera en su diario: "
@@ -57,6 +59,7 @@ class Analysis:
     thought: tuple[str, str] | None      # (tono, texto)
     chronicle: str
     place: str = ""
+    step_done: bool = False
 
 
 def _clean_name(value) -> str:
@@ -81,17 +84,21 @@ def parse(data: dict, thinker: str | None) -> Analysis:
     if thinker and isinstance(raw, dict) and (text := _cut(raw.get("texto", ""), THOUGHT_WORDS)):
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
-    return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place)
+    return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
+                    data.get("paso_cumplido") is True)
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
-            player_name: str = "", pronouns: str = "", places: list[str] = ()) -> Analysis:
+            player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
     rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
-    system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places)
+    step_rule = (f"true si en este turno ya se ha cumplido este objetivo de la historia: «{step}». Si no, false."
+                 if step else "false.")
+    system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
+                           step=step_rule)
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)

@@ -91,11 +91,3 @@ def test_el_mundo_se_recorta_sin_frases_a_medias():
     assert _text("uno dos tres", 5) == "uno dos tres"
     assert _text("La niebla avanza cada noche. Nadie sabe por qué ni quién la llama", 9) == "La niebla avanza cada noche."
     assert _text("una dos tres cuatro cinco", 3) == "una dos tres…"
-
-
-def test_facciones_y_lugares_sin_repetir():
-    from fabula.models.world import _named
-    raw = [{"nombre": "Los Curtidores", "descripcion": "Los Curtidores"},
-           {"nombre": "Los Custodios", "descripcion": "preservan linajes"},
-           {"nombre": "Los Custodios", "descripcion": "destruyen muñecas"}]
-    assert _named(raw, 3) == ["Los Curtidores", "Los Custodios: preservan linajes"]

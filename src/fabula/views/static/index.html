@@ -100,7 +100,10 @@
   .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .genres input { position: absolute; opacity: 0; }  /* sigue siendo accesible con teclado; se ve la etiqueta */
   .genres label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
-  .story legend small { font-weight: 400; color: var(--muted); }
+  .story legend small, .machine summary small { font-weight: 400; color: var(--muted); }
+  .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
+  .machine summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  .machine[open] summary { margin-bottom: 4px; }
   #worldText > :first-child { margin-top: 0; }
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
   #worldText ul { margin: .3em 0 .8em; padding-left: 1.2em; }
@@ -154,6 +157,15 @@
     <label><span>Evitar</span>
       <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
     </label>
+    <label><span>Interés romántico</span>
+      <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
+    </label>
+    <details class="machine">
+      <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
+      <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
+      <label><span>Amenaza vigente</span><input type="text" id="wThreat" maxlength="300" placeholder="El peligro que ya está aquí"></label>
+      <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
+    </details>
     <div class="row">
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
@@ -280,7 +292,9 @@
     const setup = {
       generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
-      evitar: $("avoid").value.trim(),
+      evitar: $("avoid").value.trim(), interes: $("interest").value.trim(),
+      situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
+      amenaza_acecho: $("wLurking").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(),
     };
     if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
