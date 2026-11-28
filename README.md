@@ -5,8 +5,9 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
-- **Fichas editables:** el botón **Fichas** abre la carpeta de la partida; puedes cambiar lo que quieras a mano.
+- **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
+- **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
 
 ## Requisitos
 
@@ -63,7 +64,7 @@ Se genera `dist\Fabula.exe`, un único archivo que se abre con doble clic y se p
 2. Pulsa **Crear mundo**: verás el mundo que ha inventado Fábula. Si no te convence, **Otro mundo**.
 3. Pulsa **Empezar historia**. El narrador describe la escena y se detiene cuando te toca actuar: escribe tu acción o lo que dices, como en una partida de rol.
 4. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (en cursiva) y un aviso cuando aparezca alguien nuevo.
-5. **Fichas** abre la carpeta de la partida: `historia.md` (tu historia, tu personaje y el mundo), `personajes\*.md` y `cronica.md`.
+5. **Fichas** abre el panel lateral: personajes, lugares, mundo e historia. «Ver secretos» muestra lo oculto (spoilers) y «Abrir carpeta» te deja editar los archivos.
 
 Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
 

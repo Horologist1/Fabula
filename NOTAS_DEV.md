@@ -244,6 +244,36 @@ Mundo de dark romance + terror en 27 s. Salieron 3 rostros con sus papeles y un 
 
 ---
 
+## Fase 3.1 — Panel de fichas en la página (2026-11-28)
+
+El botón **Fichas** ya no abre la carpeta: abre un panel a la derecha con cuatro pestañas.
+- **Personajes:** una tarjeta por personaje, con su papel, «En escena», lo que quiere, por qué choca contigo, lo que piensa ahora, y recuerdos y pensamientos anteriores plegados. Los que están en escena van primero.
+- **Lugares:** los de la misión, con su descripción y objetivo, más los que el narrador ha ido añadiendo («Descubierto»), con las marcas «Estás aquí» y «Visitado». Para eso `estado.json` guarda ahora `visitados`.
+- **Mundo:** tu personaje y la ficha del mundo.
+- **Historia:** el resumen y los momentos clave de la crónica.
+
+**Sin spoilers por defecto:** lo que ocultan los personajes, el secreto del mundo y el paso de la aventura solo se ven con el interruptor «Ver secretos». Los filtra el servidor (`sheets(…, spoilers)`), no la página, así que esos datos ni siquiera llegan al navegador si no se piden. Debajo hay un enlace «Abrir carpeta» para editar las fichas a mano.
+
+El panel se actualiza solo tras cada turno, si está abierto.
+
+**Concepto: `textContent` en vez de `innerHTML`.** Las tarjetas se construyen elemento a elemento con `textContent` (función `el`). Así, aunque el modelo escribiera algo parecido a HTML en una ficha, se mostraría como texto y nunca se ejecutaría.
+
+**Un error que conviene recordar:** la función auxiliar `list` chocaba con la variable `list` (la lista de partidas) que ya existía en la página. JavaScript no deja declarar dos veces el mismo nombre y toda la página dejaba de funcionar. `node --check` lo detectó antes de probar en el navegador; ahora se llama `bulletList`.
+
+---
+
+## Fase 3.2 — Tema oscuro «noche estrellada» (2026-11-28)
+
+- **Dos temas:** el claro (rosa) y el oscuro, con fondo azul marino (#0f1228), barras casi negras, tu mensaje en morado, botones en lavanda rosada y el rosa del icono como acento. El fondo del chat tiene un cielo muy sutil: unas pocas estrellas de 1 px y dos nebulosas tenues, hecho solo con CSS (`radial-gradient`), sin imágenes.
+- **Sin daño a la vista:** el texto no es blanco puro sino lavanda (#e7e5f6). Todos los pares de colores se midieron con la fórmula de contraste WCAG: entre 6,8:1 y 14,9:1, por encima del mínimo de 4,5:1 para texto.
+- **Botón en la cabecera** (luna para ir al oscuro, sol para volver al claro, dibujados en SVG). Si no has elegido nada, se sigue el modo de Windows.
+
+**Concepto: variables CSS.** Todos los colores son variables (`--bg`, `--fg`, `--btn`…). Cambiar de tema es solo cambiar sus valores con `data-theme="dark"` en `<html>`; el resto del CSS no se toca.
+
+**Por qué el tema se guarda en Fábula y no en el navegador.** La ventana de escritorio (pywebview) no conserva entre arranques lo que la página guarda en `localStorage`. Por eso el botón avisa al servidor (`PUT /preferences/theme`), que lo apunta en `settings.json`. Al servir la página, el servidor ya pone `data-theme` en el HTML, así que no hay un instante de tema claro al arrancar (lo que se llama un «parpadeo»).
+
+---
+
 ## Próximas fases
 
 3. **Estadísticas y stages:** afinidad, confianza, atracción, obsesión + 1-2 diseñadas por la IA para cada historia; el ánimo del analista (+/-/=) las mueve; yandere secreto.

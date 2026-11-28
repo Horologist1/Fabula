@@ -111,6 +111,55 @@ class ChatController:
             self.story(conversation["id"]).delete()
         self.store.delete_all()
 
+    # --- fichas para el panel de la página ---
+
+    def sheets(self, conversation_id: int, spoilers: bool = False) -> dict | None:
+        """Todo lo que el jugador puede consultar de su partida, listo para mostrar.
+        Sin spoilers, se tapan lo que ocultan los personajes y el secreto del mundo."""
+        if self.store.get(conversation_id) is None:
+            return None
+        story = self.story(conversation_id)
+        setup = story.load_setup() or {}
+        state = story.load_state()
+        world = dict(setup.get("mundo") or {})
+        if world and not spoilers:
+            world.pop("secreto", None)
+        present = set(state.get("presentes", []))
+        characters = []
+        for c in sorted(story.characters.all(), key=lambda c: (c.name not in present, c.name.lower())):
+            sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
+                     "papel": c.sections.get(ROLE, ""), "quiere": c.sections.get(WANTS, ""),
+                     "choque": c.sections.get(CLASH, ""), "pensamientos": c.thoughts, "recuerdos": c.memories}
+            if spoilers:
+                sheet["oculta"] = c.sections.get(HIDES, "")
+            characters.append(sheet)
+        player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
+        steps = self._steps(setup)
+        step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
+        return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
+                "lugares": self._places(world, state),
+                "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
+                "cronica": story.load_chronicle(), "resumen": story.load_summary()}
+
+    @staticmethod
+    def _places(world: dict, state: dict) -> list[dict]:
+        """Lugares de la misión y los que el narrador ha ido añadiendo, con dónde está y dónde ha estado."""
+        here = state.get("lugar", "").strip().lower()
+        visited = {v.strip().lower() for v in state.get("visitados", [])}
+        places = []
+        for entry in world.get("localizaciones", []):
+            name, _, rest = entry.partition(":")
+            desc, _, goal = rest.partition("| Objetivo:")
+            places.append({"nombre": name.strip(), "descripcion": desc.strip(), "objetivo": goal.strip(),
+                           "mision": True})
+        known = {p["nombre"].lower() for p in places}
+        places += [{"nombre": v, "descripcion": "", "objetivo": "", "mision": False}
+                   for v in state.get("visitados", []) if v.strip().lower() not in known]
+        for p in places:
+            p["aqui"] = p["nombre"].lower() == here
+            p["visitado"] = p["nombre"].lower() in visited
+        return places
+
     # --- paso 1: narrar ---
 
     def send(self, conversation_id: int, text: str) -> Iterator[str] | None:
@@ -297,6 +346,10 @@ class ChatController:
         state["presentes"] = [c.name for c in present]
         state.setdefault("visto", {}).update({c.name: turn for c in present})
         state["lugar"] = analysis.place or state.get("lugar", "")
+        visited = state.setdefault("visitados", [])  # para el panel de lugares
+        if analysis.place and analysis.place.lower() not in map(str.lower, visited):
+            visited.append(analysis.place)
+            del visited[:-30]  # ponytail: los 30 últimos bastan para el panel
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
             in_step = state.get("turnos_en_paso", 0) + 1
             least, most = (1, 1) if step == 0 else (MIN_STEP_TURNS, MAX_STEP_TURNS)  # el prólogo dura un turno

@@ -8,12 +8,17 @@
 <style>
   /* Fraunces (licencia OFL, ver fonts/OFL-Fraunces.txt), copiada en local para funcionar sin internet */
   @font-face { font-family: "Fraunces"; src: url("/static/fonts/fraunces-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-  /* paleta rosa, a juego con el icono del libro */
-  :root { --bg: #faf6f8; --fg: #2a1f26; --muted: #6e5e68; --line: #ecdde5; --me: #fbe4ef; --bot: #fff; --side: #f4ebf0; --accent: #b03a78; --btn: #f2c4da; --btn-fg: #5c1f40; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1a1418; --fg: #f0e6eb; --muted: #a8969f; --line: #3a2c34; --me: #43243a; --bot: #241b21; --side: #140f13; --accent: #f0a6cb; } }
+  /* tema claro: paleta rosa, a juego con el icono del libro */
+  :root { --bg: #faf6f8; --fg: #2a1f26; --muted: #6e5e68; --line: #ecdde5; --me: #fbe4ef; --bot: #fff; --side: #f4ebf0; --accent: #b03a78; --btn: #f2c4da; --btn-fg: #5c1f40; --sky: none; color-scheme: light; }
+  /* tema oscuro: noche estrellada (azul marino y morado, con el rosa como acento).
+     Se usa si lo eliges con el botón, o si Windows está en modo oscuro y no has elegido nada */
+  :root[data-theme="dark"] { --bg: #0f1228; --fg: #e7e5f6; --muted: #a4a3c8; --line: #2b3058; --me: #2c2452; --bot: #181c3b; --side: #0b0d1f; --accent: #f2a9cf; --btn: #c79ad6; --btn-fg: #1b1233; color-scheme: dark; --sky: radial-gradient(1.2px 1.2px at 12% 18%, #fff9 50%, transparent 55%), radial-gradient(1px 1px at 27% 64%, #ffe3f3aa 50%, transparent 55%), radial-gradient(1.4px 1.4px at 41% 9%, #fffb 50%, transparent 55%), radial-gradient(1px 1px at 55% 41%, #d9d4ff99 50%, transparent 55%), radial-gradient(1.2px 1.2px at 68% 83%, #fff8 50%, transparent 55%), radial-gradient(1px 1px at 79% 22%, #ffe3f3aa 50%, transparent 55%), radial-gradient(1.4px 1.4px at 88% 57%, #fffa 50%, transparent 55%), radial-gradient(1px 1px at 6% 78%, #d9d4ff99 50%, transparent 55%), radial-gradient(1px 1px at 34% 92%, #fff8 50%, transparent 55%), radial-gradient(1.2px 1.2px at 94% 8%, #fff9 50%, transparent 55%), radial-gradient(1px 1px at 61% 70%, #ffe3f399 50%, transparent 55%), radial-gradient(1px 1px at 18% 45%, #fff7 50%, transparent 55%), radial-gradient(ellipse 60% 45% at 85% 0%, #3b2a6e55, transparent 70%), radial-gradient(ellipse 55% 40% at 5% 100%, #1d2c6b55, transparent 70%); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f1228; --fg: #e7e5f6; --muted: #a4a3c8; --line: #2b3058; --me: #2c2452; --bot: #181c3b; --side: #0b0d1f; --accent: #f2a9cf; --btn: #c79ad6; --btn-fg: #1b1233; color-scheme: dark; --sky: radial-gradient(1.2px 1.2px at 12% 18%, #fff9 50%, transparent 55%), radial-gradient(1px 1px at 27% 64%, #ffe3f3aa 50%, transparent 55%), radial-gradient(1.4px 1.4px at 41% 9%, #fffb 50%, transparent 55%), radial-gradient(1px 1px at 55% 41%, #d9d4ff99 50%, transparent 55%), radial-gradient(1.2px 1.2px at 68% 83%, #fff8 50%, transparent 55%), radial-gradient(1px 1px at 79% 22%, #ffe3f3aa 50%, transparent 55%), radial-gradient(1.4px 1.4px at 88% 57%, #fffa 50%, transparent 55%), radial-gradient(1px 1px at 6% 78%, #d9d4ff99 50%, transparent 55%), radial-gradient(1px 1px at 34% 92%, #fff8 50%, transparent 55%), radial-gradient(1.2px 1.2px at 94% 8%, #fff9 50%, transparent 55%), radial-gradient(1px 1px at 61% 70%, #ffe3f399 50%, transparent 55%), radial-gradient(1px 1px at 18% 45%, #fff7 50%, transparent 55%), radial-gradient(ellipse 60% 45% at 85% 0%, #3b2a6e55, transparent 70%), radial-gradient(ellipse 55% 40% at 5% 100%, #1d2c6b55, transparent 70%); } }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }  /* que ningún display: flex/grid de abajo lo anule */
-  body { margin: 0; height: 100dvh; display: flex; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, sans-serif; }
+  body { margin: 0; height: 100dvh; display: flex; background-color: var(--bg); background-image: var(--sky); color: var(--fg); font: 15px/1.55 system-ui, sans-serif; }
+  #theme { display: inline-flex; align-items: center; padding: 6px 9px; }
+  #theme svg { width: 18px; height: 18px; }
 
   aside { width: 260px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
   aside .top { padding: 12px; display: flex; }
@@ -121,6 +126,31 @@
     aside { position: fixed; inset: 0 auto 0 0; z-index: 10; box-shadow: 0 0 24px #0005; transform: translateX(-100%); transition: transform .2s; }
     body.menu aside { transform: none; }
   }
+
+  /* panel de fichas (derecha): personajes, mundo e historia de la partida */
+  #sheets { width: 380px; flex-shrink: 0; background: var(--side); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .sheets-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .tab { background: none; color: var(--muted); padding: 6px 10px; }
+  .tab.active { background: var(--btn); color: var(--btn-fg); }
+  #sheetsClose { background: none; color: var(--muted); font-size: 18px; padding: 2px 10px; }
+  .sheets-body { flex: 1; overflow-y: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
+  .sheets-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .sheets-foot label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .card { background: var(--bot); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; font-size: 14px; }
+  .card h3 { margin: 0; font: 600 1.15rem/1.2 "Fraunces", Georgia, serif; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card p { margin: 0; }
+  .card .label { display: block; font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 1px; }
+  .card .quote { font-style: italic; color: var(--muted); }
+  .card .secret { border-left: 3px solid var(--accent); padding-left: 8px; }
+  .card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 3px; }
+  .card details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  .card details[open] summary { margin-bottom: 4px; }
+  .badge.scene { background: var(--accent); color: var(--bot); }
+  .empty-sheet { color: var(--muted); font-size: 14px; margin: 4px 2px; }
+  @media (max-width: 1000px) {
+    #sheets { position: fixed; inset: 0 0 0 auto; width: min(380px, 100%); z-index: 15; box-shadow: 0 0 24px #0005; }
+  }
 </style>
 </head>
 <body>
@@ -137,7 +167,8 @@
     <button class="ghost" id="menu" aria-label="Partidas">☰</button>
     <div class="brand"><img src="/static/logo.png" alt=""><h1>Fábula</h1></div>
     <div class="actions">
-      <button class="ghost" id="folder" title="Abre la carpeta con las fichas de los personajes (se pueden editar)" hidden>Fichas</button>
+      <button class="ghost" id="theme" aria-label="Cambiar de tema" title="Cambiar de tema"></button>
+      <button class="ghost" id="folder" title="Personajes, mundo e historia de la partida" hidden>Fichas</button>
       <button class="ghost danger" id="clear" title="La historia empieza de cero y se borran sus personajes; la partida sigue en la lista" hidden>Reiniciar partida</button>
     </div>
   </header>
@@ -193,6 +224,22 @@
     <button id="send">Enviar</button>
   </form>
 </main>
+<section id="sheets" hidden aria-label="Fichas de la partida">
+  <div class="sheets-head">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="personajes" role="tab">Personajes</button>
+      <button class="tab" data-tab="lugares" role="tab">Lugares</button>
+      <button class="tab" data-tab="mundo" role="tab">Mundo</button>
+      <button class="tab" data-tab="historia" role="tab">Historia</button>
+    </div>
+    <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
+  </div>
+  <div class="sheets-body" id="sheetsBody"></div>
+  <div class="sheets-foot">
+    <label title="Muestra lo que ocultan los personajes, el secreto del mundo y el paso de la aventura"><input type="checkbox" id="spoilers"> Ver secretos</label>
+    <button class="link" id="openFolder" title="Abre la carpeta para editar las fichas a mano">Abrir carpeta</button>
+  </div>
+</section>
 <div id="setup" hidden>
   <div class="setup-card" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
     <h2 id="setupTitle">Elige el modelo de IA</h2>
@@ -378,6 +425,7 @@
 
   function newConversation() {
     currentId = null;
+    $("sheets").hidden = true;
     showStorySetup();
     refreshList();
     document.body.classList.remove("menu");
@@ -389,6 +437,7 @@
     log.replaceChildren();
     if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
     conv.messages.forEach((m) => bubble(m.role, m.content));
+    renderSheets();
     refreshList();
     document.body.classList.remove("menu");
   }
@@ -534,10 +583,121 @@
       wait.remove();
       result.messages.forEach((m) => bubble(m.role, m.content));
       if (result.error) bubble("note", result.error);
+      renderSheets();  // si el panel está abierto, se ve al momento quién ha aparecido o qué ha pensado
     } catch (err) {
       wait.textContent = "No se pudieron actualizar los personajes (" + err.message + ").";
     }
   }
+
+
+  // --- panel de fichas: lo mismo que hay en la carpeta, pero bonito y sin salir de Fábula ---
+  let sheetsTab = "personajes";
+  const TONES = { "+": "le agradas", "-": "le desagradas", "=": "neutral" };
+
+  // crea un elemento con texto (textContent: nunca HTML, así nada de lo que escriba el modelo se ejecuta)
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function field(label, value, extraClass) {  // «ETIQUETA» + texto, si hay texto
+    if (!value) return null;
+    const p = el("p", extraClass);
+    p.append(el("span", "label", label), value);
+    return p;
+  }
+  function bulletList(items) {
+    const ul = el("ul");
+    items.forEach((item) => ul.append(el("li", null, item)));
+    return ul;
+  }
+  function fold(title, items) {  // lista plegable
+    if (!items.length) return null;
+    const d = el("details");
+    d.append(el("summary", null, title + " (" + items.length + ")"), bulletList(items));
+    return d;
+  }
+  function card(...children) {
+    const c = el("div", "card");
+    c.append(...children.filter(Boolean));
+    return c;
+  }
+  function thoughtText(raw) {  // «(+) «texto»» → «texto» · le agradas
+    const m = /^\((.)\)\s*(.*)$/.exec(raw);
+    return m ? m[2] + (TONES[m[1]] ? " · " + TONES[m[1]] : "") : raw;
+  }
+
+  function characterCard(c) {
+    const h = el("h3", null, c.nombre);
+    if (c.papel) h.append(el("span", "badge", c.papel));
+    if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
+    const [last, ...older] = c.pensamientos;
+    return card(h, c.descripcion && el("p", null, c.descripcion), field("Quiere", c.quiere),
+      field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
+      last && field("Piensa", thoughtText(last), "quote"),
+      fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  }
+
+  function worldCards(data) {
+    const p = data.protagonista, w = data.mundo, cards = [];
+    if (p) {
+      const h = el("h3", null, p.nombre);
+      if (p.pronombres) h.append(el("span", "badge", p.pronombres));
+      cards.push(card(h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+        field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
+    }
+    if (!w) {
+      cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
+      return cards;
+    }
+    cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
+      field("Amenaza vigente", w.amenaza_vigente), field("Amenaza al acecho", w.amenaza_acecho),
+      field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision),
+      field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+      field("Paso de la aventura", data.paso, "secret")));
+    return cards;
+  }
+
+  function placeCard(p) {
+    const h = el("h3", null, p.nombre);
+    if (p.aqui) h.append(el("span", "badge scene", "Estás aquí"));
+    else if (p.visitado) h.append(el("span", "badge", "Visitado"));
+    if (!p.mision) h.append(el("span", "badge", "Descubierto"));
+    return card(h, p.descripcion && el("p", null, p.descripcion), field("Objetivo de la misión", p.objetivo));
+  }
+
+  function historyCards(data) {
+    if (!data.resumen.length && !data.cronica.length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
+    return [
+      data.resumen.length && card(el("h3", null, "Lo que ha pasado"), bulletList(data.resumen)),
+      data.cronica.length && card(el("h3", null, "Momentos clave"), bulletList(data.cronica)),
+    ].filter(Boolean);
+  }
+
+  async function renderSheets() {
+    if ($("sheets").hidden || currentId === null) return;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === sheetsTab));
+    try {
+      const data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=" + $("spoilers").checked)).json();
+      const body = sheetsTab === "personajes"
+        ? (data.personajes.length ? data.personajes.map(characterCard)
+                                  : [el("p", "empty-sheet", "Aún no hay personajes: irán apareciendo en la historia.")])
+        : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
+                                                         : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
+        : sheetsTab === "mundo" ? worldCards(data) : historyCards(data);
+      $("sheetsBody").replaceChildren(...body);
+    } catch (err) {
+      $("sheetsBody").replaceChildren(el("p", "empty-sheet", "No se pudieron cargar las fichas (" + err.message + ")."));
+    }
+  }
+  function toggleSheets(open = $("sheets").hidden) {
+    $("sheets").hidden = !open || currentId === null;
+    renderSheets();
+  }
+  document.querySelectorAll(".tab").forEach((t) => { t.onclick = () => { sheetsTab = t.dataset.tab; renderSheets(); }; });
+  $("sheetsClose").onclick = () => toggleSheets(false);
+  $("spoilers").onchange = renderSheets;
 
   async function openFolder() {
     try { await api("POST", "/conversations/" + currentId + "/folder"); }
@@ -549,13 +709,33 @@
   });
   $("new").onclick = newConversation;
   $("clear").onclick = clearConversation;
-  $("folder").onclick = openFolder;
+  $("folder").onclick = () => toggleSheets();
+  $("openFolder").onclick = openFolder;
   $("deleteAll").onclick = deleteAll;
   $("menu").onclick = () => document.body.classList.toggle("menu");
 
   $("changeModel").onclick = () => openSetup(true);
   $("setupCancel").onclick = () => { $("setup").hidden = true; };
   $("setupGo").onclick = chooseModel;
+
+  // --- tema claro (rosa) / oscuro (noche estrellada): un clic para cambiar, y Fábula lo recuerda ---
+  const ICONS = {  // dibujos sencillos en SVG (sin emojis): luna para ir a oscuro, sol para ir a claro
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  };
+  const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  function showThemeButton() {
+    const dark = isDark();
+    $("theme").innerHTML = dark ? ICONS.sun : ICONS.moon;  // SVG fijo escrito aquí, no texto de fuera
+    $("theme").title = $("theme").ariaLabel = dark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+  }
+  $("theme").onclick = () => {
+    const dark = !isDark();
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    showThemeButton();
+    api("PUT", "/preferences/theme", { tema: dark ? "oscuro" : "claro" }).catch(() => {});  // si falla, solo no se recuerda
+  };
+  showThemeButton();
 
   newConversation();
   loadModel().catch(() => {});

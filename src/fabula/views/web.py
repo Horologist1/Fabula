@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -27,7 +27,8 @@ app = FastAPI(title="Fábula")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 client = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone ModelController
-model_controller = ModelController(client, Settings(config.DATA_DIR / "settings.json"), gpu_memory_gb(),
+settings = Settings(config.DATA_DIR / "settings.json")  # preferencias: modelo elegido y tema
+model_controller = ModelController(client, settings, gpu_memory_gb(),
                                    config.MODEL_OVERRIDE, build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL))
 controller = ChatController(
     client,
@@ -80,7 +81,23 @@ def create_world(conversation_id: int):
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    # el tema elegido se pone ya en la página que se sirve: así no hay un parpadeo del tema claro al arrancar
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    theme = {"claro": "light", "oscuro": "dark"}.get(settings.get("tema"))
+    if theme:
+        html = html.replace('<html lang="es">', f'<html lang="es" data-theme="{theme}">', 1)
+    return HTMLResponse(html)
+
+
+class ThemeChoice(BaseModel):
+    tema: Literal["claro", "oscuro"]
+
+
+@app.put("/preferences/theme")
+def choose_theme(choice: ThemeChoice):
+    """Recuerda el tema elegido (la ventana de escritorio no conserva lo que guarda la página)."""
+    settings.set("tema", choice.tema)
+    return {"ok": True}
 
 
 @app.get("/model")
@@ -146,6 +163,15 @@ def chat(conversation_id: int, q: Question):
 def analyze_turn(conversation_id: int):
     """Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas."""
     result = controller.analyze_last(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
+@app.get("/conversations/{conversation_id}/sheets")
+def get_sheets(conversation_id: int, spoilers: bool = False):
+    """Fichas de la partida para el panel lateral (personajes, mundo, historia)."""
+    result = controller.sheets(conversation_id, spoilers)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
     return result

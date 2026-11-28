@@ -132,6 +132,13 @@ class Story:
         with self.summary_path.open("a", encoding="utf-8") as f:
             f.write(("# Lo que ha pasado\n\n" if new else "") + f"- {' '.join(text.split())}\n")
 
+    def load_chronicle(self) -> list[str]:
+        try:
+            text = self.chronicle_path.read_text(encoding="utf-8")
+        except OSError:
+            return []
+        return [line[2:].strip() for line in text.splitlines() if line.startswith("- ")]
+
     def add_chronicle(self, line: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         new = not self.chronicle_path.exists()

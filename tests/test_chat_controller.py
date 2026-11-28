@@ -405,3 +405,46 @@ def test_una_partida_nueva_no_hereda_restos_de_una_borrada_con_el_mismo_numero(t
     new = controller.create()
     assert new.id == old.id  # SQLite reutiliza el número
     assert controller.story(new.id).load_setup() is None and not leftover.exists()
+
+
+def test_fichas_para_el_panel_sin_spoilers_salvo_que_se_pidan(tmp_path):
+    nela = {"nombre": "Nela", "quien": "", "quiere": ""}
+    client = WorldClient([analysis(presentes=[nela], cronica="Le salvaste la vida a Nela.") | {"lugar": "El Muelle Mudo"},
+                          analysis(presentes=[nela], pensamiento=("+", "No esperaba esto.")) | {"lugar": "Taberna del Ahogado"}])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.sheets(conv.id)["mundo"] is None  # partida sin empezar: nada que mostrar todavía
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza la historia")
+    play(controller, conv.id, "Le tiendo la mano")  # Nela ya estaba en escena: le toca pensar
+
+    sheets = controller.sheets(conv.id)
+    assert sheets["protagonista"]["nombre"] == "Aria" and sheets["mundo"]["nombre"] == "Brumagris"
+    assert "secreto" not in sheets["mundo"] and sheets["paso"] == ""  # sin spoilers
+    nela = sheets["personajes"][0]  # los que están en escena van primero
+    assert nela["nombre"] == "Nela" and nela["en_escena"] and "oculta" not in nela
+    assert nela["papel"] == "interés romántico" and nela["choque"].startswith("cree que")
+    assert nela["pensamientos"] == ["(+) «No esperaba esto.»"] and sheets["cronica"] == ["(Turno 1) Le salvaste la vida a Nela."]
+
+    secret = controller.sheets(conv.id, spoilers=True)
+    assert secret["mundo"]["secreto"] == "La protagonista ya murió una vez."
+    assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "La misión"
+    assert controller.sheets(999) is None
+
+
+def test_lugares_del_panel_con_estas_aqui_visitados_y_descubiertos(tmp_path):
+    nela = {"nombre": "Nela", "quien": "", "quiere": ""}
+    client = WorldClient([analysis(presentes=[nela]) | {"lugar": "El Muelle Mudo"},
+                          analysis(presentes=[nela]) | {"lugar": "Taberna del Ahogado"}])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "uno")
+    play(controller, conv.id, "dos")
+    places = {p["nombre"]: p for p in controller.sheets(conv.id)["lugares"]}
+    assert places["El Muelle Mudo"] | {} == {"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados",
+                                            "objetivo": "recoger aceite", "mision": True, "aqui": False, "visitado": True}
+    assert not places["La Abadía"]["visitado"]
+    assert places["Taberna del Ahogado"]["aqui"] and not places["Taberna del Ahogado"]["mision"]  # descubierto
