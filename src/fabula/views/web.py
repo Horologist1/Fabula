@@ -1,0 +1,145 @@
+"""Vista web: rutas HTTP finas que solo pasan datos entre el navegador y el Controlador."""
+import json
+import os
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from fabula import config
+from fabula.controllers.chat_controller import ChatController
+from fabula.controllers.model_controller import ModelController
+from fabula.models.settings import Settings
+from fabula.ollama_setup import gpu_memory_gb
+from fabula.models.conversation_store import ConversationStore
+from fabula.models.llm_client import OllamaClient
+from fabula.models.model_catalog import build_options
+from fabula.models.narrator_prompt import NARRATOR_PROMPT
+
+STATIC = Path(__file__).parent / "static"
+
+app = FastAPI(title="Fábula")
+# no hay login: solo atiende peticiones dirigidas a este ordenador (evita ataques de "DNS rebinding")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+client = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone ModelController
+model_controller = ModelController(client, Settings(config.DATA_DIR / "settings.json"), gpu_memory_gb(),
+                                   config.MODEL_OVERRIDE, build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL))
+controller = ChatController(
+    client,
+    ConversationStore(config.DATA_DIR / "fabula.db", NARRATOR_PROMPT),
+    config.CONTEXT_TOKENS,
+    config.DATA_DIR / "partidas",
+)
+
+
+class ModelChoice(BaseModel):
+    id: str = Field(min_length=1, max_length=100)
+    remove_previous: bool = False
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class StorySetup(BaseModel):
+    """Lo que se elige al empezar una historia."""
+    genero: str = Field(min_length=1, max_length=60)
+    nombre: str = Field(min_length=1, max_length=60)
+    pronombres: Literal["ella", "él", "elle"]
+    quien: str = Field(default="", max_length=300)  # vacío: lo inventa el narrador
+
+
+@app.put("/conversations/{conversation_id}/story")
+def start_story(conversation_id: int, setup: StorySetup):
+    if not controller.start_story(conversation_id, setup.model_dump()):
+        raise HTTPException(404, "Partida no encontrada")
+    return {"ok": True}
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/model")
+def model_status():
+    return model_controller.status()
+
+
+@app.post("/model")
+def choose_model(choice: ModelChoice):
+    lines = (json.dumps(event, ensure_ascii=False) + "\n" for event in model_controller.choose(choice.id, choice.remove_previous))
+    return StreamingResponse(lines, media_type="application/x-ndjson")  # un JSON por línea: el progreso
+
+
+@app.get("/conversations")
+def list_conversations():
+    return controller.list_conversations()
+
+
+@app.post("/conversations")
+def create_conversation():
+    conversation = controller.create()
+    return {"id": conversation.id, "title": conversation.title}
+
+
+@app.get("/conversations/{conversation_id}")
+def get_conversation(conversation_id: int):
+    conversation = controller.get(conversation_id)
+    if conversation is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return {"id": conversation.id, "title": conversation.title,
+            "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
+
+
+@app.delete("/conversations/{conversation_id}")
+def delete_conversation(conversation_id: int):
+    if not controller.delete(conversation_id):
+        raise HTTPException(404, "Partida no encontrada")
+    return {"ok": True}
+
+
+@app.delete("/conversations")
+def delete_all_conversations():
+    controller.delete_all()
+    return {"ok": True}
+
+
+@app.delete("/conversations/{conversation_id}/messages")
+def clear_conversation(conversation_id: int):
+    if not controller.clear(conversation_id):
+        raise HTTPException(404, "Partida no encontrada")
+    return {"ok": True}
+
+
+@app.post("/conversations/{conversation_id}/chat")
+def chat(conversation_id: int, q: Question):
+    stream = controller.send(conversation_id, q.text)
+    if stream is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return StreamingResponse(stream, media_type="text/plain; charset=utf-8")
+
+
+@app.post("/conversations/{conversation_id}/analyze")
+def analyze_turn(conversation_id: int):
+    """Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas."""
+    result = controller.analyze_last(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/folder")
+def open_story_folder(conversation_id: int):
+    """Abre en el Explorador la carpeta con las fichas de la partida, para leerlas o editarlas."""
+    if not hasattr(os, "startfile"):  # ponytail: solo Windows (app de escritorio); en Docker no hay Explorador
+        raise HTTPException(501, "Solo disponible en la aplicación de Windows")
+    folder = controller.story(conversation_id).folder
+    folder.mkdir(parents=True, exist_ok=True)
+    os.startfile(folder)
+    return {"ok": True}

@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fábula</title>
+<link rel="icon" href="/static/favicon.png">
+<style>
+  /* Fraunces (licencia OFL, ver fonts/OFL-Fraunces.txt), copiada en local para funcionar sin internet */
+  @font-face { font-family: "Fraunces"; src: url("/static/fonts/fraunces-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  /* paleta rosa, a juego con el icono del libro */
+  :root { --bg: #faf6f8; --fg: #2a1f26; --muted: #6e5e68; --line: #ecdde5; --me: #fbe4ef; --bot: #fff; --side: #f4ebf0; --accent: #b03a78; --btn: #f2c4da; --btn-fg: #5c1f40; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1a1418; --fg: #f0e6eb; --muted: #a8969f; --line: #3a2c34; --me: #43243a; --bot: #241b21; --side: #140f13; --accent: #f0a6cb; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }  /* que ningún display: flex/grid de abajo lo anule */
+  body { margin: 0; height: 100dvh; display: flex; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, sans-serif; }
+
+  aside { width: 260px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  aside .top { padding: 12px; display: flex; }
+  #new { flex: 1; padding: 8px 12px; }
+  #list { list-style: none; margin: 0; padding: 0 8px 12px; overflow-y: auto; flex: 1; }
+  #list li { display: flex; align-items: center; border-radius: 8px; }
+  #list li.active { background: var(--bot); }
+  #list li:hover { background: var(--bot); }
+  #list .open { flex: 1; min-width: 0; text-align: left; background: none; color: var(--fg); font: 14px system-ui; padding: 8px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #list .del { background: none; color: var(--muted); padding: 4px 10px; font-size: 16px; visibility: hidden; }
+  #list li:hover .del, #list li.active .del { visibility: visible; }
+  #list .empty { color: var(--muted); font-size: 13px; padding: 8px 10px; }
+  aside .bottom { padding: 12px; border-top: 1px solid var(--line); }
+  #deleteAll { width: 100%; }
+
+  /* elección del modelo: ventana superpuesta */
+  #modelInfo { margin: 0 0 8px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  button.link { background: none; padding: 0; color: var(--accent); font: 600 12px system-ui; text-decoration: underline; }
+  #setup { position: fixed; inset: 0; z-index: 20; background: #0007; display: grid; place-items: center; padding: 16px; }
+  #setup[hidden] { display: none; }
+  .setup-card { background: var(--bot); border-radius: 12px; padding: 24px; width: min(520px, 100%); display: grid; gap: 14px; box-shadow: 0 10px 40px #0005; }
+  .setup-card h2 { margin: 0; font: 600 1.5rem "Fraunces", Georgia, serif; }
+  .setup-card p { margin: 0; color: var(--muted); font-size: 14px; }
+  .option { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .option:has(input:checked) { border-color: var(--btn-fg); background: color-mix(in srgb, var(--btn) 30%, transparent); }
+  .option input { grid-row: span 2; margin-top: 4px; }
+  .option strong { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .option small { color: var(--muted); }
+  .badge { font: 600 11px system-ui; padding: 1px 8px; border-radius: 99px; background: var(--btn); color: var(--btn-fg); }
+  #pullStatus { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  #pullStatus[hidden] { display: none; }
+  #pullBar { width: 100%; accent-color: var(--btn-fg); }
+  .setup-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .setup-actions button { padding: 8px 16px; }
+
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  /* cabecera en tres columnas: menú | marca centrada | acciones de la partida */
+  header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  #menu { grid-column: 1; } .brand { grid-column: 2; } .actions { grid-column: 3; justify-self: end; display: flex; gap: 6px; }  /* fijas aunque alguna esté oculta */
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 40px; height: 40px; }
+  .brand h1 { margin: 0; font: 600 2rem/1 "Fraunces", Georgia, serif; letter-spacing: -.01em; }
+  #menu { display: none; justify-self: start; }
+  button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
+  #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: 860px; width: 100%; margin: 0 auto; }
+  .msg { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
+  .user { background: var(--me); align-self: flex-end; max-width: 85%; white-space: pre-wrap; }
+  .assistant { background: var(--bot); }
+  /* pensamientos de los personajes y avisos: se ven, pero no compiten con la narración */
+  .thought { align-self: flex-start; max-width: 85%; padding: 6px 14px; font-style: italic; color: var(--muted); border-style: dashed; background: transparent; }
+  .note { align-self: center; padding: 2px 12px; font-size: 13px; color: var(--muted); border: none; }
+  .thought p, .note p { margin: 0; }
+  .assistant > :first-child { margin-top: 0; } .assistant > :last-child { margin-bottom: 0; }
+  .assistant h1, .assistant h2, .assistant h3 { font-size: 1.05rem; margin: 1em 0 .4em; }
+  .assistant p, .assistant ul, .assistant ol { margin: .5em 0; }
+  .assistant code { font: .9em ui-monospace, Consolas, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .assistant pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; }
+  .assistant pre code { padding: 0; background: none; }
+  .assistant table { border-collapse: collapse; display: block; overflow-x: auto; }
+  .assistant th, .assistant td { border: 1px solid var(--line); padding: 4px 8px; }
+  .assistant blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); max-width: 860px; width: 100%; margin: 0 auto; }
+  textarea { flex: 1; resize: vertical; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bot); color: var(--fg); }
+  button { padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--btn); color: var(--btn-fg); font: 600 14px system-ui; cursor: pointer; }
+  button:hover { filter: brightness(.95); }
+  button.ghost { padding: 6px 12px; }
+  button:disabled { opacity: .5; cursor: wait; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* formulario de nueva historia: género y protagonista */
+  .story { display: grid; gap: 14px; }
+  .story h2 { margin: 0; font: 600 1.5rem "Fraunces", Georgia, serif; }
+  .story p { margin: 0; color: var(--muted); }
+  .story fieldset { border: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .story legend, .story label > span { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 4px; }
+  .story label { display: grid; gap: 2px; }
+  .story input[type="text"], .story select, .story textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); min-height: auto; }
+  .story .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .story small { color: var(--muted); font-size: 12px; }
+  #storyGo { padding: 10px 18px; justify-self: end; }
+  .genres { display: flex; flex-wrap: wrap; gap: 6px; }
+  .genres label { display: inline-block; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: 14px; }
+  .genres label:has(input:checked) { background: var(--btn); color: var(--btn-fg); border-color: var(--btn-fg); font-weight: 600; }
+  .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .genres input { position: absolute; opacity: 0; }  /* el radio sigue siendo accesible con teclado; se ve la etiqueta */
+
+  /* ventana estrecha (o móvil): la barra lateral se abre por encima con el botón ☰ */
+  @media (max-width: 700px) {
+    #menu { display: inline-block; }
+    aside { position: fixed; inset: 0 auto 0 0; z-index: 10; box-shadow: 0 0 24px #0005; transform: translateX(-100%); transition: transform .2s; }
+    body.menu aside { transform: none; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="top"><button id="new">+ Nueva partida</button></div>
+  <ul id="list"></ul>
+  <div class="bottom">
+    <p id="modelInfo">Modelo: <span id="modelName">…</span><button class="link" id="changeModel" hidden>Cambiar</button></p>
+    <button class="ghost danger" id="deleteAll">Borrar todas las partidas</button>
+  </div>
+</aside>
+<main>
+  <header>
+    <button class="ghost" id="menu" aria-label="Partidas">☰</button>
+    <div class="brand"><img src="/static/logo.png" alt=""><h1>Fábula</h1></div>
+    <div class="actions">
+      <button class="ghost" id="folder" title="Abre la carpeta con las fichas de los personajes (se pueden editar)" hidden>Fichas</button>
+      <button class="ghost danger" id="clear" title="La historia empieza de cero y se borran sus personajes; la partida sigue en la lista" hidden>Reiniciar partida</button>
+    </div>
+  </header>
+  <div id="log"></div>
+  <form id="story" class="msg assistant story" hidden>
+    <h2>Nueva historia</h2>
+    <p>Soy Fábula, tu narrador. Elige qué historia quieres vivir y quién eres en ella.</p>
+    <fieldset>
+      <legend>Tipo de historia</legend>
+      <div class="genres" id="genres"></div>
+      <input type="text" id="genreOther" maxlength="60" placeholder="Escribe el tuyo: western, cyberpunk, cuento de hadas oscuro…" aria-label="Otro tipo de historia" hidden>
+    </fieldset>
+    <div class="row">
+      <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
+      <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
+    </div>
+    <label><span>¿Quién eres?</span>
+      <textarea id="pcWho" maxlength="300" rows="2" placeholder="Una ladrona que huye de su gremio, desconfiada pero leal…"></textarea>
+      <small>Opcional. Si lo dejas vacío, el narrador te inventa un pasado.</small>
+    </label>
+    <button id="storyGo">Empezar historia</button>
+  </form>
+  <form id="form">
+    <textarea id="text" placeholder="Elige 1, 2 o 3, o escribe lo que haces (Enter envía)" required></textarea>
+    <button id="send">Enviar</button>
+  </form>
+</main>
+<div id="setup" hidden>
+  <div class="setup-card" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <h2 id="setupTitle">Elige el modelo de IA</h2>
+    <p id="setupHint"></p>
+    <div id="options" style="display:grid; gap:8px"></div>
+    <label id="removeOld" hidden style="display:flex; gap:8px; align-items:center; font-size:14px">
+      <input type="checkbox" id="removeOldBox" checked><span id="removeOldText"></span>
+    </label>
+    <div id="pullStatus" hidden><progress id="pullBar" max="100"></progress><span id="pullText"></span></div>
+    <div class="setup-actions">
+      <button class="ghost" id="setupCancel" hidden>Cancelar</button>
+      <button id="setupGo">Descargar y usar</button>
+    </div>
+  </div>
+</div>
+<script src="/static/marked.min.js"></script>
+<script src="/static/purify.min.js"></script>
+<script>
+  // Markdown → HTML con marked; DOMPurify quita cualquier <script> u HTML peligroso que pudiera escribir el modelo
+  const render = (md) => DOMPurify.sanitize(marked.parse(md));
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), list = $("list"), form = $("form"), text = $("text"), send = $("send");
+  let currentId = null;  // null = partida nueva que aún no existe en el servidor
+
+  async function api(method, url, body) {
+    const resp = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body) });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return resp;
+  }
+
+  function bubble(role, content) {
+    const div = document.createElement("div");
+    div.className = "msg " + role;
+    if (role === "user") div.textContent = content;  // textContent, nunca innerHTML: evita inyectar HTML
+    else div.innerHTML = render(content);
+    log.append(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  async function refreshList() {
+    const items = await (await api("GET", "/conversations")).json();
+    list.replaceChildren(...items.map((c) => {
+      const li = document.createElement("li");
+      li.classList.toggle("active", c.id === currentId);
+      const open = document.createElement("button");
+      open.className = "open"; open.textContent = c.title; open.title = c.title;
+      open.onclick = () => openConversation(c.id);
+      const del = document.createElement("button");
+      del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", "Borrar «" + c.title + "»");
+      del.onclick = () => removeConversation(c.id, c.title);
+      li.append(open, del);
+      return li;
+    }));
+    if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
+    $("deleteAll").hidden = !items.length;
+    $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
+  }
+
+  // --- nueva historia: antes del primer turno se elige el género y el protagonista ---
+  const GENRES = ["Fantasía", "Ciencia ficción", "Terror", "Misterio", "Romance", "Aventura", "Histórica", "Otro"];
+  const storyForm = $("story");
+  $("genres").replaceChildren(...GENRES.map((g, i) => {
+    const label = document.createElement("label"), radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "genre"; radio.value = g; radio.defaultChecked = i === 0;  // "default": así reset() vuelve a marcarlo
+    radio.onchange = () => { $("genreOther").hidden = g !== "Otro"; $("genreOther").required = g === "Otro"; };
+    label.append(radio, g);
+    return label;
+  }));
+
+  function showStorySetup() {
+    storyForm.reset();
+    $("genreOther").hidden = true; $("genreOther").required = false;
+    log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
+    storyForm.hidden = false;
+    form.hidden = true;  // no se escribe hasta que empieza la historia
+    $("pcName").focus();
+  }
+
+  storyForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const picked = storyForm.querySelector('input[name="genre"]:checked').value;
+    const setup = {
+      genero: picked === "Otro" ? $("genreOther").value.trim() : picked,
+      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(),
+    };
+    if (!setup.genero) return $("genreOther").focus();
+    if (!setup.nombre) return $("pcName").focus();
+    $("storyGo").disabled = true;
+    try {
+      if (currentId === null) currentId = (await (await api("POST", "/conversations")).json()).id;
+      await api("PUT", "/conversations/" + currentId + "/story", setup);
+    } catch (err) {
+      alert("No se pudo empezar la historia (" + err.message + ").");
+      return;
+    } finally {
+      $("storyGo").disabled = false;
+    }
+    storyForm.remove();
+    form.hidden = false;
+    await playTurn("Empieza la historia. " + setup.genero + ". Soy " + setup.nombre + " (" + setup.pronombres + ")"
+                   + (setup.quien ? ", " + setup.quien : "") + ".");
+  });
+
+  function newConversation() {
+    currentId = null;
+    showStorySetup();
+    refreshList();
+    document.body.classList.remove("menu");
+  }
+
+  async function openConversation(id) {
+    const conv = await (await api("GET", "/conversations/" + id)).json();
+    currentId = id;
+    log.replaceChildren();
+    if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
+    conv.messages.forEach((m) => bubble(m.role, m.content));
+    refreshList();
+    document.body.classList.remove("menu");
+  }
+
+  async function removeConversation(id, title) {
+    if (!confirm("¿Borrar la partida «" + title + "»? No se puede deshacer.")) return;
+    await api("DELETE", "/conversations/" + id);
+    if (id === currentId) newConversation(); else refreshList();
+  }
+
+  async function clearConversation() {
+    if (!confirm("¿Reiniciar esta partida? La historia empezará de cero y se borrarán sus personajes.")) return;
+    await api("DELETE", "/conversations/" + currentId + "/messages");
+    openConversation(currentId);
+  }
+
+  async function deleteAll() {
+    if (!confirm("¿Borrar TODAS las partidas? No se puede deshacer.")) return;
+    await api("DELETE", "/conversations");
+    newConversation();
+  }
+
+  // --- modelo de IA: se elige la primera vez y se puede cambiar ---
+  let modelState = null;
+
+  async function loadModel() {
+    modelState = await (await api("GET", "/model")).json();
+    const current = modelState.options.find((o) => o.id === modelState.model);
+    $("modelName").textContent = current ? current.name : (modelState.model || "sin elegir");
+    $("changeModel").hidden = modelState.fixed;
+    if (!modelState.ready && !modelState.fixed) openSetup(false);  // primera vez (o modelo borrado): hay que elegir
+  }
+
+  function openSetup(cancellable) {
+    const s = modelState;
+    $("setupHint").textContent = !s.ollama ? "Ollama no responde. Ábrelo y vuelve a intentarlo."
+      : "Se descarga una sola vez y después funciona sin internet." +
+        (s.gpu_memory_gb ? " Tu tarjeta gráfica tiene " + s.gpu_memory_gb + " GB." : "");
+    const chosen = s.model && s.options.some((o) => o.id === s.model) ? s.model : s.recommended;
+    $("options").replaceChildren(...s.options.map((o) => {
+      const label = document.createElement("label"), radio = document.createElement("input");
+      const title = document.createElement("strong"), info = document.createElement("small");
+      label.className = "option";
+      radio.type = "radio"; radio.name = "model"; radio.value = o.id; radio.checked = o.id === chosen;
+      radio.onchange = () => {
+        $("setupGo").textContent = o.installed ? "Usar este modelo" : "Descargar y usar";
+        // al cambiar de modelo, ofrecer borrar el anterior (se borra después de que el nuevo esté listo)
+        const old = s.ready && s.model !== o.id && s.options.find((p) => p.id === s.model);
+        $("removeOld").hidden = !old;
+        if (old) $("removeOldText").textContent = "Borrar «" + old.name + "» al terminar" + (old.size_gb ? " (libera " + old.size_gb + " GB)" : "");
+      };
+      if (radio.checked) radio.onchange();
+      title.textContent = o.name + " ";
+      for (const [show, text] of [[o.id === s.recommended, "Recomendado para tu ordenador"], [o.installed, "Ya descargado"]]) {
+        if (show) { const b = document.createElement("span"); b.className = "badge"; b.textContent = text; title.append(b); }
+      }
+      info.textContent = [o.description, o.size_gb && o.size_gb + " GB", o.id].filter(Boolean).join(" · ");
+      label.append(radio, title, info);
+      return label;
+    }));
+    $("pullStatus").hidden = true;
+    $("setupCancel").hidden = !cancellable;
+    $("setupGo").disabled = !s.ollama;
+    $("setup").hidden = false;
+  }
+
+  async function chooseModel() {
+    const id = document.querySelector('input[name="model"]:checked')?.value;
+    if (!id) return;
+    $("setupGo").disabled = $("setupCancel").disabled = true;
+    $("pullStatus").hidden = false;
+    $("pullBar").removeAttribute("value");  // barra "en espera" hasta que haya porcentaje
+    $("pullText").textContent = "Preparando…";
+    try {
+      const removePrevious = !$("removeOld").hidden && $("removeOldBox").checked;
+      const resp = await api("POST", "/model", { id, remove_previous: removePrevious });
+      const reader = resp.body.getReader(), decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();  // la última puede estar a medias
+        for (const line of lines.filter(Boolean)) {
+          const event = JSON.parse(line);
+          if (event.error) throw new Error(event.error);
+          if (event.percent != null) { $("pullBar").value = event.percent; $("pullText").textContent = "Descargando… " + event.percent + " %"; }
+          else if (event.status) $("pullText").textContent = event.status;
+          if (event.done) { $("setup").hidden = true; await loadModel(); }
+        }
+      }
+    } catch (err) {
+      $("pullText").textContent = err.message;
+    } finally {
+      $("setupGo").disabled = $("setupCancel").disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const question = text.value.trim();
+    if (!question) return;
+    text.value = "";
+    playTurn(question);
+  });
+
+  // Un turno completo: el narrador cuenta (paso 1) y después se actualizan los personajes (paso 2)
+  async function playTurn(question) {
+    send.disabled = true;
+    bubble("user", question);
+    const out = bubble("assistant", "…");
+    try {
+      if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
+        currentId = (await (await api("POST", "/conversations")).json()).id;
+      }
+      const resp = await api("POST", "/conversations/" + currentId + "/chat", { text: question });
+      const reader = resp.body.getReader(), decoder = new TextDecoder();
+      let md = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        md += decoder.decode(value, { stream: true });
+        out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
+        log.scrollTop = log.scrollHeight;
+      }
+      refreshList();  // el título sale del primer mensaje y la partida sube arriba
+      await updateCharacters();
+    } catch (err) {
+      out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
+    } finally {
+      send.disabled = false;
+      text.focus();
+    }
+  }
+
+  // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
+  // No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
+  async function updateCharacters() {
+    const wait = bubble("note", "Actualizando personajes…");
+    try {
+      const result = await (await api("POST", "/conversations/" + currentId + "/analyze")).json();
+      wait.remove();
+      result.messages.forEach((m) => bubble(m.role, m.content));
+      if (result.error) bubble("note", result.error);
+    } catch (err) {
+      wait.textContent = "No se pudieron actualizar los personajes (" + err.message + ").";
+    }
+  }
+
+  async function openFolder() {
+    try { await api("POST", "/conversations/" + currentId + "/folder"); }
+    catch { alert("Solo se puede abrir la carpeta desde la aplicación de Windows."); }
+  }
+
+  text.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+  $("new").onclick = newConversation;
+  $("clear").onclick = clearConversation;
+  $("folder").onclick = openFolder;
+  $("deleteAll").onclick = deleteAll;
+  $("menu").onclick = () => document.body.classList.toggle("menu");
+
+  $("changeModel").onclick = () => openSetup(true);
+  $("setupCancel").onclick = () => { $("setup").hidden = true; };
+  $("setupGo").onclick = chooseModel;
+
+  newConversation();
+  loadModel().catch(() => {});
+</script>
+</body>
+</html>

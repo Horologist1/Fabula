@@ -1,0 +1,21 @@
+[project]
+name = "fabula"
+version = "0.1.0"
+description = "Narrador local de historias de rol tipo «elige tu propia aventura», impulsado por Ollama"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pywebview>=5; sys_platform == 'win32'",  # ventana de escritorio; Docker no la usa
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyinstaller>=6"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+"fabula.views" = ["static/*", "static/fonts/*"]

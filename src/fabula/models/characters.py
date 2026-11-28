@@ -1,0 +1,141 @@
+"""Fichas de personajes: un .md por personaje, legible y editable a mano.
+
+    # Mira
+    Posadera de El Cuervo. Sabe todos los rumores.
+
+    ## Pensamientos          (el más reciente arriba)
+    - (+) «Ha vuelto. No pensaba que volvería.»
+
+    ## Recuerdos             (en orden: el más antiguo arriba)
+    - (Turno 12) Le regalaste un anillo de plata — «Nadie me había dado nada así.»
+
+    ## Quiere
+    Vender la posada y marcharse al sur.
+
+Cualquier otra sección (## Lo que sea) se conserva tal cual: así se pueden añadir notas a mano.
+"""
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+THOUGHTS_KEEP = 20   # pensamientos guardados por personaje
+THOUGHTS_SENT = 2    # los que se le recuerdan al narrador
+MEMORIES_KEEP = 8    # recuerdos guardados por personaje
+MEMORIES_SENT = 2    # los que se le recuerdan al narrador
+THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
+
+
+def slug(name: str) -> str:
+    """«Lady Mírá» → «lady-mira»: nombre de archivo y forma de comparar nombres."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name).strip("-")
+
+
+def same_person(a: str, b: str) -> bool:
+    """«Mira» y «Lady Mira» son la misma persona: un nombre contiene al otro como palabras completas."""
+    sa, sb = f"-{slug(a)}-", f"-{slug(b)}-"
+    return len(sa) > 2 and len(sb) > 2 and (sa in sb or sb in sa)
+
+
+def mentioned(name: str, text: str) -> bool:
+    return f"-{slug(name)}-" in f"-{slug(text)}-"
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w{4,}", text.lower()))
+
+
+@dataclass
+class Character:
+    name: str
+    description: str = ""
+    sections: dict[str, str] = field(default_factory=lambda: {THOUGHTS: "", MEMORIES: "", WANTS: ""})
+    path: Path | None = field(default=None, compare=False)  # su archivo, aunque se cambie el nombre a mano
+
+    @classmethod
+    def parse(cls, text: str, path: Path | None = None) -> "Character":
+        name, description, sections, current = "", [], {}, None
+        for line in text.splitlines():
+            if line.startswith("# ") and not name and current is None:
+                name = line[2:].strip()
+            elif line.startswith("## "):
+                current = line[3:].strip()
+                sections[current] = []
+            else:
+                (sections[current] if current else description).append(line)
+        name = name or (path.stem if path else "")
+        return cls(name, "\n".join(description).strip(),
+                   {title: "\n".join(lines).strip() for title, lines in sections.items()}, path)
+
+    def render(self) -> str:
+        parts = [f"# {self.name}"] + ([self.description] if self.description else [])
+        parts += [f"## {title}\n{body}".rstrip() for title, body in self.sections.items()]
+        return "\n\n".join(parts) + "\n"
+
+    # --- listas con guiones dentro de una sección ---
+
+    def _items(self, section: str) -> list[str]:
+        return [line[2:].strip() for line in self.sections.get(section, "").splitlines() if line.startswith("- ")]
+
+    def _set_items(self, section: str, items: list[str]) -> None:
+        self.sections[section] = "\n".join(f"- {item}" for item in items)
+
+    @property
+    def thoughts(self) -> list[str]:
+        return self._items(THOUGHTS)
+
+    @property
+    def memories(self) -> list[str]:
+        return self._items(MEMORIES)
+
+    def add_thought(self, tone: str, text: str) -> None:
+        self._set_items(THOUGHTS, [f"({tone}) «{text}»"] + self.thoughts[:THOUGHTS_KEEP - 1])
+
+    def add_memory(self, text: str) -> None:
+        # ponytail: se olvida el más antiguo; LW olvidaba el que menos sale en escena, si se echa de menos
+        self._set_items(MEMORIES, (self.memories + [text])[-MEMORIES_KEEP:])
+
+    def relevant_memories(self, scene: str, n: int = MEMORIES_SENT) -> list[str]:
+        """Los recuerdos que más palabras comparten con la escena (por antiguos que sean); a igualdad, los recientes."""
+        words = _words(scene)
+        ranked = sorted(enumerate(self.memories), key=lambda im: (len(words & _words(im[1])), im[0]), reverse=True)
+        return [memory for _, memory in sorted(ranked[:n])]  # en orden cronológico
+
+    # --- lo que ve el narrador ---
+
+    def card(self, scene: str) -> str:
+        """Ficha resumida para un personaje en escena."""
+        lines = [f"### {self.name}"] + ([self.description] if self.description else [])
+        if self.sections.get(WANTS):
+            lines.append(f"Quiere: {self.sections[WANTS]}")
+        lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
+        lines += [f"Recuerda: {m}" for m in self.relevant_memories(scene)]
+        return "\n".join(lines)
+
+    def line(self) -> str:
+        """Una línea para un personaje fuera de escena."""
+        first = self.description.splitlines()[0] if self.description else ""
+        return f"- {self.name}" + (f": {first}" if first else "")
+
+
+class CharacterBook:
+    """La carpeta personajes/ de una partida."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+
+    def all(self) -> list[Character]:
+        if not self.folder.is_dir():
+            return []
+        return [Character.parse(p.read_text(encoding="utf-8"), p) for p in sorted(self.folder.glob("*.md"))]
+
+    @staticmethod
+    def find(name: str, characters: list[Character]) -> Character | None:
+        exact = next((c for c in characters if slug(c.name) == slug(name)), None)
+        return exact or next((c for c in characters if same_person(c.name, name)), None)
+
+    def save(self, character: Character) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        character.path = character.path or self.folder / f"{slug(character.name) or 'personaje'}.md"
+        character.path.write_text(character.render(), encoding="utf-8")
