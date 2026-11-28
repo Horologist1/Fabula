@@ -13,9 +13,17 @@ Narrador de historias de rol **local y privado**, tipo «elige tu propia aventur
 - 16 GB de RAM recomendados. Una tarjeta gráfica con 6 GB o más hace que vaya mucho más rápido, pero no es obligatoria.
 - Unos 5-7 GB libres para el modelo de IA.
 
-## Instalación
+## Descarga
 
-### Opción A: desde el código (Python)
+**[⬇ Descargar Fabula.exe](https://github.com/hopensource-st/Fabula/releases/latest/download/Fabula.exe)** (Windows, ~18 MB) · [todas las versiones](https://github.com/hopensource-st/Fabula/releases)
+
+Ábrelo con doble clic; no hace falta instalarlo. Windows avisará de que el archivo no está firmado: **Más información → Ejecutar de todas formas**.
+
+## Instalación desde el código
+
+Si prefieres no usar el `.exe`, o quieres modificar Fábula:
+
+### Opción A: con Python
 
 1. Instala [Python 3.12 o superior](https://www.python.org/downloads/) (marca «Add Python to PATH» al instalar).
 2. Descarga este repositorio (botón verde **Code → Download ZIP**, o `git clone`) y abre una terminal PowerShell en su carpeta.
