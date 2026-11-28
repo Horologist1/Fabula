@@ -1,0 +1,67 @@
+# Publica una versión de Fábula sin compilar nada en tu ordenador.
+#
+# Al subir una etiqueta vX.Y.Z (p. ej. "git tag v0.5.0 && git push origin v0.5.0", o desde la web:
+# Releases → Draft a new release → nueva etiqueta → Publish), GitHub arranca un Windows suyo, pasa los
+# tests, compila Fabula.exe y lo sube a la Release. Si los tests fallan, no se publica nada.
+# Si la Release ya existe (creada desde la web con tus notas), se conservan y se añade al final el enlace y la huella.
+#
+# "Run workflow" (a mano, desde la pestaña Actions) solo compila y deja el .exe para descargarlo:
+# sirve para probar sin publicar.
+name: Publicar versión
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # crear la Release y subir el .exe
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar Fábula y sus herramientas
+        run: |
+          python -m venv .venv
+          .venv\Scripts\pip install -e ".[dev]"
+
+      - name: Tests
+        run: .venv\Scripts\python -m pytest -q
+
+      - name: Compilar Fabula.exe
+        run: .\build_exe.ps1
+
+      - name: Calcular la huella SHA-256
+        id: hash
+        run: |
+          $hash = (Get-FileHash dist\Fabula.exe -Algorithm SHA256).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Crear o completar la Release (solo con etiqueta)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Fabula.exe
+          append_body: true  # si ya tenía notas escritas a mano, no se borran
+          body: |
+
+            ---
+            **[Descargar Fabula.exe](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Fabula.exe)** (Windows 10/11, un solo archivo, sin instalación).
+
+            Windows mostrará «Windows protegió su PC» porque el `.exe` no está firmado: **Más información → Ejecutar de todas formas**.
+
+            SHA-256 de `Fabula.exe`: `${{ steps.hash.outputs.sha256 }}`
+
+      - name: Guardar el .exe de prueba (sin etiqueta)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fabula-prueba
+          path: dist/Fabula.exe
