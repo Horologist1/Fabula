@@ -50,6 +50,18 @@ python -m venv .venv
 
 Se genera `dist\Fabula.exe`, un único archivo que se abre con doble clic y se puede copiar a cualquier ordenador con Windows. La primera vez Windows avisará de que no está firmado: **Más información → Ejecutar de todas formas**.
 
+### Publicar una versión
+
+No hace falta compilar en tu ordenador: lo hace GitHub ([`.github/workflows/publicar.yml`](.github/workflows/publicar.yml)).
+
+1. Fusiona los cambios en `main`.
+2. Crea la versión, de una de estas dos formas:
+   - **Web:** *Releases → Draft a new release → Choose a tag → v0.5.0*, escribe las notas y pulsa **Publish release**.
+   - **Terminal:** `git checkout main`, `git pull`, `git tag v0.5.0` y `git push origin v0.5.0`.
+3. GitHub pasa los tests en un Windows suyo, compila `Fabula.exe` y lo sube a la versión, con su huella SHA-256 al final de las notas (las tuyas se conservan). Si un test falla, no se publica nada. Se sigue en la pestaña **Actions**.
+
+El enlace de descarga (`releases/latest/download/Fabula.exe`) pasa a dar la versión nueva sin tocar nada. Para probar la compilación sin publicar: **Actions → Publicar versión → Run workflow** (el `.exe` queda en «Artifacts»).
+
 ## Primer arranque
 
 1. Si no tienes **Ollama**, Fábula ofrece instalarlo (usa `winget`, el instalador oficial de Windows).

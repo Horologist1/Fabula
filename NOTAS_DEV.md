@@ -334,6 +334,20 @@ A veces se colaban giros de América («¿qué tan profundo…?», algún «not�
 Los recuerdos ya funcionaban así: solo los reciben quienes estaban presentes. El narrador sí sigue recibiendo la ficha de alguien a quien se nombra, porque necesita saber quién es aunque no esté.
 
 ---
+## Publicar versiones con GitHub Actions (2026-11-29)
+
+Hasta ahora cada versión se compilaba en local y el `.exe` se subía a mano. Ahora lo hace GitHub (`.github/workflows/publicar.yml`): al subir una etiqueta `vX.Y.Z` arranca un Windows (gratis en repositorios públicos), instala Fábula, pasa los tests, ejecuta el mismo `build_exe.ps1` y sube `Fabula.exe` a la Release.
+
+| Decisión | Por qué |
+|----------|---------|
+| Se dispara con etiquetas `v*` | Publicar es un acto explícito, no cada vez que se fusiona algo |
+| Tests antes de compilar | Si algo falla, no se publica un `.exe` roto |
+| Mismo `build_exe.ps1` que en local | Una sola forma de compilar: lo que funciona en tu PC funciona en GitHub |
+| `append_body: true` | Si la versión se crea desde la web con notas escritas a mano, se conservan y solo se añaden el enlace y la huella al final |
+| "Run workflow" sin etiqueta solo compila | Para probar sin publicar; el `.exe` queda como *artifact* |
+| Huella SHA-256 en las notas | Quien descarga puede comprobar que el archivo es el original |
+
+---
 
 ## Próximas fases
 
