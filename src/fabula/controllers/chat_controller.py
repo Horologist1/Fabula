@@ -241,7 +241,7 @@ class ChatController:
             thinker.add_thought(tone, text)
             thought_turns[thinker.name] = turn
             changed.add(thinker.name)
-            messages.append(("thought", f"💭 **{thinker.name}** ({tone}) «{text}»"))
+            messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
         if analysis.chronicle:
             story.add_chronicle(f"(Turno {turn}) {analysis.chronicle}")
@@ -285,7 +285,7 @@ class ChatController:
                 book.save(character)
                 characters.append(character)
                 del pending[slug(name)]
-                messages.append(("note", f"📖 Nueva ficha: **{character.name}**"
+                messages.append(("note", f"Nueva ficha: **{character.name}**"
                                          + (f" — {character.description}" if character.description else "")))
             if character not in present:
                 present.append(character)

@@ -155,7 +155,7 @@ def test_fichas_pensamientos_y_recuerdos_a_lo_largo_de_la_partida(tmp_path):
 
     result = play(controller, conv.id, "Le regalo un anillo")
     assert "lo que Mira piensa" in client.analyst_calls[-1]  # Python eligió a Mira para pensar
-    assert result["messages"] == [{"role": "thought", "content": "💭 **Mira** (+) «Por fin alguien amable.»"}]
+    assert result["messages"] == [{"role": "thought", "content": "**Mira** (+) «Por fin alguien amable.»"}]
     mira = book.all()[0]
     assert mira.thoughts == ["(+) «Por fin alguien amable.»"]
     assert mira.memories == ["(Turno 3) Le regalaste un anillo a Mira. — «Por fin alguien amable.»"]

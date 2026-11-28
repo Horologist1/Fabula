@@ -126,10 +126,10 @@ def generate(client, setup: dict, rng: random.Random = random) -> dict:
 
 def public_view(world: dict) -> str:
     """El mundo en Markdown para enseñarlo al jugador, sin el secreto."""
-    lines = [f"### 🌍 {world['nombre']}", world["premisa"], "", "**Lo que lo hace único**"]
+    lines = [f"### {world['nombre']}", world["premisa"], "", "**Lo que lo hace único**"]
     lines += [f"- {r}" for r in world["rasgos"]] + ["", "**Lugares**"] + [f"- {p}" for p in world["lugares"]]
     lines += ["", "**Fuerzas en juego**"] + [f"- {f}" for f in world["facciones"]]
-    lines += ["", f"**Conflicto:** {world['conflicto']}", "", "*🔒 El narrador guarda un secreto sobre este mundo.*"]
+    lines += ["", f"**Conflicto:** {world['conflicto']}", "", "*El narrador guarda un secreto sobre este mundo.*"]
     return "\n".join(lines)
 
 

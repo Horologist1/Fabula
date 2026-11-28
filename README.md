@@ -1,6 +1,6 @@
-# 📖 Fábula
+# Fábula
 
-Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y te pregunta «¿Qué haces?». Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
+Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y deja la escena abierta para que tú decidas. Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
 
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **Un mundo nuevo en cada partida:** con sus lugares, sus fuerzas enfrentadas y un secreto que solo conoce el narrador.
@@ -16,7 +16,7 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 
 ## Descarga
 
-**[⬇ Descargar Fabula.exe](https://github.com/hopensource-st/Fabula/releases/latest/download/Fabula.exe)** (Windows, ~18 MB) · [todas las versiones](https://github.com/hopensource-st/Fabula/releases)
+**[Descargar Fabula.exe](https://github.com/hopensource-st/Fabula/releases/latest/download/Fabula.exe)** (Windows, ~18 MB) · [todas las versiones](https://github.com/hopensource-st/Fabula/releases)
 
 Ábrelo con doble clic; no hace falta instalarlo. Windows avisará de que el archivo no está firmado: **Más información → Ejecutar de todas formas**.
 
@@ -61,8 +61,8 @@ Se genera `dist\Fabula.exe`, un único archivo que se abre con doble clic y se p
 
 1. Pulsa **+ Nueva partida** y cuenta qué historia quieres: hasta 3 tipos combinados (fantasía oscura + dark romance + terror…), el tono con tus palabras, la intensidad y temas a evitar. Después, el nombre y los pronombres de tu personaje y, si quieres, quién es.
 2. Pulsa **Crear mundo**: verás el mundo que ha inventado Fábula. Si no te convence, **Otro mundo**.
-3. Pulsa **Empezar historia**. El narrador describe la escena y te pregunta qué haces: escribe tu acción o lo que dices, como en una partida de rol.
-4. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (💭) y un aviso cuando aparezca alguien nuevo.
+3. Pulsa **Empezar historia**. El narrador describe la escena y se detiene cuando te toca actuar: escribe tu acción o lo que dices, como en una partida de rol.
+4. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (en cursiva) y un aviso cuando aparezca alguien nuevo.
 5. **Fichas** abre la carpeta de la partida: `historia.md` (tu historia, tu personaje y el mundo), `personajes\*.md` y `cronica.md`.
 
 Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
