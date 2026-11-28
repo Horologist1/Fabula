@@ -108,6 +108,10 @@
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
   #worldText ul { margin: .3em 0 .8em; padding-left: 1.2em; }
   #worldText p { margin: .4em 0; }
+  .world-progress { display: grid; gap: 8px; }
+  .world-progress p { margin: 0; font-style: italic; }
+  .world-progress progress { width: 100%; height: 10px; accent-color: var(--btn-fg); }
+  .world-progress small { color: var(--muted); }
   .world-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   .world-actions button { padding: 9px 16px; }
 
@@ -317,10 +321,29 @@
   });
 
   // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Otro mundo» lo repite
+  // Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir
+  const WORLD_PHRASES = ["Imaginando cómo está el mundo…", "Dando forma a la amenaza vigente…",
+    "Algo se mueve al acecho…", "Despertando a los rostros…", "Trazando la misión…", "Escondiendo un secreto…"];
+
+  function showWorldProgress() {  // barra animada + segundos: así se ve que no se ha bloqueado
+    const box = document.createElement("div"), text = document.createElement("p"), bar = document.createElement("progress");
+    const hint = document.createElement("small"), started = Date.now();
+    box.className = "world-progress";
+    hint.textContent = "Suele tardar entre 20 segundos y un minuto.";
+    box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
+    $("worldText").replaceChildren(box);
+    const tick = () => {
+      const secs = Math.floor((Date.now() - started) / 1000);
+      text.textContent = WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length] + " (" + secs + " s)";
+    };
+    tick();
+    return setInterval(tick, 1000);
+  }
+
   async function createWorld() {
     const buttons = [$("worldBack"), $("worldAgain"), $("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
-    $("worldText").innerHTML = render("*Creando un mundo nuevo…*");
+    const timer = showWorldProgress();
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
       $("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
@@ -329,6 +352,7 @@
       $("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
       $("worldGo").textContent = "Empezar sin mundo";
     } finally {
+      clearInterval(timer);
       buttons.forEach((b) => { b.disabled = false; });
     }
   }
