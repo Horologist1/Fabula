@@ -146,7 +146,7 @@ def test_fichas_pensamientos_y_recuerdos_a_lo_largo_de_la_partida(tmp_path):
     conv = controller.create()
     book = controller.story(conv.id).characters
 
-    assert play(controller, conv.id, "Entro en la posada") == {"messages": []}
+    assert play(controller, conv.id, "Entro en la posada")["messages"] == []
     assert book.all() == []
 
     result = play(controller, conv.id, "Pido una habitación")
@@ -763,3 +763,17 @@ def test_pronombres_del_interes_romantico(tmp_path):
     nela = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
     assert "Pronombres: elle" in nela.card("") and "; elle)" in nela.line()  # el narrador los recibe siempre
     assert next(p for p in controller.sheets(conv.id)["personajes"] if p["nombre"] == "Nela")["pronombres"] == "elle"
+
+
+def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tmp_path):
+    client = WorldClient([analysis(), analysis() | {"objetivo": "Encontrar el badajo en La Abadía."}, analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    assert controller.sheets(conv.id)["objetivo"] == "conseguir aceite para el farol de casa"  # el del arranque
+    assert play(controller, conv.id, "Empieza")["objetivo"] == "conseguir aceite para el farol de casa"  # sin cambios
+    assert "cópialo: «conseguir aceite para el farol de casa»" in client.analyst_calls[-1]
+    assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encontrar el badajo en La Abadía"
+    play(controller, conv.id, "Sigo")
+    assert controller.sheets(conv.id)["objetivo"] == "Encontrar el badajo en La Abadía"  # se mantiene

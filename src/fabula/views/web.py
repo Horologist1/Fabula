@@ -181,6 +181,7 @@ def get_conversation(conversation_id: int):
         raise HTTPException(404, "Partida no encontrada")
     return {"id": conversation.id, "title": conversation.title, "mecanicas": controller.has_mechanics(conversation_id),
             "influencia": controller.story(conversation_id).load_state().get("influencia", []),
+            "objetivo": (controller.sheets(conversation_id) or {}).get("objetivo", ""),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 

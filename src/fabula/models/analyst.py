@@ -11,6 +11,7 @@ from fabula.models.narrator_prompt import LANGUAGE
 
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
+GOAL_WORDS = 18
 NOT_CHARACTERS = {"tu", "tú", "yo", "jugador", "protagonista", "narrador"}
 # oficios y palabras genéricas: «el guardia» no es un nombre propio y no merece ficha
 GENERIC = {"guardia", "guardias", "soldado", "soldados", "hombre", "mujer", "niño", "niña", "anciano", "anciana",
@@ -36,8 +37,9 @@ SCHEMA = {
         "cronica": {"type": "string"},
         "lugar": {"type": "string"},
         "paso_cumplido": {"type": "boolean"},
+        "objetivo": {"type": "string"},
     },
-    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido"],
+    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo"],
 }
 
 PROMPT = """\
@@ -54,6 +56,8 @@ sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo
 de menos de 15 palabras, nombrando al personaje. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
 - paso_cumplido: {step}
+- objetivo: lo que el jugador intenta conseguir ahora mismo, según lo que él sabe (nada que no haya descubierto), \
+en menos de 15 palabras y empezando por un verbo en infinitivo. Si sigue siendo el mismo, cópialo: «{goal}».
 {language}
 """
 
@@ -87,6 +91,7 @@ class Analysis:
     chronicle: str
     place: str = ""
     step_done: bool = False
+    goal: str = ""                       # lo que el jugador intenta conseguir ahora
 
 
 def _clean_name(value) -> str:
@@ -117,12 +122,12 @@ def parse(data: dict, thinker: str | None) -> Analysis:
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
     return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
-                    data.get("paso_cumplido") is True)
+                    data.get("paso_cumplido") is True, _cut(data.get("objetivo") or "", GOAL_WORDS).rstrip("."))
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
-            feelings: list[str] = ()) -> Analysis:
+            feelings: list[str] = (), goal: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -132,7 +137,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                  if step else "false.")
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
-                           step=step_rule, language=LANGUAGE, feelings=", ".join(feelings))
+                           step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
+                           goal=goal or "ninguno todavía")
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)

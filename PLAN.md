@@ -169,7 +169,9 @@ Dos tipos:
 6. **Lo que se ve en el chat:** tu carta, la del mundo y el resultado. Al narrador le llega una línea («Fallo. Consecuencia moderada, social: …»).
 
 ### 4.2 El fallo siempre cambia algo
-Un fallo nunca es «no pasa nada», porque entonces volverías a intentarlo sin más. El narrador elige una de estas: te descubren, pierdes algo (quizá por un tiempo), sufres un percance, algo fácil se vuelve difícil, una amenaza avanza mientras tanto, o recibes una **consecuencia**.
+Un fallo nunca es «no pasa nada», porque entonces volverías a intentarlo sin más.
+- ✅ **Cada fallo deja siempre una consecuencia** (ver 5). Además, el narrador puede añadir otra complicación: te descubren, pierdes algo (quizá por un tiempo), algo fácil se vuelve difícil o una amenaza avanza.
+- ✅ **«Conseguirlo a un precio»** también deja una consecuencia, leve. Así elegirlo tiene peso frente a «Retirarme sin daño».
 
 ### 4.3 Detalles
 - ✅ **Éxito con complicación:** eliges tú con dos botones, «Conseguirlo a un precio» o «Retirarme sin daño».
@@ -187,10 +189,13 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 
 - ✅ **6 casillas:** 1-2 leves, 3-4 moderadas y 5-6 graves. Pueden ser **físicas, mentales o sociales**.
 - ✅ **Duración:** las leves hasta el fin de la escena (al cambiar de paso de la aventura), las moderadas hasta el final de la aventura y las graves para siempre.
-- 💡 **Gravedad con cartas:** según la diferencia entre la carta del mundo y la tuya: 1-3, leve; 4-6, moderada; 7 o más, grave. Si la casilla ya está ocupada, se usa la siguiente.
+- ✅ **Gravedad con cartas:** según la diferencia entre la carta del mundo y la tuya: 1-3 (o si la tuya era más alta pero sin triunfo), leve; 4-6, moderada; 7 o más, grave. Si la casilla ya está ocupada, se usa la siguiente.
+- 💡 **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
+- 💡 **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).
+- 💡 **Se ven** en el chat al recibirlas y al curarse, en el panel y en pequeño junto a tu Influencia.
 - ✅ **El narrador las tiene en cuenta**, y una consecuencia puede costarte una carta en las pruebas donde pesa.
 - ✅ **Muerte opcional:** una casilla en el formulario, «El protagonista puede morir».
-  - **Marcada:** al llenar la sexta, la historia llega a un final dramático (muerte, captura, exilio…) y pasa a un epílogo.
+  - **Marcada:** al llenar la sexta, la historia llega a un final dramático (muerte, captura, exilio…) y el narrador cuenta un epílogo. Ahí termina la partida.
   - **Sin marcar:** el personaje sufre, pero no muere. La sexta consecuencia es un golpe grave y la historia sigue.
 - En el panel: tus consecuencias en la tarjeta de tu personaje.
 
@@ -213,8 +218,10 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 
 - 💡 **Reloj de amenaza:** la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
 - 💡 **El clímax como reloj:** para superar el clímax hay que llenar un reloj con éxitos. Un éxito total marca 2 casillas, uno con complicación 1 (y te deja una consecuencia) y un fallo 0.
-- 💡 **«El mundo cambia»:** al terminar la aventura (paso «Después»), una carta de Visión decide algo que cambia en el mundo como consecuencia. Puede abrir una nueva aventura.
-- ❓ ¿Aventuras encadenadas en la misma partida, como temporadas de una serie? Más adelante.
+- ✅ **Tras el clímax, eliges** (salvo que hayas muerto):
+  - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: amenazas, misión, lugares y cartas de los pasos nuevos, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
+  - **«Terminar aquí»:** el narrador cuenta el final de la historia tras el clímax, un epílogo, y la partida se cierra.
+  - Las consecuencias moderadas se curan al acabar la aventura; las graves te acompañan a la siguiente.
 
 ---
 

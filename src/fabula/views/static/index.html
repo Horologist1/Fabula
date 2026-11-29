@@ -109,6 +109,8 @@
   .playing-card.world { border-style: dashed; cursor: default; }
   /* tus cartas de Influencia: una fila fina encima de la caja de escribir */
   #influence { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 16px 0; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; font-size: 0.8125rem; color: var(--muted); }
+  #influence .goal { flex-basis: 100%; color: var(--fg); }
+  #influence .goal::before { content: "🎯 "; }
   #influence .mini { padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bot); color: var(--fg); font-weight: 600; cursor: help; }
   .playing-card.influence { border-style: double; border-width: 3px; }
   .story label.check { display: flex; gap: 8px; align-items: center; }
@@ -283,7 +285,7 @@
       <button type="button" id="worldGo">Empezar historia</button>
     </div>
   </div>
-  <div id="influence" hidden title="Tus cartas de Influencia: en una prueba puedes jugar una en lugar de las de tu mano"></div>
+  <div id="influence" hidden></div>
   <form id="form">
     <textarea id="text" placeholder="¿Qué haces? Escribe tu acción o lo que dices (Enter envía, Mayús+Enter salto de línea)" required></textarea>
     <button type="button" class="ghost" id="risk" title="Arriesgarte: una prueba con cartas" hidden>Arriesgar</button>
@@ -596,6 +598,7 @@
     currentId = null;
     hideTrial();
     setMechanics(false);
+    goal = "";
     showInfluence([]);
     $("sheets").hidden = true;
     showStorySetup();
@@ -610,6 +613,7 @@
     hideTrial();
     if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
     setMechanics(conv.mecanicas);
+    goal = conv.objetivo || "";
     showInfluence(conv.influencia);
     conv.messages.forEach((m) => bubble(m.role, m.content));
     renderSheets();
@@ -731,16 +735,22 @@
   let mechanics = false;
   let influence = [];
   function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
-  function showInfluence(cards) {  // la fila de cartas pequeñas; con el significado de cada una al pasar por encima
+  let goal = "";
+  function showGoal(text) { goal = text || ""; showInfluence(influence); }
+  // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
+  function showInfluence(cards) {
     influence = cards || [];
-    const box = $("influence");
-    box.hidden = !mechanics || !influence.length || form.hidden;
-    box.replaceChildren(el("span", null, "Tu Influencia:"), ...influence.map((name) => {
+    const box = $("influence"), withCards = mechanics && influence.length;
+    box.hidden = (!goal && !withCards) || form.hidden;
+    const goalLine = goal ? el("span", "goal", goal) : null;
+    if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
+    const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
       const [rank, , suit] = name.split(" ");
       const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " " + (SUIT_ICONS[suit] || ""));
-      chip.title = name;
+      chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
       return chip;
-    }));
+    })] : [];
+    box.replaceChildren(...[goalLine, ...chips].filter(Boolean));
   }
   async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
     if (currentId === null) return;
@@ -917,6 +927,7 @@
       wait.remove();
       result.messages.forEach((m) => bubble(m.role, m.content));
       if (result.error) bubble("note", result.error);
+      if (result.objetivo !== undefined) showGoal(result.objetivo);
       renderSheets();  // si el panel está abierto, se ve al momento quién ha aparecido o qué ha pensado
     } catch (err) {
       wait.textContent = "No se pudieron actualizar los personajes (" + err.message + ").";
@@ -1017,7 +1028,7 @@
     cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
       field("Amenaza vigente", w.amenaza_vigente), field("Amenaza al acecho", w.amenaza_acecho),
       field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision),
-      field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+      field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
   }

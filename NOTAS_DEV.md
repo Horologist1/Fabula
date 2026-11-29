@@ -451,6 +451,14 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
+## Tu objetivo ahora (2026-11-30)
+
+- **Problema**: a veces te pierdes; solo se veía el objetivo del arranque, y el paso de la aventura, solo con «Ver secretos».
+- **El analista mantiene tu objetivo actual** (`objetivo` en `estado.json`): lo que intentas conseguir ahora, según lo que sabes, en menos de 15 palabras («Conseguir la llave que el campanero esconde en la abadía»). Recibe el anterior y lo copia si no ha cambiado. Al empezar es el objetivo del arranque.
+- **Se ve siempre encima de la caja de escribir** (🎯), en la misma fila que la Influencia, y en el panel («Tu objetivo ahora»). Sin spoilers. No se envía al narrador.
+
+---
+
 ## Próximas fases
 
 Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.

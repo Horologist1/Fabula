@@ -219,6 +219,7 @@ class ChatController:
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
+                "objetivo": self._goal(setup, state),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     @staticmethod
@@ -508,7 +509,8 @@ class ChatController:
             analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
                                setup.get("nombre", ""), setup.get("pronombres", ""), places,
                                steps[step][1] if step < len(steps) - 1 else "",
-                               feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))])
+                               feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
+                               self._goal(setup, state))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -555,10 +557,17 @@ class ChatController:
                     messages.append(("tarot", f"**{steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
+        state["objetivo"] = analysis.goal or self._goal(setup, state)
         story.save_state(state)
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida
             self.store.add_message(conversation_id, role, content)
-        return {"messages": [{"role": role, "content": content} for role, content in messages]}
+        return {"messages": [{"role": role, "content": content} for role, content in messages],
+                "objetivo": state["objetivo"]}
+
+    @staticmethod
+    def _goal(setup: dict, state: dict) -> str:
+        """Lo que el jugador intenta conseguir ahora: lo que anotó el analista o, al empezar, el objetivo del arranque."""
+        return state.get("objetivo") or (setup.get("mundo") or {}).get("objetivo", "").rstrip(".")
 
     @staticmethod
     def _hidden(setup: dict) -> set[str]:
