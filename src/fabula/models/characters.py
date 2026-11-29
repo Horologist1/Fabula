@@ -25,6 +25,7 @@ MEMORIES_KEEP = 8    # recuerdos guardados por personaje
 MEMORIES_SENT = 2    # los que se le recuerdan al narrador
 THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
 ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés romántico, creados con el mundo
+PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador concuerda el género con ellos
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
 
@@ -131,7 +132,7 @@ class Character:
     def card(self, scene: str, feelings_text: str = "") -> str:
         """Ficha resumida para un personaje en escena. `feelings_text`: lo que siente, ya en palabras."""
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
-        for section, label in ((ROLE, "Papel"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
+        for section, label in ((ROLE, "Papel"), (PRONOUNS, "Pronombres"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
                                (CLASH, "Choca contigo")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
@@ -144,7 +145,8 @@ class Character:
     def line(self) -> str:
         """Una línea para un personaje fuera de escena."""
         first = self.description.splitlines()[0] if self.description else ""
-        role = f" ({self.sections[ROLE]})" if self.sections.get(ROLE) else ""
+        tags = [self.sections[s] for s in (ROLE, PRONOUNS) if self.sections.get(s)]
+        role = f" ({'; '.join(tags)})" if tags else ""
         return f"- {self.name}{role}" + (f": {first}" if first else "")
 
 

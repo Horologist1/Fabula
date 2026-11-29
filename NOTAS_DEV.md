@@ -440,6 +440,17 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
+## Arreglo — El tono lo marca el tipo de historia (2026-11-30)
+
+- **Problema**: aunque se pidiera «Cozy / slice of life» o «Cuento de hadas», los mundos salían de supervivencia, suministros y drama social. Lo que añadimos en «Mundos menos cursis» (tono sobrio y adulto; motivos como dinero, poder o supervivencia; «todo lo demás funciona como un mundo real: trabajo, dinero, comida, leyes») se aplicaba a cualquier historia y pesaba más que el tipo elegido.
+- **Ahora** el prompt del mundo dice que el tipo de historia marca el tono y la escala, con una regla según el caso (`scale_rule`): en historias amables (cozy, cuento, comedia…), problemas pequeños y cercanos, calidez y humor, sin guerras, plagas ni miseria, y rostros que no son villanos; en las demás, peligro real pero variado (secretos, crímenes, pasiones, lo sobrenatural…), evitando escasez, deudas, suministros, burocracia o plagas. El narrador ya no pide prosa «sobria y adulta», sino el tono del tipo de historia. Se mantiene lo de no ser cursi: ni metáforas hechas realidad, ni profecías, ni elegidos.
+- Nuevo tipo de historia en el formulario: **«Cozy / slice of life»**.
+- Los nombres de mundo empezaban casi siempre por V (Vesperia, Velasca, Vinea…): se prohíben y se pide que no empiecen por V.
+- **Pronombres del interés romántico**: «Da igual / ella / él / elle», junto al campo del interés romántico. Gemma lo diseña con ellos y quedan en su ficha (sección `Pronombres`), que el narrador recibe siempre.
+- Probado con `gemma4:12b`: los cozy salen con festivales, escaparates o un jardín comunitario; los oscuros, más variados (una orden que purga linajes, un rito que controla cuerpos), aunque a veces aún mete alguna plaga.
+
+---
+
 ## Próximas fases
 
 Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.

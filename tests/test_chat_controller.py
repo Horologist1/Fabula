@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -751,3 +751,15 @@ def test_influencia_se_juega_se_gasta_y_se_recupera(tmp_path):
         assert len(left) == 2
     held = left + state["mazos"]["numeros"] + state["mazos"]["descarte_numeros"]
     assert sorted(held) == sorted(set(held)) and len(held) == 40  # ninguna carta duplicada ni perdida
+
+
+def test_pronombres_del_interes_romantico(tmp_path):
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"interes_pronombres": "elle"})
+    controller.create_world(conv.id)
+    assert "sus pronombres son «elle»" in client.world_prompt
+    nela = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
+    assert "Pronombres: elle" in nela.card("") and "; elle)" in nela.line()  # el narrador los recibe siempre
+    assert next(p for p in controller.sheets(conv.id)["personajes"] if p["nombre"] == "Nela")["pronombres"] == "elle"

@@ -254,9 +254,12 @@
     <label><span>Evitar</span>
       <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
     </label>
-    <label><span>Interés romántico</span>
-      <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
-    </label>
+    <div class="row">
+      <label><span>Interés romántico</span>
+        <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
+      </label>
+      <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
+    </div>
     <details class="machine">
       <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
       <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
@@ -376,7 +379,7 @@
 
   // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
   const GENRES = ["Fantasía", "Fantasía oscura", "Ciencia ficción", "Terror", "Misterio", "Romance", "Dark romance",
-                  "Aventura", "Thriller", "Histórica", "Postapocalíptica", "Cuento de hadas"];
+                  "Aventura", "Thriller", "Histórica", "Postapocalíptica", "Cuento de hadas", "Cozy / slice of life"];
   const MAX_GENRES = 3;
   const storyForm = $("story"), worldCard = $("worldCard");
   // lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
@@ -424,7 +427,7 @@
       generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
-      evitar: $("avoid").value.trim(), interes: $("interest").value.trim(),
+      evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
@@ -977,6 +980,7 @@
   function characterCard(c) {
     const h = el("h3", null, c.nombre);
     if (c.papel) h.append(el("span", "badge", c.papel));
+    if (c.pronombres) h.append(el("span", "badge", c.pronombres));
     if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
     const [last, ...older] = c.pensamientos;
     return card(h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),

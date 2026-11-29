@@ -20,7 +20,9 @@ from fabula.models.tarot import label
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
                 "Elysia", "Mystara", "Shadowfell", "Vex", "Zephyr", "Luna", "Nyx", "Orion", "Aurora", "Draven",
                 # los favoritos de Gemma, que salían en casi todos los mundos
-                "Vultum", "Varkas", "Vark", "Vorgas", "Jurn", "Kest", "Grendel", "Orizel", "Valerius", "Malthi"]
+                "Vultum", "Varkas", "Vark", "Vorgas", "Jurn", "Kest", "Grendel", "Orizel", "Valerius", "Malthi",
+                # sus mundos empezaban casi siempre por V
+                "Vesperia", "Vespera", "Velasca", "Veldar", "Vinea", "Vultis", "Vandris", "Vandina", "Vallis", "Vandri"]
 
 # palabras que los modelos meten en todos los nombres («Bosque de los Susurros», «Torre de las Sombras»)
 BANNED_WORDS = ["Sombra", "Sombras", "Susurros", "Oscuridad", "Estrellas", "Luz", "Eterno", "Olvido", "Olvidados",
@@ -91,20 +93,20 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
 
 
 PROMPT = """\
-Diseñas el mundo inicial de una historia interactiva para adultos. El mundo se define por sus dos amenazas \
-y por las personas que se mueven a su alrededor. Original, concreto y con tensión desde el principio.
+Diseñas el mundo inicial de una historia interactiva. El mundo se define por sus dos amenazas \
+y por las personas que se mueven a su alrededor. Original, concreto y con algo en juego desde el principio.
 Tipo de historia: {genres}. {tone}
-Tono sobrio y con los pies en el suelo, como la buena ficción adulta. {fantasy}
-Nada cursi ni poético: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos en cosas), \
-ni profecías, ni elegidos, ni descripciones grandilocuentes. Las amenazas y los rostros tienen motivos humanos: \
-dinero, poder, miedo, amor, venganza, supervivencia.
+EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
+{fantasy}
+Concreto y sin grandilocuencia: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos \
+en cosas), ni profecías, ni elegidos. Las amenazas y los rostros tienen motivos humanos, a la escala de la historia.
 Protagonista: {player}.
 {answers}{cards}
 Devuelve solo JSON:
-- nombre: nombre propio inventado del mundo o la región (una o dos palabras).
+- nombre: nombre propio inventado del mundo o la región (una o dos palabras; que no empiece por V).
 - situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista.
-- amenaza_vigente: el peligro que ya está aquí y marca la vida diaria (1 frase).
-- amenaza_acecho: un peligro mayor que se acerca y todavía no ha estallado (1 frase).
+- amenaza_vigente: el problema que ya está aquí y marca la vida diaria, a la escala de la historia (1 frase).
+- amenaza_acecho: un problema mayor que se acerca y todavía no ha estallado (1 frase).
 - estilo_nombres: cómo suenan los nombres de este mundo, con 4 ejemplos.
 - rostro_aprovecha: quien se aprovecha de la amenaza vigente.
 - rostro_acecho: quien se beneficiaría de la amenaza al acecho.
@@ -128,12 +130,26 @@ Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
 {language}
 """
+# La escala de los conflictos según el tipo de historia: sin esto, los mundos salían siempre de supervivencia y
+# drama social, aunque se pidiera algo acogedor (ver scale_rule)
+COZY_WORDS = ("cozy", "acogedor", "slice of life", "cuento", "hadas", "infantil", "comedia", "humor", "amable",
+              "tierno", "costumbrista")
+SCALE = {
+    "cozy": "Es una historia amable: calidez, humor y asombro. Los problemas son pequeños y cercanos (un festival "
+            "que peligra, una tienda que no remonta, un vecino que se marcha, un hechizo travieso, una rivalidad, un "
+            "malentendido) y los motivos también (orgullo, celos, timidez, miedo al cambio, un deseo). Nada de guerras, "
+            "plagas, hambre, escasez ni miseria; nadie muere. Los «rostros» no son villanos: tienen sus razones.",
+    "drama": "La tensión y el peligro son reales, con motivos como poder, miedo, amor, deseo, culpa, venganza o "
+             "supervivencia. Varía los conflictos: secretos de familia, crímenes, pasiones, traiciones, lo "
+             "sobrenatural, misterios. Evita lo de siempre: escasez, deudas, cosechas, suministros, mercados, "
+             "contratos, burocracia, crisis económica, plagas o enfermedades.",
+}
 # cuánta fantasía cabe en el mundo (selector del formulario); «contenida» por defecto
 FANTASY = {
     "contenida": "Fantasía contenida: si el tipo de historia es de fantasía, terror, ciencia ficción o cuento, hay "
                  "exactamente UN elemento fantástico o sobrenatural (una magia, una criatura, una maldición, una "
                  "tecnología…), con reglas claras y un precio, y está en el centro de las amenazas. Todo lo demás "
-                 "funciona como un mundo real: trabajo, dinero, comida, leyes, familias.",
+                 "es cotidiano y creíble.",
     "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales, cada uno con reglas, límites "
                    "y un precio; la vida diaria sigue siendo creíble.",
     "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
@@ -147,7 +163,8 @@ ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el
 
 def wants_romance(setup: dict) -> bool:
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
-    return "romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
+    return ("romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
+            or bool(setup.get("interes_pronombres")))
 
 
 def definers(setup: dict) -> dict[str, str]:
@@ -167,14 +184,20 @@ def player_line(setup: dict) -> str:
     return ". ".join(p.rstrip(". ") for p in parts if p)
 
 
+def scale_rule(setup: dict) -> str:
+    """El tono y la escala de los conflictos según el tipo de historia y el tono que pidió el jugador."""
+    text = " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
+    return SCALE["cozy" if any(w in text for w in COZY_WORDS) else "drama"]
+
+
 def spread_positions(setup: dict) -> list[str]:
     """Las posiciones que sacan carta: las que el jugador ya respondió no la sacan, y sin romance no hay interés romántico."""
     return [key for key in POSITIONS
             if not setup.get(key) and (key != ROMANCE_ROLE[0] or wants_romance(setup))]
 
 
-CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido de forma concreta y humana "
-              "(personas, dinero, poder, miedos, deseos), nunca mística ni literal, y no menciones las cartas en el "
+CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido de forma concreta y humana, "
+              "con el tono y la escala del tipo de historia, nunca mística ni literal, y no menciones las cartas en el "
               "mundo. En lecturas, para cada parte, una frase (menos de 20 palabras) que cuente cómo has leído su "
               "carta en esta historia, sin repetir sus palabras clave:\n")
 
@@ -343,11 +366,14 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
     pref = f" ({setup['interes']})" if setup.get("interes") else ""
+    if setup.get("interes_pronombres"):  # como el protagonista: el género lo elige el jugador
+        pref += (f"; sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
+                 "lo que escribas de este personaje")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
     prompt = PROMPT.format(
         genres=", ".join(setup.get("generos") or ["libre"]), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
-        player=player,
+        player=player, scale=scale_rule(setup),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
         if spread else "",

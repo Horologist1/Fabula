@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, HIDES, MEMORIES, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (CLASH, HIDES, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       mentioned, same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models import feelings as feel
@@ -113,6 +113,8 @@ class ChatController:
                         HIDES: face.get("oculta", "")}
             if face.get("choque"):
                 sections[CLASH] = face["choque"]
+            if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):
+                sections[PRONOUNS] = setup["interes_pronombres"]
             character = Character(face["nombre"], face.get("quien", ""), sections | {THOUGHTS: "", MEMORIES: ""})
             start = dict(feel.ROMANCE_START if face["papel"].endswith(ROMANCE_ROLE[1]) else feel.START)
             if face["nombre"] == obsessive:
@@ -203,7 +205,7 @@ class ChatController:
             role = c.sections.get(ROLE, "")
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
                      "papel": role, "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""),
-                     "choque": c.sections.get(CLASH, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
+                     "choque": c.sections.get(CLASH, ""), "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers)}
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
