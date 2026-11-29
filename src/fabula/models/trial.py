@@ -1,7 +1,8 @@
 """Las pruebas: arriesgarse con cartas (PLAN.md, apartado 4). Python reparte y resuelve; la IA solo arbitra y narra.
 
 1. El árbitro (una llamada corta) lee lo que intentas y decide si hay riesgo, con qué aptitud y cómo de difícil es.
-2. Robas tantas cartas de Números como tus puntos en esa aptitud, más una. El mundo roba 2, 3 o 4 y juega la mejor.
+2. Robas tantas cartas de Números como tus puntos en esa aptitud, más dos. El mundo roba 1, 2 o 3 y juega la mejor.
+   Simulado: en una prueba media aciertas el 51 % de las veces con 0 puntos y el 72 % con 3 (como 2d6 + atributo).
 3. Eliges qué carta juegas. El palo de la aptitud es el triunfo:
    - la tuya es de triunfo y la del mundo no → éxito total;
    - las dos de triunfo, o ninguna, y la tuya es igual o más alta (el As vale 11) → éxito con complicación;
@@ -14,7 +15,8 @@ from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.tarot import VALUES, discard, draw
 from fabula.models.world import APTITUDES
 
-DIFFICULTY = {"fácil": 2, "media": 3, "difícil": 4}  # cartas que roba el mundo
+DIFFICULTY = {"fácil": 1, "media": 2, "difícil": 3}  # cartas que roba el mundo
+HAND_BONUS = 2  # cartas que robas además de tus puntos en la aptitud
 RANKS = {name: value for value, name in VALUES.items()} | {"As": 11}
 SUIT_OF = {name.lower(): suit for suit, name in APTITUDES.items()}  # «vigor» → «Bastos»
 
@@ -89,7 +91,7 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = ()) -> dic
 
 def deal(decks: dict, rng: random.Random, trump: str, points: int, difficulty: str) -> dict:
     """Reparte la prueba. Las cartas quedan en juego (fuera del mazo y del descarte) hasta que se juega (ver play)."""
-    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(points + 1)]
+    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(points + HAND_BONUS)]
     world = [draw(decks, "numeros", rng, keep=True) for _ in range(DIFFICULTY[difficulty])]
     return {"palo": trump, "dificultad": difficulty, "mano": hand, "robadas_mundo": world, "mundo": best(world, trump)}
 
@@ -112,7 +114,7 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.tri
     rng = random.Random(3)
     decks = new_decks(rng)
     trial = deal(decks, rng, "Copas", 2, "difícil")
-    assert len(trial["mano"]) == 3 and len(trial["robadas_mundo"]) == 4 and decks["descarte_numeros"] == []
+    assert len(trial["mano"]) == 4 and len(trial["robadas_mundo"]) == 3 and decks["descarte_numeros"] == []
     play(decks, trial, trial["mano"][0])
     assert len(decks["descarte_numeros"]) == 7 and len(decks["numeros"]) == 33
     print("ok")

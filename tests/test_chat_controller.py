@@ -296,6 +296,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert client.world_temperature > 0  # «Otro mundo» tiene que dar algo distinto
     assert "Amenaza vigente: la niebla" in client.world_prompt  # la idea del jugador se respeta
     assert "interes_romantico" in client.world_schema["properties"]  # Dark romance → interés romántico
+    assert "choque" not in client.world_schema["properties"]["interes_romantico"]["properties"]  # aún no hay protagonista
 
     shown = result["world"]
     assert all(w in shown for w in ("Brumagris", "Orsk", "Tieva", "Bram", "Nela", "La niebla avanza", "recordar sus nombres"))
@@ -695,13 +696,13 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
     assert "Empatía: mentir con calma" in client.analyst_calls[-1]  # el árbitro conoce tus especialidades
 
     dealt = controller.start_trial(conv.id, "Copas", "difícil")
-    assert len(dealt["mano"]) == 3 and dealt["aptitud"] == "Empatía"  # 2 puntos en Empatía + 1
+    assert len(dealt["mano"]) == 4 and dealt["aptitud"] == "Empatía"  # 2 puntos en Empatía + 2
     assert controller.play_card(conv.id, "Carta que no tengo") is None
     played = controller.play_card(conv.id, dealt["mano"][0])
     assert played["resultado"] in ("total", "complicacion", "fallo") and "Prueba de Empatía" in played["mensajes"][0]
     assert controller.play_card(conv.id, dealt["mano"][1]) is None  # ya está jugada
     state = controller.story(conv.id).load_state()
-    assert len(state["mazos"]["descarte_numeros"]) == 3 + 4  # tu mano y las 4 del mundo (difícil), ya jugadas
+    assert len(state["mazos"]["descarte_numeros"]) == 4 + 3  # tu mano y las 3 del mundo (difícil), ya jugadas
 
     play_turn = "".join(controller.send(conv.id, "Convenzo al guardia de que soy su prima", "retirarse", "lo abrazo"))
     assert play_turn == "hola"

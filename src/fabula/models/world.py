@@ -58,9 +58,6 @@ POSITIONS = {
 _TEXT = {"type": "string"}
 _PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta")},
            "required": ["nombre", "quien", "aparenta", "quiere", "oculta"]}
-_ROMANCE = {"type": "object",
-            "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta", "choque")},
-            "required": ["nombre", "quien", "aparenta", "quiere", "oculta", "choque"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -85,7 +82,9 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
         "sentimientos_propios": {"type": "array", "items": _FEELING},
     }
     if romance:
-        props[ROMANCE_ROLE[0]] = _ROMANCE
+        # ponytail: sin «choque» (por qué choca contigo): el protagonista se define después del mundo y la IA
+        # no puede saber con quién chocaría. Las fichas antiguas que lo tienen lo conservan
+        props[ROMANCE_ROLE[0]] = _PERSON
     if positions:
         props["lecturas"] = {"type": "object", "properties": {k: _TEXT for k in positions}, "required": list(positions)}
     return {"type": "object", "properties": props, "required": list(props)}
@@ -141,8 +140,7 @@ FANTASY = {
 }
 
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
-                "no perfecto. Además de lo de los rostros, choque: por qué choca con el protagonista y hace difícil "
-                "la relación. Puede ser alguien nuevo o uno de los rostros: si es un rostro, usa exactamente su mismo "
+                "no perfecto. Puede ser alguien nuevo o uno de los rostros: si es un rostro, usa exactamente su mismo "
                 "nombre y diséñalo como una sola persona con los dos papeles a la vez (que su quien, quiere y oculta "
                 "encajen con ambos).\n")
 

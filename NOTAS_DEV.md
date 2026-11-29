@@ -423,7 +423,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 ### Cómo va una prueba
 1. **El árbitro** (una llamada corta, unos 3,5 s con `gemma4:12b`) lee lo que escribes y la última narración, y decide si hay riesgo, con qué aptitud (según *cómo* lo intentas) y la dificultad. Conoce tus especialidades.
 2. Si hay riesgo, **te avisa** en el sitio de la caja de escribir: «Cambiar lo que hago», «Seguir sin prueba» o «Arriesgarme». El botón **«Arriesgar»**, junto a «Enviar», hace la prueba sí o sí.
-3. **Tu mano**: puntos en la aptitud + 1 cartas de Números; el mundo roba 2, 3 o 4 (fácil, media, difícil) y juega la mejor. Ves su carta y eliges la tuya. El palo de la aptitud es el triunfo y sus cartas salen resaltadas.
+3. **Tu mano**: puntos en la aptitud + 2 cartas de Números; el mundo roba 1, 2 o 3 (fácil, media, difícil) y juega la mejor. Al principio era + 1 y 2/3/4, pero simulado salía demasiado difícil (con 3 puntos, una prueba media fallaba el 43 %). Ahora, en una prueba media se acierta el 51 % con 0 puntos y el 72 % con 3, como en los juegos de 2d6 + atributo. Ves su carta y eliges la tuya. El palo de la aptitud es el triunfo y sus cartas salen resaltadas.
 4. **Resultado** (en el chat, como carta): éxito total si solo la tuya es de triunfo; con complicación si las dos o ninguna lo son y la tuya es igual o más alta (el As vale 11); si no, fallo.
 5. **Después**: con complicación eliges «Conseguirlo a un precio» o «Retirarme sin daño»; con éxito total, una caja opcional «Cuéntalo tú»; con fallo se narra directamente.
 6. **El narrador recibe una línea** («Prueba de Empatía (media): Fallo. No lo consigue y algo cambia a peor; elige una…») y la prueba se olvida al terminar el turno.
@@ -435,6 +435,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - **Influencia (adelantada de la fase C, solo «salvar una prueba»)**: empiezas con 3 cartas de Números que guardas entre turnos (`influencia` en `estado.json`). Se ven en pequeño encima de la caja de escribir (con su nombre al pasar el ratón) y en el panel. En una prueba aparecen junto a tu mano: si juegas una, se gasta. Se recupera una (sin pasar de 3) al fallar una prueba o al elegir «Conseguirlo a un precio».
 - **Cualquier personaje es romanceable**: la atracción se ve en el panel para todos, y el analista sabe que cualquiera puede sentirla (no solo el interés romántico) y cuándo sube la obsesión (celos, necesidad de verte o de controlarte).
 - **Obsesión secreta, a elegir**: antes, una de cada cuatro partidas tenía un obsesivo secreto al azar. Ahora se elige en el formulario: «nunca», «a veces» (una de cada cuatro, como antes; por defecto) o «siempre». Es un rostro al azar y no sabes quién.
+- **El interés romántico ya no nace con «Choca contigo»**: como el protagonista se define después del mundo, la IA no puede saber con quién chocaría. Las fichas antiguas que lo tienen lo conservan.
 - `tarot.py` y `trial.py` llevan su propia comprobación (`python -m …`), que también corre con pytest (`tests/test_cartas.py`).
 
 ---

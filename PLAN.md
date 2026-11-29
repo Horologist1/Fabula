@@ -153,9 +153,9 @@ Dos tipos:
 1. **Escribes lo que intentas** y pulsas **«Arriesgar»**, o el árbitro te lo sugiere (ver 4.4).
 2. **El árbitro** (una llamada corta a la IA, unos 3 segundos) decide:
    - el **palo de triunfo** según cómo lo intentas: abrirte paso a golpes es Espadas; convencerle con dulzura, Copas;
-   - la **dificultad**: fácil, media o difícil. El mundo roba 2, 3 o 4 cartas, y alguna más si las circunstancias son peores;
+   - la **dificultad**: fácil, media o difícil. El mundo roba 1, 2 o 3 cartas;
    - si encaja algún **Definidor** o tu **As de tipo A**.
-3. **Python reparte:** tú robas tantas cartas como tu aptitud en ese palo, más una (y más si hay as o Influencia). El mundo roba las suyas.
+3. **Python reparte:** tú robas tantas cartas como tu aptitud en ese palo, más dos (y más si hay as). El mundo roba las suyas.
 4. ✅ **Eliges qué carta juegas**, viendo tu mano en pantalla. El mundo juega la mejor de las suyas.
    - **Dónde va la mano:** sustituye a la caja de escribir mientras dura la prueba (no hace falta escribir y no tapa la narración ni el panel). Una fila de cartas pequeñas con su palo y valor, y al lado la del mundo. Al elegir, el resultado sale en el chat y vuelve la caja. En el móvil, la fila se desliza de lado.
 5. **Resultado:**
