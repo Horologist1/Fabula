@@ -377,20 +377,31 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
+## Fase 5 (A del plan) — La baraja y la adivinación del mundo (2026-11-29)
+
+> Ver [`PLAN.md`](PLAN.md), apartados 1 y 2. Python saca las cartas; la IA solo las interpreta.
+
+### La baraja (`models/tarot.py`)
+- **Dos mazos**: Visiones (la baraja entera, 78 cartas, para la historia) y Números (otra copia de las 40 numeradas, del As al 10). Los Números aún no se usan: son para las pruebas (fase B).
+- **Las numeradas también tienen sentido**: la numerología de su valor (del derecho e invertida) más el ámbito del palo. Por eso entran en Visiones: más variedad en las tiradas.
+- Cada carta se guarda **por su nombre** («La Torre», «Reina de Copas») en `estado.json` (`mazos`), con su descarte: no se repite hasta agotar el mazo.
+- Las de Visión salen **del derecho o invertidas**. Sentido con palabras nuestras; en figuras y numeradas, el rango o el número más el ámbito del palo.
+
+### La adivinación del mundo
+- **Sustituye a los «ingredientes al azar»**: una carta por posición (cómo está el mundo, las dos amenazas, los tres rostros, el interés romántico si hay romance, la misión y el primer paso). Las posiciones que el jugador respondió en «Diseña tú el mundo» no sacan carta.
+- La IA recibe las cartas con su sentido y las interpreta «de forma concreta y humana, nunca mística ni literal».
+- **Frase resumen** («Te enfrentas a…»), arriba en la vista previa y en `historia.md`.
+- **«Otro mundo»** baraja de nuevo y vuelve a tirar todas las cartas. Se probó una «carta aclaratoria» (cambiar una sola carta), pero Gemma rehacía el mundo entero igualmente, así que se quitó.
+- La tirada se guarda legible en `historia.md` (`### Tirada del mundo`) y estructurada en `estado.json` (`tirada`).
+
+### La carta de cada paso
+- Al crear el mundo se saca una carta boca abajo por paso de la aventura (menos «Después»), en `estado.json` (`cartas_pasos`).
+- **El narrador recibe la del paso actual** en la línea del paso (unos 25 tokens): «que tiña el tono y lo que ocurre, sin nombrarla».
+- **Se revela al llegar al paso**: un mensaje discreto en el chat (rol `tarot`, que no se envía al modelo). La del prólogo se ve ya en la vista previa.
+- **Pestaña «Tirada»** en el panel: las cartas del mundo y las de los pasos (boca abajo las que no han llegado, salvo con «Ver secretos»).
+
+---
+
 ## Próximas fases
 
-### Mecánicas de Roleína (decidido el 2026-11-28, pendiente de hacer)
-Python tira los dados y lleva las cuentas; la IA solo narra. Créditos: «Mecánicas basadas en Roleína, de Roberto Alhambra (RA Games), licencia Creative Commons».
-
-- **Botón de tirar dados:** el jugador tira cuando quiere arriesgarse, y **se ve el resultado** (los dados, el atributo y el total: «4 + 5 + 1 = 10 → Éxito absoluto»). 2d6 + atributo: 2-6 fracaso con Consecuencia, 7-9 éxito parcial, 10+ éxito absoluto. Pendiente: ¿un «árbitro» que además sugiera tirar cuando haya conflicto?
-- **Atributos según la historia:** al crear el mundo, la IA propone 6 atributos que encajen con ella (clásicos, emocionales u otros) y su reparto (+2, +1, +1, 0, 0, −1). El jugador los acepta o los cambia.
-- **Definidores:** las 5 frases de Roleína (presente, pasado, físico, carácter y futuro), opcionales; si se dejan vacías, las propone la IA.
-- **Consecuencias:** 6 casillas (leves 1-2, moderadas 3-4, graves 5-6), físicas, mentales o sociales. Las leves duran la escena, las moderadas la aventura y las graves siempre.
-- **Muerte opcional:** casilla en el formulario, «El protagonista puede morir». Si está marcada, la sexta consecuencia lleva a un final dramático; si no, el personaje sufre pero no muere.
-- **Puntos de Influencia (3):** sirven para añadir un hecho a la historia, o para usar un Definidor y tirar con ventaja o repetir. Se recuperan aceptando una desventaja que venga de un Definidor.
-- **Por decidir:** con 7-9, ¿elige el jugador con botones («conseguirlo a un precio» / «retirarse sin daño»)? Con 10+, ¿opción de que narre el jugador? ¿Percepción con preguntas? ¿Reloj de 6 casillas en el clímax?
-
-### Otras ideas pendientes
-- **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras.
-- **Lazos, tensión y giros** entre personajes.
-- **Probar el modelo Ligero** (`gemma4:e4b`).
+Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.

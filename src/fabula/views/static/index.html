@@ -83,6 +83,9 @@
   .thought { align-self: flex-start; max-width: 85%; padding: 6px 14px; font-style: italic; color: var(--muted); border-style: dashed; background: transparent; }
   .note { align-self: center; padding: 2px 12px; font-size: 0.8125rem; color: var(--muted); border: none; }
   .thought p, .note p { margin: 0; }
+  /* cartas del tarot: discretas, como los pensamientos, con el símbolo delante */
+  .tarot { align-self: center; max-width: 85%; padding: 6px 14px; font-size: 0.875rem; color: var(--muted); border-style: dashed; background: transparent; }
+  .tarot p { margin: 0; } .tarot p::before { content: "🂠 "; }
   .assistant > :first-child { margin-top: 0; } .assistant > :last-child { margin-bottom: 0; }
   .assistant h1, .assistant h2, .assistant h3 { font-size: 1.05rem; margin: 1em 0 .4em; }
   .assistant p, .assistant ul, .assistant ol { margin: .5em 0; }
@@ -129,6 +132,9 @@
   .world-progress p { margin: 0; font-style: italic; }
   .world-progress progress { width: 100%; height: 10px; accent-color: var(--btn-fg); }
   .world-progress small { color: var(--muted); }
+  .spread { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.875rem; }
+  .spread h4 { margin: 0; font-size: 0.9375rem; }
+  .spread .label { font-weight: 600; }
   .world-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   .world-actions button { padding: 9px 16px; }
 
@@ -238,6 +244,7 @@
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
     <div id="worldText"></div>
+    <div id="worldSpread" class="spread" hidden></div>
     <div class="world-actions">
       <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
       <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
@@ -256,6 +263,7 @@
       <button class="tab" data-tab="lugares" role="tab">Lugares</button>
       <button class="tab" data-tab="mundo" role="tab">Mundo</button>
       <button class="tab" data-tab="historia" role="tab">Historia</button>
+      <button class="tab" data-tab="tirada" role="tab">Tirada</button>
     </div>
     <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
   </div>
@@ -425,13 +433,33 @@
     return setInterval(tick, 1000);
   }
 
+  // La tirada que inspiró el mundo; «Otro mundo» vuelve a tirar todas las cartas
+  function showSpread(result) {
+    const box = $("worldSpread");
+    box.hidden = !result.tirada?.length;
+    if (box.hidden) return;
+    box.replaceChildren(el("h4", null, "La tirada"));
+    for (const c of result.tirada) {
+      const line = el("span");
+      line.append(el("span", "label", c.titulo + ": "), c.carta);
+      box.append(line);
+    }
+    if (result.prologo) {
+      const line = el("span");
+      line.append(el("span", "label", "Carta del prólogo: "), result.prologo);
+      box.append(line);
+    }
+  }
+
   async function createWorld() {
     const buttons = [$("worldBack"), $("worldAgain"), $("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
+    $("worldSpread").hidden = true;
     const timer = showWorldProgress();
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
       $("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+      if (result.world) showSpread(result);
       $("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
     } catch (err) {
       $("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
@@ -718,6 +746,14 @@
     ].filter(Boolean);
   }
 
+  function spreadCards(data) {
+    if (!data.tirada.length) return [el("p", "empty-sheet", "Esta partida no tiene tirada: se creó antes de las cartas.")];
+    const row = (c) => field(c.titulo, c.carta || "Boca abajo: se revelará al llegar a este paso.");
+    return [card(el("h3", null, "El mundo"), ...data.tirada.map(row)),
+            data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row))]
+      .filter(Boolean);
+  }
+
   async function renderSheets() {
     if ($("sheets").hidden || currentId === null) return;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === sheetsTab));
@@ -728,7 +764,7 @@
                                   : [el("p", "empty-sheet", "Aún no hay personajes: irán apareciendo en la historia.")])
         : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
                                                          : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
-        : sheetsTab === "mundo" ? worldCards(data) : historyCards(data);
+        : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data) : historyCards(data);
       $("sheetsBody").replaceChildren(...body);
     } catch (err) {
       $("sheetsBody").replaceChildren(el("p", "empty-sheet", "No se pudieron cargar las fichas (" + err.message + ")."));

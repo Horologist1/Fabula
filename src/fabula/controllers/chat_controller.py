@@ -11,9 +11,10 @@ from fabula.models import feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
+from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (FANTASY, ROMANCE_ROLE, adventure_steps, custom_feelings, generate as generate_world, narrator_view,
-                                 place_line, public_view)
+from fabula.models.world import (FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, custom_feelings,
+                                 generate as generate_world, narrator_view, place_line, public_view, spread_positions)
 
 INTENSITY = {  # qué significa cada intensidad para el narrador
     "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
@@ -80,7 +81,8 @@ class ChatController:
         return True
 
     def create_world(self, conversation_id: int) -> dict | None:
-        """Genera (o vuelve a generar) el mundo de la historia. Devuelve {"world": markdown sin el secreto}
+        """Genera (o vuelve a generar, con «Otro mundo») el mundo de la historia a partir de una tirada de cartas nueva.
+        Devuelve {"world": markdown sin el secreto, "tirada": [...], "prologo": carta}
         o {"error": ...}; None si la partida no existe o no tiene historia elegida."""
         story = self.story(conversation_id)
         setup = story.load_setup()
@@ -88,8 +90,10 @@ class ChatController:
             return None
         if not self.client.model:
             return {"error": "Primero elige un modelo de IA."}
+        decks = new_decks(self.rng)
+        spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         try:
-            world, faces = generate_world(self.client, setup, used=self.used_names.recent())
+            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent())
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo crear el mundo: {e}"}
         story.save_setup(setup | {"mundo": world})
@@ -110,10 +114,26 @@ class ChatController:
                 start["obsesión"] = 1.0
             character.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
             story.characters.save(character)
-        story.save_state({"obsesivos": [obsessive]} if obsessive else {})  # la aventura empieza en el primer paso
+        # una carta boca abajo por cada paso de la aventura (menos «Después», que es juego libre); se revelan al llegar
+        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
+        state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps}  # la aventura empieza en el primer paso
+        story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
-        return {"world": public_view(world, faces)}
+        return {"world": public_view(world, faces), "tirada": self._spread_view(spread),
+                "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
+
+    @staticmethod
+    def _spread_view(spread: list[dict]) -> list[dict]:
+        return [{"posicion": c["posicion"], "titulo": POSITIONS.get(c["posicion"], c["posicion"]),
+                 "carta": label(c["carta"], c["invertida"])} for c in spread]
+
+    def _step_cards(self, setup: dict, state: dict, spoilers: bool) -> list[dict]:
+        """Las cartas de los pasos para el panel: las de pasos aún no alcanzados, boca abajo (salvo con spoilers)."""
+        steps, cards = self._steps(setup), state.get("cartas_pasos", [])
+        return [{"titulo": title, "carta": label(c["carta"], c["invertida"])
+                 if i <= state.get("paso", 0) or spoilers else ""}
+                for i, ((title, _), c) in enumerate(zip(steps, cards))]
 
     def delete(self, conversation_id: int) -> bool:
         self.story(conversation_id).delete()
@@ -158,6 +178,8 @@ class ChatController:
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
+                "tirada": self._spread_view(state.get("tirada", [])),
+                "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
@@ -260,7 +282,10 @@ class ChatController:
             return ""
         i = min(state.get("paso", 0), len(steps) - 1)
         title, guide = steps[i]
-        return (f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide} "
+        cards = state.get("cartas_pasos", [])
+        card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña el tono "
+                "y lo que ocurre, sin nombrarla.") if i < len(cards) else ""
+        return (f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
                 "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.")
 
     @staticmethod
@@ -384,6 +409,10 @@ class ChatController:
             least, most = (1, 1) if step == 0 else (MIN_STEP_TURNS, MAX_STEP_TURNS)  # el prólogo dura un turno
             if (analysis.step_done and in_step >= least) or in_step >= most:
                 state["paso"], in_step = step + 1, 0
+                cards = state.get("cartas_pasos", [])
+                if step + 1 < len(cards):  # se revela la carta del paso al que se llega
+                    c = cards[step + 1]
+                    messages.append(("tarot", f"**{steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
         story.save_state(state)

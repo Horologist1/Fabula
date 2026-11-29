@@ -1,6 +1,7 @@
 from fabula.controllers.chat_controller import ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
+from fabula.models.tarot import label
 
 
 class FakeClient:
@@ -343,6 +344,30 @@ def test_los_pasos_avanzan_cuando_se_cumplen_o_por_tiempo(tmp_path):
     for i in range(10):
         play(controller, conv.id, f"vuelta {i}")
     assert story.load_state()["paso"] == 3  # sin cumplirse, pasa igualmente al llegar al máximo
+
+
+def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
+    client = WorldClient([analysis()] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"amenaza_vigente": "la niebla"})
+    result = controller.create_world(conv.id)
+    positions = [c["posicion"] for c in result["tirada"]]
+    assert "amenaza_vigente" not in positions  # la respondió el jugador: no saca carta
+    assert "interes_romantico" in positions and len(positions) == 8  # Dark romance → interés romántico
+    assert "Cartas del tarot" in client.world_prompt and result["tirada"][0]["carta"].split(" —")[0] in client.world_prompt
+    story = controller.story(conv.id)
+    state = story.load_state()
+    assert len(state["cartas_pasos"]) == 6 and result["prologo"]  # prólogo, misión, 2 lugares, amenaza y clímax
+    assert len(story.load_setup()["mundo"]["tirada"]) == 8  # también en historia.md, legible
+
+    panel = controller.sheets(conv.id)["cartas_pasos"]
+    assert panel[0]["carta"] and not panel[1]["carta"]  # solo el prólogo está boca arriba
+    shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «La misión»
+    cards = story.load_state()["cartas_pasos"]
+    assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-2].content
+    assert {"role": "tarot", "content": f"**La misión** · {label(cards[1]['carta'], cards[1]['invertida'])}"}         in shown["messages"]
+    assert controller.sheets(conv.id)["cartas_pasos"][1]["carta"]  # y en el panel ya se ve
 
 
 def test_si_falla_crear_el_mundo_se_avisa(tmp_path):

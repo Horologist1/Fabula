@@ -6,35 +6,16 @@ Devir) y adaptada a cualquier género: cómo está el mundo, una amenaza vigente
 el arranque, una misión y tres lugares con su objetivo. Con romance, también un interés romántico.
 
 Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
-- Python sortea 2 ingredientes de INGREDIENTS que el mundo debe incluir;
+- Python saca una carta de tarot para cada parte del mundo (la «tirada», ver POSITIONS y tarot.py) y la IA la interpreta;
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
-import random
 import re
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models.tarot import label
 
-INGREDIENTS = [  # conflictos humanos y concretos; unos pocos con un toque inquietante, pero nunca poético
-    "una deuda que pasa de padres a hijos", "un puerto en cuarentena", "una mina que se está agotando",
-    "un juicio amañado", "una boda concertada entre familias enemigas", "una sequía de tres años",
-    "contrabando de medicinas", "un gremio en huelga", "una guerra que acaba de terminar", "un heredero desaparecido",
-    "un toque de queda", "soldados que vuelven sin paga", "un pueblo que depende de un único señor",
-    "racionamiento de agua", "una fábrica que envenena el río", "un culto que da de comer a los pobres",
-    "mercenarios sin contrato", "una cosecha perdida", "un recaudador de impuestos odiado", "una frontera cerrada",
-    "refugiados acampados a las afueras", "un crimen sin resolver de hace veinte años", "una ciudad partida por un muro",
-    "una familia que lo controla todo", "cartas interceptadas", "un médico que experimenta con presos",
-    "una prisión en una isla", "reliquias falsas que se venden como milagrosas", "apuestas ilegales",
-    "un incendio que nadie quiso investigar", "trabajo forzoso por deudas", "un pacto secreto entre dos casas",
-    "una droga que da visiones y crea adicción", "un chantaje", "un espía dentro de la familia",
-    "una revuelta que fracasó", "una mansión a punto de embargarse", "un río que se desborda cada primavera",
-    "cazadores de recompensas", "una caravana perdida", "un barco que no volvió",
-    "lobos que bajan al pueblo en invierno", "un bosque donde desaparece gente", "una brujería que siempre cobra un precio",
-    "un monstruo que caza siempre la misma noche", "cadáveres que no se descomponen", "una enfermedad sin cura conocida",
-    "un invento que da poder a quien lo controla", "un culto que promete resucitar a los muertos",
-    "un testigo al que todos quieren callar",
-]
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
                 "Elysia", "Mystara", "Shadowfell", "Vex", "Zephyr", "Luna", "Nyx", "Orion", "Aurora", "Draven",
@@ -53,6 +34,19 @@ ROLES = {
     "rostro_cambia": "intenta cambiar las cosas frente a la amenaza vigente",
 }
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
+
+# La tirada del mundo: clave del JSON → la pregunta de esa posición (PLAN.md, apartado 2)
+POSITIONS = {
+    "situacion": "Cómo está el mundo",
+    "amenaza_vigente": "Amenaza vigente",
+    "amenaza_acecho": "Amenaza al acecho",
+    "rostro_aprovecha": "Tu adversario",
+    "rostro_acecho": "Quien se beneficiaría de lo que acecha",
+    "rostro_cambia": "Quien intenta cambiar las cosas",
+    ROMANCE_ROLE[0]: "Interés romántico",
+    "mision": "El objetivo de la misión",
+    "arranque": "El primer paso",
+}
 
 _TEXT = {"type": "string"}
 _PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta")},
@@ -77,6 +71,7 @@ def schema(romance: bool) -> dict:
         "localizaciones": {"type": "array", "items": {"type": "object", "properties": {
             k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
         "secreto": _TEXT,
+        "resumen": _TEXT,
         "sentimientos_propios": {"type": "array", "items": _FEELING},
     }
     if romance:
@@ -92,9 +87,8 @@ Tono sobrio y con los pies en el suelo, como la buena ficción adulta. {fantasy}
 Nada cursi ni poético: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos en cosas), \
 ni profecías, ni elegidos, ni descripciones grandilocuentes. Las amenazas y los rostros tienen motivos humanos: \
 dinero, poder, miedo, amor, venganza, supervivencia.
-Incluye de forma importante estos dos ingredientes: {ingredients}.
 Protagonista: {player}.
-{answers}
+{answers}{cards}
 Devuelve solo JSON:
 - nombre: nombre propio inventado del mundo o la región (una o dos palabras).
 - situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista.
@@ -112,6 +106,8 @@ quiere; oculta (un secreto suyo o una intención que no confiesa).
 - localizaciones: 3 lugares para la misión, con nombre, descripcion sensorial (menos de 15 palabras) \
 y objetivo (qué hay que conseguir allí: recoger, destruir, entregar, sabotear, descubrir, rescatar, convencer...).
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
+- resumen: dos frases con esta forma: «Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está \
+en juego]. Debes ir a [el primer lugar o la ubicación inicial] para descubrir cómo [el objetivo de la misión].»
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
@@ -140,6 +136,21 @@ ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el
 def wants_romance(setup: dict) -> bool:
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return "romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
+
+
+def spread_positions(setup: dict) -> list[str]:
+    """Las posiciones que sacan carta: las que el jugador ya respondió no la sacan, y sin romance no hay interés romántico."""
+    return [key for key in POSITIONS
+            if not setup.get(key) and (key != ROMANCE_ROLE[0] or wants_romance(setup))]
+
+
+CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido de forma concreta y humana "
+              "(personas, dinero, poder, miedos, deseos), nunca mística ni literal, y no menciones las cartas:\n")
+
+
+def spread_lines(spread: list[dict]) -> list[str]:
+    """«Amenaza vigente: La Torre, invertida — …», una línea por carta de la tirada."""
+    return [f"{POSITIONS.get(c['posicion'], c['posicion'])}: {label(c['carta'], c['invertida'])}" for c in spread]
 
 
 def _text(value, words: int) -> str:
@@ -238,15 +249,18 @@ def parse(data: dict) -> tuple[dict, list[dict]]:
         "mision": _text(mission.get("descripcion", ""), 35),
         "rostro_mision": _text(mission.get("rostro", ""), 4),
         "secreto": _text(data.get("secreto", ""), 30),
+        "resumen": _text(data.get("resumen", ""), 50),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
         "localizaciones": _places(data.get("localizaciones")),
         "sentimientos": _custom_feelings(data.get("sentimientos_propios")),
+        "tirada": [],  # la pone quien sacó las cartas (ver generate)
     }
     return world, faces
 
 
-def generate(client, setup: dict, rng: random.Random = random, used: list[str] = ()) -> tuple[dict, list[dict]]:
-    """Crea un mundo nuevo para la historia. `used`: nombres de otras partidas que no debe repetir.
+def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ()) -> tuple[dict, list[dict]]:
+    """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
+    `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     tone = " ".join(filter(None, [
         f"Tono: {setup['tono']}." if setup.get("tono") else "",
@@ -262,8 +276,10 @@ def generate(client, setup: dict, rng: random.Random = random, used: list[str] =
     prompt = PROMPT.format(
         genres=", ".join(setup.get("generos") or ["libre"]), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
-        ingredients=" y ".join(rng.sample(INGREDIENTS, 2)), player=player,
+        player=player,
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
+        if spread else "",
         romance=ROMANCE_RULE.format(pref=pref) if romance else "",
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
@@ -272,8 +288,9 @@ def generate(client, setup: dict, rng: random.Random = random, used: list[str] =
     data = client.chat_json([Message("user", prompt)], schema(romance), temperature=0.8, max_tokens=1600)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
-    world, faces = parse(data)
-    return rename_repeated(client, world, faces, [*BANNED_NAMES, *used])
+    world, faces = rename_repeated(client, *parse(data), [*BANNED_NAMES, *used])
+    world["tirada"] = spread_lines(spread)  # después de renombrar: «La Luna» es una carta, no un nombre prohibido
+    return world, faces
 
 
 # --- nombres prohibidos o ya usados: Gemma a veces ignora la lista, así que se revisa después ---
@@ -338,7 +355,8 @@ def _place_names(world: dict) -> list[str]:
 
 def public_view(world: dict, faces: list[dict]) -> str:
     """El mundo en Markdown para enseñarlo al jugador: sin el secreto ni lo que ocultan los rostros."""
-    lines = [f"### {world['nombre']}", world["situacion"], "",
+    lines = [f"### {world['nombre']}", *([f"*{world['resumen']}*", ""] if world.get("resumen") else []),
+             world["situacion"], "",
              f"**Amenaza vigente:** {world['amenaza_vigente']}", "",
              f"**Amenaza al acecho:** {world['amenaza_acecho']}", "", "**Rostros**"]
     for p in faces:

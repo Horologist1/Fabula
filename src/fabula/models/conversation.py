@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 @dataclass
 class Message:
-    role: str  # "system" | "user" | "assistant" | "thought" | "note" (estos dos, solo para el jugador)
+    role: str  # "system" | "user" | "assistant" | "thought" | "note" | "tarot" (los tres últimos, solo para el jugador)
     content: str
 
 
@@ -43,7 +43,7 @@ class Conversation:
         - tail: lo que cambia en cada turno (lugar actual, fichas). Va justo antes del último mensaje.
         - skip: turnos antiguos que no se envían porque ya están resumidos.
         El último mensaje se incluye siempre, aunque sea muy largo.
-        Los pensamientos y avisos ("thought", "note") son para el jugador: no se envían al modelo.
+        Los pensamientos, avisos y cartas ("thought", "note", "tarot") son para el jugador: no se envían al modelo.
         """
         fixed = [self.system_prompt, *(m.content for m in extra), *(m.content for m in tail)]
         budget = max_tokens - sum(estimate_tokens(text) for text in fixed)
