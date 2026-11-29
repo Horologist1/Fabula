@@ -11,10 +11,10 @@ Las numeradas combinan la numerología de su valor (PIPS) con el ámbito de su p
 import random
 
 SUITS = {  # palo → ámbito
-    "Espadas": "lo físico y el conflicto",
-    "Bastos": "el impulso y la creación",
-    "Copas": "lo emocional y los vínculos",
-    "Oros": "lo material y lo preciso",
+    "Espadas": "la mente, la resolución y el conflicto",
+    "Bastos": "el cuerpo, la fuerza y la acción",
+    "Copas": "las emociones y los vínculos",
+    "Oros": "lo material y el saber práctico",
 }
 
 # nombre → (del derecho, invertida)
@@ -85,15 +85,22 @@ def new_decks(rng: random.Random) -> dict:
     return decks | {"descarte_visiones": [], "descarte_numeros": []}
 
 
-def draw(decks: dict, kind: str, rng: random.Random) -> str:
+def draw(decks: dict, kind: str, rng: random.Random, keep: bool = False) -> str:
     """Saca una carta del mazo `kind` («visiones» o «numeros») y la deja en su descarte.
+    keep=True: se queda en juego (una mano de cartas) y va al descarte solo al jugarse (ver discard);
+    así, al volver a barajar, no salen repetidas las que alguien tiene en la mano.
     Si el mazo se agota, se baraja el descarte y se sigue: una carta no se repite hasta entonces."""
     if not decks[kind]:
         decks[kind] = rng.sample(decks["descarte_" + kind], len(decks["descarte_" + kind]))
         decks["descarte_" + kind] = []
     card = decks[kind].pop()
-    decks["descarte_" + kind].append(card)
+    if not keep:
+        decks["descarte_" + kind].append(card)
     return card
+
+
+def discard(decks: dict, kind: str, cards: list[str]) -> None:
+    decks["descarte_" + kind] += cards
 
 
 def draw_vision(decks: dict, rng: random.Random) -> dict:
@@ -107,7 +114,11 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.tar
     drawn = [draw(decks, "visiones", rng) for _ in range(78)]
     assert sorted(drawn) == sorted(VISIONS) and decks["visiones"] == []  # ninguna se repite hasta agotar el mazo
     assert draw(decks, "visiones", rng) in VISIONS and len(decks["visiones"]) == 77  # se baraja el descarte
-    assert "Copas" not in meaning("Reina de Copas", False) and "emocional" in meaning("Reina de Copas", False)
+    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(40)]
+    assert decks["descarte_numeros"] == [] and decks["numeros"] == []  # en la mano, no en el descarte
+    discard(decks, "numeros", hand[:3])
+    assert draw(decks, "numeros", rng) in hand[:3]  # al barajar solo vuelven las ya jugadas
+    assert "Copas" not in meaning("Reina de Copas", False) and "emociones" in meaning("Reina de Copas", False)
     assert all(meaning(c, r) for c in NUMBERS for r in (False, True))  # las numeradas también tienen sentido
     assert meaning("Cinco de Espadas", True).startswith("recuperarse") and "conflicto" in meaning("Cinco de Espadas", True)
     print("ok")

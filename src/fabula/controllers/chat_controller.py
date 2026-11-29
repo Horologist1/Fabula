@@ -11,10 +11,11 @@ from fabula.models import feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
-from fabula.models.tarot import draw_vision, label, new_decks
+from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
+from fabula.models import trial
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
-                                 custom_feelings, definers, generate as generate_world, narrator_view, place_line,
+from fabula.models.world import (APTITUDES, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
+                                 card_name, custom_feelings, definers, generate as generate_world, narrator_view, place_line,
                                  player_line, public_view, spread_positions)
 
 INTENSITY = {  # qué significa cada intensidad para el narrador
@@ -28,9 +29,10 @@ MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los v
 RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
-OBSESSIVE_CHANCE = 0.25  # probabilidad de que un personaje esté obsesionado en secreto (idea del motor LW)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
+INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
+OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 
@@ -77,7 +79,9 @@ class ChatController:
         if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'])}"):
             return False
         story = self.story(conversation_id)
-        story.save_setup(setup | {"mundo": None})
+        before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
+        kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto") if not setup.get(k) and before.get(k)}
+        story.save_setup(setup | kept | {"mundo": None})
         story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
         return True
 
@@ -100,10 +104,10 @@ class ChatController:
         story.save_setup(setup | {"mundo": world})
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
         custom = custom_feelings(world)
-        # obsesivo secreto: a veces alguien (el interés romántico si lo hay) está obsesionado y lo esconde
-        romantic = [f for f in faces if f["papel"].endswith(ROMANCE_ROLE[1])]
-        obsessive = ((romantic or faces)[0]["nombre"] if romantic else self.rng.choice(faces)["nombre"]) \
-            if faces and self.rng.random() < OBSESSIVE_CHANCE else ""
+        # obsesión secreta (se elige en el formulario; idea del motor LW): uno de los rostros, al azar, está obsesionado
+        # contigo y lo esconde. Quién es (y si lo hay, con «a veces») solo lo sabe estado.json
+        chance = OBSESSION_CHANCE.get(setup.get("obsesion"), OBSESSION_CHANCE["a veces"])
+        obsessive = self.rng.choice(faces)["nombre"] if faces and self.rng.random() < chance else ""
         for face in faces:  # los rostros nacen con su ficha completa
             sections = {ROLE: face["papel"], SEEMS: face.get("aparenta", ""), WANTS: face.get("quiere", ""),
                         HIDES: face.get("oculta", "")}
@@ -117,7 +121,10 @@ class ChatController:
             story.characters.save(character)
         # una carta boca abajo por cada paso de la aventura (menos «Después», que es juego libre); se revelan al llegar
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
-        state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps}  # la aventura empieza en el primer paso
+        # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
+        influence = [draw(decks, "numeros", self.rng, keep=True) for _ in range(INFLUENCE_MAX)]
+        state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
+                 "influencia": influence}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
@@ -131,22 +138,30 @@ class ChatController:
         return {"aptitudes": aptitudes(setup.get("mundo")), "definidores": definers(setup),
                 "aspecto": setup.get("aspecto", "")}
 
-    def save_player(self, conversation_id: int, names: list[str], points: list[int], defs: dict[str, str]) -> bool:
-        """Guarda los cambios del jugador a su ficha en la vista previa del mundo: nombres y reparto de las
-        aptitudes (se corrige si no suma 4) y Definidores (pasan a ser suyos). False si no hay mundo."""
+    def save_player(self, conversation_id: int, points: list[int], notes: list[str], defs: dict[str, str]) -> bool:
+        """Guarda los cambios del jugador a su ficha en la vista previa del mundo: reparto de las aptitudes
+        (se corrige si no suma 4), su descripción, el aspecto y los Definidores. Un Definidor pasa a ser del
+        jugador solo si lo ha cambiado: los que no toca siguen siendo propuesta del mundo y «Otro mundo» los renueva.
+        False si no hay mundo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        setup["mundo"]["aptitudes"] = aptitude_lines(names, points)
-        setup |= {k: " ".join(defs.get(k, "").split()) for k in DEFINERS}
+        setup["mundo"]["aptitudes"] = aptitude_lines(points, notes)
+        shown = definers(setup)
+        for k in DEFINERS:
+            value = " ".join(defs.get(k, "").split())
+            if value != shown[k]:
+                setup[k] = value
+        setup["aspecto"] = " ".join(defs.get("aspecto", "").split())
         story.save_setup(setup)
         return True
 
     @staticmethod
     def _spread_view(spread: list[dict]) -> list[dict]:
         return [{"posicion": c["posicion"], "titulo": POSITIONS.get(c["posicion"], c["posicion"]),
-                 "carta": label(c["carta"], c["invertida"])} for c in spread]
+                 "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
+                 "lectura": c.get("lectura") or label(c["carta"], c["invertida"]).partition(" — ")[2]} for c in spread]
 
     def _step_cards(self, setup: dict, state: dict, spoilers: bool) -> list[dict]:
         """Las cartas de los pasos para el panel: las de pasos aún no alcanzados, boca abajo (salvo con spoilers)."""
@@ -189,13 +204,12 @@ class ChatController:
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
                      "papel": role, "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""),
                      "choque": c.sections.get(CLASH, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
-                     "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers,
-                                                    romance=ROMANCE_ROLE[1] in role)}
+                     "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers)}
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
-        player |= self._player_sheet(setup) if setup else {}
+        player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", [])}) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
@@ -226,14 +240,16 @@ class ChatController:
 
     # --- paso 1: narrar ---
 
-    def send(self, conversation_id: int, text: str) -> Iterator[str] | None:
-        """Devuelve la narración trozo a trozo, o None si la partida no existe."""
+    def send(self, conversation_id: int, text: str, choice: str = "", own_telling: str = "") -> Iterator[str] | None:
+        """Devuelve la narración trozo a trozo, o None si la partida no existe.
+        Si hay una prueba resuelta, `choice` es lo elegido en un éxito con complicación («precio» o «retirarse»)
+        y `own_telling`, lo que cuenta el jugador de su éxito total («Cuéntalo tú»)."""
         conversation = self.store.get(conversation_id)
         if conversation is None:
             return None
-        return self._stream(conversation, text)
+        return self._stream(conversation, text, choice, own_telling)
 
-    def _stream(self, conversation: Conversation, text: str) -> Iterator[str]:
+    def _stream(self, conversation: Conversation, text: str, choice: str = "", own_telling: str = "") -> Iterator[str]:
         if not self.client.model:
             yield "*Primero elige un modelo de IA.*"
             return
@@ -241,7 +257,8 @@ class ChatController:
         state = story.load_state()
         # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
         extra = [m for m in [self._setup_message(story), self._summary_message(story)] if m]
-        tail = [m for m in [self._scene_message(story, state, text)] if m]
+        tail = [m for m in [self._scene_message(story, state, text),
+                            self._trial_message(state.get("prueba"), choice, own_telling)] if m]
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
@@ -254,10 +271,108 @@ class ChatController:
             return  # no se guarda nada: así no queda un turno sin respuesta
         self.store.add_message(conversation.id, "user", text)
         self.store.add_message(conversation.id, "assistant", "".join(reply))
+        state = story.load_state()
+        if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
+            t = state.pop("prueba")
+            if t["resultado"] == "complicacion" and choice != "retirarse":  # aceptar un precio devuelve Influencia
+                self._recover_influence(conversation.id, state)
         if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
-            state = story.load_state()
             state["tokens_ultimo_turno"] = self.client.last_usage
-            story.save_state(state)
+        story.save_state(state)
+
+    # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
+
+    def judge(self, conversation_id: int, text: str) -> dict | None:
+        """El árbitro mira si lo que intenta el jugador tiene riesgo. None si la partida no existe.
+        Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo."""
+        conversation, setup = self.store.get(conversation_id), self.story(conversation_id).load_setup()
+        if conversation is None or setup is None:
+            return None
+        apt = aptitudes(setup.get("mundo"))
+        if setup.get("mecanicas") == "no" or not apt:
+            return {"riesgo": False}
+        turns = conversation.turns()
+        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        try:
+            return trial.judge(self.client, text, scene, apt)
+        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
+            return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
+
+    def has_mechanics(self, conversation_id: int) -> bool:
+        """Si la partida juega con pruebas: con mecánicas elegidas y con aptitudes (las antiguas no las tienen)."""
+        setup = self.story(conversation_id).load_setup() or {}
+        return setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo")))
+
+    def start_trial(self, conversation_id: int, suit: str, difficulty: str) -> dict | None:
+        """Reparte una prueba: tu mano (puntos en la aptitud + 1) y la carta que juega el mundo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if setup is None or self.store.get(conversation_id) is None:
+            return None
+        state = story.load_state()
+        decks = state.get("mazos") or new_decks(self.rng)
+        old = state.get("prueba")
+        if old and "resultado" not in old:  # una prueba abandonada (p. ej. al recargar): sus cartas vuelven al descarte
+            discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
+        points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
+        state["prueba"] = trial.deal(decks, self.rng, suit, points, difficulty)
+        state["mazos"] = decks
+        story.save_state(state)
+        t = state["prueba"]
+        return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
+                "dificultad": difficulty, "influencia": state.get("influencia", [])}
+
+    def play_card(self, conversation_id: int, card: str) -> dict | None:
+        """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensaje",
+        "influencia"}, o None si no hay prueba o la carta no es tuya. Un fallo te devuelve una carta de Influencia."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        t = state.get("prueba")
+        influence = state.get("influencia", [])
+        if not t or "resultado" in t or self.store.get(conversation_id) is None:
+            return None
+        if card in t["mano"]:
+            t["resultado"] = trial.play(state["mazos"], t, card)
+            spent = ""
+        elif card in influence:
+            t["resultado"] = trial.resolve(card, t["mundo"], t["palo"])
+            influence.remove(card)
+            discard(state["mazos"], "numeros", t["mano"] + t["robadas_mundo"] + [card])
+            spent = " (de tu Influencia)"
+        else:
+            return None
+        t["jugada"] = card
+        message = (f"**Prueba de {APTITUDES[t['palo']]}** ({t['dificultad']}) · juegas *{card}*{spent} "
+                   f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
+        self.store.add_message(conversation_id, "tarot", message)
+        messages = [message]
+        if t["resultado"] == "fallo":  # sufrir un fallo devuelve Influencia
+            messages.append(self._recover_influence(conversation_id, state))
+        story.save_state(state)
+        return {"resultado": t["resultado"], "mensajes": [m for m in messages if m],
+                "influencia": state.get("influencia", [])}
+
+    def _recover_influence(self, conversation_id: int, state: dict) -> str:
+        """Roba una carta de Influencia, sin pasar de INFLUENCE_MAX, y lo avisa en el chat. Devuelve el aviso."""
+        influence = state.setdefault("influencia", [])
+        if len(influence) >= INFLUENCE_MAX or "mazos" not in state:
+            return ""
+        influence.append(draw(state["mazos"], "numeros", self.rng, keep=True))
+        message = f"Recuperas una carta de Influencia: *{influence[-1]}*"
+        self.store.add_message(conversation_id, "tarot", message)
+        return message
+
+    @staticmethod
+    def _trial_message(t: dict | None, choice: str, own_telling: str) -> Message | None:
+        """La prueba resuelta, para el narrador: una o dos líneas, sin números."""
+        if not t or "resultado" not in t:
+            return None
+        result = t["resultado"]
+        key = (choice if choice in ("precio", "retirarse") else "precio") if result == "complicacion" else result
+        line = f"Prueba de {APTITUDES[t['palo']]} ({t['dificultad']}): {trial.RESULTS[result]}. {trial.NARRATION[key]}"
+        if result == "total" and own_telling.strip():
+            line += f" El jugador cuenta cómo lo consigue: «{' '.join(own_telling.split())}». Respétalo y sigue desde ahí."
+        return Message("system", line + " Narra el resultado de lo que intenta el jugador en su último mensaje.")
 
     @staticmethod
     def _in_scene(characters: list[Character], state: dict, text: str) -> list[Character]:

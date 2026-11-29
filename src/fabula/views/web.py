@@ -45,6 +45,18 @@ class ModelChoice(BaseModel):
 
 class Question(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
+    # tras una prueba: lo elegido en un éxito con complicación, y lo que cuenta el jugador en un éxito total
+    eleccion: Literal["precio", "retirarse", ""] = ""
+    relato: str = Field(default="", max_length=1000)
+
+
+class TrialStart(BaseModel):
+    palo: Literal["Espadas", "Bastos", "Copas", "Oros"]
+    dificultad: Literal["fácil", "media", "difícil"]
+
+
+class CardPlay(BaseModel):
+    carta: str = Field(min_length=1, max_length=40)
 
 
 class StorySetup(BaseModel):
@@ -54,6 +66,8 @@ class StorySetup(BaseModel):
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
+    mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
+    obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
     situacion: str = Field(default="", max_length=300)
     amenaza_vigente: str = Field(default="", max_length=300)
@@ -70,11 +84,13 @@ class StorySetup(BaseModel):
 
 class PlayerSheet(BaseModel):
     """Lo que el jugador cambia de su ficha en la vista previa del mundo."""
-    nombres: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=4, max_length=4)
     puntos: list[Annotated[int, Field(ge=0, le=3)]] = Field(min_length=4, max_length=4)
+    # la especialidad de cada aptitud (opcional), en el orden Ingenio, Vigor, Empatía, Saber
+    descripciones: list[Annotated[str, Field(max_length=100)]] = Field(min_length=4, max_length=4)
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
     buscas: str = Field(default="", max_length=200)
+    aspecto: str = Field(default="", max_length=200)
 
 
 @app.put("/conversations/{conversation_id}/story")
@@ -89,8 +105,8 @@ def save_player(conversation_id: int, sheet: PlayerSheet):
     """Guarda los cambios a la ficha del protagonista (aptitudes y Definidores) antes de empezar."""
     if sum(sheet.puntos) != 4:
         raise HTTPException(422, "Las aptitudes deben sumar 4 puntos")
-    if not controller.save_player(conversation_id, sheet.nombres, sheet.puntos,
-                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "buscas")}):
+    if not controller.save_player(conversation_id, sheet.puntos, sheet.descripciones,
+                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "buscas", "aspecto")}):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
@@ -162,7 +178,8 @@ def get_conversation(conversation_id: int):
     conversation = controller.get(conversation_id)
     if conversation is None:
         raise HTTPException(404, "Partida no encontrada")
-    return {"id": conversation.id, "title": conversation.title,
+    return {"id": conversation.id, "title": conversation.title, "mecanicas": controller.has_mechanics(conversation_id),
+            "influencia": controller.story(conversation_id).load_state().get("influencia", []),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 
@@ -188,10 +205,35 @@ def clear_conversation(conversation_id: int):
 
 @app.post("/conversations/{conversation_id}/chat")
 def chat(conversation_id: int, q: Question):
-    stream = controller.send(conversation_id, q.text)
+    stream = controller.send(conversation_id, q.text, q.eleccion, q.relato)
     if stream is None:
         raise HTTPException(404, "Partida no encontrada")
     return StreamingResponse(stream, media_type="text/plain; charset=utf-8")
+
+
+@app.post("/conversations/{conversation_id}/judge")
+def judge(conversation_id: int, q: Question):
+    """El árbitro: ¿tiene riesgo lo que intenta el jugador? Con qué aptitud y cómo de difícil."""
+    result = controller.judge(conversation_id, q.text)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/trial")
+def start_trial(conversation_id: int, t: TrialStart):
+    result = controller.start_trial(conversation_id, t.palo, t.dificultad)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/trial/play")
+def play_card(conversation_id: int, play: CardPlay):
+    result = controller.play_card(conversation_id, play.carta)
+    if result is None:
+        raise HTTPException(409, "No hay ninguna prueba pendiente con esa carta")
+    return result
 
 
 @app.post("/conversations/{conversation_id}/analyze")

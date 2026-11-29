@@ -406,12 +406,36 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 > Ver [`PLAN.md`](PLAN.md), apartados 3.1 y 3.2.
 
-- **Definidores y aspecto en lugar de «¿Quién eres?»**: «Lo que eres», «Lo que te pesa», «Lo que buscas» y «Aspecto», todos opcionales. Los Definidores vacíos los propone la IA al crear el mundo (`def_*` en el mundo de `historia.md`); el aspecto, si está vacío, no se inventa. Las partidas antiguas siguen usando su «Quién es».
-- **Aptitudes por palo**: al crear el mundo, la IA da un nombre a cada palo según la historia (empieza por un verbo: «Pelear con navaja», «Coser heridas») y reparte 4 puntos (0 a 3). Python corrige el reparto si no suma 4 (`fix_points`). Se guardan en `historia.md` como `- Espadas: Pelear con navaja (1)`.
-- **Se pueden cambiar en la vista previa**: los nombres, los puntos (no deja empezar si no suman 4) y los Definidores. Al pulsar «Empezar historia» se guardan (`PUT /conversations/{id}/player`) y los Definidores pasan a ser del jugador.
+- **Definidores y aspecto en lugar de «¿Quién eres?»**: «Lo que eres», «Lo que te pesa», «Lo que buscas» y «Aspecto». No están en el formulario (solo nombre y pronombres): la IA propone los Definidores al crear el mundo (`def_*` en el mundo de `historia.md`) y el jugador los cambia en «Tu personaje», en la vista previa, donde también escribe su aspecto (que no se inventa). Un Definidor pasa a ser del jugador solo si lo cambia; así «Otro mundo» conserva sus cambios y renueva lo demás, y «Cambiar datos» no borra nada. Las partidas antiguas siguen usando su «Quién es».
+- **Aptitudes por palo, con nombre fijo**: ♠ Ingenio, ♣ Vigor, ♥ Empatía, ♦ Saber (como los elementos del tarot: aire, fuego, agua, tierra). Al crear el mundo, la IA solo reparte 4 puntos (0 a 3) según el personaje; Python corrige el reparto si no suma 4 (`fix_points`). Se guardan en `historia.md` como `- Bastos: Vigor (2) — forzar cerraduras`.
+- **Se pueden cambiar en la vista previa**: los puntos (no deja empezar si no suman 4), una especialidad opcional en cada aptitud y los Definidores. Al pulsar «Empezar historia» se guardan (`PUT /conversations/{id}/player`) y los Definidores pasan a ser del jugador.
 - **El narrador recibe los Definidores y el aspecto** en la línea del protagonista; **las aptitudes no** (son números, y hasta las pruebas no le sirven).
 - **En el panel**: la tarjeta de tu personaje con el aspecto, las aptitudes en barras (de 0 a 3) y los Definidores.
-- **Lo aprendido con Gemma**: sin ejemplos, copiaba el ámbito como nombre («Conflicto», «Impulso») y mezclaba palos («Cerrar heridas» en Espadas). Con verbos de ejemplo para cada palo acierta.
+- **Lo aprendido con Gemma**: al principio la IA inventaba el nombre de cada aptitud según la historia, pero copiaba el ámbito («Conflicto», «Impulso») o mezclaba palos («Cerrar heridas» en Espadas). Con nombres fijos no hay nada que liar, y la especialidad la pone el jugador.
+- Los ámbitos de los palos en `tarot.py` pasan a ser los tradicionales (Espadas, la mente; Bastos, el cuerpo y la acción), a juego con las aptitudes.
+
+---
+
+## Fase B2 — Las pruebas: arriesgarse con cartas (2026-11-29)
+
+> Ver [`PLAN.md`](PLAN.md), apartado 4. Python reparte y resuelve (`models/trial.py`); la IA solo arbitra y narra.
+
+### Cómo va una prueba
+1. **El árbitro** (una llamada corta, unos 3,5 s con `gemma4:12b`) lee lo que escribes y la última narración, y decide si hay riesgo, con qué aptitud (según *cómo* lo intentas) y la dificultad. Conoce tus especialidades.
+2. Si hay riesgo, **te avisa** en el sitio de la caja de escribir: «Cambiar lo que hago», «Seguir sin prueba» o «Arriesgarme». El botón **«Arriesgar»**, junto a «Enviar», hace la prueba sí o sí.
+3. **Tu mano**: puntos en la aptitud + 1 cartas de Números; el mundo roba 2, 3 o 4 (fácil, media, difícil) y juega la mejor. Ves su carta y eliges la tuya. El palo de la aptitud es el triunfo y sus cartas salen resaltadas.
+4. **Resultado** (en el chat, como carta): éxito total si solo la tuya es de triunfo; con complicación si las dos o ninguna lo son y la tuya es igual o más alta (el As vale 11); si no, fallo.
+5. **Después**: con complicación eliges «Conseguirlo a un precio» o «Retirarme sin daño»; con éxito total, una caja opcional «Cuéntalo tú»; con fallo se narra directamente.
+6. **El narrador recibe una línea** («Prueba de Empatía (media): Fallo. No lo consigue y algo cambia a peor; elige una…») y la prueba se olvida al terminar el turno.
+
+### Detalles
+- **La mano no tapa nada**: sustituye a la caja de escribir mientras dura la prueba; en el móvil, la fila de cartas se desliza de lado.
+- **Arreglo del descarte**: `draw(..., keep=True)` deja las cartas en juego (ni en el mazo ni en el descarte) hasta que se juegan. Una prueba abandonada (al recargar) devuelve sus cartas al descarte en la siguiente.
+- **«Con mecánicas de juego»**: casilla en el formulario (marcada por defecto). Sin ella, o en partidas antiguas sin aptitudes, no hay árbitro ni botón «Arriesgar».
+- **Influencia (adelantada de la fase C, solo «salvar una prueba»)**: empiezas con 3 cartas de Números que guardas entre turnos (`influencia` en `estado.json`). Se ven en pequeño encima de la caja de escribir (con su nombre al pasar el ratón) y en el panel. En una prueba aparecen junto a tu mano: si juegas una, se gasta. Se recupera una (sin pasar de 3) al fallar una prueba o al elegir «Conseguirlo a un precio».
+- **Cualquier personaje es romanceable**: la atracción se ve en el panel para todos, y el analista sabe que cualquiera puede sentirla (no solo el interés romántico) y cuándo sube la obsesión (celos, necesidad de verte o de controlarte).
+- **Obsesión secreta, a elegir**: antes, una de cada cuatro partidas tenía un obsesivo secreto al azar. Ahora se elige en el formulario: «nunca», «a veces» (una de cada cuatro, como antes; por defecto) o «siempre». Es un rostro al azar y no sabes quién.
+- `tarot.py` y `trial.py` llevan su propia comprobación (`python -m …`), que también corre con pytest (`tests/test_cartas.py`).
 
 ---
 

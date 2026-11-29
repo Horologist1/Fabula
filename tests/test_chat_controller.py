@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -581,9 +581,9 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     bram = {"nombre": "Bram", "quien": "", "quiere": "", "hacia_ti": {"afinidad": "-"}}
     client = FeelingsClient([analysis(presentes=[nela, bram]), analysis(presentes=[nela, bram])])
     controller, _ = make(tmp_path, client)
-    controller.rng.random = lambda: 0.0  # esta vez sí hay obsesivo secreto
+    controller.rng.choice = lambda faces: next(f for f in faces if f["nombre"] == "Nela")  # el azar elige a Nela
     conv = controller.create()
-    controller.start_story(conv.id, ARIA)
+    controller.start_story(conv.id, ARIA | {"obsesion": "siempre"})  # «siempre»: hay un obsesivo secreto seguro
     controller.create_world(conv.id)
     story = controller.story(conv.id)
     book = {c.name: c for c in story.characters.all()}
@@ -610,7 +610,7 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     assert names == ["afinidad", "confianza", "atracción", "lealtad"]  # sin spoilers: ni obsesión ni miedo
     secret = {c["nombre"]: c for c in controller.sheets(conv.id, spoilers=True)["personajes"]}
     assert {"obsesión", "miedo"} <= {f["nombre"] for f in secret["Nela"]["sentimientos"]}
-    assert "atracción" not in [f["nombre"] for f in panel["Bram"]["sentimientos"]]  # no es romanceable
+    assert "atracción" in [f["nombre"] for f in panel["Bram"]["sentimientos"]]  # cualquiera es romanceable
 
 
 def test_si_gemma_repite_un_nombre_prohibido_se_le_pide_otro_y_se_sustituye_en_todo(tmp_path):
@@ -645,8 +645,7 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
         def chat_json(self, messages, schema, temperature=0, max_tokens=500):
             data = super().chat_json(messages, schema, temperature, max_tokens)
             if "Diseñas el mundo" in messages[0].content:
-                data = data | {"aptitudes": {"espadas": {"nombre": "Pelear sucio", "puntos": 3},
-                                             "copas": {"nombre": "Mentir", "puntos": 3}},  # faltan dos y se pasa de 4
+                data = data | {"aptitudes": {"ingenio": 3, "empatía": 3},  # faltan dos y se pasa de 4
                                "definidores": {"eres": "otra cosa", "pesa": "Vendí a mi hermano", "buscas": ""}}
             return data
     client = Client([analysis()])
@@ -656,17 +655,98 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
     sheet = controller.create_world(conv.id)["ficha"]
     assert "ladrona que huye de su gremio" in client.world_prompt and "pelo rapado" in client.world_prompt
     assert [a["palo"] for a in sheet["aptitudes"]] == ["Espadas", "Bastos", "Copas", "Oros"]
-    assert sheet["aptitudes"][0]["nombre"] == "Pelear sucio" and sheet["aptitudes"][1]["nombre"] == "Arriesgar"
+    assert [a["nombre"] for a in sheet["aptitudes"]] == ["Ingenio", "Vigor", "Empatía", "Saber"]  # nombres fijos
     assert sum(a["puntos"] for a in sheet["aptitudes"]) == 4 and all(0 <= a["puntos"] <= 3 for a in sheet["aptitudes"])
     # lo que escribió el jugador manda; lo que dejó vacío lo propone la IA
     assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano", "buscas": ""}
 
-    assert controller.save_player(conv.id, ["Golpear", "Saltar", "Seducir", "Regatear"], [0, 1, 3, 0],
-                                  {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur"})
+    assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
+                                  {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur",
+                                   "aspecto": "pelo rapado"})
+    setup = controller.story(conv.id).load_setup()
+    assert setup["pesa"] == "" and setup["buscas"] == "Irme al sur"  # sin tocar, sigue siendo propuesta del mundo
+    controller.start_story(conv.id, ARIA | {"eres": "", "aspecto": ""})  # «Cambiar datos» no borra tu personaje
+    assert controller.story(conv.id).load_setup()["eres"] == "ladrona"
+    controller.create_world(conv.id)
+    controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
+                           {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur",
+                            "aspecto": "pelo rapado"})
     shown = controller.sheets(conv.id)["protagonista"]
-    assert [(a["nombre"], a["puntos"]) for a in shown["aptitudes"]] == [("Golpear", 0), ("Saltar", 1), ("Seducir", 3),
-                                                                        ("Regatear", 0)]
+    assert [(a["puntos"], a["descripcion"]) for a in shown["aptitudes"]] == [
+        (0, ""), (1, "sobre todo con las manos"), (3, ""), (0, "")]
     play(controller, conv.id, "Empieza")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert "Lo que te pesa: Vendí a mi hermano" in setup_msg and "Aspecto: pelo rapado" in setup_msg
-    assert "Golpear" not in setup_msg  # las aptitudes son números: al narrador no le llegan
+    assert "Vigor" not in setup_msg  # las aptitudes son números: al narrador no le llegan
+
+
+def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
+    verdict = {"riesgo": True, "aptitud": "empatía", "dificultad": "difícil", "motivo": "que el guardia te deje pasar"}
+    client = WorldClient([verdict, analysis(), analysis()])
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    controller.save_player(conv.id, [0, 1, 2, 1], ["", "", "mentir con calma", ""], {})
+
+    v = controller.judge(conv.id, "Convenzo al guardia de que soy su prima")
+    assert v == {"riesgo": True, "aptitud": "Empatía", "palo": "Copas", "dificultad": "difícil",
+                 "motivo": "que el guardia te deje pasar"}
+    assert "Empatía: mentir con calma" in client.analyst_calls[-1]  # el árbitro conoce tus especialidades
+
+    dealt = controller.start_trial(conv.id, "Copas", "difícil")
+    assert len(dealt["mano"]) == 3 and dealt["aptitud"] == "Empatía"  # 2 puntos en Empatía + 1
+    assert controller.play_card(conv.id, "Carta que no tengo") is None
+    played = controller.play_card(conv.id, dealt["mano"][0])
+    assert played["resultado"] in ("total", "complicacion", "fallo") and "Prueba de Empatía" in played["mensajes"][0]
+    assert controller.play_card(conv.id, dealt["mano"][1]) is None  # ya está jugada
+    state = controller.story(conv.id).load_state()
+    assert len(state["mazos"]["descarte_numeros"]) == 3 + 4  # tu mano y las 4 del mundo (difícil), ya jugadas
+
+    play_turn = "".join(controller.send(conv.id, "Convenzo al guardia de que soy su prima", "retirarse", "lo abrazo"))
+    assert play_turn == "hola"
+    sent = client.received[-2].content
+    assert sent.startswith("Prueba de Empatía (difícil)")
+    if played["resultado"] == "complicacion":
+        assert "se retira a tiempo" in sent
+    if played["resultado"] == "total":
+        assert "«lo abrazo»" in sent
+    assert "prueba" not in controller.story(conv.id).load_state()  # narrada: se olvida
+    roles = [m.role for m in store.get(conv.id).messages]
+    # el resultado (y, si fallas, la Influencia recuperada) se ve en el chat antes de la narración
+    assert roles == ["tarot"] * len(played["mensajes"]) + ["user", "assistant"]
+
+
+def test_sin_mecanicas_nunca_hay_riesgo(tmp_path):
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})
+    controller.create_world(conv.id)
+    assert controller.judge(conv.id, "Le ataco") == {"riesgo": False} and client.analyst_calls == []
+
+
+def test_influencia_se_juega_se_gasta_y_se_recupera(tmp_path):
+    client = WorldClient([])
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    influence = story.load_state()["influencia"]
+    assert len(influence) == 3 and controller.sheets(conv.id)["protagonista"]["influencia"] == influence
+
+    dealt = controller.start_trial(conv.id, "Copas", "fácil")
+    assert dealt["influencia"] == influence  # en la prueba también puedes jugarlas
+    played = controller.play_card(conv.id, influence[0])
+    assert "(de tu Influencia)" in played["mensajes"][0]
+    state = story.load_state()
+    left = state["influencia"]
+    assert influence[0] not in left  # se gasta
+    assert influence[0] in state["mazos"]["descarte_numeros"]
+    if played["resultado"] == "fallo":  # un fallo devuelve una carta
+        assert len(left) == 3 and "Recuperas" in played["mensajes"][1]
+    else:
+        assert len(left) == 2
+    held = left + state["mazos"]["numeros"] + state["mazos"]["descarte_numeros"]
+    assert sorted(held) == sorted(set(held)) and len(held) == 40  # ninguna carta duplicada ni perdida

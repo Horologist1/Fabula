@@ -76,13 +76,11 @@ def narrator_line(feelings: dict[str, float], hidden: set[str]) -> str:
     return " ".join(parts)
 
 
-def for_panel(feelings: dict[str, float], hidden: set[str], spoilers: bool, romance: bool) -> list[dict]:
-    """Barras para el panel de fichas. Lo oculto solo con spoilers; la atracción, si es romanceable o ya existe."""
+def for_panel(feelings: dict[str, float], hidden: set[str], spoilers: bool) -> list[dict]:
+    """Barras para el panel de fichas. Lo oculto solo con spoilers. La atracción, en todos: cualquiera es romanceable."""
     out = []
     for name, value in feelings.items():
         if name in hidden and not spoilers:
-            continue
-        if name == "atracción" and not romance and value < 2:
             continue
         out.append({"nombre": name, "valor": value, "palabra": word(name, value), "oculto": name in hidden})
     return out
@@ -94,5 +92,5 @@ if __name__ == "__main__":
     assert apply({"afinidad": 10.0}, {"afinidad": "+"}) == {"afinidad": 10.0}
     assert "recela de ti" in narrator_line({"confianza": 3, "obsesión": 5}, {"obsesión"})
     assert "Le cuesta disimular" in narrator_line({"obsesión": 5}, {"obsesión"})
-    assert for_panel({"obsesión": 5}, {"obsesión"}, spoilers=False, romance=False) == []
+    assert for_panel({"obsesión": 5}, {"obsesión"}, spoilers=False) == []
     print("ok")

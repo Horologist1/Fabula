@@ -41,10 +41,10 @@ Cada apartado indica su estado:
 
 | Palo | Ámbito |
 |---|---|
-| **Espadas** | Lo físico y el conflicto: luchar, imponerse, enfrentarse |
-| **Bastos** | El impulso y la creación: arriesgar, actuar, la magia, el arte |
-| **Copas** | Lo emocional y social: sutileza, vínculos, consolar, seducir |
-| **Oros** | Lo material y preciso: negociar, observar, la técnica, el dinero |
+| **Espadas** (aire) | La mente, la resolución y el conflicto: pensar, decidir, enfrentarse |
+| **Bastos** (fuego) | El cuerpo, la fuerza y la acción: actuar, arriesgar, aguantar, las manos |
+| **Copas** (agua) | Las emociones y los vínculos: consolar, seducir, convencer |
+| **Oros** (tierra) | Lo material y el saber práctico: el oficio, la técnica, el dinero |
 | **Arcanos Mayores** | El destino: revelaciones, giros, lo trascendente |
 
 ---
@@ -75,17 +75,22 @@ Cada apartado indica su estado:
 
 ## 3. Tu personaje: aptitudes, Definidores y habilidad especial
 
-### 3.1 Aptitudes según la historia
-- ✅ Los **atributos dependen de la historia**: el mundo los propone y tú decides si los cambias.
-- ✅ **Con cartas, los atributos son los cuatro palos.** Al crear el mundo, la IA dice qué significa cada palo en esa historia y propone un reparto; en la vista previa puedes **cambiar los nombres y el reparto**. Ejemplo para dark romance:
-  - **Espadas · Enfrentarse:** 1
-  - **Bastos · Arriesgar:** 0
-  - **Copas · Seducir y consolar:** 2
-  - **Oros · Observar y negociar:** 1
-- 💡 **Reparto:** 4 puntos entre los cuatro palos (0 a 3 en cada uno).
+### 3.1 Aptitudes
+- ✅ **Una aptitud por palo, con nombre fijo** (más claro para el jugador y para el árbitro, y la IA no se lía):
+
+| Palo | Aptitud | Abarca |
+|---|---|---|
+| ♠ Espadas | **Ingenio** | Resolución, inteligencia |
+| ♣ Bastos | **Vigor** | Fuerza, agilidad, habilidad manual |
+| ♥ Copas | **Empatía** | Carisma, persuasión, entender a la gente |
+| ♦ Oros | **Saber** | Conocimientos prácticos, oficio |
+
+- ✅ **Reparto:** 4 puntos (0 a 3 en cada una). Lo propone la IA según tu personaje y lo cambias en la vista previa.
+- ✅ **Especialidad:** cada aptitud tiene una descripción opcional que escribes tú («Vigor: sobre todo con las manos, forzar cerraduras»). Da color y el árbitro la tiene en cuenta.
+- ~~Nombres según la historia~~: se probó, pero Gemma mezclaba los palos y los nombres eran confusos.
 
 ### 3.2 Definidores y aspecto
-- ✅ **Tres Definidores**, frases cortas con dos caras, que **sustituyen al campo «¿Quién eres?»** del formulario:
+- ✅ **Tres Definidores**, frases cortas con dos caras, que **sustituyen al campo «¿Quién eres?»**. No van en el formulario: la IA los propone con el mundo y se cambian en la vista previa («Tu personaje»):
 
 | Definidor | Para qué sirve | Ejemplo |
 |---|---|---|
@@ -119,6 +124,7 @@ Dos tipos:
   2. **Ventaja con un Definidor:** la gastas para robar una carta más en una prueba en la que encaja un Definidor.
   3. **Añadir un hecho a la historia:** la gastas y escribes algo que el narrador debe aceptar como cierto («Ese guardia es mi antiguo amante»).
 - **Recuperarla:** aceptando una complicación que venga de un Definidor (normalmente «Lo que te pesa»), o al sufrir una consecuencia. Robas una carta nueva, sin pasar de 3.
+- ✅ **Adelantado en la B2:** las 3 cartas, visibles en pequeño encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba). De momento se recupera al fallar una prueba o al elegir «Conseguirlo a un precio». Los usos 2 y 3 siguen en la fase C.
 
 ### 3.5 Las fichas del resto de personajes: aspecto y carácter
 - ✅ **Separar el aspecto de la personalidad.** Ahora una sola frase mezcla las dos cosas («quién es: aspecto y carácter»), y los personajes que aparecen jugando solo tienen eso y lo que quieren.
@@ -229,7 +235,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 | Fase | Qué incluye | Estado |
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
-| **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo según la historia, los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** el botón «Arriesgar» con mano de cartas y el árbitro. **B3** consecuencias y muerte opcional | 🔨 B1 hecha |
+| **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** consecuencias y muerte opcional | 🔨 B1 y B2 hechas |
 | **C. Influencia y Ases** | Influencia como cartas (salvar, ventaja, añadir un hecho, recuperar), Ases de tipo A y B | 💡 |
 | **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca | 💡 |
 | **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia» | 💡 |

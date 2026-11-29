@@ -14,7 +14,7 @@ import re
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.tarot import SUITS, label
+from fabula.models.tarot import label
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -37,9 +37,10 @@ ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
 # Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases cortas con dos caras.
 DEFINERS = {"eres": "Lo que eres", "pesa": "Lo que te pesa", "buscas": "Lo que buscas"}
-# Aptitudes: un nombre por palo según la historia y 4 puntos de reparto (0 a 3 en cada palo)
+# Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
+# una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
 APTITUDE_POINTS, APTITUDE_MAX = 4, 3
-DEFAULT_APTITUDES = {"Espadas": "Enfrentarse", "Bastos": "Arriesgar", "Copas": "Conmover", "Oros": "Observar"}
+APTITUDES = {"Espadas": "Ingenio", "Bastos": "Vigor", "Copas": "Empatía", "Oros": "Saber"}
 
 # La tirada del mundo: clave del JSON → la pregunta de esa posición (PLAN.md, apartado 2)
 POSITIONS = {
@@ -60,14 +61,12 @@ _PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien"
 _ROMANCE = {"type": "object",
             "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta", "choque")},
             "required": ["nombre", "quien", "aparenta", "quiere", "oculta", "choque"]}
-_APTITUDE = {"type": "object", "properties": {"nombre": _TEXT, "puntos": {"type": "integer"}},
-             "required": ["nombre", "puntos"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
 
-def schema(romance: bool) -> dict:
-    """Forma exacta del JSON. Con romance, se pide además el interés romántico."""
+def schema(romance: bool, positions: list[str] = ()) -> dict:
+    """Forma exacta del JSON. Con romance, se pide además el interés romántico; con tirada, una lectura por carta."""
     props = {
         "nombre": _TEXT, "situacion": _TEXT, "amenaza_vigente": _TEXT, "amenaza_acecho": _TEXT,
         "estilo_nombres": _TEXT,
@@ -80,13 +79,15 @@ def schema(romance: bool) -> dict:
             k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
         "secreto": _TEXT,
         "resumen": _TEXT,
-        "aptitudes": {"type": "object", "properties": {s.lower(): _APTITUDE for s in SUITS},
-                      "required": [s.lower() for s in SUITS]},
+        "aptitudes": {"type": "object", "properties": {n.lower(): {"type": "integer"} for n in APTITUDES.values()},
+                      "required": [n.lower() for n in APTITUDES.values()]},
         "definidores": {"type": "object", "properties": {k: _TEXT for k in DEFINERS}, "required": list(DEFINERS)},
         "sentimientos_propios": {"type": "array", "items": _FEELING},
     }
     if romance:
         props[ROMANCE_ROLE[0]] = _ROMANCE
+    if positions:
+        props["lecturas"] = {"type": "object", "properties": {k: _TEXT for k in positions}, "required": list(positions)}
     return {"type": "object", "properties": props, "required": list(props)}
 
 
@@ -119,12 +120,7 @@ y objetivo (qué hay que conseguir allí: recoger, destruir, entregar, sabotear,
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
 - resumen: dos frases con esta forma: «Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está \
 en juego]. Debes ir a [el primer lugar o la ubicación inicial] para descubrir cómo [el objetivo de la misión].»
-- aptitudes: cómo actúa el protagonista en cada palo, con 1-3 palabras que empiecen por un verbo en infinitivo, a su manera y según esta historia (nunca el nombre del ámbito). Cada una, dentro de su ámbito:
-  espadas = luchar, imponerse, aguantar el dolor (p. ej. «Pelear con navaja»);
-  bastos = arriesgar, improvisar, crear (p. ej. «Saltar sin mirar»);
-  copas = consolar, seducir, mentir, entender a la gente (p. ej. «Mentir con calma»);
-  oros = observar, negociar, reparar, usar un oficio o una técnica (p. ej. «Coser heridas», «Regatear»).
-  De cada uno, nombre y puntos de 0 a 3; entre los cuatro suman 4, según quién es el protagonista.
+- aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
 - definidores: tres frases cortas en primera persona, cada una con dos caras (lo que le ayuda también le complica), sin describir su aspecto: eres (su oficio o su don), pesa (su pasado o su herida), buscas (su deseo). Si el protagonista ya los tiene, cópialos.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
@@ -180,12 +176,19 @@ def spread_positions(setup: dict) -> list[str]:
 
 
 CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido de forma concreta y humana "
-              "(personas, dinero, poder, miedos, deseos), nunca mística ni literal, y no menciones las cartas:\n")
+              "(personas, dinero, poder, miedos, deseos), nunca mística ni literal, y no menciones las cartas en el "
+              "mundo. En lecturas, para cada parte, una frase (menos de 20 palabras) que cuente cómo has leído su "
+              "carta en esta historia, sin repetir sus palabras clave:\n")
+
+
+def card_name(card: dict) -> str:
+    return card["carta"] + (", invertida" if card["invertida"] else "")
 
 
 def spread_lines(spread: list[dict]) -> list[str]:
-    """«Amenaza vigente: La Torre, invertida — …», una línea por carta de la tirada."""
-    return [f"{POSITIONS.get(c['posicion'], c['posicion'])}: {label(c['carta'], c['invertida'])}" for c in spread]
+    """«Amenaza vigente: La Torre, invertida — cómo la leyó la IA», una línea por carta (para historia.md)."""
+    return [f"{POSITIONS.get(c['posicion'], c['posicion'])}: {card_name(c)} — "
+            f"{c.get('lectura') or label(c['carta'], c['invertida']).partition(' — ')[2]}" for c in spread]
 
 
 def _text(value, words: int) -> str:
@@ -234,26 +237,25 @@ def fix_points(points: list[int]) -> list[int]:
     return points
 
 
-def aptitude_lines(names: list[str], points: list[int]) -> list[str]:
-    """«Espadas: Enfrentarse (1)», un palo por línea y en el orden de SUITS (así se guardan en historia.md)."""
-    return [f"{suit}: {name} ({p})" for suit, name, p in zip(SUITS, names, fix_points(points))]
+def aptitude_lines(points: list[int], notes: list[str] = ("", "", "", "")) -> list[str]:
+    """«Bastos: Vigor (2) — forzar cerraduras», una por línea en el orden de APTITUDES (así se guardan en historia.md)."""
+    return [f"{suit}: {name} ({p})" + (f" — {' '.join(note.split())}" if note.strip() else "")
+            for (suit, name), p, note in zip(APTITUDES.items(), fix_points(points), notes)]
 
 
 def aptitudes(world: dict | None) -> list[dict]:
-    """[{"palo", "nombre", "puntos"}] a partir de las líneas guardadas; vacío si el mundo no las tiene."""
+    """[{"palo", "nombre", "puntos", "descripcion"}] a partir de las líneas guardadas; vacío si el mundo no las tiene."""
     out = []
     for line in (world or {}).get("aptitudes", []):
-        if m := re.match(r"^(\w+):\s*(.*?)\s*\((\d)\)$", line):
-            out.append({"palo": m[1], "nombre": m[2], "puntos": int(m[3])})
+        if m := re.match(r"^(\w+):\s*(.*?)\s*\((\d)\)(?:\s*—\s*(.*))?$", line):
+            out.append({"palo": m[1], "nombre": m[2], "puntos": int(m[3]), "descripcion": m[4] or ""})
     return out
 
 
 def _aptitudes(data) -> list[str]:
     data = data if isinstance(data, dict) else {}
-    items = [data.get(s.lower()) if isinstance(data.get(s.lower()), dict) else {} for s in SUITS]
-    names = [_text(i.get("nombre", ""), 4).rstrip(".") or DEFAULT_APTITUDES[s] for s, i in zip(SUITS, items)]
-    points = [i.get("puntos") if isinstance(i.get("puntos"), int) else 1 for i in items]
-    return aptitude_lines(names, points)
+    return aptitude_lines([data.get(n.lower()) if isinstance(data.get(n.lower()), int) else 1
+                           for n in APTITUDES.values()])
 
 
 def _custom_feelings(items) -> list[str]:
@@ -356,10 +358,17 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
         if used else "")
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
-    data = client.chat_json([Message("user", prompt)], schema(romance), temperature=0.8, max_tokens=1600)
+    data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
+                            temperature=0.8, max_tokens=2000)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
-    world, faces = rename_repeated(client, *parse(data), [*BANNED_NAMES, *used])
+    world, faces = parse(data)
+    readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
+    world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
+    world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
+    for c in spread:
+        c["lectura"] = world["lecturas"].get(c["posicion"], "")
+    del world["lecturas"]
     world["tirada"] = spread_lines(spread)  # después de renombrar: «La Luna» es una carta, no un nombre prohibido
     return world, faces
 

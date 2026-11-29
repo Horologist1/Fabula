@@ -1,0 +1,118 @@
+"""Las pruebas: arriesgarse con cartas (PLAN.md, apartado 4). Python reparte y resuelve; la IA solo arbitra y narra.
+
+1. El árbitro (una llamada corta) lee lo que intentas y decide si hay riesgo, con qué aptitud y cómo de difícil es.
+2. Robas tantas cartas de Números como tus puntos en esa aptitud, más una. El mundo roba 2, 3 o 4 y juega la mejor.
+3. Eliges qué carta juegas. El palo de la aptitud es el triunfo:
+   - la tuya es de triunfo y la del mundo no → éxito total;
+   - las dos de triunfo, o ninguna, y la tuya es igual o más alta (el As vale 11) → éxito con complicación;
+   - si no → fallo, y algo cambia a peor.
+"""
+import random
+
+from fabula.models.conversation import Message
+from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models.tarot import VALUES, discard, draw
+from fabula.models.world import APTITUDES
+
+DIFFICULTY = {"fácil": 2, "media": 3, "difícil": 4}  # cartas que roba el mundo
+RANKS = {name: value for value, name in VALUES.items()} | {"As": 11}
+SUIT_OF = {name.lower(): suit for suit, name in APTITUDES.items()}  # «vigor» → «Bastos»
+
+ARBITER_SCHEMA = {"type": "object", "properties": {
+    "riesgo": {"type": "boolean"},
+    "aptitud": {"type": "string", "enum": list(SUIT_OF)},
+    "dificultad": {"type": "string", "enum": list(DIFFICULTY)},
+    "motivo": {"type": "string"}}, "required": ["riesgo", "aptitud", "dificultad", "motivo"]}
+
+ARBITER_PROMPT = """\
+Eres el árbitro de un juego de rol narrativo. Lee lo que intenta el protagonista y decide:
+- riesgo: true solo si puede fallar y eso tendría consecuencias: pelear, huir, engañar o convencer a alguien que \
+se resiste, forzar algo con gente cerca, curar una herida grave… Hablar, mirar, moverse o preguntar sin oposición: false.
+- aptitud: con cuál lo intenta, según CÓMO lo hace: ingenio (pensar, resolver, decidir rápido), vigor (fuerza, \
+agilidad, pelear, habilidad manual), empatía (convencer, seducir, consolar, mentir, entender a alguien) o saber \
+(conocimientos prácticos y oficio: medicina, mecánica, negociar, rastrear).
+- dificultad: fácil, media o difícil, según las circunstancias.
+- motivo: qué está en juego, en menos de 12 palabras.
+{player}Devuelve solo JSON.
+{language}
+"""
+
+RESULTS = {"total": "Éxito total", "complicacion": "Éxito con complicación", "fallo": "Fallo"}
+# lo que recibe el narrador (una o dos líneas); el fallo nunca es «no pasa nada»
+NARRATION = {
+    "total": "Lo consigue limpiamente.",
+    "precio": "Lo consigue, pero con un precio: algo que pierde, alguien que se entera, una herida leve o una deuda.",
+    "retirarse": "No lo consigue, pero se retira a tiempo y sin daño.",
+    "fallo": "No lo consigue y algo cambia a peor; elige una: le descubren, pierde algo (quizá por un tiempo), sufre "
+             "un percance, algo fácil se vuelve difícil o una amenaza avanza. Nunca «no pasa nada».",
+}
+
+
+def value(card: str) -> int:
+    return RANKS[card.partition(" de ")[0]]
+
+
+def suit(card: str) -> str:
+    return card.partition(" de ")[2]
+
+
+def best(cards: list[str], trump: str) -> str:
+    """La que juega el mundo: la más alta de triunfo si tiene alguna; si no, la más alta."""
+    return max(cards, key=lambda c: (suit(c) == trump, value(c)))
+
+
+def resolve(mine: str, world: str, trump: str) -> str:
+    """«total», «complicacion» o «fallo»."""
+    mine_trump, world_trump = suit(mine) == trump, suit(world) == trump
+    if mine_trump and not world_trump:
+        return "total"
+    if mine_trump == world_trump and value(mine) >= value(world):
+        return "complicacion"
+    return "fallo"
+
+
+def judge(client, text: str, scene: str = "", aptitudes: list[dict] = ()) -> dict:
+    """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo"}.
+    Lanza OSError si Ollama falla y ValueError si no responde JSON."""
+    notes = [f"{a['nombre']}: {a['descripcion']}" for a in aptitudes if a.get("descripcion")]
+    player = f"Especialidades del protagonista: {'; '.join(notes)}.\n" if notes else ""
+    user = (f"Escena:\n{scene}\n\n" if scene else "") + f"Lo que intenta el protagonista:\n{text}"
+    data = client.chat_json([Message("system", ARBITER_PROMPT.format(player=player, language=LANGUAGE)),
+                             Message("user", user)], ARBITER_SCHEMA, max_tokens=150)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    aptitude = data.get("aptitud") if data.get("aptitud") in SUIT_OF else "ingenio"
+    return {"riesgo": data.get("riesgo") is True, "aptitud": APTITUDES[SUIT_OF[aptitude]], "palo": SUIT_OF[aptitude],
+            "dificultad": data.get("dificultad") if data.get("dificultad") in DIFFICULTY else "media",
+            "motivo": " ".join(str(data.get("motivo", "")).split()[:15])}
+
+
+def deal(decks: dict, rng: random.Random, trump: str, points: int, difficulty: str) -> dict:
+    """Reparte la prueba. Las cartas quedan en juego (fuera del mazo y del descarte) hasta que se juega (ver play)."""
+    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(points + 1)]
+    world = [draw(decks, "numeros", rng, keep=True) for _ in range(DIFFICULTY[difficulty])]
+    return {"palo": trump, "dificultad": difficulty, "mano": hand, "robadas_mundo": world, "mundo": best(world, trump)}
+
+
+def play(decks: dict, trial: dict, card: str) -> str:
+    """Juega `card` de la mano: devuelve el resultado y manda todas las cartas de la prueba al descarte."""
+    result = resolve(card, trial["mundo"], trial["palo"])
+    discard(decks, "numeros", trial["mano"] + trial["robadas_mundo"])
+    return result
+
+
+if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.trial
+    assert resolve("Dos de Copas", "Diez de Oros", "Copas") == "total"
+    assert resolve("As de Oros", "Diez de Oros", "Copas") == "complicacion"  # ninguna de triunfo, el As vale 11
+    assert resolve("Tres de Copas", "Tres de Copas", "Copas") == "complicacion"  # empate de triunfo: gana el jugador
+    assert resolve("Nueve de Oros", "Dos de Copas", "Copas") == "fallo"  # solo el mundo tiene triunfo
+    assert resolve("Dos de Bastos", "Cinco de Espadas", "Copas") == "fallo"
+    assert best(["As de Oros", "Dos de Copas", "Cinco de Copas"], "Copas") == "Cinco de Copas"
+    from fabula.models.tarot import new_decks
+    rng = random.Random(3)
+    decks = new_decks(rng)
+    trial = deal(decks, rng, "Copas", 2, "difícil")
+    assert len(trial["mano"]) == 3 and len(trial["robadas_mundo"]) == 4 and decks["descarte_numeros"] == []
+    play(decks, trial, trial["mano"][0])
+    assert len(decks["descarte_numeros"]) == 7 and len(decks["numeros"]) == 33
+    print("ok")
