@@ -61,13 +61,37 @@ class StorySetup(BaseModel):
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]
-    quien: str = Field(default="", max_length=300)  # vacío: lo inventa el narrador
+    # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
+    eres: str = Field(default="", max_length=200)
+    pesa: str = Field(default="", max_length=200)
+    buscas: str = Field(default="", max_length=200)
+    aspecto: str = Field(default="", max_length=200)
+
+
+class PlayerSheet(BaseModel):
+    """Lo que el jugador cambia de su ficha en la vista previa del mundo."""
+    nombres: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=4, max_length=4)
+    puntos: list[Annotated[int, Field(ge=0, le=3)]] = Field(min_length=4, max_length=4)
+    eres: str = Field(default="", max_length=200)
+    pesa: str = Field(default="", max_length=200)
+    buscas: str = Field(default="", max_length=200)
 
 
 @app.put("/conversations/{conversation_id}/story")
 def start_story(conversation_id: int, setup: StorySetup):
     if not controller.start_story(conversation_id, setup.model_dump()):
         raise HTTPException(404, "Partida no encontrada")
+    return {"ok": True}
+
+
+@app.put("/conversations/{conversation_id}/player")
+def save_player(conversation_id: int, sheet: PlayerSheet):
+    """Guarda los cambios a la ficha del protagonista (aptitudes y Definidores) antes de empezar."""
+    if sum(sheet.puntos) != 4:
+        raise HTTPException(422, "Las aptitudes deben sumar 4 puntos")
+    if not controller.save_player(conversation_id, sheet.nombres, sheet.puntos,
+                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "buscas")}):
+        raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
 

@@ -207,7 +207,8 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "",
-        "nombre": "Aria", "pronombres": "ella", "quien": "ladrona que huye de su gremio"}
+        "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
+        "aspecto": "pelo rapado", "quien": ""}
 
 
 def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
@@ -633,3 +634,39 @@ def test_si_gemma_repite_un_nombre_prohibido_se_le_pide_otro_y_se_sustituye_en_t
 
     client = Renamer()
     assert rename_repeated(client, world, faces, ["Zzz"]) == (world, faces) and client.prompts == []  # nada repetido
+
+
+def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
+    from fabula.models.world import fix_points
+    assert fix_points([3, 3, 3, 3]) == [1, 1, 1, 1] and fix_points([0, 0, 0, 0]) == [1, 1, 1, 1]
+    assert fix_points([9, 0, -2, 0]) == [3, 1, 0, 0] and sum(fix_points([2, 5, 1, 0])) == 4
+
+    class Client(WorldClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            if "Diseñas el mundo" in messages[0].content:
+                data = data | {"aptitudes": {"espadas": {"nombre": "Pelear sucio", "puntos": 3},
+                                             "copas": {"nombre": "Mentir", "puntos": 3}},  # faltan dos y se pasa de 4
+                               "definidores": {"eres": "otra cosa", "pesa": "Vendí a mi hermano", "buscas": ""}}
+            return data
+    client = Client([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    sheet = controller.create_world(conv.id)["ficha"]
+    assert "ladrona que huye de su gremio" in client.world_prompt and "pelo rapado" in client.world_prompt
+    assert [a["palo"] for a in sheet["aptitudes"]] == ["Espadas", "Bastos", "Copas", "Oros"]
+    assert sheet["aptitudes"][0]["nombre"] == "Pelear sucio" and sheet["aptitudes"][1]["nombre"] == "Arriesgar"
+    assert sum(a["puntos"] for a in sheet["aptitudes"]) == 4 and all(0 <= a["puntos"] <= 3 for a in sheet["aptitudes"])
+    # lo que escribió el jugador manda; lo que dejó vacío lo propone la IA
+    assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano", "buscas": ""}
+
+    assert controller.save_player(conv.id, ["Golpear", "Saltar", "Seducir", "Regatear"], [0, 1, 3, 0],
+                                  {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur"})
+    shown = controller.sheets(conv.id)["protagonista"]
+    assert [(a["nombre"], a["puntos"]) for a in shown["aptitudes"]] == [("Golpear", 0), ("Saltar", 1), ("Seducir", 3),
+                                                                        ("Regatear", 0)]
+    play(controller, conv.id, "Empieza")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Lo que te pesa: Vendí a mi hermano" in setup_msg and "Aspecto: pelo rapado" in setup_msg
+    assert "Golpear" not in setup_msg  # las aptitudes son números: al narrador no le llegan

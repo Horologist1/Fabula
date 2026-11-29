@@ -135,6 +135,12 @@
   .spread { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.875rem; }
   .spread h4 { margin: 0; font-size: 0.9375rem; }
   .spread .label { font-weight: 600; }
+  .aptitudes { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 8px; align-items: center; }
+  .aptitudes input, .spread input[type="text"] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); min-width: 0; }
+  .aptitudes input[type="number"] { width: 3.5em; }
+  .spread label { display: grid; gap: 2px; }
+  .points-left { color: var(--muted); }
+  .points-left.wrong { color: var(--accent); font-weight: 600; }
   .world-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   .world-actions button { padding: 9px 16px; }
 
@@ -236,15 +242,19 @@
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
     </div>
-    <label><span>¿Quién eres?</span>
-      <textarea id="pcWho" maxlength="300" rows="2" placeholder="Una ladrona que huye de su gremio, desconfiada pero leal…"></textarea>
-      <small>Opcional. Si lo dejas vacío, el narrador te inventa un pasado.</small>
-    </label>
+    <fieldset>
+      <legend>¿Quién eres? <small>(opcional: lo que dejes vacío lo propone Fábula, menos el aspecto)</small></legend>
+      <label><span>Lo que eres</span><input type="text" id="pcIs" maxlength="200" placeholder="Tu oficio o tu don: contrabandista de los muelles, conozco cada escondite… y cada guardia me conoce a mí"></label>
+      <label><span>Lo que te pesa</span><input type="text" id="pcWeighs" maxlength="200" placeholder="Tu pasado o tu herida: delaté a mi hermano para salvarme"></label>
+      <label><span>Lo que buscas</span><input type="text" id="pcSeeks" maxlength="200" placeholder="Tu deseo: comprar mi libertad antes del invierno"></label>
+      <label><span>Aspecto</span><input type="text" id="pcLooks" maxlength="200" placeholder="Pelo rapado y una cicatriz en la ceja"></label>
+    </fieldset>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
     <div id="worldText"></div>
     <div id="worldSpread" class="spread" hidden></div>
+    <div id="playerSheet" class="spread" hidden></div>
     <div class="world-actions">
       <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
       <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
@@ -392,7 +402,9 @@
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(),
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
-      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(),
+      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value,
+      eres: $("pcIs").value.trim(), pesa: $("pcWeighs").value.trim(), buscas: $("pcSeeks").value.trim(),
+      aspecto: $("pcLooks").value.trim(),
     };
     if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
     if (!setup.nombre) return $("pcName").focus();
@@ -451,15 +463,64 @@
     }
   }
 
+  // La ficha del protagonista: nombre y puntos de cada palo, y los tres Definidores, que se pueden cambiar antes de empezar
+  const SUIT_ICONS = { Espadas: "♠", Bastos: "♣", Copas: "♥", Oros: "♦" };
+  const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", buscas: "Lo que buscas" };
+  function showPlayerSheet(sheet) {
+    const box = $("playerSheet");
+    box.hidden = !sheet?.aptitudes?.length;
+    if (box.hidden) return;
+    const grid = el("div", "aptitudes"), left = el("small", "points-left");
+    const points = [];
+    for (const a of sheet.aptitudes) {
+      const name = el("input"), pts = el("input");
+      name.type = "text"; name.maxLength = 40; name.value = a.nombre; name.dataset.suit = a.palo;
+      name.setAttribute("aria-label", "Nombre de la aptitud de " + a.palo);
+      pts.type = "number"; pts.min = 0; pts.max = 3; pts.value = a.puntos;
+      pts.setAttribute("aria-label", "Puntos de " + a.palo);
+      points.push(pts);
+      grid.append(el("span", "label", (SUIT_ICONS[a.palo] || "") + " " + a.palo), name, pts);
+    }
+    const count = () => {
+      const total = points.reduce((sum, p) => sum + (Number(p.value) || 0), 0);
+      const ok = total === 4 && points.every((p) => p.value !== "" && p.value >= 0 && p.value <= 3);
+      left.textContent = ok ? "4 puntos repartidos (de 0 a 3 en cada palo)."
+                            : "Reparte 4 puntos, de 0 a 3 en cada palo (ahora suman " + total + ").";
+      left.classList.toggle("wrong", !ok);
+      $("worldGo").disabled = !ok;
+    };
+    points.forEach((p) => { p.oninput = count; });
+    const defs = Object.entries(DEFINERS).map(([key, title]) => {
+      const label = el("label"), input = el("input");
+      input.type = "text"; input.maxLength = 200; input.value = sheet.definidores?.[key] || ""; input.dataset.definer = key;
+      label.append(el("span", "label", title), input);
+      return label;
+    });
+    box.replaceChildren(el("h4", null, "Tu personaje"), el("small", null, "Puedes cambiar los nombres, el reparto y tus Definidores."),
+      grid, left, ...defs, sheet.aspecto ? field("Aspecto", sheet.aspecto) : "");
+    count();
+  }
+
+  async function savePlayerSheet() {
+    const box = $("playerSheet");
+    if (box.hidden) return;
+    const body = { nombres: [], puntos: [] };
+    box.querySelectorAll("input[data-suit]").forEach((i) => body.nombres.push(i.value.trim() || i.dataset.suit));
+    box.querySelectorAll('input[type="number"]').forEach((i) => body.puntos.push(Number(i.value)));
+    box.querySelectorAll("input[data-definer]").forEach((i) => { body[i.dataset.definer] = i.value.trim(); });
+    await api("PUT", "/conversations/" + currentId + "/player", body);
+  }
+
   async function createWorld() {
     const buttons = [$("worldBack"), $("worldAgain"), $("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
     $("worldSpread").hidden = true;
+    $("playerSheet").hidden = true;
     const timer = showWorldProgress();
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
       $("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
-      if (result.world) showSpread(result);
+      if (result.world) { showSpread(result); showPlayerSheet(result.ficha); }
       $("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
     } catch (err) {
       $("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
@@ -473,6 +534,8 @@
   $("worldAgain").onclick = createWorld;
   $("worldBack").onclick = () => { worldCard.remove(); showStorySetup(true); };
   $("worldGo").onclick = async () => {
+    try { await savePlayerSheet(); }
+    catch (err) { return alert("No se pudo guardar tu personaje (" + err.message + ")."); }
     worldCard.remove();
     form.hidden = false;
     await playTurn("Empieza la historia.");
@@ -715,7 +778,18 @@
     if (p) {
       const h = el("h3", null, p.nombre);
       if (p.pronombres) h.append(el("span", "badge", p.pronombres));
+      const apt = (p.aptitudes || []).length ? el("div", "feelings") : null;
+      for (const a of p.aptitudes || []) {
+        const bar = el("div", "bar"), fill = el("span");
+        fill.style.width = (a.puntos / 3 * 100) + "%";
+        bar.append(fill);
+        bar.title = a.puntos + " de 3";
+        apt.append(el("span", "name", (SUIT_ICONS[a.palo] || "") + " " + a.palo), bar, el("span", "word", a.nombre + " · " + a.puntos));
+      }
+      const defs = p.definidores || {};
       cards.push(card(h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+        field("Aspecto", p.aspecto), apt,
+        ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
         field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     }
     if (!w) {

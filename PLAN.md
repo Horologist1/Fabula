@@ -229,7 +229,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 | Fase | Qué incluye | Estado |
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
-| **B. Ficha y pruebas** | Aptitudes por palo según la historia, los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»), el botón «Arriesgar» con mano de cartas, consecuencias y muerte opcional | 💡 |
+| **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo según la historia, los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** el botón «Arriesgar» con mano de cartas y el árbitro. **B3** consecuencias y muerte opcional | 🔨 B1 hecha |
 | **C. Influencia y Ases** | Influencia como cartas (salvar, ventaja, añadir un hecho, recuperar), Ases de tipo A y B | 💡 |
 | **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca | 💡 |
 | **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia» | 💡 |

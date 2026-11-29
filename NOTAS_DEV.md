@@ -402,6 +402,19 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
+## Fase B1 — La ficha del protagonista (2026-11-29)
+
+> Ver [`PLAN.md`](PLAN.md), apartados 3.1 y 3.2.
+
+- **Definidores y aspecto en lugar de «¿Quién eres?»**: «Lo que eres», «Lo que te pesa», «Lo que buscas» y «Aspecto», todos opcionales. Los Definidores vacíos los propone la IA al crear el mundo (`def_*` en el mundo de `historia.md`); el aspecto, si está vacío, no se inventa. Las partidas antiguas siguen usando su «Quién es».
+- **Aptitudes por palo**: al crear el mundo, la IA da un nombre a cada palo según la historia (empieza por un verbo: «Pelear con navaja», «Coser heridas») y reparte 4 puntos (0 a 3). Python corrige el reparto si no suma 4 (`fix_points`). Se guardan en `historia.md` como `- Espadas: Pelear con navaja (1)`.
+- **Se pueden cambiar en la vista previa**: los nombres, los puntos (no deja empezar si no suman 4) y los Definidores. Al pulsar «Empezar historia» se guardan (`PUT /conversations/{id}/player`) y los Definidores pasan a ser del jugador.
+- **El narrador recibe los Definidores y el aspecto** en la línea del protagonista; **las aptitudes no** (son números, y hasta las pruebas no le sirven).
+- **En el panel**: la tarjeta de tu personaje con el aspecto, las aptitudes en barras (de 0 a 3) y los Definidores.
+- **Lo aprendido con Gemma**: sin ejemplos, copiaba el ámbito como nombre («Conflicto», «Impulso») y mezclaba palos («Cerrar heridas» en Espadas). Con verbos de ejemplo para cada palo acierta.
+
+---
+
 ## Próximas fases
 
 Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.

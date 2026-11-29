@@ -33,15 +33,20 @@ SETUP_FIELDS = {
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"),
-    "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "quien": (PLAYER, "Quién es"),
+    "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"),
+    "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
+    "aspecto": (PLAYER, "Aspecto"),
+    "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
 }
 WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente": "Amenaza vigente",
                 "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
                 "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
-                "secreto": "Secreto (solo lo sabe el narrador)", "resumen": "Resumen"}
+                "secreto": "Secreto (solo lo sabe el narrador)", "resumen": "Resumen",
+                "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
+                "def_buscas": "Lo que buscas (propuesto)"}
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
-               "tirada": "Tirada del mundo"}
+               "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista"}
 
 
 def _one_line(value) -> str:

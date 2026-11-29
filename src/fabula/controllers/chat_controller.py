@@ -13,8 +13,9 @@ from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, custom_feelings,
-                                 generate as generate_world, narrator_view, place_line, public_view, spread_positions)
+from fabula.models.world import (DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
+                                 custom_feelings, definers, generate as generate_world, narrator_view, place_line,
+                                 player_line, public_view, spread_positions)
 
 INTENSITY = {  # qué significa cada intensidad para el narrador
     "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
@@ -121,7 +122,26 @@ class ChatController:
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces), "tirada": self._spread_view(spread),
+                "ficha": self._player_sheet(setup | {"mundo": world}),
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
+
+    @staticmethod
+    def _player_sheet(setup: dict) -> dict:
+        """Lo que el jugador puede ver y cambiar de su personaje: aptitudes, Definidores y aspecto."""
+        return {"aptitudes": aptitudes(setup.get("mundo")), "definidores": definers(setup),
+                "aspecto": setup.get("aspecto", "")}
+
+    def save_player(self, conversation_id: int, names: list[str], points: list[int], defs: dict[str, str]) -> bool:
+        """Guarda los cambios del jugador a su ficha en la vista previa del mundo: nombres y reparto de las
+        aptitudes (se corrige si no suma 4) y Definidores (pasan a ser suyos). False si no hay mundo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
+            return False
+        setup["mundo"]["aptitudes"] = aptitude_lines(names, points)
+        setup |= {k: " ".join(defs.get(k, "").split()) for k in DEFINERS}
+        story.save_setup(setup)
+        return True
 
     @staticmethod
     def _spread_view(spread: list[dict]) -> list[dict]:
@@ -175,6 +195,7 @@ class ChatController:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
+        player |= self._player_sheet(setup) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
@@ -260,8 +281,10 @@ class ChatController:
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"]))
-        who = f", {setup['quien']}" if setup["quien"] else " (invéntale un pasado acorde a la historia)"
-        lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {setup['nombre']}{who}. "
+        who = player_line(setup)
+        if who == setup["nombre"]:
+            who += " (invéntale un pasado acorde a la historia)"
+        lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {who}. "
                      f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
                      f"y que los demás personajes le llamen por su nombre.")
         return Message("system", "\n".join(lines))

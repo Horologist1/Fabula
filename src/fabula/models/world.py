@@ -14,7 +14,7 @@ import re
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.tarot import label
+from fabula.models.tarot import SUITS, label
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -35,6 +35,12 @@ ROLES = {
 }
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
+# Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases cortas con dos caras.
+DEFINERS = {"eres": "Lo que eres", "pesa": "Lo que te pesa", "buscas": "Lo que buscas"}
+# Aptitudes: un nombre por palo según la historia y 4 puntos de reparto (0 a 3 en cada palo)
+APTITUDE_POINTS, APTITUDE_MAX = 4, 3
+DEFAULT_APTITUDES = {"Espadas": "Enfrentarse", "Bastos": "Arriesgar", "Copas": "Conmover", "Oros": "Observar"}
+
 # La tirada del mundo: clave del JSON → la pregunta de esa posición (PLAN.md, apartado 2)
 POSITIONS = {
     "situacion": "Cómo está el mundo",
@@ -54,6 +60,8 @@ _PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien"
 _ROMANCE = {"type": "object",
             "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta", "choque")},
             "required": ["nombre", "quien", "aparenta", "quiere", "oculta", "choque"]}
+_APTITUDE = {"type": "object", "properties": {"nombre": _TEXT, "puntos": {"type": "integer"}},
+             "required": ["nombre", "puntos"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -72,6 +80,9 @@ def schema(romance: bool) -> dict:
             k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
         "secreto": _TEXT,
         "resumen": _TEXT,
+        "aptitudes": {"type": "object", "properties": {s.lower(): _APTITUDE for s in SUITS},
+                      "required": [s.lower() for s in SUITS]},
+        "definidores": {"type": "object", "properties": {k: _TEXT for k in DEFINERS}, "required": list(DEFINERS)},
         "sentimientos_propios": {"type": "array", "items": _FEELING},
     }
     if romance:
@@ -108,6 +119,13 @@ y objetivo (qué hay que conseguir allí: recoger, destruir, entregar, sabotear,
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
 - resumen: dos frases con esta forma: «Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está \
 en juego]. Debes ir a [el primer lugar o la ubicación inicial] para descubrir cómo [el objetivo de la misión].»
+- aptitudes: cómo actúa el protagonista en cada palo, con 1-3 palabras que empiecen por un verbo en infinitivo, a su manera y según esta historia (nunca el nombre del ámbito). Cada una, dentro de su ámbito:
+  espadas = luchar, imponerse, aguantar el dolor (p. ej. «Pelear con navaja»);
+  bastos = arriesgar, improvisar, crear (p. ej. «Saltar sin mirar»);
+  copas = consolar, seducir, mentir, entender a la gente (p. ej. «Mentir con calma»);
+  oros = observar, negociar, reparar, usar un oficio o una técnica (p. ej. «Coser heridas», «Regatear»).
+  De cada uno, nombre y puntos de 0 a 3; entre los cuatro suman 4, según quién es el protagonista.
+- definidores: tres frases cortas en primera persona, cada una con dos caras (lo que le ayuda también le complica), sin describir su aspecto: eres (su oficio o su don), pesa (su pasado o su herida), buscas (su deseo). Si el protagonista ya los tiene, cópialos.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
@@ -136,6 +154,23 @@ ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el
 def wants_romance(setup: dict) -> bool:
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return "romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
+
+
+def definers(setup: dict) -> dict[str, str]:
+    """Los Definidores del protagonista: los que escribió el jugador y, si dejó alguno vacío, el que propuso la IA."""
+    world = setup.get("mundo") or {}
+    return {k: setup.get(k) or world.get(f"def_{k}", "") for k in DEFINERS}
+
+
+def player_line(setup: dict) -> str:
+    """«Aria. Lo que eres: …. Aspecto: …» con lo que haya (para el creador de mundos y el narrador)."""
+    parts = [setup.get("nombre", "")]
+    if setup.get("quien"):  # partidas de antes de los Definidores
+        parts.append(setup["quien"])
+    parts += [f"{DEFINERS[k]}: {v}" for k, v in definers(setup).items() if v]
+    if setup.get("aspecto"):
+        parts.append(f"Aspecto: {setup['aspecto']}")
+    return ". ".join(p.rstrip(". ") for p in parts if p)
 
 
 def spread_positions(setup: dict) -> list[str]:
@@ -187,6 +222,38 @@ def _places(items) -> list[str]:
         if len(out) == 3:
             break
     return out
+
+
+def fix_points(points: list[int]) -> list[int]:
+    """Deja el reparto válido: cada palo entre 0 y 3, y entre todos, 4 puntos."""
+    points = [min(max(int(p), 0), APTITUDE_MAX) for p in points]
+    while sum(points) > APTITUDE_POINTS:
+        points[points.index(max(points))] -= 1
+    while sum(points) < APTITUDE_POINTS:
+        points[points.index(min(points))] += 1
+    return points
+
+
+def aptitude_lines(names: list[str], points: list[int]) -> list[str]:
+    """«Espadas: Enfrentarse (1)», un palo por línea y en el orden de SUITS (así se guardan en historia.md)."""
+    return [f"{suit}: {name} ({p})" for suit, name, p in zip(SUITS, names, fix_points(points))]
+
+
+def aptitudes(world: dict | None) -> list[dict]:
+    """[{"palo", "nombre", "puntos"}] a partir de las líneas guardadas; vacío si el mundo no las tiene."""
+    out = []
+    for line in (world or {}).get("aptitudes", []):
+        if m := re.match(r"^(\w+):\s*(.*?)\s*\((\d)\)$", line):
+            out.append({"palo": m[1], "nombre": m[2], "puntos": int(m[3])})
+    return out
+
+
+def _aptitudes(data) -> list[str]:
+    data = data if isinstance(data, dict) else {}
+    items = [data.get(s.lower()) if isinstance(data.get(s.lower()), dict) else {} for s in SUITS]
+    names = [_text(i.get("nombre", ""), 4).rstrip(".") or DEFAULT_APTITUDES[s] for s, i in zip(SUITS, items)]
+    points = [i.get("puntos") if isinstance(i.get("puntos"), int) else 1 for i in items]
+    return aptitude_lines(names, points)
 
 
 def _custom_feelings(items) -> list[str]:
@@ -254,6 +321,10 @@ def parse(data: dict) -> tuple[dict, list[dict]]:
         "localizaciones": _places(data.get("localizaciones")),
         "sentimientos": _custom_feelings(data.get("sentimientos_propios")),
         "tirada": [],  # la pone quien sacó las cartas (ver generate)
+        "aptitudes": _aptitudes(data.get("aptitudes")),
+        # Definidores que propone la IA: solo cuentan los que el jugador dejó vacíos (ver definers)
+        **{f"def_{k}": _text((data.get("definidores") or {}).get(k, "") if isinstance(data.get("definidores"), dict)
+                             else "", 30) for k in DEFINERS},
     }
     return world, faces
 
@@ -272,7 +343,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
     pref = f" ({setup['interes']})" if setup.get("interes") else ""
-    player = setup.get("nombre", "") + (f", {setup['quien']}" if setup.get("quien") else "")
+    player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
     prompt = PROMPT.format(
         genres=", ".join(setup.get("generos") or ["libre"]), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
