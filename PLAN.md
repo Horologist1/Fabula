@@ -77,13 +77,12 @@ Cada apartado indica su estado:
 
 ### 3.1 Aptitudes según la historia
 - ✅ Los **atributos dependen de la historia**: el mundo los propone y tú decides si los cambias.
-- 💡 **Con cartas, los atributos son los cuatro palos.** Al crear el mundo, la IA dice qué significa cada palo en esa historia y propone un reparto, que aceptas o cambias en la vista previa. Ejemplo para dark romance:
+- ✅ **Con cartas, los atributos son los cuatro palos.** Al crear el mundo, la IA dice qué significa cada palo en esa historia y propone un reparto; en la vista previa puedes **cambiar los nombres y el reparto**. Ejemplo para dark romance:
   - **Espadas · Enfrentarse:** 1
   - **Bastos · Arriesgar:** 0
   - **Copas · Seducir y consolar:** 2
   - **Oros · Observar y negociar:** 1
 - 💡 **Reparto:** 4 puntos entre los cuatro palos (0 a 3 en cada uno).
-- ❓ Alternativa: **seis aptitudes** con nombres según la historia, agrupadas de dos en dos dentro de un palo. Es más rico, pero más complicado. Yo empezaría con los cuatro palos.
 
 ### 3.2 Definidores y aspecto
 - ✅ **Tres Definidores**, frases cortas con dos caras, que **sustituyen al campo «¿Quién eres?»** del formulario:
@@ -111,7 +110,7 @@ Dos tipos:
 | **B: golpe de suerte, una vez por partida** | «Como [Definidor], una vez por partida [algo extraordinario]». | Un botón **«Usar mi as»**, una sola vez por partida: la prueba es un **éxito total**, o el narrador introduce ese suceso extraordinario. Después se tacha. |
 
 - 💡 **Cuántos tienes:** uno de cada tipo, apoyados normalmente en «Lo que eres». Los propone la IA a partir de tus Definidores y tú los cambias si quieres.
-- ❓ ¿Los dos desde el principio, o el de tipo B se gana más adelante (por ejemplo, al llegar al clímax)?
+- ✅ **Los dos desde el principio.**
 
 ### 3.4 Influencia
 - ✅ Se llama **Influencia**.
@@ -151,7 +150,8 @@ Dos tipos:
    - la **dificultad**: fácil, media o difícil. El mundo roba 2, 3 o 4 cartas, y alguna más si las circunstancias son peores;
    - si encaja algún **Definidor** o tu **As de tipo A**.
 3. **Python reparte:** tú robas tantas cartas como tu aptitud en ese palo, más una (y más si hay as o Influencia). El mundo roba las suyas.
-4. **Eliges qué carta juegas**, viendo tu mano en pantalla. El mundo juega la mejor de las suyas.
+4. ✅ **Eliges qué carta juegas**, viendo tu mano en pantalla. El mundo juega la mejor de las suyas.
+   - **Dónde va la mano:** sustituye a la caja de escribir mientras dura la prueba (no hace falta escribir y no tapa la narración ni el panel). Una fila de cartas pequeñas con su palo y valor, y al lado la del mundo. Al elegir, el resultado sale en el chat y vuelve la caja. En el móvil, la fila se desliza de lado.
 5. **Resultado:**
 
 | Cartas | Resultado |
@@ -165,14 +165,15 @@ Dos tipos:
 ### 4.2 El fallo siempre cambia algo
 Un fallo nunca es «no pasa nada», porque entonces volverías a intentarlo sin más. El narrador elige una de estas: te descubren, pierdes algo (quizá por un tiempo), sufres un percance, algo fácil se vuelve difícil, una amenaza avanza mientras tanto, o recibes una **consecuencia**.
 
-### 4.3 ❓ Detalles por decidir
-- **Éxito con complicación:** ¿eliges tú entre «conseguirlo con un precio» y «retirarte sin daño»?
-- **Éxito total:** ¿una caja opcional «Cuéntalo tú» para narrar cómo lo consigues? Si no escribes nada, lo narra Fábula.
-- **Percepción:** fallar no hace daño, pero da una pista engañosa (la siguiente prueba con una carta menos). Un éxito total permite **dos preguntas** que el narrador responde con la verdad.
-- **Prepararse:** una acción que no resuelve nada, pero da una carta más en la siguiente prueba relacionada.
+### 4.3 Detalles
+- ✅ **Éxito con complicación:** eliges tú con dos botones, «Conseguirlo a un precio» o «Retirarme sin daño».
+- ✅ **Éxito total:** una caja opcional «Cuéntalo tú» para narrar cómo lo consigues. Si no escribes nada, lo narra Fábula.
+- ⏸️ **Para más adelante** (no hacen falta por ahora; se pueden añadir sin cambiar lo demás):
+  - **Percepción:** fallar no hace daño, pero da una pista engañosa (la siguiente prueba con una carta menos). Un éxito total permite **dos preguntas** que el narrador responde con la verdad.
+  - **Prepararse:** una acción que no resuelve nada, pero da una carta más en la siguiente prueba relacionada.
 
-### 4.4 ❓ El árbitro
-¿Solo tiras cuando pulsas «Arriesgar», o el árbitro también **te avisa** («Esto tiene riesgo: ¿quieres arriesgarte?») cuando detecta un conflicto?
+### 4.4 ✅ El árbitro
+Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo («Esto tiene riesgo: ¿quieres arriesgarte?»). Puedes aceptar o seguir sin prueba.
 
 ---
 
@@ -286,11 +287,12 @@ Imágenes de **personajes y lugares** generadas en local, y un **modo novela vis
 ## 11. Preguntas abiertas (resumen)
 
 1. ~~¿**Cartas en lugar de dados**?~~ ✅ Sí, cartas.
-2. ¿**Eliges tú** qué carta juegas en una prueba, o se resuelve sola?
-3. ¿Aptitudes con **4 palos**, o **6 aptitudes** agrupadas por palo?
-4. ¿Los dos **Ases** desde el principio, o el de tipo B se gana más adelante?
-5. **Éxito con complicación:** ¿eliges tú entre «a un precio» y «retirarte»?
-6. **Éxito total:** ¿quieres la opción «Cuéntalo tú»?
-7. ¿El **árbitro te avisa** cuando hay riesgo, o solo tiras al pulsar «Arriesgar»?
+2. ~~¿**Eliges tú** qué carta juegas?~~ ✅ Sí; la mano sustituye a la caja de escribir durante la prueba.
+3. ~~¿**4 palos** o **6 aptitudes**?~~ ✅ 4 palos con nombres según la historia, que puedes cambiar al crear el mundo.
+4. ~~¿**Ases**?~~ ✅ Los dos desde el principio.
+5. ~~**Éxito con complicación**~~ ✅ Eliges tú con dos botones.
+6. ~~**Éxito total**~~ ✅ Con «Cuéntalo tú» opcional.
+7. ~~**El árbitro**~~ ✅ Te avisa cuando hay riesgo.
+10. ~~**Percepción** y **Prepararse**~~ ⏸️ Para más adelante, fuera de la fase B.
 8. ~~¿**Carta aclaratoria**?~~ ❌ Descartada: basta con «Otro mundo».
 9. ~~¿Empezamos por la **fase A**?~~ ✅ Hecha.
