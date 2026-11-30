@@ -120,6 +120,8 @@
   .slots span.on { border-style: solid; border-color: var(--accent); color: var(--fg); }
   #influence .mini { padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bot); color: var(--fg); font-weight: 600; cursor: help; }
   .playing-card.influence { border-style: double; border-width: 3px; }
+  .suit { display: inline-flex; vertical-align: -0.15em; }
+  .suit svg { width: 1.05em; height: 1.05em; }
   .story label.check { display: flex; gap: 8px; align-items: center; }
   form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; }
   #text { min-height: 5.5em; }
@@ -505,7 +507,26 @@
   }
 
   // La ficha del protagonista: nombre y puntos de cada palo, y los tres Definidores, que se pueden cambiar antes de empezar
-  const SUIT_ICONS = { Espadas: "♠", Bastos: "♣", Copas: "♥", Oros: "♦" };
+  // Los palos del tarot y la baraja española, dibujados para Fábula: de línea y del color del texto (así sirven en
+  // los dos temas). Son SVG nuestros y fijos, por eso pueden ir como HTML.
+  const SUIT_SVG = {
+    Espadas: '<path d="M12 2l2 3v11h-4V5z"/><path d="M7 16h10"/><path d="M12 16v5"/><circle cx="12" cy="22" r="1"/>',
+    Bastos: '<path d="M5.8 20.8l1.2.9L18.7 8.5a3.7 3.7 0 1 0-5.9-4.2z"/><path d="M10 14.6l-2.2-.3M14.4 10.2l2.2.6M13.6 4.6l-1-1.8"/>',
+    Copas: '<path d="M6 3h12v3a6 6 0 0 1-12 0z"/><path d="M12 12v6"/><path d="M8 21c0-2 1.8-3 4-3s4 1 4 3z"/>',
+    Oros: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.5"/><path d="M12 8.5v7M8.5 12h7"/><circle cx="12" cy="12" r="1.6"/>',
+  };
+  function suitIcon(suit) {  // un <span> con el icono del palo, para poner junto a un texto
+    const span = el("span", "suit");
+    span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+      + 'stroke-linejoin="round" aria-hidden="true">' + (SUIT_SVG[suit] || "") + "</svg>";
+    span.title = suit;
+    return span;
+  }
+  function withSuit(className, suit, text) {  // «[icono] texto»
+    const node = el("span", className);
+    node.append(suitIcon(suit), " " + text);
+    return node;
+  }
   const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", buscas: "Lo que buscas" };
   const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
     eres: "Tu oficio o tu don: contrabandista de los muelles, conozco cada escondite… y cada guardia me conoce a mí",
@@ -533,7 +554,7 @@
       pts.type = "number"; pts.min = 0; pts.max = 3; pts.value = a.puntos;
       pts.setAttribute("aria-label", "Puntos de " + a.palo);
       points.push(pts);
-      const title = el("span", "label", (SUIT_ICONS[a.palo] || "") + " " + a.nombre);
+      const title = withSuit("label", a.palo, a.nombre);
       title.title = a.palo;
       grid.append(title, note, pts);
     }
@@ -771,7 +792,8 @@
     if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
     const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
       const [rank, , suit] = name.split(" ");
-      const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " " + (SUIT_ICONS[suit] || ""));
+      const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " ");
+      chip.append(suitIcon(suit));
       chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
       return chip;
     })] : [];
@@ -833,7 +855,9 @@
     const c = el("button", "playing-card" + (suit === trump ? " trump" : "") + (extraClass ? " " + extraClass : ""));
     c.type = "button";
     c.title = name + (suit === trump ? " (triunfo)" : "");
-    c.append(el("span", "pip", (RANK_SHORT[rank] || rank) + " " + (SUIT_ICONS[suit] || "")), el("small", null, name));
+    const pip = el("span", "pip", (RANK_SHORT[rank] || rank) + " ");
+    pip.append(suitIcon(suit));
+    c.append(pip, el("small", null, name));
     return c;
   }
 
@@ -891,8 +915,9 @@
       c.onclick = () => playCard(question, name);
       row.append(c);
     }
-    showTrial(el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: " + SUIT_ICONS[t.palo] + " "
-                            + t.palo + ". Elige qué carta juegas:"),
+    const header = el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: ");
+    header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
+    showTrial(header,
               t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null, row);
   }
 
@@ -1142,7 +1167,7 @@
         fill.style.width = (a.puntos / 3 * 100) + "%";
         bar.append(fill);
         bar.title = a.puntos + " de 3";
-        apt.append(el("span", "name", (SUIT_ICONS[a.palo] || "") + " " + a.nombre), bar,
+        apt.append(withSuit("name", a.palo, a.nombre), bar,
           el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
       }
       const defs = p.definidores || {};

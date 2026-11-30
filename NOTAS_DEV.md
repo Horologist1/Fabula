@@ -492,6 +492,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 ### En la página
 - **La fila de encima de la caja de escribir reúne lo que hay que tener a la vista**, y ya no se esconde durante las pruebas: el progreso de la aventura («Aventura 1 · paso 3 de 7», solo números para no destripar; en el clímax, su reloj «Clímax ●●○○»), tu objetivo ahora, tus consecuencias y tu Influencia.
 - **La caja de escribir es más grande** (unas tres líneas).
+- **Iconos propios para los palos**: espada, basto (garrote con nudos), cáliz y moneda, dibujados en SVG de línea y del color del texto (`SUIT_SVG`). Sustituyen a ♠ ♣ ♥ ♦, que eran de la baraja francesa y confundían.
 - **La barra lateral de partidas se puede esconder** con ☰ (antes solo en ventanas estrechas). Se recuerda entre arranques, como el tema (`lateral` en las preferencias, `data-side` en la página que se sirve).
 
 ### Arreglo
