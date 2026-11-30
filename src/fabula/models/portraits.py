@@ -22,23 +22,24 @@ STYLE = ("Pintura al óleo de ilustración de fantasía clásica, como las porta
          "dramática de claroscuro. Proporciones anatómicas realistas, ojos de tamaño natural, rostro curtido e "
          "imperfecto con arrugas, poros, cicatrices o pecas según su edad; rasgos muy característicos (nariz, "
          "mandíbula, cejas, peinado propios). Su personalidad se ve en la expresión, la mirada y el gesto de las manos, "
-         "que están vacías o sujetan solo lo que menciona su aspecto. Detrás, un fondo pintado que llena toda la "
-         "imagen hasta el borde, con un halo o un símbolo tras la cabeza, como en el arte del tarot. "
+         "que están vacías o sujetan solo lo que menciona su aspecto. Fondo liso: un solo tono pintado con textura de "
+         "óleo que llena toda la imagen hasta el borde, con una aureola de luz suave detrás de la cabeza, como en el "
+         "arte del tarot; sin paisaje, sin cielo, sin objetos ni figuras detrás. "
          "Solo la ilustración: sin marco, sin texto ni letras. Ropa recatada.")
 # Lo que distingue a cada personaje además de su ficha: el modelo rápido repite composición si no se le pide otra.
 # Python elige una de cada lista con la semilla del personaje (siempre la misma para él)
 POSES = ["mirando de frente", "girado de tres cuartos hacia la izquierda", "girado de tres cuartos hacia la derecha",
          "de perfil, mirando a un lado", "con la cabeza un poco inclinada", "visto ligeramente desde abajo"]
-LIGHTS = ["luz de vela a un lado", "contraluz con el borde iluminado", "luz fría de luna", "luz cálida de fuego",
-          "luz de tormenta", "luz suave de ventana"]
+LIGHTS = ["luz cálida a un lado", "contraluz con el borde iluminado", "luz fría desde arriba",
+          "luz dorada desde abajo", "luz gris y dura", "luz suave y difusa"]
 COLORS = ["carmesí", "verde esmeralda", "azul cobalto", "ocre dorado", "violeta", "turquesa", "naranja óxido",
           "rosa ceniza"]
 TINTS = {
-    "oscuro": "Escena de noche: cielo negro azulado, luna pálida, sombras profundas, paleta apagada de granates, "
-              "verdes oscuros y gris, ambiente inquietante.",
-    "cozy": "Paleta cálida de tonos miel, rosa y verde suave, luz de tarde dorada, ambiente acogedor y amable.",
-    "scifi": "Paleta fría de azules, turquesas y plata, con algún brillo de luz artificial y detalles tecnológicos sutiles.",
-    "neutro": "Luz natural de día, paleta de tierras, verdes y azules suaves.",
+    # solo paleta y ambiente: nada de escena (con «noche» o «luna», todos salían con la misma luna detrás)
+    "oscuro": "Paleta apagada y sombría de granates, verdes oscuros y grises, sombras profundas, ambiente inquietante.",
+    "cozy": "Paleta cálida de tonos miel, rosa y verde suave, ambiente acogedor y amable.",
+    "scifi": "Paleta fría de azules, turquesas y plata, con un brillo metálico sutil.",
+    "neutro": "Paleta de tierras, verdes y azules suaves.",
 }
 SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax")
 SIZE, STEPS = (768, 960), 8  # Z-Image Turbo: 8 pasos y CFG 1 bastan
@@ -94,7 +95,7 @@ class ImageClient:
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.portraits
     nela = Character("Nela", "cazadora de ecos orgullosa", {LOOKS: "mujer joven, trenza negra, capa verde"})
     p = prompt(nela, tint({"generos": ["Fantasía oscura"]}))
-    assert "Nela" not in p and "trenza negra" in p and "orgullosa" in p and "luna pálida" in p
+    assert "Nela" not in p and "trenza negra" in p and "orgullosa" in p and "sombría" in p and "luna" not in p
     assert tint({"generos": ["Cuento de hadas"]}) == "cozy" and tint({"generos": ["Ciencia ficción"]}) == "scifi"
     assert seed(nela) == seed(Character("Nela")) and seed(nela) != seed(Character("Bram"))
     assert variation(nela) == variation(Character("Nela")) and "Composición:" in p
