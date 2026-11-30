@@ -530,6 +530,8 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - Lo aprendido: no citar «portadas de novelas de fantasía romántica» (pintaba a los chicos con el pecho al aire); los ejemplos dentro del prompt se copian tal cual («una camisa abierta»). Con alguna combinación concreta de personaje y semilla, el modelo sigue sin hacer caso (un chico joven con chaqueta sale sin camiseta): de ahí la idea de un botón «Repintar» con otra semilla. Ayuda que el aspecto diga **la ropa completa** (qué lleva en el torso, no solo la capa) y que la regla del tipo de historia **rellene lo que el aspecto no diga**: el modelo rellenaba los huecos con sus clichés (la cazadora con el vientre al aire). Lo sensual (solo el interés romántico, en «intensa») va en la postura y la mirada, con un pequeño escote como mucho.
 - **Sin emojis** en la fila de encima de la caja: «Objetivo actual:» y «Consecuencias:» en texto.
 
+- **Botón «Repintar»** en cada retrato del panel: otra semilla (otra cara y otra composición) con lo que diga ahora la ficha; si se edita el aspecto antes, cuenta. Cuántas veces se ha repintado cada uno queda en `estado.json` (`repintados`).
+
 ### Cuándo se pintan y dónde se ven
 - Al crear el mundo (los rostros), tras un turno con fichas nuevas y al empezar otra aventura. «Otro mundo» borra los del anterior. Se guardan en `partidas/<id>/imagenes/<nombre>.png`.
 - En el panel de Fichas, cada personaje con su carta encima de la ficha.

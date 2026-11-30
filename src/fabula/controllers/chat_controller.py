@@ -338,15 +338,37 @@ class ChatController:
         missing = [c for c in story.characters.all() if not self._portrait_path(story, c).exists()]
         if not missing:
             return {"pintados": []}
-        jobs = [(self._portrait_path(story, c), portraits.prompt(c, setup), portraits.seed(c)) for c in missing]
+        attempts = story.load_state().get("repintados", {})
+        error = self._paint(story, setup, missing, attempts)
+        return {"pintados": [], "error": error} if error else {"pintados": [c.name for c in missing]}
+
+    def repaint_portrait(self, conversation_id: int, name: str) -> dict | None:
+        """«Repintar»: otra semilla para ese personaje (otra cara y otra composición), con lo que diga ahora su ficha
+        (si se ha editado el aspecto, cuenta). None si no existe el personaje; {"error"} si no se pudo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        character = CharacterBook.find(name, story.characters.all()) if setup else None
+        if character is None or not self.wants_portraits(conversation_id):
+            return None
+        state = story.load_state()
+        attempts = state.setdefault("repintados", {})
+        attempts[character.name] = attempts.get(character.name, 0) + 1
+        story.save_state(state)
+        error = self._paint(story, setup, [character], attempts)
+        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character)}
+
+    def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict) -> str:
+        """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
+        jobs = [(self._portrait_path(story, c), portraits.prompt(c, setup, attempts.get(c.name, 0)),
+                 portraits.seed(c, attempts.get(c.name, 0))) for c in characters]
         with self._gpu_lock:
             try:
                 if hasattr(self.client, "unload") and self.client.model:
                     self.client.unload()
                 self.painter(jobs)
             except (OSError, ValueError) as e:
-                return {"pintados": [], "error": f"No se pudieron pintar los retratos: {e}"}
-        return {"pintados": [c.name for c in missing]}
+                return f"No se pudieron pintar los retratos: {e}"
+        return ""
 
     # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
 

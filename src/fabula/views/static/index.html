@@ -206,6 +206,7 @@
               border: 2px solid #3b2a1a; outline: 1px solid #b08d57; outline-offset: -6px; box-shadow: 0 4px 12px #0004; }
   .portrait img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top;
                   border: 1.5px solid #3b2a1a; border-radius: 3px; }
+  .portrait .repaint { display: block; margin: 0 auto 8px; padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
   .feelings { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
@@ -1191,13 +1192,29 @@
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
       img.loading = "lazy";
-      portrait.append(img, el("div", "card-name", c.nombre));
+      const again = el("button", "ghost repaint", "Repintar");
+      again.type = "button";
+      again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
+      again.onclick = () => repaint(c.nombre, again);
+      portrait.append(img, el("div", "card-name", c.nombre), again);
     }
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  }
+
+  async function repaint(name, button) {  // otro retrato para ese personaje (tarda unos segundos)
+    button.disabled = true;
+    button.textContent = "Repintando…";
+    try {
+      const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: name })).json();
+      if (r.error) bubble("note", r.error);
+    } catch (err) {
+      bubble("note", "No se pudo repintar el retrato (" + err.message + ").");
+    }
+    renderSheets();
   }
 
   function consequenceSlots(slots) {  // las seis casillas: 1-2 leves, 3-4 moderadas, 5-6 graves

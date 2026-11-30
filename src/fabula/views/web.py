@@ -299,6 +299,19 @@ def paint_portraits(conversation_id: int):
     return result
 
 
+class RepaintRequest(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/conversations/{conversation_id}/retratos/repintar")
+def repaint_portrait(conversation_id: int, r: RepaintRequest):
+    """Vuelve a pintar el retrato de un personaje con otra semilla."""
+    result = controller.repaint_portrait(conversation_id, r.nombre)
+    if result is None:
+        raise HTTPException(404, "Personaje no encontrado o partida sin retratos")
+    return result
+
+
 @app.get("/conversations/{conversation_id}/retratos/{filename}")
 def portrait(conversation_id: int, filename: str):
     path = controller.portrait_file(conversation_id, filename) if re.fullmatch(r"[a-z0-9-]+\.png", filename) else None

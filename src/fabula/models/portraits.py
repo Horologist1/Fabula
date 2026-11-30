@@ -99,23 +99,24 @@ def _story_text(setup: dict) -> str:
     return " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
 
 
-def variation(character: Character) -> str:
+def variation(character: Character, attempt: int = 0) -> str:
     """«Composición: girado de tres cuartos…, luz cálida…, color dominante carmesí»: distinta para cada personaje."""
-    n = seed(character)
+    n = seed(character, attempt)
     return (f"Composición: {POSES[n % len(POSES)]}, {LIGHTS[n // 7 % len(LIGHTS)]}, color dominante de su ropa y "
             f"del fondo: {COLORS[n // 53 % len(COLORS)]}.")
 
 
-def prompt(character: Character, setup: dict) -> str:
+def prompt(character: Character, setup: dict, attempt: int = 0) -> str:
     looks = character.sections.get(LOOKS, "") or character.description
     who = character.description
-    return " ".join(filter(None, [FRAMING, STYLE, TINTS[tint(setup)], variation(character), f"Personaje: {looks}.",
+    return " ".join(filter(None, [FRAMING, STYLE, TINTS[tint(setup)], variation(character, attempt), f"Personaje: {looks}.",
                                   f"Carácter: {who}." if who and who != looks else "",
                                   wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, ""))]))
 
 
-def seed(character: Character) -> int:
-    return zlib.crc32(slug(character.name).encode()) % 2 ** 31
+def seed(character: Character, attempt: int = 0) -> int:
+    """La semilla del personaje; cada vez que se repinta (`attempt`), otra: otra cara y otra composición."""
+    return (zlib.crc32(slug(character.name).encode()) + attempt * 7919) % 2 ** 31
 
 
 class ImageClient:
@@ -151,4 +152,5 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.por
     assert tint({"generos": ["Cuento de hadas"]}) == "cozy" and tint({"generos": ["Ciencia ficción"]}) == "scifi"
     assert seed(nela) == seed(Character("Nela")) and seed(nela) != seed(Character("Bram"))
     assert variation(nela) == variation(Character("Nela")) and "Composición:" in p
+    assert seed(nela, 1) != seed(nela) and seed(nela, 1) == seed(Character("Nela"), 1)
     print("ok")

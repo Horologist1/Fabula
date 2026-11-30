@@ -981,5 +981,12 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
     assert sheet["retrato"].startswith(f"/conversations/{conv.id}/retratos/nela.png?v=")
     assert controller.portrait_file(conv.id, "nela.png") is not None
 
+    seeds = []
+    controller.painter = lambda jobs: seeds.extend(seed for _, _, seed in jobs) or painter(jobs)
+    assert controller.repaint_portrait(conv.id, "Nela")["retrato"].startswith(f"/conversations/{conv.id}/retratos/")
+    controller.repaint_portrait(conv.id, "Nela")
+    assert len(set(seeds)) == 2  # cada vez, otra semilla
+    assert controller.repaint_portrait(conv.id, "Nadie") is None
+
     controller.create_world(conv.id)  # «Otro mundo»: los retratos del anterior se borran
     assert controller.portrait_file(conv.id, "nela.png") is None
