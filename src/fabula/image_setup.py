@@ -1,15 +1,18 @@
 """El motor de imágenes: sd-server (stable-diffusion.cpp) con Z-Image Turbo, instalado en <datos>/imagenes/.
 
-Como Ollama, va aparte del .exe. De momento se instala a mano (ver NOTAS_DEV.md); más adelante, Fábula lo
-descargará pidiendo permiso. Gemma y el modelo de imagen no caben a la vez en 12 GB de tarjeta: el motor solo se
+Como Ollama, va aparte del .exe: el jugador lo descarga desde el formulario cuando quiere retratos (install) y lo
+puede borrar (remove). Gemma y el modelo de imagen no caben a la vez en 12 GB de tarjeta: el motor solo se
 arranca para pintar una tanda de retratos y se para al terminar.
 """
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
 import urllib.request
+import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 
 from fabula import config
@@ -21,9 +24,101 @@ MODELS = {"--diffusion-model": "z_image_turbo-Q4_K.gguf", "--llm": "Qwen3-4B-Ins
 PORT = 7861
 START_TIMEOUT = 120  # segundos para que el servidor diga que escucha
 
+# Lo que se descarga: (dónde, de dónde, bytes exactos). Versiones fijas, probadas con Fábula; el tamaño sirve para
+# la barra de progreso y para comprobar que la descarga está entera. El motor viene en un .zip que se descomprime.
+_HF = "https://huggingface.co"
+DOWNLOADS = [
+    ("sd/sd.zip", "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1158-b3319c0/"
+                  "sd-master-b3319c0-bin-win-vulkan-x64.zip", 31_162_099),                       # MIT
+    (f"modelos/{MODELS['--diffusion-model']}",
+     f"{_HF}/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf", 3_864_250_304),       # Apache 2.0
+    (f"modelos/{MODELS['--llm']}",
+     f"{_HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf", 2_497_281_120),
+    (f"modelos/{MODELS['--vae']}", f"{_HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+     335_304_388),
+]
+DOWNLOAD_GB = round(sum(size for _, _, size in DOWNLOADS) / 1e9, 1)
+CHUNK = 1 << 20
+_installing = threading.Lock()  # una sola descarga a la vez
 
-def available() -> bool:
-    return SERVER.exists() and all((ENGINE_DIR / "modelos" / name).exists() for name in MODELS.values())
+
+def available(engine_dir: Path = ENGINE_DIR) -> bool:
+    return ((engine_dir / "sd" / SERVER.name).exists()
+            and all((engine_dir / "modelos" / name).exists() for name in MODELS.values()))
+
+
+def install(engine_dir: Path = ENGINE_DIR, downloads: list = DOWNLOADS) -> Iterator[dict]:
+    """Descarga y prepara el motor. Va informando: {"status", "percent"} y, al final, {"done": True}; si algo falla,
+    {"error"}. Lo ya descargado no se repite y una descarga cortada sigue donde se quedó (archivo .part)."""
+    if not _installing.acquire(blocking=False):
+        yield {"error": "Ya se está descargando el motor de imágenes."}
+        return
+    try:
+        total = sum(size for _, _, size in downloads)
+        engine_dir.mkdir(parents=True, exist_ok=True)
+        pending = [d for d in downloads if not _done(engine_dir, d)]
+        need = sum(size - _part_size(engine_dir / rel) for rel, _, size in pending)
+        free = shutil.disk_usage(engine_dir).free
+        if need > free - 1e9:  # con 1 GB de margen
+            yield {"error": f"No hay espacio: hacen falta {need / 1e9:.1f} GB y quedan {free / 1e9:.1f} GB libres."}
+            return
+        got, shown = total - sum(size for _, _, size in pending), -1
+        for rel, url, size in pending:
+            dest = engine_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            for done_bytes in _download(url, dest, size):
+                percent = int((got + done_bytes) * 100 / total)
+                if percent != shown:  # solo cuando cambia: si no, miles de avisos
+                    shown = percent
+                    yield {"status": f"Descargando {dest.name}…", "percent": percent}
+            got += size
+            if dest.suffix == ".zip":  # el motor: se descomprime en su carpeta y el .zip sobra
+                yield {"status": "Descomprimiendo el motor…"}
+                with zipfile.ZipFile(dest) as z:
+                    z.extractall(dest.parent)
+                dest.unlink()
+        yield {"done": True}
+    except (OSError, zipfile.BadZipFile) as e:
+        yield {"error": f"No se pudo descargar el motor de imágenes: {e}. Puedes volver a intentarlo: seguirá donde se quedó."}
+    finally:
+        _installing.release()
+
+
+def remove(engine_dir: Path = ENGINE_DIR) -> None:
+    """Borra el motor y sus modelos (libera unos DOWNLOAD_GB GB). Los retratos ya pintados de cada partida se quedan."""
+    shutil.rmtree(engine_dir)
+
+
+def _done(engine_dir: Path, item: tuple) -> bool:
+    rel, _, size = item
+    if rel.endswith(".zip"):
+        return (engine_dir / rel).parent.joinpath(SERVER.name).exists()
+    path = engine_dir / rel
+    return path.exists() and path.stat().st_size == size
+
+
+def _part_size(dest: Path) -> int:
+    part = dest.with_name(dest.name + ".part")
+    return part.stat().st_size if part.exists() else 0
+
+
+def _download(url: str, dest: Path, size: int) -> Iterator[int]:
+    """Descarga `url` en `dest` pasando por un .part (que se reanuda con Range). Va dando los bytes que lleva.
+    Lanza OSError si no llega entero."""
+    part = dest.with_name(dest.name + ".part")
+    have = _part_size(dest)
+    request = urllib.request.Request(url, headers={"User-Agent": "Fabula", **({"Range": f"bytes={have}-"} if have else {})})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if have and response.status != 206:  # el servidor no reanuda: se empieza de cero
+            have = 0
+        with part.open("ab" if have else "wb") as f:
+            while chunk := response.read(CHUNK):
+                f.write(chunk)
+                have += len(chunk)
+                yield have
+    if have != size:
+        raise OSError(f"{dest.name} ha llegado incompleto ({have} de {size} bytes)")
+    part.replace(dest)
 
 
 class ImageEngine:

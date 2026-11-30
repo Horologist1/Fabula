@@ -59,7 +59,9 @@
   .badge { font: 600 0.6875rem system-ui; padding: 1px 8px; border-radius: 99px; background: var(--btn); color: var(--btn-fg); }
   #pullStatus { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--muted); }
   #pullStatus[hidden] { display: none; }
-  #pullBar { width: 100%; accent-color: var(--btn-fg); }
+  #pullBar, #imagesBar { width: 100%; accent-color: var(--btn-fg); }
+  #imagesSetup { display: grid; gap: 4px; margin: -4px 0 0 26px; font-size: 0.8125rem; color: var(--muted); }
+  #imagesSetup button { justify-self: start; }
   .setup-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .setup-actions button { padding: 8px 16px; }
 
@@ -311,9 +313,15 @@
     <label class="check"><input type="checkbox" id="mechanics" checked>
       <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
     </label>
-    <label class="check" id="portraitsOption" hidden><input type="checkbox" id="portraits">
-      <span>Con retratos <small>(beta: Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
+    <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
+      <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
     </label>
+    <div id="imagesSetup">
+      <span id="imagesText"></span>
+      <progress id="imagesBar" max="100" hidden></progress>
+      <button type="button" class="ghost" id="imagesGet" hidden>Descargar el motor de imágenes</button>
+      <button type="button" class="link" id="imagesRemove" hidden>Borrar el motor de imágenes</button>
+    </div>
     <label class="check"><input type="checkbox" id="death">
       <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
     </label>
@@ -514,7 +522,7 @@
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
       muerte: $("death").checked ? "sí" : "no",
-      imagenes: !$("portraitsOption").hidden && $("portraits").checked ? "sí" : "no",
+      imagenes: imagesReady && $("portraits").checked ? "sí" : "no",
     };
     if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
     if (!setup.nombre) return $("pcName").focus();
@@ -686,7 +694,7 @@
       if (result.world) {
         showSpread(result);
         showPlayerSheet(result.ficha);
-        portraitsOn = storyForm.querySelector("#portraits").checked && !storyForm.querySelector("#portraitsOption").hidden;
+        portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;
         paintPortraits();
       }
       inWorld("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
@@ -1519,8 +1527,60 @@
   showSizeButtons();
 
   newConversation();
-  // si el motor de imágenes está instalado, se ofrece la casilla de retratos
-  api("GET", "/imagenes").then((r) => r.json()).then((r) => { $("portraitsOption").hidden = !r.disponible; }).catch(() => {});
+  // Los retratos necesitan el motor de imágenes, que va aparte (como Ollama): si no está, se ofrece descargarlo
+  let imagesReady = false, imagesGb = 0;
+  function showImages(ready, note = "") {
+    imagesReady = ready;
+    $("portraits").disabled = !ready;
+    if (!ready) $("portraits").checked = false;
+    $("imagesGet").hidden = ready;
+    $("imagesGet").textContent = "Descargar el motor de imágenes (" + imagesGb.toLocaleString("es-ES") + " GB)";
+    $("imagesRemove").hidden = !ready;
+    $("imagesRemove").textContent = "Borrar el motor de imágenes (libera " + imagesGb.toLocaleString("es-ES") + " GB)";
+    $("imagesText").textContent = note || (ready ? "" : "Para los retratos hace falta el motor de imágenes. "
+      + "Se descarga una sola vez y funciona sin internet; mejor con una tarjeta gráfica de 8 GB o más.");
+  }
+  async function getImages() {
+    $("imagesGet").disabled = true;
+    $("imagesBar").hidden = false;
+    $("imagesBar").removeAttribute("value");
+    $("imagesText").textContent = "Preparando…";
+    try {
+      const resp = await api("POST", "/imagenes");
+      const reader = resp.body.getReader(), decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines.filter(Boolean)) {
+          const event = JSON.parse(line);
+          if (event.error) throw new Error(event.error);
+          if (event.percent != null) $("imagesBar").value = event.percent;
+          if (event.status) $("imagesText").textContent = event.status + (event.percent != null ? " " + event.percent + " %" : "");
+          if (event.done) {
+            showImages(true, "Listo: ya puedes pedir retratos.");
+            $("portraits").checked = true;
+          }
+        }
+      }
+    } catch (err) {
+      $("imagesText").textContent = err.message;
+    } finally {
+      $("imagesGet").disabled = false;
+      $("imagesBar").hidden = true;
+    }
+  }
+  $("imagesGet").onclick = getImages;
+  $("imagesRemove").onclick = async () => {
+    if (!confirm("¿Borrar el motor de imágenes? Los retratos ya pintados se quedan; para pintar más, habría que volver a descargarlo.")) return;
+    const resp = await fetch("/imagenes", { method: "DELETE" });  // no api(): si falla, se enseña el motivo
+    if (resp.ok) showImages(false, "Motor de imágenes borrado.");
+    else $("imagesText").textContent = (await resp.json().catch(() => ({}))).detail || "No se pudo borrar.";
+  };
+  api("GET", "/imagenes").then((r) => r.json()).then((r) => { imagesGb = r.tamano_gb; showImages(r.disponible); }).catch(() => {});
   loadModel().catch(() => {});
 </script>
 </body>

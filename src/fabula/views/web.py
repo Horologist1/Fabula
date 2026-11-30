@@ -287,8 +287,31 @@ def next_adventure(conversation_id: int):
 
 @app.get("/imagenes")
 def images_status():
-    """Si el motor de imágenes está instalado (de momento, a mano: ver NOTAS_DEV.md)."""
-    return {"disponible": controller.painter is not None}
+    """Si el motor de imágenes está instalado y cuánto ocupa descargarlo."""
+    return {"disponible": controller.painter is not None, "tamano_gb": image_setup.DOWNLOAD_GB}
+
+
+@app.post("/imagenes")
+def install_images():
+    """Descarga el motor de imágenes (lo pide el jugador desde el formulario). Un JSON por línea: el progreso."""
+    def events():
+        for event in image_setup.install():
+            if event.get("done"):
+                controller.painter = image_setup.paint  # desde ya, sin reiniciar Fábula
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+@app.delete("/imagenes")
+def remove_images():
+    """Borra el motor de imágenes y sus modelos. Los retratos ya pintados se quedan en cada partida."""
+    controller.painter = None
+    try:
+        image_setup.remove()
+    except OSError as e:  # p. ej. si está pintando: Windows no deja borrar lo que está en uso
+        controller.painter = image_setup.paint if image_setup.available() else None
+        raise HTTPException(409, f"No se pudo borrar el motor de imágenes: {e}")
+    return {"ok": True}
 
 
 @app.post("/conversations/{conversation_id}/retratos")

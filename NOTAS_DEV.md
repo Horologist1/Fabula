@@ -501,7 +501,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
-## Retratos de los personajes (beta, rama `retratos`, 2026-11-30)
+## Retratos de los personajes (2026-11-30)
 
 > Ver [`PLAN.md`](PLAN.md), apartado 10 (fase I2) y 3.5.
 
@@ -510,7 +510,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ### El motor de imágenes (`image_setup.py`)
 - **Ollama no genera imágenes en Windows** (salió solo para Mac en enero de 2026 y se retiró en verano). Se usa **`sd-server` de stable-diffusion.cpp** (MIT), versión Vulkan, con **Z-Image Turbo** (Apache 2.0): `z_image_turbo-Q4_K.gguf`, el codificador `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` y el VAE `ae.safetensors` (copia libre de Comfy-Org). Unos 6,3 GB.
-- **De momento se instala a mano** en `<datos>/imagenes/` (`sd/sd-server.exe` y `modelos/`). Si está, el formulario ofrece la casilla **«Con retratos»**.
+- **Se descarga desde el formulario** (ver «Retratos sin beta» más abajo) en `<datos>/imagenes/` (`sd/sd-server.exe` y `modelos/`). Si está, la casilla **«Con retratos»** se puede marcar.
 - **Gemma y el modelo de imagen no caben a la vez en 12 GB**: para cada tanda, Fábula saca a Gemma de la tarjeta (`OllamaClient.unload`), arranca el motor, pinta y lo para. Un candado (`_gpu_lock`) hace que narrar y pintar no coincidan: si se manda un turno mientras se pinta, espera.
 - **Dos tarjetas** (integrada AMD y RTX 4070): Vulkan ve las dos y podía usar la integrada. El motor mira qué tarjetas ve y, si la primera es integrada (`uma: 1`), se reinicia solo con la dedicada (`GGML_VK_VISIBLE_DEVICES`).
 - Con la RTX 4070: unos 8 s por retrato (más unos 10-30 s de arranque por tanda).
@@ -538,9 +538,40 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - En el panel de Fichas, cada personaje con su carta encima de la ficha.
 
 ### Pendiente
-- Que Fábula **descargue el motor** pidiendo permiso, con barra de progreso, y un botón para borrarlo.
 - Que el campo «Evitar» se aplique también a los retratos.
 - Los retratos en el chat o en el modo novela visual (fases I3 e I4).
+
+---
+
+## Tramas por género, ritmo, escenario y retratos sin beta (2026-11-30)
+
+### Tramas por género (`models/plots.py`)
+- El género era solo una etiqueta: mundo, pasos, fallos y ganchos eran siempre de aventura con amenazas. Ahora cada **género de trama** (Aventura, Romance —también Dark romance—, Misterio, Terror, Thriller, Cozy) rellena el mismo esqueleto con su vocabulario: qué son las dos tensiones, los papeles de los rostros, la misión, el resumen, los títulos del giro y el clímax, los fallos y los ganchos para cerrar el turno. Las claves del JSON no cambian.
+- Los géneros de **ambientación** (Fantasía, Ciencia ficción, Histórica…) no tienen trama. Sin ninguna de trama: Aventura.
+- **El orden lo da el jugador al marcarlos** (se ve ①②③): la primera trama es el esqueleto, la segunda pone un hilo en cada escena y la tercera asoma en el giro y el clímax. Un interés romántico sin género Romance añade el romance como hilo.
+- La trama se calcula una vez al crear el mundo y se guarda en `historia.md` («Trama: romance»). Las partidas de antes siguen como Aventura.
+- Las etiquetas cambian con la trama («Lo que os separa» en vez de «Amenaza vigente»).
+- Ojo: un papel no puede terminar en «interés romántico» (así se reconoce al romántico); lo comprueba `plots.py`.
+
+### La carta decide el camino
+- Entre lugar y lugar, la carta del paso elige qué pasa: su **palo**, el tipo de suceso (Copas, vínculos; Espadas, dilemas; Bastos, peligro; Oros, recursos); **del derecho**, a favor; **invertida**, en contra; un **arcano mayor**, un giro. Antes era siempre «un peligro por el camino».
+- En las pruebas, **el fallo depende de la trama y de la aptitud**: en un romance, fallar con Empatía trae frialdad o celos, no una amenaza.
+
+### Ritmo: tensión o respiro lo echa Python
+- Selector **«Ritmo»** (tranquilo, equilibrado, trepidante): Python echa a suertes si el turno es de tensión o de respiro, con topes de racha (`RHYTHM`: 35/50/65 % de tensión; como mucho 1/2/3 tensiones y 3/2/1 respiros seguidos). El prólogo, el giro y el clímax no se sortean; una prueba cuenta como tensión.
+- Con mucha atracción (6 o más), el personaje deja de esconderla del todo.
+
+### En escena, bocadillos y cartas con imagen
+- Columna **«En escena»** a la izquierda: las cartas de los presentes (retrato o inicial) con el nombre bien claro, como una tirada.
+- **Bocadillos** con iconos de línea (corazón, cara, escudo; flecha con el nombre para los propios) cuando un sentimiento **cambia de tramo**. Lo oculto, solo con «Ver secretos». El controlador devuelve `emociones` tras analizar.
+- Las cartas del tarot con la imagen de la **Rider-Waite-Smith de 1909** (dominio público), en `static/cartas/` (ver su `LEEME.txt`). Invertidas, giradas.
+
+### Nombres libres
+- Un guardia nuevo acabó llamándose como la viuda de una ficha: el modelo recicla los nombres que ve. El mundo trae **12 nombres de repuesto** y el narrador recibe cada turno los que nadie lleva aún, con la regla de que los nombres de las fichas ya tienen dueño.
+
+### Retratos sin beta: el motor se descarga desde Fábula
+- La opción «Con retratos» se ve siempre. Si falta el motor, un botón lo descarga (**6,7 GB**, con barra de progreso); si está, un enlace lo borra. `POST /imagenes` descarga (un JSON por línea, como los modelos de Ollama) y `DELETE /imagenes` borra.
+- **Versiones fijas** en `image_setup.DOWNLOADS`, con su tamaño exacto: sd.cpp `master-1158-b3319c0` (Vulkan, Windows) y los tres modelos de Hugging Face. Se comprueba el espacio libre antes de empezar y el tamaño al terminar; una descarga cortada **sigue donde se quedó** (`.part` y `Range`).
 
 ---
 
