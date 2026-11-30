@@ -49,7 +49,7 @@ Analizas un turno de una historia interactiva. El jugador es «tú»{player} y n
 
 Devuelve solo JSON:
 - presentes: cada personaje con nombre propio que aparece en el turno (sin el jugador), con \
-quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa: lo que la narración diga o deje claro; si no, \
+quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa completa: lo que la narración diga o deje claro; si no, \
 ""), quiere (qué desea, si se intuye; si no, "") y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
 «=» si no cambia. Juzga por cómo le ha tratado el jugador y por lo que ha pasado, aunque el personaje lo disimule. Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.

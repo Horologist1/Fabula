@@ -1,53 +1,74 @@
-"""Retratos de los personajes como ilustraciones de tarot (PLAN.md, apartado 10). Python construye el prompt a partir
-de la ficha; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
+"""Retratos de los personajes (PLAN.md, apartado 10). Python construye el prompt a partir de la ficha y de la
+historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
 
-- Un estilo base para toda Fábula (busto, tinta y colores planos, tarot antiguo y libro ilustrado clásico) con un
-  matiz leve según la historia: oscuro, cozy, ciencia ficción o neutro.
-- La figura sale del aspecto de la ficha; la expresión, de su carácter.
+- Un estilo para toda Fábula: retrato de fantasía romántica en pintura digital con textura de óleo impresionista
+  (cara pulida y semirrealista, ropa y fondo de pinceladas empastadas), sobre un fondo de un solo color.
+- El vestuario depende del tipo de historia (armaduras en fantasía, pastel en cozy…) y la intensidad decide cuánto
+  puede insinuar; la paleta, del ambiente (oscuro, cozy, ciencia ficción o neutro).
+- La figura sale del aspecto de la ficha; la expresión, de su carácter. Pose, luz y color propios de cada personaje.
 - Semilla fija por personaje (su nombre): así, si se repinta, es la misma cara.
-- Sin el nombre del personaje ni la palabra «carta» en el prompt: el modelo los dibuja como texto. El marco y el
-  nombre los pone la página.
+- Sin el nombre del personaje ni palabras como «carta» o «libro»: el modelo las dibuja. El marco y el nombre los
+  pone la página. Con este modelo (CFG 1) las indicaciones negativas no sirven: se describe solo lo que se quiere.
 """
 import base64
 import json
 import urllib.request
 import zlib
 
-from fabula.models.characters import LOOKS, Character, slug
+from fabula.models.characters import LOOKS, ROLE, Character, slug
 from fabula.models.world import COZY_WORDS, DARK_WORDS
 
-FRAMING = ("Primer plano de busto: solo la cabeza, los hombros y el pecho; el rostro ocupa buena parte de la imagen.")
-STYLE = ("Pintura al óleo de ilustración de fantasía clásica, como las portadas de las novelas de fantasía y el arte "
-         "de los juegos de rol de los años ochenta y noventa: pincelada visible, contorno sutil, colores ricos, luz "
-         "dramática de claroscuro. Proporciones anatómicas realistas, ojos de tamaño natural, rostro curtido e "
-         "imperfecto con arrugas, poros, cicatrices o pecas según su edad; rasgos muy característicos (nariz, "
-         "mandíbula, cejas, peinado propios). Su personalidad se ve en la expresión, la mirada y el gesto de las manos, "
-         "que están vacías o sujetan solo lo que menciona su aspecto. Fondo liso: un solo tono pintado con textura de "
-         "óleo que llena toda la imagen hasta el borde, con una aureola de luz suave detrás de la cabeza, como en el "
-         "arte del tarot; sin paisaje, sin cielo, sin objetos ni figuras detrás. "
-         "Solo la ilustración: sin marco, sin texto ni letras. Ropa recatada.")
+FRAMING = ("Retrato de medio cuerpo, de la cintura para arriba, en vertical, sobre un fondo liso de un solo color; "
+           "mirada intensa y expresión contenida.")
+STYLE = ("Retrato de fantasía en pintura digital con textura de óleo impresionista: rostro semirrealista y muy cuidado (piel con detalle, pecas o marcas según su "
+         "edad, ojos claros y luminosos, labios definidos), y el resto pintado suelto, con pinceladas cortas y "
+         "empastadas de espátula. Tejidos con mucho detalle: terciopelo, bordados, gasas, cuero, metal o joyas, según "
+         "quién es. Luz suave y difusa. Rasgos muy característicos (nariz, mandíbula, cejas, peinado propios). Su "
+         "personalidad se ve en la expresión, la mirada y el gesto de las manos, que están vacías o sujetan solo lo "
+         "que menciona su aspecto. Fondo de un solo color, liso, con la textura de las pinceladas y nada más: sin "
+         "lugar, sin paisaje, sin objetos. Solo la ilustración: sin marco, sin texto ni letras.")
 # Lo que distingue a cada personaje además de su ficha: el modelo rápido repite composición si no se le pide otra.
 # Python elige una de cada lista con la semilla del personaje (siempre la misma para él)
 POSES = ["mirando de frente", "girado de tres cuartos hacia la izquierda", "girado de tres cuartos hacia la derecha",
          "de perfil, mirando a un lado", "con la cabeza un poco inclinada", "visto ligeramente desde abajo"]
 LIGHTS = ["luz cálida a un lado", "contraluz con el borde iluminado", "luz fría desde arriba",
           "luz dorada desde abajo", "luz gris y dura", "luz suave y difusa"]
-COLORS = ["carmesí", "verde esmeralda", "azul cobalto", "ocre dorado", "violeta", "turquesa", "naranja óxido",
-          "rosa ceniza"]
+COLORS = ["carmesí", "verde salvia", "azul cobalto", "ocre dorado", "violeta", "turquesa", "naranja óxido",
+          "rosa ceniza", "azul pastel", "granate y oro"]
+# la paleta según el ambiente de la historia (solo color: nada de escena)
 TINTS = {
-    # solo paleta y ambiente: nada de escena (con «noche» o «luna», todos salían con la misma luna detrás)
-    "oscuro": "Paleta apagada y sombría de granates, verdes oscuros y grises, sombras profundas, ambiente inquietante.",
-    "cozy": "Paleta cálida de tonos miel, rosa y verde suave, ambiente acogedor y amable.",
+    "oscuro": "Paleta apagada y sombría de granates, verdes oscuros, negros y oro viejo, sombras profundas.",
+    "cozy": "Paleta cálida y luminosa de tonos pastel, miel y verde suave.",
     "scifi": "Paleta fría de azules, turquesas y plata, con un brillo metálico sutil.",
-    "neutro": "Paleta de tierras, verdes y azules suaves.",
+    "neutro": "Paleta armónica de tierras, verdes y azules.",
 }
 SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax")
-SIZE, STEPS = (768, 960), 8  # Z-Image Turbo: 8 pasos y CFG 1 bastan
+# el vestuario según el tipo de historia (el primero que encaje); el oficio y el aspecto del personaje mandan
+WARDROBE = [
+    (SCIFI_WORDS, "Ropa de ciencia ficción: tejidos técnicos, uniformes, capas modernas y detalles metálicos."),
+    (("cozy", "slice of life", "acogedor", "costumbrista"),
+     "Ropa cómoda de colores pastel: punto, lino, delantales, pañuelos y bordados sencillos."),
+    (("histór",), "Ropa de la época de la historia, con tejidos y bordados de entonces."),
+    (("fantas", "hadas", "cuento", "aventura", "medieval", "épic"),
+     "Ropa de fantasía que encaje con su oficio: armadura o cota de malla solo si lucha o hace guardia; si no, cuero, "
+     "lana, capas, túnicas bordadas, vestidos de corte o ropajes de mago."),
+]
+WARDROBE_DEFAULT = "Ropa propia de su oficio y de su mundo, con tejidos y detalles cuidados."
+# cuánto puede insinuar la ropa, según la intensidad de la historia. Lo sensual, solo para el interés romántico:
+# aplicado a todos, cada personaje de una historia intensa salía provocativo (y con ejemplos, los copiaba tal cual)
+COVERED = "Lleva la ropa abrochada y el torso cubierto."  # el modelo pinta a los chicos jóvenes con el pecho al aire
+INTENSITY_LOOK = {"suave": f"Vestuario sin escotes ni transparencias. {COVERED}", "media": COVERED,
+                  "intensa": COVERED}
+# como mucho, un pequeño escote o una postura algo sensual: nunca sin ropa ni enseñando de más
+# (con la palabra «sensual» a secas, el modelo quitaba ropa: lo sensual va en la postura y la mirada)
+ROMANTIC_LOOK = ("Lleva la ropa completa, con el torso y el vientre cubiertos; como mucho, un pequeño escote. Lo "
+                 "sensual está en su postura segura y su mirada, sin exagerar.")
+SIZE, STEPS = (704, 1056), 8  # 2:3 vertical. Z-Image Turbo: 8 pasos y CFG 1 bastan
 
 
 def tint(setup: dict) -> str:
-    """El matiz de los retratos de una partida, según su tipo de historia, su tono y su intensidad."""
-    text = " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
+    """La paleta de los retratos de una partida, según su tipo de historia, su tono y su intensidad."""
+    text = _story_text(setup)
     if any(w in text for w in SCIFI_WORDS):
         return "scifi"
     if any(w in text for w in DARK_WORDS) or setup.get("intensidad") == "intensa":
@@ -55,18 +76,42 @@ def tint(setup: dict) -> str:
     return "cozy" if any(w in text for w in COZY_WORDS) else "neutro"
 
 
+# si el aspecto ya dice cómo viste, manda él: la regla general del vestuario lo pisaba (al campanero de túnica de
+# lana le ponía armadura). La intensidad solo matiza
+CLOTHING_WORDS = ("viste", "lleva", "ropa", "túnica", "traje", "abrigo", "chaqueta", "capa", "vestido", "camisa",
+                  "sudadera", "uniforme", "mono", "armadura", "cota", "toga", "hábito", "delantal", "chal", "manto",
+                  "jubón", "corsé", "pantal", "falda", "botas", "capucha", "bata", "gabardina", "chaleco")
+
+
+def wardrobe(setup: dict, looks: str = "", romantic: bool = False) -> str:
+    """La regla del vestuario: según el tipo de historia (si el aspecto no dice cómo viste) y la intensidad."""
+    intensity = INTENSITY_LOOK.get(setup.get("intensidad"), COVERED)
+    if romantic and setup.get("intensidad") == "intensa":
+        intensity = ROMANTIC_LOOK
+    text = _story_text(setup)
+    clothes = next((rule for words, rule in WARDROBE if any(w in text for w in words)), WARDROBE_DEFAULT)
+    if any(w in looks.lower() for w in CLOTHING_WORDS):  # lo que no diga el aspecto lo rellenaba con sus clichés
+        return f"Viste como dice su aspecto; para lo que no diga: {clothes} {intensity}".strip()
+    return f"{clothes} {intensity}".strip()
+
+
+def _story_text(setup: dict) -> str:
+    return " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
+
+
 def variation(character: Character) -> str:
-    """«Composición: girado de tres cuartos…, luz de vela…, color dominante carmesí»: distinta para cada personaje."""
+    """«Composición: girado de tres cuartos…, luz cálida…, color dominante carmesí»: distinta para cada personaje."""
     n = seed(character)
     return (f"Composición: {POSES[n % len(POSES)]}, {LIGHTS[n // 7 % len(LIGHTS)]}, color dominante de su ropa y "
             f"del fondo: {COLORS[n // 53 % len(COLORS)]}.")
 
 
-def prompt(character: Character, tint_key: str) -> str:
+def prompt(character: Character, setup: dict) -> str:
     looks = character.sections.get(LOOKS, "") or character.description
     who = character.description
-    return " ".join(filter(None, [FRAMING, STYLE, TINTS.get(tint_key, TINTS["neutro"]), variation(character),
-                                  f"Personaje: {looks}.", f"Carácter: {who}." if who and who != looks else ""]))
+    return " ".join(filter(None, [FRAMING, STYLE, TINTS[tint(setup)], variation(character), f"Personaje: {looks}.",
+                                  f"Carácter: {who}." if who and who != looks else "",
+                                  wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, ""))]))
 
 
 def seed(character: Character) -> int:
@@ -94,8 +139,15 @@ class ImageClient:
 
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.portraits
     nela = Character("Nela", "cazadora de ecos orgullosa", {LOOKS: "mujer joven, trenza negra, capa verde"})
-    p = prompt(nela, tint({"generos": ["Fantasía oscura"]}))
-    assert "Nela" not in p and "trenza negra" in p and "orgullosa" in p and "sombría" in p and "luna" not in p
+    dark = {"generos": ["Fantasía oscura"], "intensidad": "intensa"}
+    p = prompt(nela, dark)
+    assert "Nela" not in p and "trenza negra" in p and "orgullosa" in p and "sombría" in p
+    assert "Viste como dice su aspecto" in p and "sensual" not in p and "recatada" not in p
+    nela.sections[ROLE] = "interés romántico"
+    assert "sensual" in prompt(nela, dark) and "sensual" not in prompt(nela, dark | {"intensidad": "media"})
+    assert "solo si lucha" in prompt(Character("Ilo", "herrero", {LOOKS: "hombre de 40 años, calvo"}), dark)
+    assert "pastel" in wardrobe({"generos": ["Cozy / slice of life"], "intensidad": "suave"})
+    assert "sin escotes" in wardrobe({"generos": ["Cozy / slice of life"], "intensidad": "suave"})
     assert tint({"generos": ["Cuento de hadas"]}) == "cozy" and tint({"generos": ["Ciencia ficción"]}) == "scifi"
     assert seed(nela) == seed(Character("Nela")) and seed(nela) != seed(Character("Bram"))
     assert variation(nela) == variation(Character("Nela")) and "Composición:" in p

@@ -113,7 +113,7 @@ Devuelve solo JSON:
 - rostro_acecho: quien se beneficiaría de la amenaza al acecho.
 - rostro_cambia: quien intenta cambiar las cosas frente a la amenaza vigente.
 {romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
-cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa y un rasgo reconocible, menos de 30 palabras); \
+cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
@@ -445,7 +445,7 @@ Lo ocurrido cambia el mundo, inspirado por esta carta del tarot (interprétala d
 - rostro_aprovecha, rostro_acecho, rostro_cambia: quién se aprovecha de la amenaza vigente, quién se beneficiaría \
 de la que acecha y quién intenta cambiar las cosas. Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa y un rasgo reconocible, menos de 30 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
+si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de una misión ligada a uno de los rostros, y rostro (su nombre).
 - localizaciones: 3 lugares nuevos para la misión, con nombre, descripcion sensorial (menos de 15 palabras) y objetivo.

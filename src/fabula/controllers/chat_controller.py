@@ -338,8 +338,7 @@ class ChatController:
         missing = [c for c in story.characters.all() if not self._portrait_path(story, c).exists()]
         if not missing:
             return {"pintados": []}
-        key = portraits.tint(setup)
-        jobs = [(self._portrait_path(story, c), portraits.prompt(c, key), portraits.seed(c)) for c in missing]
+        jobs = [(self._portrait_path(story, c), portraits.prompt(c, setup), portraits.seed(c)) for c in missing]
         with self._gpu_lock:
             try:
                 if hasattr(self.client, "unload") and self.client.model:
