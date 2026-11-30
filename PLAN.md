@@ -114,8 +114,10 @@ Dos tipos:
 | **A: ventaja en una situación** | «Definidor + un elemento»: cuando se da esa combinación, tienes ventaja sin gastar nada. Ejemplo: «Soy la piloto más rápida *cuando conduzco mi moto*». | Cuando la situación encaja (lo decide el árbitro), **robas una carta más** en la prueba, gratis. |
 | **B: golpe de suerte, una vez por partida** | «Como [Definidor], una vez por partida [algo extraordinario]». | Un botón **«Usar mi as»**, una sola vez por partida: la prueba es un **éxito total**, o el narrador introduce ese suceso extraordinario. Después se tacha. |
 
-- 💡 **Cuántos tienes:** uno de cada tipo, apoyados normalmente en «Lo que eres». Los propone la IA a partir de tus Definidores y tú los cambias si quieres.
+- ✅ **Cuántos tienes:** uno de cada tipo, apoyados normalmente en «Lo que eres». Los propone la IA al crear el mundo, a partir de tus Definidores, y los cambias en «Tu personaje» de la vista previa.
 - ✅ **Los dos desde el principio.**
+- ✅ **El de tipo B, una vez por aventura** (no por partida): con «Otra aventura», las partidas pueden ser largas. Botón «Usar mi as»: en una prueba, éxito total; fuera de ella, el narrador introduce el suceso extraordinario. Después se tacha hasta la siguiente aventura.
+- ✅ **Se ven** en tu ficha y en la fila de encima de la caja de escribir; el de tipo A se avisa en la prueba cuando el árbitro ve que encaja.
 
 ### 3.4 Influencia
 - ✅ Se llama **Influencia**.
@@ -124,7 +126,12 @@ Dos tipos:
   2. **Ventaja con un Definidor:** la gastas para robar una carta más en una prueba en la que encaja un Definidor.
   3. **Añadir un hecho a la historia:** la gastas y escribes algo que el narrador debe aceptar como cierto («Ese guardia es mi antiguo amante»).
 - **Recuperarla:** aceptando una complicación que venga de un Definidor (normalmente «Lo que te pesa»), o al sufrir una consecuencia. Robas una carta nueva, sin pasar de 3.
-- ✅ **Adelantado en la B2:** las 3 cartas, visibles en pequeño encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba). De momento se recupera al fallar una prueba o al elegir «Conseguirlo a un precio». Los usos 2 y 3 siguen en la fase C.
+- ✅ **Adelantado en la B2/B3:** las 3 cartas, visibles encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba). Se recupera una al recibir una consecuencia.
+- ✅ **Decidido para la fase C** (pendiente de hacer):
+  - **Qué carta se gasta** para la ventaja o para un hecho: **la eliges tú**, pinchándola (las altas valen más para salvar pruebas).
+  - **Ventaja con un Definidor:** si el árbitro ve que encaja, en la mano aparece «Robar una más (gastas 1 Influencia)».
+  - **Añadir un hecho:** un botón junto a la caja de escribir; el narrador lo acepta como cierto y queda en la crónica. **Límite:** no puede resolver la misión de golpe («el villano muere» no vale); si se pasa, el narrador lo acepta a medias.
+  - **Complicaciones de «Lo que te pesa»:** Fábula las propone **solo si te falta Influencia y como mucho una vez cada 5 turnos**; siempre puedes rechazarlas. Si aceptas, el narrador la mete y recuperas una carta.
 
 ### 3.5 Las fichas del resto de personajes: aspecto y carácter
 - ✅ **Separar el aspecto de la personalidad.** Ahora una sola frase mezcla las dos cosas («quién es: aspecto y carácter»), y los personajes que aparecen jugando solo tienen eso y lo que quieren.
@@ -140,7 +147,7 @@ Dos tipos:
 - **Por qué:** coherencia física (nadie cambia de color de ojos a mitad de historia), una voz propia para cada personaje, y la diferencia entre la fachada y el carácter de verdad es lo que el narrador deja escapar en el subtexto. Además, el aspecto serviría para los retratos si algún día llegan las imágenes (ver 10).
 - **Quién lo rellena:** los rostros nacen así al crear el mundo; a los que aparecen jugando, el analista les da las dos cosas por separado al crear su ficha. Se pueden editar a mano, como todo.
 - **Coste:** al narrador le llegan el aspecto y el carácter de quien está en escena, unos 20-30 tokens por personaje.
-- 💡 Es un cambio pequeño e independiente de las cartas: se puede hacer antes de la fase A.
+- ✅ **Hecho** (rama `retratos`): sección `## Aspecto` en las fichas; la descripción es quién es y su carácter.
 
 ---
 
@@ -243,7 +250,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
 | **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** ✅ consecuencias, muerte opcional, clímax con reloj y otra aventura | ✅ Hecha |
-| **C. Influencia y Ases** | Influencia como cartas (salvar, ventaja, añadir un hecho, recuperar), Ases de tipo A y B | 💡 |
+| **C. Influencia y Ases** | Influencia (ventaja con un Definidor, añadir un hecho, recuperarla con complicaciones de «Lo que te pesa»; «salvar una prueba» ya está), Ases de tipo A y B | ✅ Decidida, pendiente de hacer |
 | **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca | 💡 |
 | **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia» | 💡 |
 | **F. Ilustraciones** | Cartas clásicas de 1909 | 💡 |
@@ -289,7 +296,7 @@ Imágenes de **personajes y lugares** generadas en local, y un **modo novela vis
 | Fase | Qué incluye |
 |---|---|
 | **I1. Ilustraciones del tarot** | Las cartas clásicas de 1909 (dominio público). No necesita IA: es la fase F de las mecánicas. |
-| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. |
+| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. **🔨 Retratos hechos en beta** (rama `retratos`): sd-server + Z-Image Turbo, estilo de carta de tarot; falta la descarga automática y los fondos. |
 | **I3. Modo novela visual** | Fondo del lugar, el personaje que habla delante y la narración en una caja. Es casi todo CSS, más la emoción y quién habla del analista. |
 | **I4. Expresiones y acabado** | Expresiones por personaje, quitar el fondo de los retratos (*rembg*) y, quizá, un estilo propio entrenado. |
 

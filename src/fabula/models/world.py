@@ -58,7 +58,8 @@ POSITIONS = {
 }
 
 _TEXT = {"type": "string"}
-_PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aparenta", "quiere", "oculta")},
+_PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
+                                                                 "oculta")},
            "required": ["nombre", "quien", "aparenta", "quiere", "oculta"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
@@ -111,7 +112,8 @@ Devuelve solo JSON:
 - rostro_aprovecha: quien se aprovecha de la amenaza vigente.
 - rostro_acecho: quien se beneficiaría de la amenaza al acecho.
 - rostro_cambia: quien intenta cambiar las cosas frente a la amenaza vigente.
-{romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (aspecto y carácter, menos de 20 palabras); \
+{romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
+cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa y un rasgo reconocible, menos de 30 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
@@ -126,6 +128,8 @@ en juego]. Debes ir a [el primer lugar o la ubicación inicial] para descubrir c
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
+Los rostros (y el interés romántico) muy distintos entre sí: mezcla edades, géneros, complexiones y orígenes, \
+y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido).
 Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
 {language}
@@ -245,7 +249,7 @@ def _person(data, role: str) -> dict | None:
     if not isinstance(data, dict) or not (name := _text(data.get("nombre", ""), 4)):
         return None
     person = {"nombre": name, "papel": role}
-    for key, words in (("quien", 35), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
+    for key, words in (("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
         if data.get(key):
             person[key] = _text(data[key], words)
     return person
@@ -440,8 +444,8 @@ Lo ocurrido cambia el mundo, inspirado por esta carta del tarot (interprétala d
 - amenaza_vigente y amenaza_acecho: dos problemas nuevos, a la escala de la historia (1 frase cada uno).
 - rostro_aprovecha, rostro_acecho, rostro_cambia: quién se aprovecha de la amenaza vigente, quién se beneficiaría \
 de la que acecha y quién intenta cambiar las cosas. Pueden ser personajes que ya existen (con su mismo nombre) o \
-nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (aspecto y carácter, menos de 20 palabras; \
-si ya existe, cópialo), aparenta, quiere y oculta.
+nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
+si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa y un rasgo reconocible, menos de 30 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de una misión ligada a uno de los rostros, y rostro (su nombre).
 - localizaciones: 3 lugares nuevos para la misión, con nombre, descripcion sensorial (menos de 15 palabras) y objetivo.

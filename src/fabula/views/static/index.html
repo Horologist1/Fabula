@@ -111,7 +111,7 @@
   /* tus cartas de Influencia: una fila fina encima de la caja de escribir */
   #influence { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 16px 0; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; font-size: 0.8125rem; color: var(--muted); }
   #influence .goal { flex-basis: 100%; color: var(--fg); }
-  #influence .goal::before { content: "🎯 "; }
+  #influence .goal b { font-weight: 600; color: var(--muted); }
   #influence .stage { color: var(--muted); font-weight: 600; }
   #influence .stage.climax { color: var(--accent); }
   #influence .hurt { padding: 1px 7px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--fg); cursor: help; }
@@ -202,6 +202,12 @@
   .card details[open] summary { margin-bottom: 4px; }
   .badge.scene { background: var(--accent); color: var(--bot); }
   /* barras de sentimientos hacia el protagonista (0-10) */
+  .portrait { justify-self: center; width: min(100%, 220px); padding: 8px 8px 0; border-radius: 12px; background: #f3e9d2;
+              border: 2px solid #3b2a1a; outline: 1px solid #b08d57; outline-offset: -6px; box-shadow: 0 4px 12px #0004; }
+  .portrait img { display: block; width: 100%; aspect-ratio: 768 / 900; object-fit: cover; object-position: top;
+                  border: 1.5px solid #3b2a1a; border-radius: 3px; }
+  .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
+                         text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
   .feelings { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
   .feelings .name { color: var(--muted); text-transform: capitalize; }
   .feelings .bar { height: 0.5rem; background: var(--line); border-radius: 99px; overflow: hidden; }
@@ -258,6 +264,9 @@
     </fieldset>
     <label class="check"><input type="checkbox" id="mechanics" checked>
       <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
+    </label>
+    <label class="check" id="portraitsOption" hidden><input type="checkbox" id="portraits">
+      <span>Con retratos <small>(beta: Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
     </label>
     <label class="check"><input type="checkbox" id="death">
       <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
@@ -448,6 +457,7 @@
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
       muerte: $("death").checked ? "sí" : "no",
+      imagenes: !$("portraitsOption").hidden && $("portraits").checked ? "sí" : "no",
     };
     if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
     if (!setup.nombre) return $("pcName").focus();
@@ -600,7 +610,12 @@
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
       inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
-      if (result.world) { showSpread(result); showPlayerSheet(result.ficha); }
+      if (result.world) {
+        showSpread(result);
+        showPlayerSheet(result.ficha);
+        portraitsOn = storyForm.querySelector("#portraits").checked && !storyForm.querySelector("#portraitsOption").hidden;
+        paintPortraits();
+      }
       inWorld("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
     } catch (err) {
       inWorld("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
@@ -656,6 +671,7 @@
     progress = conv.progreso || null;
     ended = false;
     showInfluence(conv.influencia);
+    portraitsOn = !!conv.imagenes;
     if (conv.terminada) endStory();
     else if (conv.fin_aventura) showAdventureEnd();
     conv.messages.forEach((m) => bubble(m.role, m.content));
@@ -788,7 +804,11 @@
     // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
     box.hidden = (!goal && !withCards && !hurts.length && !progress) || ended || storyForm.isConnected
                  || worldCard.isConnected;
-    const goalLine = goal ? el("span", "goal", goal) : null;
+    let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
+    if (goal) {
+      goalLine = el("span", "goal");
+      goalLine.append(el("b", null, "Objetivo actual: "), goal);
+    }
     if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
     const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
       const [rank, , suit] = name.split(" ");
@@ -798,7 +818,7 @@
       return chip;
     })] : [];
     const marks = hurts.map((h) => {
-      const chip = el("span", "hurt", "⚠ " + (h.texto || "consecuencia " + h.tipo));
+      const chip = el("span", "hurt", h.texto || "consecuencia " + h.tipo);
       chip.title = h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
         ? " · hasta acabar la aventura" : " · hasta el siguiente paso");
       return chip;
@@ -812,6 +832,7 @@
                                   + (progress.terminada ? "terminada" : "paso " + progress.paso + " de " + progress.total));
       stage.title = "Por dónde va la aventura";
     }
+    if (marks.length) marks.unshift(el("span", null, "Consecuencias:"));
     box.replaceChildren(...[stage, goalLine, ...marks, ...chips].filter(Boolean));
   }
   async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
@@ -850,7 +871,7 @@
     return box;
   }
   const RANK_SHORT = { As: "A", Dos: "2", Tres: "3", Cuatro: "4", Cinco: "5", Seis: "6", Siete: "7", Ocho: "8", Nueve: "9", Diez: "10" };
-  function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7 ♥»; las de triunfo, resaltadas
+  function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7» y el icono del palo; las de triunfo, resaltadas
     const [rank, , suit] = name.split(" ");
     const c = el("button", "playing-card" + (suit === trump ? " trump" : "") + (extraClass ? " " + extraClass : ""));
     c.type = "button";
@@ -981,7 +1002,33 @@
     progress = r.progreso || null;
     hideTrial();
     renderSheets();
+    paintPortraits();
     playTurn("Empieza la nueva aventura.");
+  }
+
+  // Retratos: se pintan en una tanda los que falten. No bloquea la página: si se manda un turno mientras tanto,
+  // el servidor espera a que acaben (la tarjeta gráfica no da para las dos cosas a la vez)
+  let portraitsOn = false, painting = false;
+  async function paintPortraits() {
+    if (!portraitsOn || painting || currentId === null) return;
+    painting = true;
+    const note = bubble("note", "Pintando retratos…");
+    const started = Date.now();
+    const timer = setInterval(() => {
+      note.textContent = "Pintando retratos… (" + Math.floor((Date.now() - started) / 1000) + " s)";
+    }, 1000);
+    try {
+      const r = await (await api("POST", "/conversations/" + currentId + "/retratos")).json();
+      if (r.error) note.textContent = r.error;
+      else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
+      else note.remove();
+      renderSheets();
+    } catch (err) {
+      note.textContent = "No se pudieron pintar los retratos (" + err.message + ").";
+    } finally {
+      clearInterval(timer);
+      painting = false;
+    }
   }
 
   // la partida ha terminado (final dramático o epílogo): ya no se escribe
@@ -1064,6 +1111,7 @@
       const result = await (await api("POST", "/conversations/" + currentId + "/analyze")).json();
       wait.remove();
       result.messages.forEach((m) => bubble(m.role, m.content));
+      if (result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
       if (result.error) bubble("note", result.error);
       if (result.consecuencias) hurts = result.consecuencias.filter(Boolean);  // ya con su nombre, o curadas
       clock = result.reloj || null;
@@ -1136,8 +1184,17 @@
     if (c.pronombres) h.append(el("span", "badge", c.pronombres));
     if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
     const [last, ...older] = c.pensamientos;
-    return card(h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
-      field("Aparenta", c.aparenta), field("Quiere", c.quiere),
+    let portrait = null;
+    if (c.retrato) {
+      portrait = el("div", "portrait");
+      const img = el("img");
+      img.src = c.retrato;
+      img.alt = "Retrato de " + c.nombre;
+      img.loading = "lazy";
+      portrait.append(img, el("div", "card-name", c.nombre));
+    }
+    return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
+      field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
@@ -1302,6 +1359,8 @@
   showSizeButtons();
 
   newConversation();
+  // si el motor de imágenes está instalado, se ofrece la casilla de retratos
+  api("GET", "/imagenes").then((r) => r.json()).then((r) => { $("portraitsOption").hidden = !r.disponible; }).catch(() => {});
   loadModel().catch(() => {});
 </script>
 </body>

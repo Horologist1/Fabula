@@ -500,6 +500,41 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 
 ---
 
+## Retratos de los personajes (beta, rama `retratos`, 2026-11-30)
+
+> Ver [`PLAN.md`](PLAN.md), apartado 10 (fase I2) y 3.5.
+
+### Aspecto y carácter por separado (3.5)
+- La ficha de cada personaje tiene una sección **`## Aspecto`** (físico, ropa, un rasgo reconocible); la descripción de arriba es quién es y su carácter. Los rostros nacen con las dos cosas; el analista rellena el aspecto de los personajes nuevos y de los que aún no lo tienen, si la narración lo describe. El narrador recibe el aspecto de quien está en escena.
+
+### El motor de imágenes (`image_setup.py`)
+- **Ollama no genera imágenes en Windows** (salió solo para Mac en enero de 2026 y se retiró en verano). Se usa **`sd-server` de stable-diffusion.cpp** (MIT), versión Vulkan, con **Z-Image Turbo** (Apache 2.0): `z_image_turbo-Q4_K.gguf`, el codificador `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` y el VAE `ae.safetensors` (copia libre de Comfy-Org). Unos 6,3 GB.
+- **De momento se instala a mano** en `<datos>/imagenes/` (`sd/sd-server.exe` y `modelos/`). Si está, el formulario ofrece la casilla **«Con retratos»**.
+- **Gemma y el modelo de imagen no caben a la vez en 12 GB**: para cada tanda, Fábula saca a Gemma de la tarjeta (`OllamaClient.unload`), arranca el motor, pinta y lo para. Un candado (`_gpu_lock`) hace que narrar y pintar no coincidan: si se manda un turno mientras se pinta, espera.
+- **Dos tarjetas** (integrada AMD y RTX 4070): Vulkan ve las dos y podía usar la integrada. El motor mira qué tarjetas ve y, si la primera es integrada (`uma: 1`), se reinicia solo con la dedicada (`GGML_VK_VISIBLE_DEVICES`).
+- Con la RTX 4070: unos 8 s por retrato (más unos 10-30 s de arranque por tanda).
+
+### El estilo (`models/portraits.py`)
+- **Base de Fábula**: retrato de busto, al estilo del tarot antiguo y de los libros ilustrados clásicos de fantasía para adultos (tinta, plumilla, colores planos, papel envejecido), rostro expresivo con carácter, nada infantil. **Matiz leve** según la historia: oscuro (noche y luna), cozy (cálido y rosado), ciencia ficción (frío) o neutro.
+- La figura sale del **aspecto**; la expresión, del **carácter**. **Semilla fija** por nombre: la misma cara si se repinta.
+- Lo aprendido probando: con «carta de tarot» en el prompt los personajes sostenían cartas; con el nombre, lo escribían; con este modelo (CFG 1) las indicaciones negativas no hacen nada; hay que pedir el encuadre de busto lo primero. Por eso **el marco de carta y el nombre los pone la página**, encima de la ilustración (y tapan la «firma» falsa que a veces pinta).
+
+- **Arreglo tras la primera partida**: salieron cuatro hombres muy parecidos (y con nombres casi iguales: Drax, Gark, Skar, Skod). No era la semilla: el aspecto que escribía Gemma solo hablaba de ropa, y sin edad ni rostro el modelo pinta su «hombre por defecto». Ahora el aspecto pide **edad, género, complexión, pelo y rostro**, además de ropa y un rasgo; el mundo pide **rostros muy distintos entre sí** (edades, géneros, orígenes) y nombres que no se parezcan; y el estilo exige un **fondo ilustrado** (con ciencia ficción salía papel en blanco).
+- **Estilo de fantasía ilustrada** (tras probarlo): el de tinta y plumilla salía demasiado realista y los retratos seguían pareciéndose. Ahora es una ilustración de fantasía heroica pintada, al estilo del arte clásico de los juegos de rol y del tarot (línea marcada, colores saturados, halo o símbolo tras la cabeza). Y **cada personaje tiene una composición propia** que Python elige con su semilla: pose, luz y color dominante (`variation`). Ojo: con «carta de tarot» o «libro de rol» en el prompt, todos sostenían libros o cartas; se habla de «arte» del tarot y de los juegos de rol, y de qué llevan en las manos.
+- **Y luego, óleo de fantasía clásica**: la ilustración saturada quedaba «de película de animación». Ahora es pintura al óleo como las portadas de novelas de fantasía y el arte de rol de los 80 y 90: pincelada visible, proporciones realistas, caras curtidas. No se nombra lo que no se quiere («nada de…»): con CFG 1, nombrarlo lo acerca.
+- **Sin emojis** en la fila de encima de la caja: «Objetivo actual:» y «Consecuencias:» en texto.
+
+### Cuándo se pintan y dónde se ven
+- Al crear el mundo (los rostros), tras un turno con fichas nuevas y al empezar otra aventura. «Otro mundo» borra los del anterior. Se guardan en `partidas/<id>/imagenes/<nombre>.png`.
+- En el panel de Fichas, cada personaje con su carta encima de la ficha.
+
+### Pendiente
+- Que Fábula **descargue el motor** pidiendo permiso, con barra de progreso, y un botón para borrarlo.
+- Que el campo «Evitar» se aplique también a los retratos.
+- Los retratos en el chat o en el modo novela visual (fases I3 e I4).
+
+---
+
 ## Próximas fases
 
 Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.

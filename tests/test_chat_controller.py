@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -936,3 +936,50 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     assert book["Nela"].sections["Papel"].endswith("interés romántico")  # lo sigue siendo
     assert book["Tieva"].sections["Papel"] == ""  # sin papel en esta aventura
     assert "Ilda" in " ".join(setup["mundo"]["rostros"])
+
+
+def test_aspecto_y_caracter_por_separado(tmp_path):
+    from fabula.models.characters import LOOKS
+    nuevo = {"nombre": "Lio", "quien": "barquero gruñón", "aspecto": "alto, con un parche en el ojo", "quiere": ""}
+    client = WorldClient([analysis(presentes=[nuevo]), analysis(presentes=[nuevo | {"aspecto": ""}])])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    assert "aspecto (edad aproximada" in client.world_prompt
+    play(controller, conv.id, "Hola")
+    play(controller, conv.id, "Sigo")  # segunda aparición: nace su ficha, con el aspecto de la primera
+    lio = next(c for c in controller.story(conv.id).characters.all() if c.name == "Lio")
+    assert lio.description == "barquero gruñón" and lio.sections[LOOKS] == "alto, con un parche en el ojo"
+    assert "Aspecto: alto, con un parche" in lio.card("")
+
+
+def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
+    painted = []
+
+    def painter(jobs):
+        for path, text, seed in jobs:
+            assert "Personaje:" in text and seed >= 0
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"png")
+            painted.append(path.name)
+
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    controller.painter = painter
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)  # sin retratos elegidos: no se pinta nada
+    controller.create_world(conv.id)
+    assert controller.paint_portraits(conv.id) == {"pintados": []} and painted == []
+
+    controller.start_story(conv.id, ARIA | {"imagenes": "sí"})
+    controller.create_world(conv.id)
+    assert sorted(controller.paint_portraits(conv.id)["pintados"]) == ["Bram", "Nela", "Orsk", "Tieva"]
+    assert sorted(painted) == ["bram.png", "nela.png", "orsk.png", "tieva.png"]
+    assert controller.paint_portraits(conv.id) == {"pintados": []}  # ya están: no se repintan
+    sheet = next(p for p in controller.sheets(conv.id)["personajes"] if p["nombre"] == "Nela")
+    assert sheet["retrato"].startswith(f"/conversations/{conv.id}/retratos/nela.png?v=")
+    assert controller.portrait_file(conv.id, "nela.png") is not None
+
+    controller.create_world(conv.id)  # «Otro mundo»: los retratos del anterior se borran
+    assert controller.portrait_file(conv.id, "nela.png") is None

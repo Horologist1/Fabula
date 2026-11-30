@@ -39,6 +39,13 @@ class OllamaClient:
                                      method="DELETE")
         urllib.request.urlopen(req, timeout=30).close()
 
+    def unload(self) -> None:
+        """Saca el modelo de la tarjeta gráfica (para dejar sitio a otro, p. ej. el de imágenes). Lanza OSError si
+        Ollama no responde. La siguiente petición lo vuelve a cargar sola."""
+        body = json.dumps({"model": self.model, "keep_alive": 0}).encode()
+        req = urllib.request.Request(self.base_url + "/api/generate", body, {"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=60).close()
+
     def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500):
         """Respuesta completa (sin streaming) obligada a seguir el esquema JSON.
         temperature 0 = siempre la misma respuesta (para analizar); más alta = más creativa (para inventar).

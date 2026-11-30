@@ -1,10 +1,11 @@
 import random
+import shutil
 import threading
 from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, HIDES, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (CLASH, HIDES, LOOKS, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       mentioned, same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models import feelings as feel
@@ -14,6 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
+from fabula.models import portraits
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, narrator_view, place_line,
@@ -43,7 +45,8 @@ class ChatController:
       2. analyze_last(): el analista lee ese turno y Python actualiza las fichas.
     """
 
-    def __init__(self, client: OllamaClient, store: ConversationStore, max_context_tokens: int, stories_dir: Path):
+    def __init__(self, client: OllamaClient, store: ConversationStore, max_context_tokens: int, stories_dir: Path,
+                 painter=None):
         self.client = client  # se reciben desde fuera: en los tests se cambian por otros
         self.store = store
         self.stories_dir = stories_dir
@@ -52,6 +55,9 @@ class ChatController:
         self.history_tokens = max_context_tokens * 3 // 4
         self.rng = random.Random()
         self._analysis_lock = threading.Lock()  # dos análisis a la vez escribirían las mismas fichas
+        # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
+        self._gpu_lock = threading.Lock()
+        self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes
 
     def story(self, conversation_id: int) -> Story:
         return Story(self.stories_dir / str(int(conversation_id)))
@@ -81,6 +87,7 @@ class ChatController:
         kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto") if not setup.get(k) and before.get(k)}
         story.save_setup(setup | kept | {"mundo": None})
         story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
+        shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         return True
 
     def create_world(self, conversation_id: int) -> dict | None:
@@ -101,6 +108,7 @@ class ChatController:
             return {"error": f"No se pudo crear el mundo: {e}"}
         story.save_setup(setup | {"mundo": world})
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
+        shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         custom = custom_feelings(world)
         # obsesión secreta (se elige en el formulario; idea del motor LW): uno de los rostros, al azar, está obsesionado
         # contigo y lo esconde. Quién es (y si lo hay, con «a veces») solo lo sabe estado.json
@@ -111,6 +119,8 @@ class ChatController:
                         HIDES: face.get("oculta", "")}
             if face.get("choque"):
                 sections[CLASH] = face["choque"]
+            if face.get("aspecto"):
+                sections[LOOKS] = face["aspecto"]
             if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):
                 sections[PRONOUNS] = setup["interes_pronombres"]
             character = Character(face["nombre"], face.get("quien", ""), sections | {THOUGHTS: "", MEMORIES: ""})
@@ -202,9 +212,10 @@ class ChatController:
         for c in sorted(story.characters.all(), key=lambda c: (c.name not in present, c.name.lower())):
             role = c.sections.get(ROLE, "")
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
-                     "papel": role, "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""),
+                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""),
                      "choque": c.sections.get(CLASH, ""), "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
-                     "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers)}
+                     "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
+                     "retrato": self._portrait_url(conversation_id, story, c)}
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
@@ -274,9 +285,10 @@ class ChatController:
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
         try:
-            for chunk in self.client.stream_chat(window):
-                reply.append(chunk)
-                yield chunk
+            with self._gpu_lock:  # si se están pintando retratos, espera a que acaben
+                for chunk in self.client.stream_chat(window):
+                    reply.append(chunk)
+                    yield chunk
         except OSError as e:  # URLError y los errores de Ollama son OSError
             yield f"\n\n*No puedo hablar con Ollama: {e}. ¿Está encendido?*"
             return  # no se guarda nada: así no queda un turno sin respuesta
@@ -290,6 +302,52 @@ class ChatController:
         if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
             state["tokens_ultimo_turno"] = self.client.last_usage
         story.save_state(state)
+
+    # --- retratos de los personajes (ver models/portraits.py e image_setup.py) ---
+
+    @staticmethod
+    def _portraits_dir(story: Story) -> Path:
+        return story.folder / "imagenes"
+
+    def _portrait_path(self, story: Story, character: Character) -> Path:
+        return self._portraits_dir(story) / f"{slug(character.name)}.png"
+
+    def _portrait_url(self, conversation_id: int, story: Story, character: Character) -> str:
+        path = self._portrait_path(story, character)
+        if not path.exists():
+            return ""
+        return f"/conversations/{int(conversation_id)}/retratos/{path.name}?v={int(path.stat().st_mtime)}"
+
+    def portrait_file(self, conversation_id: int, filename: str) -> Path | None:
+        path = self._portraits_dir(self.story(conversation_id)) / filename
+        return path if path.is_file() else None
+
+    def wants_portraits(self, conversation_id: int) -> bool:
+        setup = self.story(conversation_id).load_setup() or {}
+        return bool(self.painter) and setup.get("imagenes") == "sí"
+
+    def paint_portraits(self, conversation_id: int) -> dict | None:
+        """Pinta los retratos que falten (rostros recién creados, personajes nuevos) en una sola tanda: saca a Gemma
+        de la tarjeta, arranca el motor, pinta y lo para. Devuelve {"pintados": [nombres]} o {"error"}."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if setup is None or self.store.get(conversation_id) is None:
+            return None
+        if not self.wants_portraits(conversation_id):
+            return {"pintados": []}
+        missing = [c for c in story.characters.all() if not self._portrait_path(story, c).exists()]
+        if not missing:
+            return {"pintados": []}
+        key = portraits.tint(setup)
+        jobs = [(self._portrait_path(story, c), portraits.prompt(c, key), portraits.seed(c)) for c in missing]
+        with self._gpu_lock:
+            try:
+                if hasattr(self.client, "unload") and self.client.model:
+                    self.client.unload()
+                self.painter(jobs)
+            except (OSError, ValueError) as e:
+                return {"pintados": [], "error": f"No se pudieron pintar los retratos: {e}"}
+        return {"pintados": [c.name for c in missing]}
 
     # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
 
@@ -565,7 +623,7 @@ class ChatController:
             return None
         turns = conversation.turns()
         story = self.story(conversation_id)
-        with self._analysis_lock:
+        with self._analysis_lock, self._gpu_lock:
             # si la narración falló no se guardó nada: no hay turno nuevo y no se vuelve a analizar el anterior
             if len(turns) < 2 or turns[-1].role != "assistant" or story.load_state().get("analizados") == len(turns):
                 return {"messages": []}
@@ -813,6 +871,7 @@ class ChatController:
             if character is None:
                 entry = pending.setdefault(slug(name), {"nombre": name, "quien": "", "quiere": "", "turnos": []})
                 entry["quien"] = seen["quien"] or entry["quien"]
+                entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
                 if turn not in entry["turnos"]:
                     entry["turnos"].append(turn)
@@ -820,12 +879,17 @@ class ChatController:
                     continue
                 character = Character(entry["nombre"], entry["quien"])
                 character.sections["Quiere"] = entry["quiere"]
+                if entry.get("aspecto"):
+                    character.sections[LOOKS] = entry["aspecto"]
                 character.set_feelings(dict(feel.START))  # los propios de la historia se añaden al moverse
                 book.save(character)
                 characters.append(character)
                 del pending[slug(name)]
                 messages.append(("note", f"Nueva ficha: **{character.name}**"
                                          + (f" — {character.description}" if character.description else "")))
+            elif seen.get("aspecto") and not character.sections.get(LOOKS):  # aún sin aspecto: se apunta
+                character.sections[LOOKS] = seen["aspecto"]
+                book.save(character)
             if character not in present:
                 present.append(character)
         for key in [k for k, e in pending.items() if turn - e["turnos"][-1] > PENDING_FORGET]:

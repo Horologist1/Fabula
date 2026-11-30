@@ -5,7 +5,9 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, StreamingResponse
+import re
+
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -15,6 +17,7 @@ from fabula.controllers.chat_controller import ChatController
 from fabula.controllers.model_controller import ModelController
 from fabula.models.settings import Settings
 from fabula.ollama_setup import gpu_memory_gb
+from fabula import image_setup
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
@@ -35,6 +38,7 @@ controller = ChatController(
     ConversationStore(config.DATA_DIR / "fabula.db", NARRATOR_PROMPT),
     config.CONTEXT_TOKENS,
     config.DATA_DIR / "partidas",
+    image_setup.paint if image_setup.available() else None,  # retratos, si el motor de imágenes está instalado
 )
 
 
@@ -74,6 +78,7 @@ class StorySetup(BaseModel):
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
     muerte: Literal["sí", "no"] = "no"  # «sí»: llenar la sexta consecuencia es el final
+    imagenes: Literal["sí", "no"] = "no"  # retratos de los personajes (si el motor de imágenes está instalado)
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
     situacion: str = Field(default="", max_length=300)
     amenaza_vigente: str = Field(default="", max_length=300)
@@ -196,6 +201,7 @@ def get_conversation(conversation_id: int):
             "fin_aventura": bool((controller.sheets(conversation_id) or {}).get("fin_aventura")),
             "reloj": (controller.sheets(conversation_id) or {}).get("reloj"),
             "progreso": (controller.sheets(conversation_id) or {}).get("progreso"),
+            "imagenes": controller.wants_portraits(conversation_id),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 
@@ -276,6 +282,29 @@ def next_adventure(conversation_id: int):
     if result is None:
         raise HTTPException(409, "La aventura aún no ha terminado")
     return result
+
+
+@app.get("/imagenes")
+def images_status():
+    """Si el motor de imágenes está instalado (de momento, a mano: ver NOTAS_DEV.md)."""
+    return {"disponible": controller.painter is not None}
+
+
+@app.post("/conversations/{conversation_id}/retratos")
+def paint_portraits(conversation_id: int):
+    """Pinta los retratos que falten. Tarda: unos 30 s en arrancar el motor y unos 8 s por retrato."""
+    result = controller.paint_portraits(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
+@app.get("/conversations/{conversation_id}/retratos/{filename}")
+def portrait(conversation_id: int, filename: str):
+    path = controller.portrait_file(conversation_id, filename) if re.fullmatch(r"[a-z0-9-]+\.png", filename) else None
+    if path is None:
+        raise HTTPException(404, "Retrato no encontrado")
+    return FileResponse(path, media_type="image/png")
 
 
 @app.post("/conversations/{conversation_id}/analyze")

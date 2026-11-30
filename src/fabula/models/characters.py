@@ -26,6 +26,7 @@ MEMORIES_SENT = 2    # los que se le recuerdan al narrador
 THOUGHTS, MEMORIES, WANTS = "Pensamientos", "Recuerdos", "Quiere"
 ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés romántico, creados con el mundo
 PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador concuerda el género con ellos
+LOOKS = "Aspecto"    # lo físico (cuerpo, ropa, un rasgo); la descripción de arriba es quién es y su carácter
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
 
@@ -132,7 +133,7 @@ class Character:
     def card(self, scene: str, feelings_text: str = "") -> str:
         """Ficha resumida para un personaje en escena. `feelings_text`: lo que siente, ya en palabras."""
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
-        for section, label in ((ROLE, "Papel"), (PRONOUNS, "Pronombres"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
+        for section, label in ((ROLE, "Papel"), (PRONOUNS, "Pronombres"), (LOOKS, "Aspecto"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
                                (CLASH, "Choca contigo")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
