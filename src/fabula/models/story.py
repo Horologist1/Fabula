@@ -52,7 +52,8 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
                 "def_buscas": "Lo que buscas (propuesto)"}
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
-               "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista"}
+               "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista",
+               "nombres_libres": "Nombres libres (para la gente nueva)"}
 
 
 def _one_line(value) -> str:

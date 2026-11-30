@@ -1074,3 +1074,25 @@ def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
     # el prólogo, el giro, el clímax y las pruebas traen su propio pulso
     for state in ({"paso": 0}, {"paso": n - 3}, {"paso": n - 2}, {"paso": 2, "prueba": {"resultado": "fallo"}}):
         assert controller._pulse(setup, state) == ""
+
+
+def test_el_narrador_recibe_nombres_libres_sin_los_que_ya_tienen_dueño(tmp_path):
+    class NamesClient(WorldClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            if "Diseñas el mundo" in messages[0].content:
+                assert "nombres_libres" in schema["properties"]
+                data = dict(data) | {"nombres_libres": ["Ramiro", "Orsk", "Elara", "Mira", "Lucía López", "ramiro"]}
+            return data
+
+    client = NamesClient([analysis(presentes=[MIRA]), analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    world = controller.story(conv.id).load_setup()["mundo"]
+    assert world["nombres_libres"] == ["Ramiro", "Mira", "Lucía"]  # sin rostros, prohibidos ni repetidos
+    play(controller, conv.id, "Empieza")  # aparece Mira: queda pendiente de ficha, así que ya tiene dueña
+    "".join(controller.send(conv.id, "Sigo"))
+    scene = client.received[-2].content
+    assert "Nombres libres: si aparece alguien nuevo, dale el primero que encaje: Ramiro, Lucía." in scene

@@ -84,6 +84,7 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
                       "required": [n.lower() for n in APTITUDES.values()]},
         "definidores": {"type": "object", "properties": {k: _TEXT for k in DEFINERS}, "required": list(DEFINERS)},
         "sentimientos_propios": {"type": "array", "items": _FEELING},
+        "nombres_libres": {"type": "array", "items": _TEXT},
     }
     if romance:
         # ponytail: sin «choque» (por qué choca contigo): el protagonista se define después del mundo y la IA
@@ -126,6 +127,8 @@ y objetivo (qué hay que conseguir allí: {objetivos}).
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
 - definidores: tres frases cortas en primera persona, cada una con dos caras (lo que le ayuda también le complica), sin describir su aspecto: eres (su oficio o su don), pesa (su pasado o su herida), buscas (su deseo). Si el protagonista ya los tiene, cópialos.
+- nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después (mitad de mujer, mitad de \
+hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
@@ -335,6 +338,28 @@ def _custom_feelings(items) -> list[str]:
     return out
 
 
+# nombres de repuesto que el narrador usa para la gente nueva: inventar nombres lo hace mal (recicla los que ve,
+# y un guardia acababa llamándose como la viuda de una ficha)
+SPARE_NAMES = 12
+
+
+def _spare_names(items, faces: list[dict]) -> list[str]:
+    """Los nombres libres: una palabra cada uno, sin repetir y sin coincidir con un rostro."""
+    taken = {f["nombre"].split()[0].lower() for f in faces}
+    out = []
+    for item in items if isinstance(items, list) else []:
+        name = (str(item).split() or [""])[0].strip(".,;:«»\"'")
+        if name and name.lower() not in taken and name.lower() not in map(str.lower, out):
+            out.append(name)
+    return out[:SPARE_NAMES]
+
+
+def free_names(world: dict | None, used: list[str]) -> list[str]:
+    """Los nombres libres que nadie lleva todavía (`used`: los de los personajes y los pendientes de ficha)."""
+    taken = {u.split()[0].lower() for u in used if u.strip()}
+    return [n for n in (world or {}).get("nombres_libres", []) if n.lower() not in taken]
+
+
 def custom_feelings(world: dict | None) -> list[tuple[str, bool]]:
     """[(nombre, oculto)] de los sentimientos propios de la historia."""
     return [(f.split(" ")[0], f.endswith("(oculto)")) for f in (world or {}).get("sentimientos", [])]
@@ -386,6 +411,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
         "localizaciones": _places(data.get("localizaciones")),
         "sentimientos": _custom_feelings(data.get("sentimientos_propios")),
+        "nombres_libres": _spare_names(data.get("nombres_libres"), faces),
         "tirada": [],  # la pone quien sacó las cartas (ver generate)
         "aptitudes": _aptitudes(data.get("aptitudes")),
         # Definidores que propone la IA: solo cuentan los que el jugador dejó vacíos (ver definers)
@@ -419,7 +445,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         romance=ROMANCE_RULE.format(pref=pref) if romance else "",
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
-        if used else "", **plot_fields(setup))
+        if used else "", spare=SPARE_NAMES, **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
                             temperature=0.8, max_tokens=2000)
@@ -429,6 +455,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
     world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
+    world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n, [*BANNED_NAMES, *used])]
     for c in spread:
         c["lectura"] = world["lecturas"].get(c["posicion"], "")
     del world["lecturas"]

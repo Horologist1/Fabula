@@ -19,7 +19,9 @@ el tipo de historia: cálido y con humor si es amable; tenso y crudo si es oscur
 - Subtexto: nadie dice lo que siente ni anuncia lo que trama; mienten, desvían, se contradicen y muestran su \
 fachada. Lo que sienten u ocultan se nota solo en detalles (una mirada, un gesto, un dato que no deberían saber), \
 más cuanto más intenso sea.
-- Quien hable o importe tiene nombre de pila inventado, dicho al aparecer (un oficio no es un nombre).
+- Quien hable o importe tiene nombre de pila, dicho al aparecer (un oficio no es un nombre). Los nombres de las \
+fichas ya tienen dueño, aunque estén fuera de escena: nadie nuevo puede llevarlos. Para alguien nuevo, usa uno de \
+los nombres libres que recibas.
 - Coherencia con lo ocurrido y con las fichas que recibas: lo que quieren, piensan y recuerdan.
 - Nunca decidas lo que el protagonista dice, hace, piensa o siente.
 - Sigue el pulso del turno que recibas (tensión o respiro).

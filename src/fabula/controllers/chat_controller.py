@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import plots, portraits
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
-                                 card_name, custom_feelings, definers, generate as generate_world, narrator_view, place_line,
+                                 card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  player_line, public_view, spread_positions, titles, wants_romance)
 
 
@@ -679,6 +679,10 @@ class ChatController:
                                          for c in present))
         if absent:
             parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
+        spare = free_names(setup.get("mundo"), [c.name for c in characters]
+                           + [p["nombre"] for p in state.get("pendientes", {}).values()])
+        if spare:
+            parts.append("Nombres libres: si aparece alguien nuevo, dale el primero que encaje: " + ", ".join(spare[:6]) + ".")
         return Message("system", "\n\n".join(parts)) if parts else None
 
     # --- paso 2: analizar y actualizar las fichas ---
