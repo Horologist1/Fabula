@@ -134,6 +134,15 @@ En los nombres de lugares evita palabras gastadas: {banned_words}.
 # drama social, aunque se pidiera algo acogedor (ver scale_rule)
 COZY_WORDS = ("cozy", "acogedor", "slice of life", "cuento", "hadas", "infantil", "comedia", "humor", "amable",
               "tierno", "costumbrista")
+# si hay alguno de estos, manda lo oscuro (aunque también haya un cuento de hadas: entonces, un cuento oscuro)
+DARK_WORDS = ("oscur", "terror", "dark", "thriller", "postapocal", "gótic", "horror", "crimen", "noir", "macabr",
+              "cruel", "violent", "sangr", "tortur")
+# qué significa cada intensidad (la reciben el creador del mundo y el narrador)
+INTENSITY = {
+    "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
+    "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
+    "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
+}
 SCALE = {
     "cozy": "Es una historia amable: calidez, humor y asombro. Los problemas son pequeños y cercanos (un festival "
             "que peligra, una tienda que no remonta, un vecino que se marcha, un hechizo travieso, una rivalidad, un "
@@ -143,6 +152,12 @@ SCALE = {
              "supervivencia. Varía los conflictos: secretos de familia, crímenes, pasiones, traiciones, lo "
              "sobrenatural, misterios. Evita lo de siempre: escasez, deudas, cosechas, suministros, mercados, "
              "contratos, burocracia, crisis económica, plagas o enfermedades.",
+    "cuento oscuro": "Es un cuento oscuro, como los cuentos antiguos: hay maravilla y magia, pero el peligro es real. "
+                     "Lobos que muerden, brujas que cobran, pactos con un precio terrible, niños que se pierden en el "
+                     "bosque. Las amenazas y los rostros salen de los cuentos, contados en serio: brujas, hadas que "
+                     "engañan, bosques vivos, maldiciones, criaturas, reyes crueles, madrastras, deseos concedidos "
+                     "con trampa. Nada de festivales, gremios ni problemas pequeños, y evita escasez, cosechas, "
+                     "suministros, burocracia, plagas o enfermedades.",
 }
 # cuánta fantasía cabe en el mundo (selector del formulario); «contenida» por defecto
 FANTASY = {
@@ -185,9 +200,13 @@ def player_line(setup: dict) -> str:
 
 
 def scale_rule(setup: dict) -> str:
-    """El tono y la escala de los conflictos según el tipo de historia y el tono que pidió el jugador."""
+    """El tono y la escala de los conflictos según el tipo de historia, el tono y la intensidad que pidió el jugador.
+    Lo oscuro manda: amable solo si no hay nada oscuro y la intensidad no es «intensa»; si se mezcla, cuento oscuro."""
     text = " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
-    return SCALE["cozy" if any(w in text for w in COZY_WORDS) else "drama"]
+    cozy, dark = any(w in text for w in COZY_WORDS), any(w in text for w in DARK_WORDS)
+    if cozy and (dark or setup.get("intensidad") == "intensa"):
+        return SCALE["cuento oscuro"]
+    return SCALE["cozy" if cozy else "drama"]
 
 
 def spread_positions(setup: dict) -> list[str]:
@@ -356,11 +375,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
     """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
-    tone = " ".join(filter(None, [
-        f"Tono: {setup['tono']}." if setup.get("tono") else "",
-        f"Intensidad: {setup['intensidad']}." if setup.get("intensidad") else "",
-        f"Evita por completo: {setup['evitar']}." if setup.get("evitar") else "",
-    ]))
+    tone = tone_line(setup)
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("situacion", "Cómo está el mundo"), ("amenaza_vigente", "Amenaza vigente"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
@@ -395,6 +410,80 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
     del world["lecturas"]
     world["tirada"] = spread_lines(spread)  # después de renombrar: «La Luna» es una carta, no un nombre prohibido
     return world, faces
+
+
+def tone_line(setup: dict) -> str:
+    return " ".join(filter(None, [
+        f"Tono: {setup['tono']}." if setup.get("tono") else "",
+        f"Intensidad {setup['intensidad']}: {INTENSITY[setup['intensidad']]}."
+        if setup.get("intensidad") in INTENSITY else "",
+        f"Evita por completo: {setup['evitar']}." if setup.get("evitar") else "",
+    ]))
+
+
+# --- la siguiente aventura: mismo mundo y mismos personajes, con lo que ha cambiado ---
+
+NEXT_PROMPT = """Continúas una historia interactiva con una aventura nueva en el mismo mundo: la anterior acaba de terminar.
+Tipo de historia: {genres}. {tone}
+EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
+{fantasy}
+El mundo hasta ahora:
+{world}
+Lo que ha pasado en la historia:
+{story}
+Personajes que ya existen: {people}.
+Protagonista: {player}.
+Lo ocurrido cambia el mundo, inspirado por esta carta del tarot (interprétala de forma concreta, sin nombrarla): {change}
+{cards}Devuelve solo JSON. Todo nuevo salvo el mundo y los personajes, y coherente con lo que ha pasado:
+- cambio: qué ha cambiado en el mundo por lo que pasó en la aventura anterior (1 o 2 frases).
+- situacion: cómo está el mundo ahora (2 frases).
+- amenaza_vigente y amenaza_acecho: dos problemas nuevos, a la escala de la historia (1 frase cada uno).
+- rostro_aprovecha, rostro_acecho, rostro_cambia: quién se aprovecha de la amenaza vigente, quién se beneficiaría \
+de la que acecha y quién intenta cambiar las cosas. Pueden ser personajes que ya existen (con su mismo nombre) o \
+nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (aspecto y carácter, menos de 20 palabras; \
+si ya existe, cópialo), aparenta, quiere y oculta.
+- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
+- mision: descripcion de una misión ligada a uno de los rostros, y rostro (su nombre).
+- localizaciones: 3 lugares nuevos para la misión, con nombre, descripcion sensorial (menos de 15 palabras) y objetivo.
+- secreto: una verdad oculta nueva que el protagonista descubrirá poco a poco (1 frase).
+- resumen: «Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está en juego]. Debes ir a [el \
+primer lugar] para descubrir cómo [el objetivo de la misión].»
+Nombres nuevos inventados y con personalidad; nunca uses: {banned}.
+{language}
+"""
+# lo que se renueva en cada aventura; el nombre del mundo, su estilo, las aptitudes y demás se conservan
+NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "motivo", "ubicacion", "mision",
+               "rostro_mision", "secreto", "resumen", "localizaciones"]
+
+
+def generate_next(client, setup: dict, story: str, people: list[str], change: dict, spread: list[dict] = (),
+                  used: list[str] = ()) -> tuple[dict, list[dict], str]:
+    """La siguiente aventura en el mismo mundo: (mundo actualizado, rostros, qué ha cambiado). `story`: lo que ha
+    pasado; `people`: «Nombre (papel)» de los personajes que ya existen; `change`: la carta de «El mundo cambia».
+    Lanza OSError si Ollama falla y ValueError si no responde JSON."""
+    old = setup["mundo"]
+    props = schema(False, [c["posicion"] for c in spread])["properties"]
+    keep = [*ROLES, "arranque", "mision", "localizaciones", "secreto", "resumen", "situacion", "amenaza_vigente",
+            "amenaza_acecho", *(["lecturas"] if spread else [])]
+    props = {k: props[k] for k in keep} | {"cambio": _TEXT}
+    prompt = NEXT_PROMPT.format(
+        genres=", ".join(setup.get("generos") or ["libre"]), tone=tone_line(setup), scale=scale_rule(setup),
+        fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
+        story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
+        change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread)
+               + "\n") if spread else "",
+        banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE)
+    data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
+                            temperature=0.8, max_tokens=2000)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    fresh, faces = parse(data)
+    readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
+    for c in spread:
+        c["lectura"] = _text(readings.get(c["posicion"], ""), 30)
+    world = dict(old) | {k: fresh[k] for k in NEXT_FIELDS} | {"tirada": spread_lines(spread)}
+    return world, faces, _text(data.get("cambio", ""), 45)
 
 
 # --- nombres prohibidos o ya usados: Gemma a veces ignora la lista, así que se revisa después ---

@@ -190,9 +190,9 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 - ✅ **6 casillas:** 1-2 leves, 3-4 moderadas y 5-6 graves. Pueden ser **físicas, mentales o sociales**.
 - ✅ **Duración:** las leves hasta el fin de la escena (al cambiar de paso de la aventura), las moderadas hasta el final de la aventura y las graves para siempre.
 - ✅ **Gravedad con cartas:** según la diferencia entre la carta del mundo y la tuya: 1-3 (o si la tuya era más alta pero sin triunfo), leve; 4-6, moderada; 7 o más, grave. Si la casilla ya está ocupada, se usa la siguiente.
-- 💡 **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
-- 💡 **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).
-- 💡 **Se ven** en el chat al recibirlas y al curarse, en el panel y en pequeño junto a tu Influencia.
+- ✅ **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
+- ✅ **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).
+- ✅ **Se ven** en el chat al recibirlas y al curarse, en el panel y en pequeño junto a tu Influencia.
 - ✅ **El narrador las tiene en cuenta**, y una consecuencia puede costarte una carta en las pruebas donde pesa.
 - ✅ **Muerte opcional:** una casilla en el formulario, «El protagonista puede morir».
   - **Marcada:** al llenar la sexta, la historia llega a un final dramático (muerte, captura, exilio…) y el narrador cuenta un epílogo. Ahí termina la partida.
@@ -217,7 +217,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 ## 7. Relojes y «el mundo cambia»
 
 - 💡 **Reloj de amenaza:** la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
-- 💡 **El clímax como reloj:** para superar el clímax hay que llenar un reloj con éxitos. Un éxito total marca 2 casillas, uno con complicación 1 (y te deja una consecuencia) y un fallo 0.
+- ✅ **El clímax como reloj** (hecho en la B3): un reloj de 4 casillas; un éxito total marca 2, «conseguirlo a un precio» 1 (y deja una consecuencia) y un fallo 0.
 - ✅ **Tras el clímax, eliges** (salvo que hayas muerto):
   - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: amenazas, misión, lugares y cartas de los pasos nuevos, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
   - **«Terminar aquí»:** el narrador cuenta el final de la historia tras el clímax, un epílogo, y la partida se cierra.
@@ -242,7 +242,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 | Fase | Qué incluye | Estado |
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
-| **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** consecuencias y muerte opcional | 🔨 B1 y B2 hechas |
+| **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** ✅ consecuencias, muerte opcional, clímax con reloj y otra aventura | ✅ Hecha |
 | **C. Influencia y Ases** | Influencia como cartas (salvar, ventaja, añadir un hecho, recuperar), Ases de tipo A y B | 💡 |
 | **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca | 💡 |
 | **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia» | 💡 |

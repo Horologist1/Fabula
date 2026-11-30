@@ -24,7 +24,8 @@ ARBITER_SCHEMA = {"type": "object", "properties": {
     "riesgo": {"type": "boolean"},
     "aptitud": {"type": "string", "enum": list(SUIT_OF)},
     "dificultad": {"type": "string", "enum": list(DIFFICULTY)},
-    "motivo": {"type": "string"}}, "required": ["riesgo", "aptitud", "dificultad", "motivo"]}
+    "motivo": {"type": "string"}, "estorba": {"type": "boolean"}},
+    "required": ["riesgo", "aptitud", "dificultad", "motivo", "estorba"]}
 
 ARBITER_PROMPT = """\
 Eres el árbitro de un juego de rol narrativo. Lee lo que intenta el protagonista y decide:
@@ -35,7 +36,8 @@ agilidad, pelear, habilidad manual), empatía (convencer, seducir, consolar, men
 (conocimientos prácticos y oficio: medicina, mecánica, negociar, rastrear).
 - dificultad: fácil, media o difícil, según las circunstancias.
 - motivo: qué está en juego, en menos de 12 palabras.
-{player}Devuelve solo JSON.
+- estorba: true si alguna de estas consecuencias del protagonista le estorba en lo que intenta: {burdens}.
+{player}{climax}Devuelve solo JSON.
 {language}
 """
 
@@ -73,25 +75,30 @@ def resolve(mine: str, world: str, trump: str) -> str:
     return "fallo"
 
 
-def judge(client, text: str, scene: str = "", aptitudes: list[dict] = ()) -> dict:
-    """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo"}.
+def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burdens: list[str] = (),
+          climax: bool = False) -> dict:
+    """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo", "estorba"}.
+    `burdens`: las consecuencias del protagonista; si una le estorba, robará una carta menos.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     notes = [f"{a['nombre']}: {a['descripcion']}" for a in aptitudes if a.get("descripcion")]
     player = f"Especialidades del protagonista: {'; '.join(notes)}.\n" if notes else ""
     user = (f"Escena:\n{scene}\n\n" if scene else "") + f"Lo que intenta el protagonista:\n{text}"
-    data = client.chat_json([Message("system", ARBITER_PROMPT.format(player=player, language=LANGUAGE)),
+    data = client.chat_json([Message("system", ARBITER_PROMPT.format(
+        player=player, language=LANGUAGE, burdens="; ".join(burdens) or "ninguna",
+        climax="Es el clímax de la aventura: casi todo lo que intente para resolverlo tiene riesgo.\n" if climax else "")),
                              Message("user", user)], ARBITER_SCHEMA, max_tokens=150)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     aptitude = data.get("aptitud") if data.get("aptitud") in SUIT_OF else "ingenio"
     return {"riesgo": data.get("riesgo") is True, "aptitud": APTITUDES[SUIT_OF[aptitude]], "palo": SUIT_OF[aptitude],
             "dificultad": data.get("dificultad") if data.get("dificultad") in DIFFICULTY else "media",
-            "motivo": " ".join(str(data.get("motivo", "")).split()[:15])}
+            "motivo": " ".join(str(data.get("motivo", "")).split()[:15]),
+            "estorba": bool(burdens) and data.get("estorba") is True}
 
 
 def deal(decks: dict, rng: random.Random, trump: str, points: int, difficulty: str) -> dict:
     """Reparte la prueba. Las cartas quedan en juego (fuera del mazo y del descarte) hasta que se juega (ver play)."""
-    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(points + HAND_BONUS)]
+    hand = [draw(decks, "numeros", rng, keep=True) for _ in range(max(1, points + HAND_BONUS))]
     world = [draw(decks, "numeros", rng, keep=True) for _ in range(DIFFICULTY[difficulty])]
     return {"palo": trump, "dificultad": difficulty, "mano": hand, "robadas_mundo": world, "mundo": best(world, trump)}
 

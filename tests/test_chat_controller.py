@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -692,7 +692,7 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
 
     v = controller.judge(conv.id, "Convenzo al guardia de que soy su prima")
     assert v == {"riesgo": True, "aptitud": "Empatía", "palo": "Copas", "dificultad": "difícil",
-                 "motivo": "que el guardia te deje pasar"}
+                 "motivo": "que el guardia te deje pasar", "estorba": False}
     assert "Empatía: mentir con calma" in client.analyst_calls[-1]  # el árbitro conoce tus especialidades
 
     dealt = controller.start_trial(conv.id, "Copas", "difícil")
@@ -746,7 +746,7 @@ def test_influencia_se_juega_se_gasta_y_se_recupera(tmp_path):
     assert influence[0] not in left  # se gasta
     assert influence[0] in state["mazos"]["descarte_numeros"]
     if played["resultado"] == "fallo":  # un fallo devuelve una carta
-        assert len(left) == 3 and "Recuperas" in played["mensajes"][1]
+        assert len(left) == 3 and "Consecuencia" in played["mensajes"][1] and "Recuperas" in played["mensajes"][2]
     else:
         assert len(left) == 2
     held = left + state["mazos"]["numeros"] + state["mazos"]["descarte_numeros"]
@@ -772,8 +772,167 @@ def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tm
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     assert controller.sheets(conv.id)["objetivo"] == "conseguir aceite para el farol de casa"  # el del arranque
+    assert controller.sheets(conv.id)["progreso"] == {"aventura": 1, "paso": 1, "total": 6}  # sin contar «Después»
     assert play(controller, conv.id, "Empieza")["objetivo"] == "conseguir aceite para el farol de casa"  # sin cambios
     assert "cópialo: «conseguir aceite para el farol de casa»" in client.analyst_calls[-1]
     assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encontrar el badajo en La Abadía"
     play(controller, conv.id, "Sigo")
     assert controller.sheets(conv.id)["objetivo"] == "Encontrar el badajo en La Abadía"  # se mantiene
+    assert controller.sheets(conv.id)["progreso"]["paso"] == 2  # el prólogo duró un turno
+
+
+def _trial_until(controller, conv_id, result):
+    """Repite pruebas hasta que una salga con el resultado pedido (el azar es de verdad). Devuelve (reparto, jugada)."""
+    for _ in range(200):
+        dealt = controller.start_trial(conv_id, "Bastos", "difícil")
+        for card in dealt["mano"]:
+            from fabula.models.trial import resolve
+            if resolve(card, dealt["mundo"], "Bastos") == result:
+                return dealt, controller.play_card(conv_id, card)
+        controller.play_card(conv_id, dealt["mano"][0])
+        "".join(controller.send(conv_id, "otra vez"))
+    raise AssertionError("no salió " + result)
+
+
+def test_consecuencias_al_fallar_y_al_aceptar_un_precio(tmp_path):
+    client = WorldClient([analysis() | {"consecuencia": "Un tobillo torcido."}] + [analysis()] * 400)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    story.save_state(story.load_state() | {"consecuencias": [None] * 6})
+
+    _, played = _trial_until(controller, conv.id, "fallo")
+    slots = played["consecuencias"]
+    marked = [s for s in slots if s]
+    assert len(marked) == 1 and marked[0]["tipo"] == "física"  # Vigor (Bastos) → física
+    assert any("Consecuencia leve" in m or "Consecuencia moderada" in m or "Consecuencia grave" in m
+               for m in played["mensajes"])
+    "".join(controller.send(conv.id, "Salto el muro"))
+    sent = client.received[-2].content
+    assert "Le deja una consecuencia" in sent and "física" in sent
+    controller.analyze_last(conv.id)
+    marked = [s for s in story.load_state()["consecuencias"] if s]
+    assert marked[0]["texto"] == "Un tobillo torcido"  # el analista le pone nombre
+    "".join(controller.send(conv.id, "Sigo"))
+    assert "Consecuencias del protagonista" in client.received[-2].content and "tobillo" in client.received[-2].content
+
+    _trial_until(controller, conv.id, "complicacion")
+    before = sum(1 for s in story.load_state()["consecuencias"] if s)
+    chosen = controller.choose(conv.id, "precio")
+    assert sum(1 for s in chosen["consecuencias"] if s) == min(before + 1, 6)  # el precio deja una (leve)
+    assert controller.choose(conv.id, "precio") is None  # ya está elegido
+
+
+def test_con_muerte_llenar_la_sexta_casilla_cierra_la_historia(tmp_path):
+    client = WorldClient([analysis()] * 400)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"muerte": "sí"})
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    full = [{"gravedad": g, "tipo": "física", "texto": "herida"} for g in ["leve"] * 2 + ["moderada"] * 2 + ["grave"] * 2]
+    story.save_state(story.load_state() | {"consecuencias": full})
+    _, played = _trial_until(controller, conv.id, "fallo")
+    assert played["final"] is True
+    "".join(controller.send(conv.id, "Resisto"))
+    assert "final dramático" in client.received[-2].content
+    assert story.load_state()["terminada"] is True
+    assert "ha terminado" in "".join(controller.send(conv.id, "¿Y ahora?"))  # ya no se narra más
+
+
+NEXT_JSON = {
+    "cambio": "La campana suena de nuevo y la niebla se ha retirado al pantano.",
+    "situacion": "El valle respira, pero el pantano crece.", "amenaza_vigente": "Los pantaneros cobran peaje.",
+    "amenaza_acecho": "El pantano llegará al pueblo en otoño.",
+    "rostro_aprovecha": {"nombre": "Orsk", "quien": "contrabandista de faroles", "aparenta": "arrepentido",
+                         "quiere": "cobrar el peaje", "oculta": "sigue alimentando la niebla"},
+    "rostro_acecho": {"nombre": "Ilda", "quien": "barquera nueva", "aparenta": "servicial", "quiere": "el pantano",
+                      "oculta": "es pantanera"},
+    "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "aparenta": "tranquilo", "quiere": "drenar",
+                      "oculta": "tiene miedo"},
+    "arranque": {"objetivo": "hablar con los pantaneros", "motivo": "el peaje", "ubicacion": "el embarcadero"},
+    "mision": {"descripcion": "Negociar el fin del peaje", "rostro": "Ilda"},
+    "localizaciones": [{"nombre": "El Embarcadero", "descripcion": "tablas podridas", "objetivo": "encontrar a Ilda"},
+                       {"nombre": "La Isla Baja", "descripcion": "juncos", "objetivo": "hablar con los pantaneros"}],
+    "secreto": "El pantano es la niebla.", "resumen": "Te enfrentas a Orsk, cuyos planes provocarán la ruina.",
+    "lecturas": {},
+}
+
+
+class NextClient(WorldClient):
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Continúas una historia" in messages[0].content:
+            self.next_prompt = messages[0].content
+            return NEXT_JSON
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+def _to_climax(controller, conv_id):
+    story = controller.story(conv_id)
+    steps = controller._steps(story.load_setup())
+    story.save_state(story.load_state() | {"paso": len(steps) - 2, "turnos_en_paso": 0, "turno": 5})
+    return steps
+
+
+def test_el_climax_se_resuelve_llenando_el_reloj_y_luego_eliges(tmp_path):
+    client = NextClient([analysis() | {"paso_cumplido": True}] * 400)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    steps = _to_climax(controller, conv.id)
+    assert controller.sheets(conv.id)["reloj"] == {"valor": 0, "total": 4}
+    "".join(controller.send(conv.id, "Me enfrento a Orsk"))
+    assert "No lo resuelvas por tu cuenta" in client.received[-2].content
+    controller.analyze_last(conv.id)
+    assert story.load_state()["paso"] == len(steps) - 2  # el analista no puede cerrar el clímax: hace falta el reloj
+
+    for _ in range(60):  # éxitos totales hasta llenar el reloj (2 casillas cada uno)
+        _, played = _trial_until(controller, conv.id, "total")
+        "".join(controller.send(conv.id, "Golpeo"))
+        result = controller.analyze_last(conv.id)
+        if result["fin_aventura"]:
+            break
+    assert any("lo consigues" in m.content for m in store.get(conv.id).messages if m.role == "tarot")
+    assert story.load_state()["paso"] == len(steps) - 1 and controller.sheets(conv.id)["fin_aventura"]
+
+    assert controller.end_story(conv.id) and not controller.end_story(conv.id)
+    "".join(controller.send(conv.id, "Termina la historia."))
+    assert "epílogo" in client.received[-1].content or "epílogo" in client.received[-2].content
+    assert story.load_state()["terminada"] is True
+
+
+def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
+    client = NextClient([analysis() | {"paso_cumplido": True}] * 400)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})  # sin mecánicas, el clímax lo cierra el analista
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    world_name = story.load_setup()["mundo"]["nombre"]
+    steps = _to_climax(controller, conv.id)
+    story.save_state(story.load_state() | {"consecuencias": [None, None, {"gravedad": "moderada", "tipo": "física",
+                                           "texto": "brazo roto"}, None, {"gravedad": "grave", "tipo": "social",
+                                           "texto": "marcada"}, None]})
+    assert controller.next_adventure(conv.id) is None  # aún no ha terminado la aventura
+    for _ in range(3):
+        play(controller, conv.id, "Lucho")
+    assert story.load_state()["fin_aventura"]
+
+    result = controller.next_adventure(conv.id)
+    assert "El mundo cambia" in result["mensajes"][0] and "la niebla se ha retirado" in result["mensajes"][0]
+    assert "Nela" in client.next_prompt and world_name in client.next_prompt  # conoce a los personajes y el mundo
+    setup, state = story.load_setup(), story.load_state()
+    assert setup["mundo"]["nombre"] == world_name and setup["mundo"]["mision"] == "Negociar el fin del peaje"
+    assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state
+    assert state["objetivo"] == "hablar con los pantaneros"
+    marks = [c for c in state["consecuencias"] if c]
+    assert [m["texto"] for m in marks] == ["marcada"]  # la moderada se cura; la grave sigue
+    book = {c.name: c for c in story.characters.all()}
+    assert "Ilda" in book and book["Orsk"].sections["Quiere"] == "cobrar el peaje"  # nueva y de siempre
+    assert book["Nela"].sections["Papel"].endswith("interés romántico")  # lo sigue siendo
+    assert book["Tieva"].sections["Papel"] == ""  # sin papel en esta aventura
+    assert "Ilda" in " ".join(setup["mundo"]["rostros"])

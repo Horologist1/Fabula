@@ -30,7 +30,7 @@ STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
-    "obsesion": (STORY, "Obsesión secreta"),
+    "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"),

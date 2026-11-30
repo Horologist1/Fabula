@@ -13,16 +13,12 @@ from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
+from fabula.models import consequences as conseq
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (APTITUDES, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, narrator_view, place_line,
                                  player_line, public_view, spread_positions)
 
-INTENSITY = {  # qué significa cada intensidad para el narrador
-    "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
-    "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
-    "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
-}
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
 MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los vistos más recientemente)
@@ -33,6 +29,8 @@ MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que
 MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
+CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
+CLIMAX_TURN_LIMIT = 20   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 
@@ -126,7 +124,7 @@ class ChatController:
         # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
         influence = [draw(decks, "numeros", self.rng, keep=True) for _ in range(INFLUENCE_MAX)]
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
-                 "influencia": influence}
+                 "influencia": influence, "consecuencias": conseq.empty()}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
@@ -211,7 +209,8 @@ class ChatController:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
-        player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", [])}) if setup else {}
+        player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
+                                                "consecuencias": self._consequences_view(state)}) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
@@ -219,7 +218,9 @@ class ChatController:
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
-                "objetivo": self._goal(setup, state),
+                "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
+                "progreso": self._progress_view(setup, state),
+                "fin_aventura": bool(state.get("fin_aventura")),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     @staticmethod
@@ -258,10 +259,17 @@ class ChatController:
             return
         story = self.story(conversation.id)
         state = story.load_state()
+        if state.get("terminada"):
+            yield "*La historia ha terminado.*"
+            return
         # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
         extra = [m for m in [self._setup_message(story), self._summary_message(story)] if m]
         tail = [m for m in [self._scene_message(story, state, text),
                             self._trial_message(state.get("prueba"), choice, own_telling)] if m]
+        if state.get("final") == "epilogo":
+            tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
+                                          "Cuenta el final: un epílogo de 150 a 250 palabras con lo que fue del "
+                                          "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
@@ -276,9 +284,9 @@ class ChatController:
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
         if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
-            t = state.pop("prueba")
-            if t["resultado"] == "complicacion" and choice != "retirarse":  # aceptar un precio devuelve Influencia
-                self._recover_influence(conversation.id, state)
+            state.pop("prueba")
+        if state.get("final"):  # el final dramático ya está contado: la partida se cierra
+            state["terminada"] = True
         if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
             state["tokens_ultimo_turno"] = self.client.last_usage
         story.save_state(state)
@@ -296,8 +304,10 @@ class ChatController:
             return {"riesgo": False}
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
         try:
-            return trial.judge(self.client, text, scene, apt)
+            return trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(setup, self.story(
+                conversation_id).load_state()) is not None)
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
 
@@ -306,8 +316,9 @@ class ChatController:
         setup = self.story(conversation_id).load_setup() or {}
         return setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo")))
 
-    def start_trial(self, conversation_id: int, suit: str, difficulty: str) -> dict | None:
-        """Reparte una prueba: tu mano (puntos en la aptitud + 1) y la carta que juega el mundo."""
+    def start_trial(self, conversation_id: int, suit: str, difficulty: str, burdened: bool = False) -> dict | None:
+        """Reparte una prueba: tu mano (puntos en la aptitud + 2; una menos si te estorba una consecuencia)
+        y la carta que juega el mundo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
         if setup is None or self.store.get(conversation_id) is None:
@@ -318,16 +329,17 @@ class ChatController:
         if old and "resultado" not in old:  # una prueba abandonada (p. ej. al recargar): sus cartas vuelven al descarte
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
-        state["prueba"] = trial.deal(decks, self.rng, suit, points, difficulty)
+        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
         state["mazos"] = decks
         story.save_state(state)
         t = state["prueba"]
         return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
-                "dificultad": difficulty, "influencia": state.get("influencia", [])}
+                "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened}
 
     def play_card(self, conversation_id: int, card: str) -> dict | None:
-        """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensaje",
-        "influencia"}, o None si no hay prueba o la carta no es tuya. Un fallo te devuelve una carta de Influencia."""
+        """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
+        "influencia", "consecuencias"}, o None si no hay prueba o la carta no es tuya.
+        Un fallo deja una consecuencia, más grave cuanto más pierdas."""
         story = self.story(conversation_id)
         state = story.load_state()
         t = state.get("prueba")
@@ -349,11 +361,79 @@ class ChatController:
                    f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
         self.store.add_message(conversation_id, "tarot", message)
         messages = [message]
-        if t["resultado"] == "fallo":  # sufrir un fallo devuelve Influencia
-            messages.append(self._recover_influence(conversation_id, state))
+        if t["resultado"] == "fallo":
+            gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card))
+            messages += self._add_consequence(conversation_id, state, t, gravity)
+        elif t["resultado"] == "total":
+            messages += self._advance_clock(conversation_id, state, t, 2)
         story.save_state(state)
+        return self._trial_update(t, messages, state)
+
+    def choose(self, conversation_id: int, choice: str) -> dict | None:
+        """Tras un éxito con complicación: «precio» (lo consigues, con una consecuencia leve) o «retirarse»."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        t = state.get("prueba")
+        if not t or t.get("resultado") != "complicacion" or "eleccion" in t or choice not in ("precio", "retirarse"):
+            return None
+        t["eleccion"] = choice
+        messages = (self._add_consequence(conversation_id, state, t, "leve") + self._advance_clock(
+            conversation_id, state, t, 1)) if choice == "precio" else []
+        story.save_state(state)
+        return self._trial_update(t, messages, state)
+
+    def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
         return {"resultado": t["resultado"], "mensajes": [m for m in messages if m],
-                "influencia": state.get("influencia", [])}
+                "influencia": state.get("influencia", []), "consecuencias": self._consequences_view(state),
+                "final": bool(state.get("final"))}
+
+    def _add_consequence(self, conversation_id: int, state: dict, t: dict, gravity: str) -> list[str]:
+        """Apunta la consecuencia de la prueba (su tipo sale de la aptitud) y devuelve los avisos del chat.
+        Recibir una consecuencia devuelve una carta de Influencia. Con la muerte activada, puede ser el final."""
+        setup = self.story(conversation_id).load_setup() or {}
+        slots = state.setdefault("consecuencias", conseq.empty())
+        slot, dead = conseq.add(slots, gravity, conseq.KIND[t["palo"]], setup.get("muerte") == "sí",
+                                state.get("turno", 0) + 1)  # el turno que se va a narrar
+        if dead:
+            state["final"] = "muerte"
+        if slot is None:
+            t["consecuencia"] = {"final": True}
+            message = "**Es demasiado.** No te quedan fuerzas: la historia llega a su final."
+        else:
+            entry = slots[slot]
+            t["consecuencia"] = {"gravedad": entry["gravedad"], "tipo": entry["tipo"], "final": dead}
+            state["consecuencia_pendiente"] = slot  # el analista le pondrá nombre al leer la narración
+            message = f"**Consecuencia {entry['gravedad']}** ({entry['tipo']})" + (
+                " · **es la última: la historia llega a su final**" if dead else "")
+        self.store.add_message(conversation_id, "tarot", message)
+        return [message, self._recover_influence(conversation_id, state)]
+
+    def _climax_clock(self, setup: dict, state: dict) -> int | None:
+        """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
+        steps = self._steps(setup)
+        if (len(steps) < 2 or state.get("paso", 0) != len(steps) - 2 or setup.get("mecanicas") == "no"
+                or not aptitudes(setup.get("mundo"))):
+            return None
+        return state.get("reloj", 0)
+
+    def _advance_clock(self, conversation_id: int, state: dict, t: dict, amount: int) -> list[str]:
+        """En el clímax, un éxito llena casillas del reloj; al llenarse, el clímax se resuelve."""
+        clock = self._climax_clock(self.story(conversation_id).load_setup() or {}, state)
+        if clock is None or state.get("climax_resuelto"):
+            return []
+        state["reloj"] = min(CLIMAX_CLOCK, clock + amount)
+        dots = "●" * state["reloj"] + "○" * (CLIMAX_CLOCK - state["reloj"])
+        message = f"**Reloj del clímax** {dots}"
+        if state["reloj"] >= CLIMAX_CLOCK:
+            state["climax_resuelto"] = t["climax_resuelto"] = True
+            message += " · **¡lo consigues!**"
+        self.store.add_message(conversation_id, "tarot", message)
+        return [message]
+
+    @staticmethod
+    def _consequences_view(state: dict) -> list[dict | None]:
+        return [dict(e, etiqueta=conseq.label(e)) if e else None
+                for e in state.get("consecuencias") or conseq.empty()]
 
     def _recover_influence(self, conversation_id: int, state: dict) -> str:
         """Roba una carta de Influencia, sin pasar de INFLUENCE_MAX, y lo avisa en el chat. Devuelve el aviso."""
@@ -371,10 +451,19 @@ class ChatController:
         if not t or "resultado" not in t:
             return None
         result = t["resultado"]
+        choice = t.get("eleccion") or choice
         key = (choice if choice in ("precio", "retirarse") else "precio") if result == "complicacion" else result
         line = f"Prueba de {APTITUDES[t['palo']]} ({t['dificultad']}): {trial.RESULTS[result]}. {trial.NARRATION[key]}"
         if result == "total" and own_telling.strip():
             line += f" El jugador cuenta cómo lo consigue: «{' '.join(own_telling.split())}». Respétalo y sigue desde ahí."
+        c = t.get("consecuencia")
+        if t.get("climax_resuelto") and not (c and c.get("final")):
+            line += " Con esto se resuelve el clímax a favor del protagonista: narra el desenlace y lo que le cuesta."
+        if c and c.get("final"):
+            line += (" Es el golpe final: la historia llega a un final dramático (muerte, captura o exilio, según lo "
+                     "ocurrido). Narra ese final y un breve epílogo, sin dejar nada abierto ni preguntar.")
+        elif c:
+            line += f" Le deja una consecuencia {c['gravedad']} y {c['tipo']}: que se vea en lo que ocurre."
         return Message("system", line + " Narra el resultado de lo que intenta el jugador en su último mensaje.")
 
     @staticmethod
@@ -426,6 +515,12 @@ class ChatController:
         cards = state.get("cartas_pasos", [])
         card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña el tono "
                 "y lo que ocurre, sin nombrarla.") if i < len(cards) else ""
+        clock = self._climax_clock(setup, state)
+        if clock is not None:
+            progress = "sin avances" if clock == 0 else "a punto" if clock >= CLIMAX_CLOCK - 1 else "a medias"
+            guide = (f"El enfrentamiento final con lo que está en juego (va {progress}). Solo se resuelve cuando el "
+                     "protagonista lo consiga arriesgándose; mientras, cada intento cambia la situación y sube la "
+                     "tensión. No lo resuelvas por tu cuenta.")
         return (f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
                 "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.")
 
@@ -436,12 +531,17 @@ class ChatController:
         # ponytail: solo los últimos SUMMARY_SENT trozos; resumir el resumen si las partidas son muy largas
         return Message("system", "Lo que ha pasado hasta ahora:\n" + "\n".join(summary)) if summary else None
 
+    @staticmethod
+    def _consequences_line(state: dict) -> str:
+        marks = [conseq.label(e) for e in conseq.active(state.get("consecuencias"))]
+        return ("Consecuencias del protagonista (que se noten en lo que hace): " + "; ".join(marks) + ".") if marks else ""
+
     def _scene_message(self, story: Story, state: dict, text: str) -> Message | None:
         """Lo que cambia cada turno: el lugar actual y las fichas (completas para los que están en escena,
         una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
-        parts = [line for line in [self._step_line(setup, state), place_line(setup.get("mundo"), state.get("lugar", ""))]
-                 if line]
+        parts = [line for line in [self._step_line(setup, state), place_line(setup.get("mundo"), state.get("lugar", "")),
+                                   self._consequences_line(state)] if line]
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("visto", {})
@@ -510,11 +610,15 @@ class ChatController:
                                setup.get("nombre", ""), setup.get("pronombres", ""), places,
                                steps[step][1] if step < len(steps) - 1 else "",
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
-                               self._goal(setup, state))
+                               self._goal(setup, state), self._pending_consequence(state))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
         messages, changed = [], set()
+        pending = state.pop("consecuencia_pendiente", None)
+        slots = state.get("consecuencias") or []
+        if pending is not None and pending < len(slots) and slots[pending]:
+            slots[pending]["texto"] = analysis.consequence
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
         present = self._present_after(analysis, characters, state, turn, story.characters, messages)
@@ -549,8 +653,16 @@ class ChatController:
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
             in_step = state.get("turnos_en_paso", 0) + 1
             least, most = (1, 1) if step == 0 else (MIN_STEP_TURNS, MAX_STEP_TURNS)  # el prólogo dura un turno
-            if (analysis.step_done and in_step >= least) or in_step >= most:
+            if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
+                done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
+            else:
+                done = (analysis.step_done and in_step >= least) or in_step >= most
+            if done:
                 state["paso"], in_step = step + 1, 0
+                for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # las leves duran un paso
+                    messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
+                if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
+                    state["fin_aventura"] = True
                 cards = state.get("cartas_pasos", [])
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
                     c = cards[step + 1]
@@ -562,7 +674,106 @@ class ChatController:
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida
             self.store.add_message(conversation_id, role, content)
         return {"messages": [{"role": role, "content": content} for role, content in messages],
-                "objetivo": state["objetivo"]}
+                "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
+                "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
+                "progreso": self._progress_view(setup, state)}
+
+    def _progress_view(self, setup: dict, state: dict) -> dict | None:
+        """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
+        {"aventura", "terminada": True}. None si la partida no tiene pasos."""
+        steps = self._steps(setup)
+        if not steps:
+            return None
+        i, n = min(state.get("paso", 0), len(steps) - 1), state.get("aventura", 1)
+        return {"aventura": n, "terminada": True} if i == len(steps) - 1 else {"aventura": n, "paso": i + 1,
+                                                                             "total": len(steps) - 1}
+
+    def _clock_view(self, setup: dict, state: dict) -> dict | None:
+        clock = self._climax_clock(setup, state)
+        return {"valor": clock, "total": CLIMAX_CLOCK} if clock is not None else None
+
+    # --- tras el clímax: terminar aquí u otra aventura en el mismo mundo ---
+
+    def end_story(self, conversation_id: int) -> bool:
+        """«Terminar aquí»: el próximo turno, el narrador cuenta el epílogo y la partida se cierra."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        if not state.pop("fin_aventura", False) or self.store.get(conversation_id) is None:
+            return False
+        state["final"] = "epilogo"
+        story.save_state(state)
+        return True
+
+    def next_adventure(self, conversation_id: int) -> dict | None:
+        """«Otra aventura»: una carta decide qué cambia en el mundo y una tirada nueva trae amenazas, misión,
+        lugares y pasos nuevos, con el mismo mundo y los mismos personajes. Devuelve {"mensajes"} o {"error"}."""
+        story = self.story(conversation_id)
+        setup, state = story.load_setup(), story.load_state()
+        if not setup or not setup.get("mundo") or not state.get("fin_aventura") or self.store.get(conversation_id) is None:
+            return None
+        decks = state.get("mazos") or new_decks(self.rng)
+        change = draw_vision(decks, self.rng)
+        spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
+                  if key not in (ROMANCE_ROLE[0], "situacion")]
+        characters = story.characters.all()
+        people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
+        told = story.load_summary()[-SUMMARY_SENT:] + story.load_chronicle()[-10:]
+        try:
+            world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
+                                                  self.used_names.recent())
+        except (OSError, ValueError) as e:
+            return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
+        self._cast_next(story, characters, faces, world, setup)
+        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
+        healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
+                  + conseq.heal(state.get("consecuencias") or [], "leve"))
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso"):
+            state.pop(key, None)
+        state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
+                  "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
+        story.save_setup(setup | {"mundo": world})
+        story.save_state(state)
+        self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
+        messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
+                    *(f"Se te cura: {conseq.label(h)}" for h in healed),
+                    f"**Nueva aventura** · {world['resumen']}" if world.get("resumen") else "**Nueva aventura**"]
+        for m in messages:
+            self.store.add_message(conversation_id, "tarot", m)
+        return {"mensajes": messages, "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
+                "progreso": self._progress_view(setup | {"mundo": world}, state)}
+
+    @staticmethod
+    def _cast_next(story: Story, characters: list[Character], faces: list[dict], world: dict, setup: dict) -> None:
+        """Los rostros de la nueva aventura: los que ya existían cambian de papel (el interés romántico lo sigue
+        siendo); los nuevos nacen con su ficha. Los que no tienen papel en esta aventura se quedan sin él."""
+        romance = ROMANCE_ROLE[1]
+        roles = {}
+        for face in faces:
+            known = CharacterBook.find(face["nombre"], characters)
+            if known is None:
+                known = Character(face["nombre"], face.get("quien", ""), {THOUGHTS: "", MEMORIES: ""})
+                known.set_feelings(dict(feel.START) | {name: feel.CUSTOM_START for name, _ in custom_feelings(world)})
+                characters.append(known)
+            roles[known.name] = face
+        for c in characters:
+            was_romantic = c.sections.get(ROLE, "").endswith(romance)
+            face = roles.get(c.name)
+            role = face["papel"] if face else ""
+            if was_romantic:
+                role = f"{role} y {romance}" if role else romance
+            c.sections[ROLE] = role
+            if face:
+                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta")):
+                    if face.get(key):
+                        c.sections[section] = face[key]
+            story.characters.save(c)
+        world["rostros"] = [f"{c.name}: {c.sections[ROLE]}" for c in characters if c.sections.get(ROLE)]
+
+    @staticmethod
+    def _pending_consequence(state: dict) -> str:
+        """«moderada y física» si el turno que se analiza dejó una consecuencia sin nombre; si no, ""."""
+        slots, i = state.get("consecuencias") or [], state.get("consecuencia_pendiente")
+        return f"{slots[i]['gravedad']} y {slots[i]['tipo']}" if i is not None and i < len(slots) and slots[i] else ""
 
     @staticmethod
     def _goal(setup: dict, state: dict) -> str:

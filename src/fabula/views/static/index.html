@@ -73,7 +73,8 @@
   /* la cabecera crece poco con el texto grande: si no, sus botones no caben (lo que crece es lo que se lee) */
   header button { font-size: min(0.875rem, 17px); white-space: nowrap; }
   #theme svg { width: min(1.15rem, 22px); height: min(1.15rem, 22px); }
-  #menu { display: none; justify-self: start; }
+  #menu { justify-self: start; }
+  html[data-side="hidden"] aside { display: none; }
   button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
   #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; }
   .msg { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
@@ -101,7 +102,7 @@
   #trial textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); resize: vertical; }
   #trial .hand { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; align-items: stretch; }
   #trial .hand .label { align-self: center; font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
-  #trial .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  #trial .choices { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .playing-card { flex: 0 0 auto; display: grid; justify-items: center; gap: 2px; min-width: 5.5em; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bot); color: var(--fg); }
   .playing-card .pip { font-size: 1.4rem; font-weight: 600; }
   .playing-card small { color: var(--muted); font-size: 0.6875rem; }
@@ -111,10 +112,17 @@
   #influence { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 16px 0; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; font-size: 0.8125rem; color: var(--muted); }
   #influence .goal { flex-basis: 100%; color: var(--fg); }
   #influence .goal::before { content: "🎯 "; }
+  #influence .stage { color: var(--muted); font-weight: 600; }
+  #influence .stage.climax { color: var(--accent); }
+  #influence .hurt { padding: 1px 7px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--fg); cursor: help; }
+  .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; font-size: 0.8rem; }
+  .slots span { padding: 3px 6px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
+  .slots span.on { border-style: solid; border-color: var(--accent); color: var(--fg); }
   #influence .mini { padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bot); color: var(--fg); font-weight: 600; cursor: help; }
   .playing-card.influence { border-style: double; border-width: 3px; }
   .story label.check { display: flex; gap: 8px; align-items: center; }
   form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; }
+  #text { min-height: 5.5em; }
   textarea { flex: 1; resize: vertical; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bot); color: var(--fg); }
   button { padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--btn); color: var(--btn-fg); font: 600 0.875rem system-ui; cursor: pointer; }
   button:hover { filter: brightness(.95); }
@@ -166,7 +174,7 @@
 
   /* ventana estrecha (o móvil): la barra lateral se abre por encima con el botón ☰ */
   @media (max-width: 700px) {
-    #menu { display: inline-block; }
+    html[data-side="hidden"] aside { display: flex; }  /* en ventanas estrechas manda el ☰ de siempre */
     aside { position: fixed; inset: 0 auto 0 0; z-index: 10; box-shadow: 0 0 24px #0005; transform: translateX(-100%); transition: transform .2s; }
     body.menu aside { transform: none; }
   }
@@ -215,7 +223,7 @@
 </aside>
 <main>
   <header>
-    <button class="ghost" id="menu" aria-label="Partidas">☰</button>
+    <button class="ghost" id="menu" aria-label="Mostrar u ocultar las partidas" title="Mostrar u ocultar las partidas">☰</button>
     <div class="brand"><img src="/static/logo.png" alt=""><h1>Fábula</h1></div>
     <div class="actions">
       <button class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button>
@@ -248,6 +256,9 @@
     </fieldset>
     <label class="check"><input type="checkbox" id="mechanics" checked>
       <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
+    </label>
+    <label class="check"><input type="checkbox" id="death">
+      <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
     </label>
     <fieldset>
       <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
@@ -287,7 +298,7 @@
   </div>
   <div id="influence" hidden></div>
   <form id="form">
-    <textarea id="text" placeholder="¿Qué haces? Escribe tu acción o lo que dices (Enter envía, Mayús+Enter salto de línea)" required></textarea>
+    <textarea id="text" rows="3" placeholder="¿Qué haces? Escribe tu acción o lo que dices (Enter envía, Mayús+Enter salto de línea)" required></textarea>
     <button type="button" class="ghost" id="risk" title="Arriesgarte: una prueba con cartas" hidden>Arriesgar</button>
     <button id="send">Enviar</button>
   </form>
@@ -434,6 +445,7 @@
       amenaza_acecho: $("wLurking").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
+      muerte: $("death").checked ? "sí" : "no",
     };
     if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
     if (!setup.nombre) return $("pcName").focus();
@@ -599,6 +611,10 @@
     hideTrial();
     setMechanics(false);
     goal = "";
+    hurts = [];
+    clock = null;
+    progress = null;
+    ended = false;
     showInfluence([]);
     $("sheets").hidden = true;
     showStorySetup();
@@ -614,7 +630,13 @@
     if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
     setMechanics(conv.mecanicas);
     goal = conv.objetivo || "";
+    hurts = (conv.consecuencias || []).filter(Boolean);
+    clock = conv.reloj || null;
+    progress = conv.progreso || null;
+    ended = false;
     showInfluence(conv.influencia);
+    if (conv.terminada) endStory();
+    else if (conv.fin_aventura) showAdventureEnd();
     conv.messages.forEach((m) => bubble(m.role, m.content));
     renderSheets();
     refreshList();
@@ -735,13 +757,16 @@
   let mechanics = false;
   let influence = [];
   function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
-  let goal = "";
+  let goal = "", hurts = [], clock = null, progress = null, ended = false;
+  function showHurts(slots) { hurts = (slots || []).filter(Boolean); showInfluence(influence); }
   function showGoal(text) { goal = text || ""; showInfluence(influence); }
   // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
   function showInfluence(cards) {
     influence = cards || [];
     const box = $("influence"), withCards = mechanics && influence.length;
-    box.hidden = (!goal && !withCards) || form.hidden;
+    // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
+    box.hidden = (!goal && !withCards && !hurts.length && !progress) || ended || storyForm.isConnected
+                 || worldCard.isConnected;
     const goalLine = goal ? el("span", "goal", goal) : null;
     if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
     const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
@@ -750,7 +775,22 @@
       chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
       return chip;
     })] : [];
-    box.replaceChildren(...[goalLine, ...chips].filter(Boolean));
+    const marks = hurts.map((h) => {
+      const chip = el("span", "hurt", "⚠ " + (h.texto || "consecuencia " + h.tipo));
+      chip.title = h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
+        ? " · hasta acabar la aventura" : " · hasta el siguiente paso");
+      return chip;
+    });
+    let stage = null;  // por dónde va la aventura; en el clímax, su reloj
+    if (clock) {
+      stage = el("span", "stage climax", "Clímax " + "●".repeat(clock.valor) + "○".repeat(clock.total - clock.valor));
+      stage.title = "Reloj del clímax: un éxito total llena 2 casillas y conseguirlo a un precio, 1. Al llenarse, lo has conseguido.";
+    } else if (progress) {
+      stage = el("span", "stage", "Aventura " + progress.aventura + " · "
+                                  + (progress.terminada ? "terminada" : "paso " + progress.paso + " de " + progress.total));
+      stage.title = "Por dónde va la aventura";
+    }
+    box.replaceChildren(...[stage, goalLine, ...marks, ...chips].filter(Boolean));
   }
   async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
     if (currentId === null) return;
@@ -762,9 +802,8 @@
       showInfluence(cards);
     } catch { /* la fila se queda como estaba */ }
   }
-  function showTrial(...children) {  // la prueba ocupa el sitio de la caja de escribir
+  function showTrial(...children) {  // la prueba ocupa el sitio de la caja de escribir (la fila de encima, no)
     form.hidden = true;
-    $("influence").hidden = true;
     trialBox.hidden = false;
     trialBox.replaceChildren(...children.filter(Boolean));
     log.scrollTop = log.scrollHeight;
@@ -784,7 +823,7 @@
     return b;
   }
   function actions(...buttons) {
-    const box = el("div", "actions");
+    const box = el("div", "choices");  // no «actions»: es la clase de los botones de la cabecera
     box.append(...buttons);
     return box;
   }
@@ -829,7 +868,7 @@
     let t;
     try {
       t = await (await api("POST", "/conversations/" + currentId + "/trial",
-                           { palo: verdict.palo, dificultad: verdict.dificultad })).json();
+                           { palo: verdict.palo, dificultad: verdict.dificultad, estorba: !!verdict.estorba })).json();
     } catch (err) {
       bubble("note", "No se pudo repartir la prueba (" + err.message + ").");
       hideTrial();
@@ -853,7 +892,80 @@
       row.append(c);
     }
     showTrial(el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: " + SUIT_ICONS[t.palo] + " "
-                            + t.palo + ". Elige qué carta juegas:"), row);
+                            + t.palo + ". Elige qué carta juegas:"),
+              t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null, row);
+  }
+
+  // «Conseguirlo a un precio» deja una consecuencia leve (y devuelve Influencia); después se narra
+  async function chooseAndPlay(question, choice) {
+    trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    let r = { mensajes: [], final: false };
+    try {
+      r = await (await api("POST", "/conversations/" + currentId + "/trial/choice", { eleccion: choice })).json();
+      r.mensajes.forEach((m) => bubble("tarot", m));
+      influence = r.influencia;
+      hurts = (r.consecuencias || []).filter(Boolean);
+    } catch (err) {
+      bubble("note", "No se pudo guardar tu elección (" + err.message + ").");
+    }
+    hideTrial();
+    playTurn(question, { eleccion: choice, final: r.final });
+  }
+
+  // tras el clímax: terminar la historia aquí (epílogo) u otra aventura en el mismo mundo
+  function showAdventureEnd() {
+    showTrial(el("p", null, "La aventura ha terminado. ¿Qué quieres hacer?"),
+      el("small", null, "Con «Otra aventura», el mundo cambia por lo que ha pasado y empieza una nueva, con los mismos "
+                        + "personajes (que lo recuerdan todo). Con «Terminar aquí», Fábula narra el final de tu historia."),
+      actions(actionButton("Terminar aquí", finishHere, true), actionButton("Otra aventura", nextAdventure)));
+  }
+
+  async function finishHere() {
+    trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try { await api("POST", "/conversations/" + currentId + "/ending"); }
+    catch (err) { bubble("note", "No se pudo terminar la historia (" + err.message + ")."); hideTrial(); return; }
+    hideTrial();
+    playTurn("Termina la historia.", { final: true });
+  }
+
+  async function nextAdventure() {
+    trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    const wait = bubble("note", "Preparando la siguiente aventura… (suele tardar entre 20 segundos y un minuto)");
+    const started = Date.now();
+    const timer = setInterval(() => {
+      wait.textContent = "Preparando la siguiente aventura… (" + Math.floor((Date.now() - started) / 1000) + " s)";
+    }, 1000);
+    let r;
+    try {
+      r = await (await api("POST", "/conversations/" + currentId + "/next")).json();
+    } catch (err) {
+      r = { error: "No se pudo preparar la siguiente aventura (" + err.message + ")." };
+    } finally {
+      clearInterval(timer);
+      wait.remove();
+    }
+    if (r.error) {
+      bubble("note", r.error);
+      showAdventureEnd();  // se puede volver a intentar
+      return;
+    }
+    r.mensajes.forEach((m) => bubble("tarot", m));
+    goal = r.objetivo || "";
+    hurts = (r.consecuencias || []).filter(Boolean);
+    clock = null;
+    progress = r.progreso || null;
+    hideTrial();
+    renderSheets();
+    playTurn("Empieza la nueva aventura.");
+  }
+
+  // la partida ha terminado (final dramático o epílogo): ya no se escribe
+  function endStory() {
+    form.hidden = true;
+    ended = true;
+    $("influence").hidden = true;
+    trialBox.hidden = true;
+    bubble("note", "La historia ha terminado. Puedes releerla, consultar las fichas o empezar una nueva partida.");
   }
 
   async function playCard(question, name) {
@@ -869,10 +981,11 @@
     }
     r.mensajes.forEach((m) => bubble("tarot", m));
     influence = r.influencia;
+    hurts = (r.consecuencias || []).filter(Boolean);
     if (r.resultado === "complicacion") {
       showTrial(el("p", null, "Lo consigues, pero tiene un precio. ¿Qué haces?"),
-        actions(actionButton("Retirarme sin daño", () => { hideTrial(); playTurn(question, { eleccion: "retirarse" }); }, true),
-                actionButton("Conseguirlo a un precio", () => { hideTrial(); playTurn(question, { eleccion: "precio" }); })));
+        actions(actionButton("Retirarme sin daño", () => chooseAndPlay(question, "retirarse"), true),
+                actionButton("Conseguirlo a un precio", () => chooseAndPlay(question, "precio"))));
     } else if (r.resultado === "total") {
       const tell = el("textarea");
       tell.rows = 2;
@@ -884,7 +997,7 @@
       tell.focus();
     } else {
       hideTrial();
-      playTurn(question);
+      playTurn(question, { final: r.final });
     }
   }
 
@@ -897,7 +1010,7 @@
       if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
         currentId = (await (await api("POST", "/conversations")).json()).id;
       }
-      const resp = await api("POST", "/conversations/" + currentId + "/chat", { text: question, ...extra });
+      const resp = await api("POST", "/conversations/" + currentId + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "" });
       const reader = resp.body.getReader(), decoder = new TextDecoder();
       let md = "";
       for (;;) {
@@ -908,7 +1021,7 @@
         log.scrollTop = log.scrollHeight;
       }
       refreshList();  // el título sale del primer mensaje y la partida sube arriba
-      if (extra.eleccion === "precio") refreshInfluence(true);  // aceptar un precio devuelve Influencia
+      if (extra.final) endStory();
       await updateCharacters();
     } catch (err) {
       out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
@@ -927,6 +1040,10 @@
       wait.remove();
       result.messages.forEach((m) => bubble(m.role, m.content));
       if (result.error) bubble("note", result.error);
+      if (result.consecuencias) hurts = result.consecuencias.filter(Boolean);  // ya con su nombre, o curadas
+      clock = result.reloj || null;
+      progress = result.progreso || null;
+      if (result.fin_aventura) showAdventureEnd();
       if (result.objetivo !== undefined) showGoal(result.objetivo);
       renderSheets();  // si el panel está abierto, se ve al momento quién ha aparecido o qué ha pensado
     } catch (err) {
@@ -1001,6 +1118,19 @@
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
   }
 
+  function consequenceSlots(slots) {  // las seis casillas: 1-2 leves, 3-4 moderadas, 5-6 graves
+    if (!slots || !slots.length) return null;
+    const names = ["leve", "leve", "moderada", "moderada", "grave", "grave"];
+    const box = el("div", "slots");
+    slots.forEach((c, i) => {
+      const cell = el("span", c ? "on" : null, c ? c.etiqueta : names[i]);
+      box.append(cell);
+    });
+    const wrap = el("div");
+    wrap.append(el("span", "label", "Consecuencias"), box);
+    return wrap;
+  }
+
   function worldCards(data) {
     const p = data.protagonista, w = data.mundo, cards = [];
     if (p) {
@@ -1017,7 +1147,7 @@
       }
       const defs = p.definidores || {};
       cards.push(card(h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
-        field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")),
+        field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
         field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     }
@@ -1095,7 +1225,12 @@
   $("folder").onclick = () => toggleSheets();
   $("openFolder").onclick = openFolder;
   $("deleteAll").onclick = deleteAll;
-  $("menu").onclick = () => document.body.classList.toggle("menu");
+  $("menu").onclick = () => {
+    if (matchMedia("(max-width: 700px)").matches) return document.body.classList.toggle("menu");  // se abre encima
+    const hide = document.documentElement.dataset.side !== "hidden";
+    if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
+    api("PUT", "/preferences", { lateral: hide ? "oculta" : "visible" }).catch(() => {});  // si falla, solo no se recuerda
+  };
 
   $("changeModel").onclick = () => openSetup(true);
   $("setupCancel").onclick = () => { $("setup").hidden = true; };

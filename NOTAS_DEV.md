@@ -445,6 +445,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - **Problema**: aunque se pidiera «Cozy / slice of life» o «Cuento de hadas», los mundos salían de supervivencia, suministros y drama social. Lo que añadimos en «Mundos menos cursis» (tono sobrio y adulto; motivos como dinero, poder o supervivencia; «todo lo demás funciona como un mundo real: trabajo, dinero, comida, leyes») se aplicaba a cualquier historia y pesaba más que el tipo elegido.
 - **Ahora** el prompt del mundo dice que el tipo de historia marca el tono y la escala, con una regla según el caso (`scale_rule`): en historias amables (cozy, cuento, comedia…), problemas pequeños y cercanos, calidez y humor, sin guerras, plagas ni miseria, y rostros que no son villanos; en las demás, peligro real pero variado (secretos, crímenes, pasiones, lo sobrenatural…), evitando escasez, deudas, suministros, burocracia o plagas. El narrador ya no pide prosa «sobria y adulta», sino el tono del tipo de historia. Se mantiene lo de no ser cursi: ni metáforas hechas realidad, ni profecías, ni elegidos.
 - Nuevo tipo de historia en el formulario: **«Cozy / slice of life»**.
+- **Lo oscuro manda** (arreglo del mismo día): «Fantasía oscura + Aventura + Cuento de hadas» salía como un festival, porque bastaba «cuento» para aplicar la escala amable. Ahora la amable solo se aplica si no hay nada oscuro (`DARK_WORDS`) ni intensidad «intensa»; si se mezclan, sale un **cuento oscuro**, como los cuentos antiguos (brujas, bosques vivos, pactos con trampa, peligro real). El creador del mundo recibe además qué significa la intensidad, no solo la palabra (`INTENSITY` vive ahora en `world.py`).
 - Los nombres de mundo empezaban casi siempre por V (Vesperia, Velasca, Vinea…): se prohíben y se pide que no empiecen por V.
 - **Pronombres del interés romántico**: «Da igual / ella / él / elle», junto al campo del interés romántico. Gemma lo diseña con ellos y quedan en su ficha (sección `Pronombres`), que el narrador recibe siempre.
 - Probado con `gemma4:12b`: los cozy salen con festivales, escaparates o un jardín comunitario; los oscuros, más variados (una orden que purga linajes, un rito que controla cuerpos), aunque a veces aún mete alguna plaga.
@@ -456,6 +457,45 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - **Problema**: a veces te pierdes; solo se veía el objetivo del arranque, y el paso de la aventura, solo con «Ver secretos».
 - **El analista mantiene tu objetivo actual** (`objetivo` en `estado.json`): lo que intentas conseguir ahora, según lo que sabes, en menos de 15 palabras («Conseguir la llave que el campanero esconde en la abadía»). Recibe el anterior y lo copia si no ha cambiado. Al empezar es el objetivo del arranque.
 - **Se ve siempre encima de la caja de escribir** (🎯), en la misma fila que la Influencia, y en el panel («Tu objetivo ahora»). Sin spoilers. No se envía al narrador.
+
+---
+
+## Fase B3 — Consecuencias, muerte, clímax con reloj y otra aventura (2026-11-30)
+
+> Ver [`PLAN.md`](PLAN.md), apartados 4.2, 5 y 7.
+
+### Consecuencias (`models/consequences.py`)
+- **Seis casillas** en `estado.json` (`consecuencias`): 1-2 leves, 3-4 moderadas, 5-6 graves.
+- **Cada fallo deja una**, con la gravedad de las cartas: la del mundo menos la tuya (1-3 o si la tuya era más alta, leve; 4-6, moderada; 7 o más, grave). **«Conseguirlo a un precio»** deja una leve (`POST /trial/choice`). Si su casilla está ocupada, sube a la siguiente y pasa a ser tan grave como ella.
+- **El tipo sale de la aptitud** de la prueba: Vigor → física; Empatía → social; Ingenio o Saber → mental.
+- **El narrador** recibe en la línea de la prueba «le deja una consecuencia moderada y física» y, cada turno, tus consecuencias activas. **El analista** le pone nombre al leer la narración («un tobillo torcido»).
+- **Recibir una consecuencia devuelve una carta de Influencia** (sustituye a «al fallar»).
+- **Te estorban**: el árbitro conoce tus consecuencias y, si una afecta a lo que intentas, robas una carta menos.
+- **Se curan solas**: las leves al cambiar de paso (no en el mismo turno en que llegan), las moderadas al acabar la aventura; las graves nunca. Se avisa en el chat.
+- **Se ven** encima de la caja de escribir (⚠, con su duración al pasar el ratón) y en el panel (las seis casillas).
+
+### Muerte opcional
+- Casilla en el formulario, **«El protagonista puede morir»** (sin marcar por defecto).
+- **Marcada**: llenar la sexta casilla, o no tener hueco, es el final: el narrador cuenta un final dramático (muerte, captura o exilio) con epílogo y la partida se cierra (`terminada`).
+- **Sin marcar**: sin hueco, la consecuencia sustituye a la más leve y la historia sigue.
+
+### El clímax con reloj
+- Con mecánicas, el clímax **solo acaba al llenar un reloj de 4 casillas**: un éxito total marca 2 y «conseguirlo a un precio», 1. El analista ya no lo cierra, y a los 20 turnos se cierra igualmente para que no se atasque. Sin mecánicas, como antes.
+- El narrador sabe cómo va (en palabras: «sin avances», «a medias», «a punto») y no lo resuelve por su cuenta; el árbitro sabe que en el clímax casi todo tiene riesgo. El reloj se ve encima de la caja.
+
+### Tras el clímax: otra aventura o terminar
+- Al acabar el clímax aparece la elección en el sitio de la caja de escribir (también al volver a abrir la partida).
+- **«Terminar aquí»** (`POST /ending`): el narrador cuenta un epílogo y la partida se cierra.
+- **«Otra aventura»** (`POST /next`, `world.generate_next`): una carta de Visión decide qué **cambia en el mundo** por lo que pasó, y una tirada nueva trae situación, amenazas, rostros, misión, lugares y cartas de los pasos. Se conservan el mundo, su estilo de nombres, las aptitudes, los Definidores, la Influencia y **los personajes** (con su memoria y sentimientos): los que hacen de rostro cambian de papel, el interés romántico lo sigue siendo y puede aparecer alguno nuevo. Se curan las consecuencias leves y moderadas.
+- Probado con `gemma4:12b`: la segunda aventura sigue a la primera («tu puesto de dulces es patrimonio del festival… pero con más vigilancia»), repite un rostro conocido y trae otros nuevos.
+
+### En la página
+- **La fila de encima de la caja de escribir reúne lo que hay que tener a la vista**, y ya no se esconde durante las pruebas: el progreso de la aventura («Aventura 1 · paso 3 de 7», solo números para no destripar; en el clímax, su reloj «Clímax ●●○○»), tu objetivo ahora, tus consecuencias y tu Influencia.
+- **La caja de escribir es más grande** (unas tres líneas).
+- **La barra lateral de partidas se puede esconder** con ☰ (antes solo en ventanas estrechas). Se recuerda entre arranques, como el tema (`lateral` en las preferencias, `data-side` en la página que se sirve).
+
+### Arreglo
+- Los botones de la prueba usaban la clase `.actions`, que ya era la de la cabecera (columna 3): salían en una columna estrecha a la derecha. Ahora son `.choices`.
 
 ---
 

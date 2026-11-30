@@ -91,3 +91,11 @@ def test_el_mundo_se_recorta_sin_frases_a_medias():
     assert _text("uno dos tres", 5) == "uno dos tres"
     assert _text("La niebla avanza cada noche. Nadie sabe por qué ni quién la llama", 9) == "La niebla avanza cada noche."
     assert _text("una dos tres cuatro cinco", 3) == "una dos tres…"
+
+
+def test_el_tono_oscuro_manda_sobre_el_cuento():
+    from fabula.models.world import SCALE, scale_rule
+    assert scale_rule({"generos": ["Cozy / slice of life"]}) == SCALE["cozy"]
+    assert scale_rule({"generos": ["Fantasía oscura", "Aventura", "Cuento de hadas"]}) == SCALE["cuento oscuro"]
+    assert scale_rule({"generos": ["Cuento de hadas"], "intensidad": "intensa"}) == SCALE["cuento oscuro"]
+    assert scale_rule({"generos": ["Terror"]}) == SCALE["drama"]

@@ -53,6 +53,11 @@ class Question(BaseModel):
 class TrialStart(BaseModel):
     palo: Literal["Espadas", "Bastos", "Copas", "Oros"]
     dificultad: Literal["fácil", "media", "difícil"]
+    estorba: bool = False  # una consecuencia le estorba: una carta menos
+
+
+class TrialChoice(BaseModel):
+    eleccion: Literal["precio", "retirarse"]
 
 
 class CardPlay(BaseModel):
@@ -68,6 +73,7 @@ class StorySetup(BaseModel):
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
+    muerte: Literal["sí", "no"] = "no"  # «sí»: llenar la sexta consecuencia es el final
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
     situacion: str = Field(default="", max_length=300)
     amenaza_vigente: str = Field(default="", max_length=300)
@@ -132,6 +138,8 @@ def index():
     size = settings.get("texto")
     if isinstance(size, (int, float)) and TEXT_MIN <= size <= TEXT_MAX:
         attrs += f' style="--fs: {size}"'
+    if settings.get("lateral") == "oculta":
+        attrs += ' data-side="hidden"'
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))
 
 
@@ -143,6 +151,7 @@ class Preferences(BaseModel):
     lo que guarda la página entre arranques."""
     tema: Literal["claro", "oscuro"] | None = None
     texto: float | None = Field(default=None, ge=TEXT_MIN, le=TEXT_MAX)
+    lateral: Literal["visible", "oculta"] | None = None  # la barra lateral de partidas
 
 
 @app.put("/preferences")
@@ -182,6 +191,11 @@ def get_conversation(conversation_id: int):
     return {"id": conversation.id, "title": conversation.title, "mecanicas": controller.has_mechanics(conversation_id),
             "influencia": controller.story(conversation_id).load_state().get("influencia", []),
             "objetivo": (controller.sheets(conversation_id) or {}).get("objetivo", ""),
+            "consecuencias": ((controller.sheets(conversation_id) or {}).get("protagonista") or {}).get("consecuencias", []),
+            "terminada": bool(controller.story(conversation_id).load_state().get("terminada")),
+            "fin_aventura": bool((controller.sheets(conversation_id) or {}).get("fin_aventura")),
+            "reloj": (controller.sheets(conversation_id) or {}).get("reloj"),
+            "progreso": (controller.sheets(conversation_id) or {}).get("progreso"),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 
@@ -224,7 +238,7 @@ def judge(conversation_id: int, q: Question):
 
 @app.post("/conversations/{conversation_id}/trial")
 def start_trial(conversation_id: int, t: TrialStart):
-    result = controller.start_trial(conversation_id, t.palo, t.dificultad)
+    result = controller.start_trial(conversation_id, t.palo, t.dificultad, t.estorba)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
     return result
@@ -235,6 +249,32 @@ def play_card(conversation_id: int, play: CardPlay):
     result = controller.play_card(conversation_id, play.carta)
     if result is None:
         raise HTTPException(409, "No hay ninguna prueba pendiente con esa carta")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/trial/choice")
+def choose(conversation_id: int, c: TrialChoice):
+    """Tras un éxito con complicación: conseguirlo a un precio (deja una consecuencia leve) o retirarse."""
+    result = controller.choose(conversation_id, c.eleccion)
+    if result is None:
+        raise HTTPException(409, "No hay ninguna prueba que esté esperando esa elección")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/ending")
+def end_story(conversation_id: int):
+    """Tras el clímax, «Terminar aquí»: el siguiente turno es el epílogo."""
+    if not controller.end_story(conversation_id):
+        raise HTTPException(409, "La aventura aún no ha terminado")
+    return {"ok": True}
+
+
+@app.post("/conversations/{conversation_id}/next")
+def next_adventure(conversation_id: int):
+    """Tras el clímax, «Otra aventura» en el mismo mundo y con los mismos personajes."""
+    result = controller.next_adventure(conversation_id)
+    if result is None:
+        raise HTTPException(409, "La aventura aún no ha terminado")
     return result
 
 
