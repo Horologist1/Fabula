@@ -226,7 +226,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 - 💡 **Reloj de amenaza:** la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
 - ✅ **El clímax como reloj** (hecho en la B3): un reloj de 4 casillas; un éxito total marca 2, «conseguirlo a un precio» 1 (y deja una consecuencia) y un fallo 0.
 - ✅ **Tras el clímax, eliges** (salvo que hayas muerto):
-  - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: amenazas, misión, lugares y cartas de los pasos nuevos, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
+  - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: misión, lugares y cartas de los pasos nuevos; las amenazas continúan, evolucionan o se sustituyen según lo que resolvió la aventura, y el secreto sigue mientras no se descubra, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
   - **«Terminar aquí»:** el narrador cuenta el final de la historia tras el clímax, un epílogo, y la partida se cierra.
   - Las consecuencias moderadas se curan al acabar la aventura; las graves te acompañan a la siguiente.
 

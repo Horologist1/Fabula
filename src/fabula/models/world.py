@@ -438,10 +438,12 @@ Lo que ha pasado en la historia:
 Personajes que ya existen: {people}.
 Protagonista: {player}.
 Lo ocurrido cambia el mundo, inspirado por esta carta del tarot (interprétala de forma concreta, sin nombrarla): {change}
-{cards}Devuelve solo JSON. Todo nuevo salvo el mundo y los personajes, y coherente con lo que ha pasado:
+{cards}Devuelve solo JSON, coherente con lo que ha pasado. La misión, el arranque y los lugares son nuevos:
 - cambio: qué ha cambiado en el mundo por lo que pasó en la aventura anterior (1 o 2 frases).
 - situacion: cómo está el mundo ahora (2 frases).
-- amenaza_vigente y amenaza_acecho: dos problemas nuevos, a la escala de la historia (1 frase cada uno).
+- amenaza_vigente y amenaza_acecho (1 frase cada una, a la escala de la historia): cada amenaza anterior \
+continúa si la aventura no la resolvió, evoluciona si la cambió (más fuerte, más débil, en otras manos) o se sustituye \
+por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha cambiado.
 - rostro_aprovecha, rostro_acecho, rostro_cambia: quién se aprovecha de la amenaza vigente, quién se beneficiaría \
 de la que acecha y quién intenta cambiar las cosas. Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
@@ -449,7 +451,8 @@ si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y 
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de una misión ligada a uno de los rostros, y rostro (su nombre).
 - localizaciones: 3 lugares nuevos para la misión, con nombre, descripcion sensorial (menos de 15 palabras) y objetivo.
-- secreto: una verdad oculta nueva que el protagonista descubrirá poco a poco (1 frase).
+- secreto: el mismo secreto si el protagonista aún no lo ha descubierto (cópialo); si ya se reveló, una verdad \
+oculta nueva que descubrirá poco a poco (1 frase).
 - resumen: «Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está en juego]. Debes ir a [el \
 primer lugar] para descubrir cómo [el objetivo de la misión].»
 Nombres nuevos inventados y con personalidad; nunca uses: {banned}.

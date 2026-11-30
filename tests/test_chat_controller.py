@@ -925,6 +925,8 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     result = controller.next_adventure(conv.id)
     assert "El mundo cambia" in result["mensajes"][0] and "la niebla se ha retirado" in result["mensajes"][0]
     assert "Nela" in client.next_prompt and world_name in client.next_prompt  # conoce a los personajes y el mundo
+    assert "continúa si la aventura no la resolvió" in client.next_prompt  # las amenazas pueden seguir
+    assert "el mismo secreto si el protagonista aún no lo ha descubierto" in client.next_prompt
     setup, state = story.load_setup(), story.load_state()
     assert setup["mundo"]["nombre"] == world_name and setup["mundo"]["mision"] == "Negociar el fin del peaje"
     assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state

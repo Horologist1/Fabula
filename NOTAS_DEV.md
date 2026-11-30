@@ -487,6 +487,7 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - Al acabar el clímax aparece la elección en el sitio de la caja de escribir (también al volver a abrir la partida).
 - **«Terminar aquí»** (`POST /ending`): el narrador cuenta un epílogo y la partida se cierra.
 - **«Otra aventura»** (`POST /next`, `world.generate_next`): una carta de Visión decide qué **cambia en el mundo** por lo que pasó, y una tirada nueva trae situación, amenazas, rostros, misión, lugares y cartas de los pasos. Se conservan el mundo, su estilo de nombres, las aptitudes, los Definidores, la Influencia y **los personajes** (con su memoria y sentimientos): los que hacen de rostro cambian de papel, el interés romántico lo sigue siendo y puede aparecer alguno nuevo. Se curan las consecuencias leves y moderadas.
+- **Las amenazas y el secreto pueden continuar** (tras probarlo): al principio se pedían siempre nuevos. Ahora cada amenaza continúa si la aventura no la resolvió, evoluciona si la cambió o se sustituye si quedó resuelta; el secreto se mantiene mientras no se descubra. La misión, el arranque y los lugares siempre son nuevos. Probado con `gemma4:12b`: la amenaza vigente sin resolver sigue, la que se frenó evoluciona y el secreto se conserva.
 - Probado con `gemma4:12b`: la segunda aventura sigue a la primera («tu puesto de dulces es patrimonio del festival… pero con más vigilancia»), repite un rostro conocido y trae otros nuevos.
 
 ### En la página

@@ -806,8 +806,9 @@
     influence = cards || [];
     const box = $("influence"), withCards = mechanics && influence.length;
     // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
-    box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || storyForm.isConnected
-                 || worldCard.isConnected;
+    // (el formulario y la tarjeta del mundo están en la página desde el principio, ocultos: cuenta si se ven)
+    const creating = [storyForm, worldCard].some((n) => n.isConnected && !n.hidden);
+    box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || creating;
     let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
     if (goal) {
       goalLine = el("span", "goal");
