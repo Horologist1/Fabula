@@ -598,8 +598,11 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     assert book["Bram"].sections["Aparenta"] == "amable con todos"
     assert story.load_state()["obsesivos"] == ["Nela"]
 
-    play(controller, conv.id, "Empieza la historia")
-    play(controller, conv.id, "Le regalo a Nela mi capa")
+    assert play(controller, conv.id, "Empieza la historia")["emociones"] == {}  # medio punto: sin cambiar de tramo
+    shown = play(controller, conv.id, "Le regalo a Nela mi capa")["emociones"]  # para los bocadillos de la página
+    assert shown["Bram"] == [{"sentimiento": "afinidad", "sube": False, "oculto": False}]
+    assert {"sentimiento": "confianza", "sube": False, "oculto": False} in shown["Nela"]
+    assert {"sentimiento": "obsesión", "sube": True, "oculto": True} in shown["Nela"]  # la página la tapa sin spoilers
     nela_now = CharacterBook.find("Nela", story.characters.all())
     assert nela_now.feelings == {"afinidad": 5.5, "confianza": 1.5, "atracción": 4.0, "obsesión": 2.0,
                                  "miedo": 2.0, "lealtad": 1.0}  # medio punto por turno; la obsesión sube sola

@@ -757,7 +757,7 @@ class ChatController:
             changed.add(thinker.name)
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
-        self._move_feelings(analysis, present, state, setup, changed)
+        emotions = self._move_feelings(analysis, present, state, setup, changed)
 
         if analysis.chronicle:
             story.add_chronicle(f"(Turno {turn}) {analysis.chronicle}")
@@ -806,7 +806,7 @@ class ChatController:
         return {"messages": [{"role": role, "content": content} for role, content in messages],
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
-                "progreso": self._progress_view(setup, state)}
+                "progreso": self._progress_view(setup, state), "emociones": emotions}
 
     def _progress_view(self, setup: dict, state: dict) -> dict | None:
         """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
@@ -915,10 +915,13 @@ class ChatController:
         """Sentimientos que los personajes esconden: la obsesión y los propios de la historia marcados como ocultos."""
         return feel.HIDDEN | {name for name, hidden in custom_feelings(setup.get("mundo")) if hidden}
 
-    @staticmethod
-    def _move_feelings(analysis, present: list[Character], state: dict, setup: dict, changed: set) -> None:
-        """Sube o baja los sentimientos de los presentes según el analista; el obsesivo secreto, siempre a más."""
+    def _move_feelings(self, analysis, present: list[Character], state: dict, setup: dict,
+                       changed: set) -> dict[str, list[dict]]:
+        """Sube o baja los sentimientos de los presentes según el analista; el obsesivo secreto, siempre a más.
+        Devuelve los que han cambiado de tramo («le caes bien» → «te aprecia de verdad»), para los bocadillos de la
+        página: {nombre: [{"sentimiento", "sube", "oculto"}]}. Los pasitos dentro de un tramo no se avisan."""
         names = feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))]
+        hidden, emotions = self._hidden(setup), {}
         obsessive = set(state.get("obsesivos", []))
         for c in present:
             signals = next((p["hacia_ti"] for p in analysis.present
@@ -929,6 +932,11 @@ class ChatController:
             if moved != c.feelings:
                 c.set_feelings(moved)
                 changed.add(c.name)
+            crossed = [{"sentimiento": n, "sube": moved[n] > current[n], "oculto": n in hidden}
+                       for n in names if feel.band(moved[n]) != feel.band(current[n])]
+            if crossed:
+                emotions[c.name] = crossed
+        return emotions
 
     @staticmethod
     def _present_after(analysis, characters: list[Character], state: dict, turn: int,
