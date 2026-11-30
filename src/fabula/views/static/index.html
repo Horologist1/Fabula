@@ -153,6 +153,7 @@
   .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .genres input { position: absolute; opacity: 0; }  /* sigue siendo accesible con teclado; se ve la etiqueta */
   .genres label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+  .genres label[data-n]::after { content: attr(data-n); margin-left: 6px; }  /* orden en que se marcó */
   .story legend small, .machine summary small { font-weight: 400; color: var(--muted); }
   .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
   .machine summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
@@ -251,7 +252,7 @@
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
     <fieldset>
-      <legend>Tipo de historia <small>(elige hasta 3)</small></legend>
+      <legend>Tipo de historia <small>(elige hasta 3; el primero que marques es el que manda)</small></legend>
       <div class="genres" id="genres"></div>
       <input type="text" id="genreOther" maxlength="40" placeholder="¿Otro? Escríbelo: western, cyberpunk, gótico…" aria-label="Otro tipo de historia">
     </fieldset>
@@ -262,6 +263,10 @@
     <fieldset>
       <legend>Intensidad</legend>
       <div class="genres" id="intensity"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
+      <div class="genres" id="rhythm"></div>
     </fieldset>
     <fieldset>
       <legend>Fantasía <small>(contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
@@ -427,15 +432,25 @@
   chips($("genres"), "checkbox", "genre", GENRES, []);
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
   chips($("fantasy"), "radio", "fantasy", ["contenida", "equilibrada", "desbordante"], ["contenida"]);
+  chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
+  // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
+  let genreOrder = [];
   const pickedGenres = () => {
     const other = $("genreOther").value.trim();
-    return [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+    return genreOrder.concat(other ? [other] : []);
   };
-  function limitGenres() {  // como mucho MAX_GENRES: al llegar, se bloquean los demás
+  function limitGenres() {  // pone al día el orden y, al llegar a MAX_GENRES, bloquea los demás
+    const checked = [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value);
+    genreOrder = genreOrder.filter((g) => checked.includes(g)).concat(checked.filter((g) => !genreOrder.includes(g)));
     const full = pickedGenres().length >= MAX_GENRES;
-    storyForm.querySelectorAll('input[name="genre"]').forEach((i) => { i.disabled = full && !i.checked; });
+    storyForm.querySelectorAll('input[name="genre"]').forEach((i) => {
+      i.disabled = full && !i.checked;
+      const n = genreOrder.indexOf(i.value);
+      if (n < 0) delete i.parentElement.dataset.n;
+      else i.parentElement.dataset.n = "①②③"[n];
+    });
   }
   $("genres").addEventListener("change", limitGenres);
   $("genreOther").addEventListener("input", limitGenres);
@@ -456,6 +471,7 @@
       generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
+      ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
@@ -1265,7 +1281,8 @@
       return cards;
     }
     cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
-      field("Amenaza vigente", w.amenaza_vigente), field("Amenaza al acecho", w.amenaza_acecho),
+      field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
+      field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho),
       field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision),
       field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));

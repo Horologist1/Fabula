@@ -74,6 +74,7 @@ class StorySetup(BaseModel):
     tono: str = Field(default="", max_length=300)
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
+    ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto

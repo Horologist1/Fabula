@@ -47,9 +47,7 @@ NARRATION = {
     "total": "Lo consigue limpiamente.",
     "precio": "Lo consigue, pero con un precio: algo que pierde, alguien que se entera, una herida leve o una deuda.",
     "retirarse": "No lo consigue, pero se retira a tiempo y sin daño.",
-    "fallo": "No lo consigue y algo cambia a peor; elige una: le descubren, pierde algo (quizá por un tiempo), sufre "
-             "un percance, algo fácil se vuelve difícil o una amenaza avanza. Nunca «no pasa nada».",
-}
+}  # el fallo depende de la trama: plots.PLOTS[…]["fallo"]
 
 
 def value(card: str) -> int:

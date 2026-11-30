@@ -73,6 +73,8 @@ def narrator_line(feelings: dict[str, float], hidden: set[str]) -> str:
         parts.append("Siente por ti (que no se le note más de la cuenta): " + "; ".join(shown) + ".")
     if leaks:
         parts.append("Oculta: " + " ".join(leaks))
+    if "atracción" not in hidden and band(feelings.get("atracción", 0)) >= 3:  # el subtexto no frena el romance para siempre
+        parts.append("La atracción ya no la esconde del todo: se le escapa en lo que dice o hace.")
     return " ".join(parts)
 
 
@@ -93,4 +95,5 @@ if __name__ == "__main__":
     assert "recela de ti" in narrator_line({"confianza": 3, "obsesión": 5}, {"obsesión"})
     assert "Le cuesta disimular" in narrator_line({"obsesión": 5}, {"obsesión"})
     assert for_panel({"obsesión": 5}, {"obsesión"}, spoilers=False) == []
+    assert "se le escapa" in narrator_line({"atracción": 6}, set()) and "se le escapa" not in narrator_line({"atracción": 5}, set())
     print("ok")

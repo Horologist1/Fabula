@@ -11,6 +11,7 @@ historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista 
 
     # Historia
     Géneros: Fantasía oscura, Romance
+    Trama: romance
     Tono: ...
     ## Protagonista (el jugador)
     Nombre: Aria
@@ -29,9 +30,11 @@ STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
+    "ritmo": (STORY, "Ritmo"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"),
+    "trama": (STORY, "Trama"),  # la decide Python al crear el mundo (ver plots.py); sin ella, Aventura
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"),
@@ -106,7 +109,8 @@ class Story:
         empty = {"fields": {}, "items": []}
         setup = {key: sections.get(sec, empty)["fields"].get(label.lower(), "")
                  for key, (sec, label) in SETUP_FIELDS.items()}
-        setup["generos"] = [g.strip() for g in setup["generos"].split(",") if g.strip()]
+        for key in ("generos", "trama"):
+            setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
         world = None
         if WORLD in sections:
             fields = sections[WORLD]["fields"]

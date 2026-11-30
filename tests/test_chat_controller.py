@@ -1,4 +1,4 @@
-from fabula.controllers.chat_controller import ChatController
+from fabula.controllers.chat_controller import PULSE, ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label
@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -298,7 +298,10 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert "interes_romantico" in client.world_schema["properties"]  # Dark romance → interés romántico
     assert "choque" not in client.world_schema["properties"]["interes_romantico"]["properties"]  # aún no hay protagonista
 
+    assert "TRAMA: romance" in client.world_prompt and "lo que separa al protagonista" in client.world_prompt
+    assert controller.story(conv.id).load_setup()["trama"] == ["romance"]  # Dark romance → trama romántica, guardada
     shown = result["world"]
+    assert "**Lo que os separa:**" in shown  # las etiquetas, según la trama
     assert all(w in shown for w in ("Brumagris", "Orsk", "Tieva", "Bram", "Nela", "La niebla avanza", "recordar sus nombres"))
     assert "ya murió" not in shown and "alimenta la niebla" not in shown  # los secretos no se enseñan
 
@@ -321,8 +324,10 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
     scene = client.received[-2].content
-    assert "La misión" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
+    assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
+    kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
+    assert streak == 1 and PULSE[kind] in scene
 
     controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo y sus rostros
     assert story.load_setup()["mundo"] is None and story.characters.all() == []
@@ -365,10 +370,10 @@ def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
 
     panel = controller.sheets(conv.id)["cartas_pasos"]
     assert panel[0]["carta"] and not panel[1]["carta"]  # solo el prólogo está boca arriba
-    shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «La misión»
+    shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «El encuentro»
     cards = story.load_state()["cartas_pasos"]
     assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-2].content
-    assert {"role": "tarot", "content": f"**La misión** · {label(cards[1]['carta'], cards[1]['invertida'])}"}         in shown["messages"]
+    assert {"role": "tarot", "content": f"**El encuentro** · {label(cards[1]['carta'], cards[1]['invertida'])}"}         in shown["messages"]
     assert controller.sheets(conv.id)["cartas_pasos"][1]["carta"]  # y en el panel ya se ve
 
 
@@ -458,7 +463,7 @@ def test_fichas_para_el_panel_sin_spoilers_salvo_que_se_pidan(tmp_path):
 
     secret = controller.sheets(conv.id, spoilers=True)
     assert secret["mundo"]["secreto"] == "La protagonista ya murió una vez."
-    assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "La misión"
+    assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "El encuentro"
     assert controller.sheets(999) is None
 
 
@@ -1027,3 +1032,42 @@ def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
     assert story.load_state()["consecuencias"][0] is not None
     play(controller, conv.id, "dos")  # el paso se cumple (con su mínimo de turnos): cambia la escena y se cura
     assert story.load_state()["paso"] == 2 and story.load_state()["consecuencias"][0] is None
+
+
+def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
+    from fabula.controllers.chat_controller import ChatController
+    from fabula.models.world import adventure_steps, parse
+    world, _ = parse(WORLD_JSON)
+    cards = [{"carta": "As de Oros", "invertida": False}] * 2 + [{"carta": "Dos de Copas", "invertida": False},
+                                                                  {"carta": "Rey de Espadas", "invertida": True}]
+    steps = adventure_steps(world, "Aria", "Nela", ["misterio", "romance"], cards)
+    assert [t for t, _ in steps][1] == "El caso" and steps[-3][0] == "El giro" and steps[-2][0] == "La revelación"
+    assert "un testigo que se abre" in steps[2][1] and "un momento con Nela" in steps[2][1]  # Copas del derecho + hilo
+    assert "una pista contradictoria" in steps[3][1]  # Espadas invertida
+    old = adventure_steps(world, "Aria")  # partidas de antes de las tramas: como siempre
+    assert old[1][0] == "La misión" and "un peligro físico" in old[2][1]
+    fail = {"palo": "Copas", "dificultad": "media", "resultado": "fallo"}
+    told = ChatController._trial_message(fail, "", "", {"trama": ["romance"]}).content
+    assert "se enfría" in told and "amenaza" not in told
+    assert "la amenaza avanza" in ChatController._trial_message(fail | {"palo": "Oros"}, "", "", {}).content
+
+
+def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
+    from fabula.models.world import parse
+    controller, _ = make(tmp_path, StoryClient([]))
+    world, _ = parse(WORLD_JSON)
+    setup = ARIA | {"mundo": world}
+    n = len(controller._steps(setup))
+    controller.rng.random = lambda: 0.0  # el azar diría siempre «tensión»
+    assert controller._pulse(setup, {"paso": 2}) == "tension"
+    assert controller._pulse(setup, {"paso": 2, "pulso": ["tension", 2]}) == "respiro"  # equilibrado: 2 seguidas
+    assert controller._pulse(setup | {"ritmo": "trepidante"}, {"paso": 2, "pulso": ["tension", 2]}) == "tension"
+    assert controller._pulse(setup | {"ritmo": "tranquilo"}, {"paso": 2, "pulso": ["tension", 1]}) == "respiro"
+    controller.rng.random = lambda: 0.99  # y ahora, siempre «respiro»
+    assert controller._pulse(setup, {"paso": 2, "pulso": ["respiro", 1]}) == "respiro"
+    assert controller._pulse(setup, {"paso": 2, "pulso": ["respiro", 2]}) == "tension"  # el conflicto no tarda
+    assert controller._pulse(setup | {"ritmo": "trepidante"}, {"paso": 2, "pulso": ["respiro", 1]}) == "tension"
+    assert controller._pulse(setup | {"ritmo": ""}, {"paso": 2, "pulso": ["respiro", 2]}) == "tension"  # partidas de antes
+    # el prólogo, el giro, el clímax y las pruebas traen su propio pulso
+    for state in ({"paso": 0}, {"paso": n - 3}, {"paso": n - 2}, {"paso": 2, "prueba": {"resultado": "fallo"}}):
+        assert controller._pulse(setup, state) == ""
