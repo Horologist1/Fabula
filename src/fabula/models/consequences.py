@@ -1,11 +1,13 @@
 """Consecuencias: las marcas que dejan los fallos y los precios (PLAN.md, apartado 5). Python las lleva; la IA las cuenta.
 
 Seis casillas, de menos a más grave: 1-2 leves, 3-4 moderadas, 5-6 graves. Cada consecuencia es física, mental o
-social, según la aptitud con que se intentó la prueba. Las leves se curan al cambiar de paso de la aventura, las
+social, según la aptitud con que se intentó la prueba. Las leves se curan a los cinco turnos o al cambiar de paso
+de la aventura (lo que llegue antes), las
 moderadas al acabarla y las graves nunca. Se guardan en estado.json como una lista de 6 casillas (None si está libre).
 """
 SLOTS = 6
 SEVERITIES = ["leve", "leve", "moderada", "moderada", "grave", "grave"]  # la gravedad de cada casilla
+LIGHT_TURNS = 5  # turnos que dura, como mucho, una consecuencia leve (antes se cura si la aventura cambia de paso)
 KIND = {"Bastos": "física", "Copas": "social", "Espadas": "mental", "Oros": "mental"}  # Vigor, Empatía, Ingenio, Saber
 
 
@@ -38,9 +40,8 @@ def add(slots: list, gravity: str, kind: str, can_die: bool, turn: int = 0) -> t
 
 
 def heal(slots: list, gravity: str, before_turn: int | None = None) -> list[dict]:
-    """Libera las casillas de esa gravedad (al cambiar de paso, las leves; al acabar la aventura, las moderadas).
-    `before_turn`: solo las recibidas antes de ese turno (la que acabas de recibir no se cura en el mismo turno).
-    Devuelve las que se han curado."""
+    """Libera las casillas de esa gravedad (las leves, LIGHT_TURNS turnos después; las moderadas, al acabar la
+    aventura). `before_turn`: solo las recibidas antes de ese turno. Devuelve las que se han curado."""
     healed = []
     for i, entry in enumerate(slots):
         if entry and SEVERITIES[i] == gravity and (before_turn is None or entry.get("turno", 0) < before_turn):

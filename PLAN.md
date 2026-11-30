@@ -195,7 +195,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 ## 5. Consecuencias y muerte
 
 - ✅ **6 casillas:** 1-2 leves, 3-4 moderadas y 5-6 graves. Pueden ser **físicas, mentales o sociales**.
-- ✅ **Duración:** las leves hasta el fin de la escena (al cambiar de paso de la aventura), las moderadas hasta el final de la aventura y las graves para siempre.
+- ✅ **Duración:** las leves, cinco turnos o hasta el siguiente paso, lo que llegue antes; las moderadas, hasta el final de la aventura; las graves, para siempre.
 - ✅ **Gravedad con cartas:** según la diferencia entre la carta del mundo y la tuya: 1-3 (o si la tuya era más alta pero sin triunfo), leve; 4-6, moderada; 7 o más, grave. Si la casilla ya está ocupada, se usa la siguiente.
 - ✅ **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
 - ✅ **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).

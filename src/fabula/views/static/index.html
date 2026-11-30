@@ -114,7 +114,11 @@
   #influence .goal b { font-weight: 600; color: var(--muted); }
   #influence .stage { color: var(--muted); font-weight: 600; }
   #influence .stage.climax { color: var(--accent); }
-  #influence .hurt { padding: 1px 7px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--fg); cursor: help; }
+  #influence .dots { display: inline-flex; gap: 3px; align-items: center; }
+  #influence .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1.5px solid var(--muted); cursor: help; }
+  #influence .dot.leve { background: #e8c547; border-color: #b8961c; }
+  #influence .dot.moderada { background: #e8873a; border-color: #b05a14; }
+  #influence .dot.grave { background: #d0423b; border-color: #8f1f1a; }
   .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; font-size: 0.8rem; }
   .slots span { padding: 3px 6px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
   .slots span.on { border-style: solid; border-color: var(--accent); color: var(--fg); }
@@ -667,7 +671,7 @@
     if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
     setMechanics(conv.mecanicas);
     goal = conv.objetivo || "";
-    hurts = (conv.consecuencias || []).filter(Boolean);
+    hurts = (conv.consecuencias || []);
     clock = conv.reloj || null;
     progress = conv.progreso || null;
     ended = false;
@@ -795,15 +799,14 @@
   let mechanics = false;
   let influence = [];
   function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
-  let goal = "", hurts = [], clock = null, progress = null, ended = false;
-  function showHurts(slots) { hurts = (slots || []).filter(Boolean); showInfluence(influence); }
+  let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
   function showGoal(text) { goal = text || ""; showInfluence(influence); }
   // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
   function showInfluence(cards) {
     influence = cards || [];
     const box = $("influence"), withCards = mechanics && influence.length;
     // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
-    box.hidden = (!goal && !withCards && !hurts.length && !progress) || ended || storyForm.isConnected
+    box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || storyForm.isConnected
                  || worldCard.isConnected;
     let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
     if (goal) {
@@ -818,12 +821,19 @@
       chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
       return chip;
     })] : [];
-    const marks = hurts.map((h) => {
-      const chip = el("span", "hurt", h.texto || "consecuencia " + h.tipo);
-      chip.title = h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
-        ? " · hasta acabar la aventura" : " · hasta el siguiente paso");
-      return chip;
-    });
+    // las consecuencias: seis círculos (amarillo leve, naranja moderada, rojo grave); el texto, al pasar por encima
+    let marks = [];
+    if (hurts.length && (mechanics || hurts.some(Boolean))) {
+      const dots = el("span", "dots");
+      const free = ["leve", "leve", "moderada", "moderada", "grave", "grave"];
+      hurts.forEach((h, i) => {
+        const dot = el("span", "dot" + (h ? " " + h.gravedad : ""));
+        dot.title = h ? h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
+          ? " · hasta acabar la aventura" : " · hasta 5 turnos o el siguiente paso de la aventura") : "Casilla " + free[i] + " libre";
+        dots.append(dot);
+      });
+      marks = [el("span", null, "Consecuencias:"), dots];
+    }
     let stage = null;  // por dónde va la aventura; en el clímax, su reloj
     if (clock) {
       stage = el("span", "stage climax", "Clímax " + "●".repeat(clock.valor) + "○".repeat(clock.total - clock.valor));
@@ -833,7 +843,6 @@
                                   + (progress.terminada ? "terminada" : "paso " + progress.paso + " de " + progress.total));
       stage.title = "Por dónde va la aventura";
     }
-    if (marks.length) marks.unshift(el("span", null, "Consecuencias:"));
     box.replaceChildren(...[stage, goalLine, ...marks, ...chips].filter(Boolean));
   }
   async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
@@ -951,7 +960,7 @@
       r = await (await api("POST", "/conversations/" + currentId + "/trial/choice", { eleccion: choice })).json();
       r.mensajes.forEach((m) => bubble("tarot", m));
       influence = r.influencia;
-      hurts = (r.consecuencias || []).filter(Boolean);
+      hurts = (r.consecuencias || []);
     } catch (err) {
       bubble("note", "No se pudo guardar tu elección (" + err.message + ").");
     }
@@ -998,7 +1007,7 @@
     }
     r.mensajes.forEach((m) => bubble("tarot", m));
     goal = r.objetivo || "";
-    hurts = (r.consecuencias || []).filter(Boolean);
+    hurts = (r.consecuencias || []);
     clock = null;
     progress = r.progreso || null;
     hideTrial();
@@ -1054,7 +1063,7 @@
     }
     r.mensajes.forEach((m) => bubble("tarot", m));
     influence = r.influencia;
-    hurts = (r.consecuencias || []).filter(Boolean);
+    hurts = (r.consecuencias || []);
     if (r.resultado === "complicacion") {
       showTrial(el("p", null, "Lo consigues, pero tiene un precio. ¿Qué haces?"),
         actions(actionButton("Retirarme sin daño", () => chooseAndPlay(question, "retirarse"), true),
@@ -1114,7 +1123,7 @@
       result.messages.forEach((m) => bubble(m.role, m.content));
       if (result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
       if (result.error) bubble("note", result.error);
-      if (result.consecuencias) hurts = result.consecuencias.filter(Boolean);  // ya con su nombre, o curadas
+      if (result.consecuencias) hurts = result.consecuencias;  // ya con su nombre, o curadas
       clock = result.reloj || null;
       progress = result.progreso || null;
       if (result.fin_aventura) showAdventureEnd();

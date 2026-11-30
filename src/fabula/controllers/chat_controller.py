@@ -738,7 +738,7 @@ class ChatController:
                 done = (analysis.step_done and in_step >= least) or in_step >= most
             if done:
                 state["paso"], in_step = step + 1, 0
-                for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # las leves duran un paso
+                for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
                 if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
@@ -749,6 +749,10 @@ class ChatController:
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
         state["objetivo"] = analysis.goal or self._goal(setup, state)
+        # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
+        # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
+        for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):
+            messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
         story.save_state(state)
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida
             self.store.add_message(conversation_id, role, content)

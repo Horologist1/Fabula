@@ -990,3 +990,38 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
 
     controller.create_world(conv.id)  # «Otro mundo»: los retratos del anterior se borran
     assert controller.portrait_file(conv.id, "nela.png") is None
+
+
+def test_las_leves_se_curan_a_los_cinco_turnos(tmp_path):
+    client = WorldClient([analysis()] * 10)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})  # sin el reloj del clímax de por medio
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    hurt = {"gravedad": "leve", "tipo": "física", "texto": "un tobillo torcido", "turno": 1}
+    bad = {"gravedad": "moderada", "tipo": "social", "texto": "mala fama", "turno": 1}
+    story.save_state(story.load_state() | {"consecuencias": [hurt, None, bad, None, None, None]})
+    story.save_state(story.load_state() | {"paso": 1, "turnos_en_paso": 0})  # pasado el prólogo, sin cambiar de paso
+    for turn in ("uno", "dos", "tres", "cuatro"):  # turno 1: la acaba de recibir
+        play(controller, conv.id, turn)
+    assert story.load_state()["consecuencias"][0] is not None
+    result = play(controller, conv.id, "cinco")  # turno 5: se cura
+    assert story.load_state()["consecuencias"][0] is None
+    assert any("Se te pasa: un tobillo torcido" in m["content"] for m in result["messages"])
+    assert story.load_state()["consecuencias"][2] is not None  # la moderada sigue hasta el final de la aventura
+
+
+def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
+    client = WorldClient([analysis() | {"paso_cumplido": True}] * 5)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    hurt = {"gravedad": "leve", "tipo": "física", "texto": "un tobillo torcido", "turno": 1}
+    story.save_state(story.load_state() | {"consecuencias": [hurt] + [None] * 5, "paso": 1, "turnos_en_paso": 0})
+    play(controller, conv.id, "uno")
+    assert story.load_state()["consecuencias"][0] is not None
+    play(controller, conv.id, "dos")  # el paso se cumple (con su mínimo de turnos): cambia la escena y se cura
+    assert story.load_state()["paso"] == 2 and story.load_state()["consecuencias"][0] is None

@@ -471,8 +471,8 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - **El narrador** recibe en la línea de la prueba «le deja una consecuencia moderada y física» y, cada turno, tus consecuencias activas. **El analista** le pone nombre al leer la narración («un tobillo torcido»).
 - **Recibir una consecuencia devuelve una carta de Influencia** (sustituye a «al fallar»).
 - **Te estorban**: el árbitro conoce tus consecuencias y, si una afecta a lo que intentas, robas una carta menos.
-- **Se curan solas**: las leves al cambiar de paso (no en el mismo turno en que llegan), las moderadas al acabar la aventura; las graves nunca. Se avisa en el chat.
-- **Se ven** encima de la caja de escribir (⚠, con su duración al pasar el ratón) y en el panel (las seis casillas).
+- **Se curan solas**: las leves **a los cinco turnos o al cambiar de paso, lo que llegue antes** (solo al cambiar de paso era imprevisible: un paso dura de 2 a 10 turnos), las moderadas al acabar la aventura; las graves nunca. Se avisa en el chat.
+- **Se ven** encima de la caja de escribir como **seis círculos** (amarillo leve, naranja moderada, rojo grave; vacíos si están libres), con el texto y la duración al pasar el ratón, y en el panel (las seis casillas).
 
 ### Muerte opcional
 - Casilla en el formulario, **«El protagonista puede morir»** (sin marcar por defecto).
