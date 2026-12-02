@@ -1176,8 +1176,10 @@
         const { done, value } = await reader.read();
         if (done) break;
         md += decoder.decode(value, { stream: true });
+        // solo se sigue el texto si estabas abajo del todo: si subes a leer, no te vuelve a bajar en cada trozo
+        const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
         out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
-        log.scrollTop = log.scrollHeight;
+        if (following) log.scrollTop = log.scrollHeight;
       }
       refreshList();  // el título sale del primer mensaje y la partida sube arriba
       if (extra.final) endStory();
