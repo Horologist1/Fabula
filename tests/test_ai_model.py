@@ -1,4 +1,4 @@
-from fabula.controllers.model_controller import ModelController
+from fabula.controllers.ai_model import AIModelController
 from fabula.models.model_catalog import DEFAULT_OPTIONS, build_options, recommended_option
 from fabula.models.settings import Settings
 
@@ -30,7 +30,7 @@ class FakeOllama:
 
 
 def make(tmp_path, client, gpu=None, override=None):
-    return ModelController(client, Settings(tmp_path / "settings.json"), gpu, override)
+    return AIModelController(client, Settings(tmp_path / "settings.json"), gpu, override)
 
 
 def test_recomienda_segun_la_tarjeta_grafica():
@@ -100,7 +100,7 @@ def test_si_la_descarga_falla_no_se_borra_el_anterior(tmp_path):
 
 def test_nunca_borra_modelos_que_no_son_de_fabula(tmp_path):
     client = FakeOllama(installed=["llama3.2:3b"])
-    controller = ModelController(client, Settings(tmp_path / "s.json"), None)
+    controller = AIModelController(client, Settings(tmp_path / "s.json"), None)
     client.model = "llama3.2:3b"  # p. ej. elegido antes con FABULA_MODEL
     list(controller.choose(LIGHT, remove_previous=True))
     assert client.deleted == [] and "llama3.2:3b" in client.installed

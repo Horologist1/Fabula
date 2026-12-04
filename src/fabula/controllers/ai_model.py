@@ -11,7 +11,7 @@ from fabula.models.settings import Settings
 TEST_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
 
 
-class ModelController:
+class AIModelController:
     """Elegir, descargar y recordar el modelo de IA: uno de Ollama en este ordenador o uno en internet (API)."""
 
     def __init__(self, client: OllamaClient, settings: Settings, gpu_memory_gb: float | None,

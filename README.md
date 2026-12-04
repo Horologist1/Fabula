@@ -123,8 +123,8 @@ src/fabula/
 │   ├── characters.py           fichas .md de personajes: pensamientos, recuerdos
 │   └── story.py                carpeta de cada partida (historia, fichas, crónica)
 ├── controllers/
-│   ├── chat_controller.py      partidas y turnos (narrar + analizar)
-│   └── model_controller.py     elegir, descargar y recordar el modelo
+│   ├── chat.py                 partidas y turnos (narrar + analizar)
+│   └── ai_model.py             elegir, descargar y recordar el modelo
 └── views/                rutas web (FastAPI) y la página
 ```
 

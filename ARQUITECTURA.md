@@ -45,13 +45,13 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 
 ## Controlador
 
-- `src/fabula/controllers/chat_controller.py`: Coordina el flujo de la partida entre usuario, modelos y estado guardado.
+- `src/fabula/controllers/chat.py`: Coordina el flujo de la partida entre usuario, modelos y estado guardado.
   - Clases: `ChatController`
-- `src/fabula/controllers/model_controller.py`: Selecciona, descarga y guarda el modelo de IA en Ollama o una API.
-  - Clases: `ModelController`
-- `tests/test_chat_controller.py`: Guarda conversaciones y sus mensajes en base de datos SQLite.
+- `src/fabula/controllers/ai_model.py`: Selecciona, descarga y guarda el modelo de IA en Ollama o una API.
+  - Clases: `AIModelController`
+- `tests/test_chat.py`: Guarda conversaciones y sus mensajes en base de datos SQLite.
   - Clases: `FakeClient`, `BrokenClient`, `StoryClient`, `WorldClient`, `SummaryClient`, `NextClient`
-- `tests/test_model_controller.py`: Realiza pruebas unitarias para el controlador de modelos en Fabula.
+- `tests/test_ai_model.py`: Realiza pruebas unitarias para el controlador de modelos en Fabula.
   - Clases: `FakeOllama`
 
 ## Vista

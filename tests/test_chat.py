@@ -1,4 +1,4 @@
-from fabula.controllers.chat_controller import PULSE, ChatController
+from fabula.controllers.chat import PULSE, ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label
@@ -1038,7 +1038,7 @@ def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
 
 
 def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
-    from fabula.controllers.chat_controller import ChatController
+    from fabula.controllers.chat import ChatController
     from fabula.models.world import adventure_steps, parse
     world, _ = parse(WORLD_JSON)
     cards = [{"carta": "As de Oros", "invertida": False}] * 2 + [{"carta": "Dos de Copas", "invertida": False},

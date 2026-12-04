@@ -2,11 +2,11 @@
 import io
 import json
 
-from fabula.controllers.chat_controller import SLOW_WORLD
-from fabula.controllers.model_controller import ModelController
+from fabula.controllers.chat import SLOW_WORLD
+from fabula.controllers.ai_model import AIModelController
 from fabula.models.llm_client import OllamaClient
 from fabula.models.settings import Settings
-from tests.test_chat_controller import ARIA, make
+from tests.test_chat import ARIA, make
 
 
 def test_el_json_llega_por_partes_y_avisa_de_lo_que_va_escrito(monkeypatch):
@@ -48,6 +48,6 @@ def test_avisa_si_el_ordenador_no_tiene_tarjeta_grafica_suficiente(tmp_path):
         def installed_models(self):
             return []
 
-    status = lambda gpu: ModelController(Ollama(), Settings(tmp_path / "s.json"), gpu, ram_gb=8.0).status()
+    status = lambda gpu: AIModelController(Ollama(), Settings(tmp_path / "s.json"), gpu, ram_gb=8.0).status()
     assert status(None)["lento"] and status(4.0)["lento"] and not status(12.0)["lento"]
     assert status(None)["ram_gb"] == 8.0

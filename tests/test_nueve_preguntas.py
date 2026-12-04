@@ -3,7 +3,7 @@ from fabula.models import plots
 from fabula.models.story import Story
 from fabula.models.world import (DURATIONS, adventure_kinds, adventure_steps, first_places, mission_faces, parse,
                                  places_rule)
-from tests.test_chat_controller import ARIA, WORLD_JSON, StoryClient, make
+from tests.test_chat import ARIA, WORLD_JSON, StoryClient, make
 
 
 def world():

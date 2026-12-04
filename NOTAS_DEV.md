@@ -12,7 +12,7 @@ Se copió Grasp y se quitó todo lo que tenía que ver con leer código. En el f
 
 | De Grasp | En Fábula | Por qué |
 |---|---|---|
-| `llm_client.py`, `conversation.py`, `conversation_store.py`, `settings.py`, `model_controller.py`, `ollama_setup.py`, `__main__.py` | **Igual** (solo cambia el nombre del paquete) | Hablar con Ollama, guardar mensajes y elegir modelo no depende de si se enseña o se narra |
+| `llm_client.py`, `conversation.py`, `conversation_store.py`, `settings.py`, `ai_model.py`, `ollama_setup.py`, `__main__.py` | **Igual** (solo cambia el nombre del paquete) | Hablar con Ollama, guardar mensajes y elegir modelo no depende de si se enseña o se narra |
 | `tutor_prompt.py` | `narrator_prompt.py` | La personalidad es lo único que convierte un chat en un tutor o en un narrador |
 | `workspace`, `code_structure`, `architecture_map`, `project_profile` | **Fuera** | Fábula no lee carpetas |
 | `model_catalog.py` | Otros modelos | Los `*-coder` explican bien código pero narran sin gracia |
@@ -127,7 +127,7 @@ Al pulsar «Empezar historia»: se crea la partida, se guarda `historia.md` (`PU
 ### Formulario de nueva historia
 - **Hasta 3 tipos combinados** (casillas; al llegar a 3 se bloquean las demás) + uno escrito a mano.
 - **Tono y estilo** con tus palabras («dark romance lento con mucho terror psicológico…»).
-- **Intensidad** suave / media / intensa: Python la traduce a una instrucción concreta para el narrador (`INTENSITY` en `chat_controller.py`).
+- **Intensidad** suave / media / intensa: Python la traduce a una instrucción concreta para el narrador (`INTENSITY` en `chat.py`).
 - **Evitar:** temas que no deben aparecer; va en cada turno como «evita por completo, sin excepciones».
 
 ### El mundo: una llamada al empezar, un resumen en cada turno
@@ -574,6 +574,15 @@ Barras con el nombre del sentimiento y su palabra. La obsesión y los sentimient
 - **Versiones fijas** en `image_setup.DOWNLOADS`, con su tamaño exacto: sd.cpp `master-1158-b3319c0` (Vulkan, Windows) y los tres modelos de Hugging Face. Se comprueba el espacio libre antes de empezar y el tamaño al terminar; una descarga cortada **sigue donde se quedó** (`.part` y `Range`).
 
 ---
+
+## Nombres de archivo sin repetir la capa (2026-12-04)
+
+Los controladores se llamaban `controllers/chat_controller.py` y `controllers/model_controller.py`: repetían la capa que ya dice la carpeta. Ahora son `controllers/chat.py` y `controllers/ai_model.py`, y sus tests, `test_chat.py` y `test_ai_model.py`. Es la convención de Python (PEP 8): módulos en `snake_case`, y la carpeta dice la capa, el archivo de qué trata.
+
+| Decisión | Por qué |
+|----------|---------|
+| El sufijo se quita del archivo, pero no de la clase | La clase se usa lejos de su carpeta (`ChatController(...)` en `web.py`), y ahí el sufijo dice su papel en MVC. Es la convención de casi todos los frameworks MVC |
+| `ai_model.py` y `AIModelController`, no `model.py` ni `ModelController` | En un proyecto MVC, «model» se confunde con la capa Modelo. Este controlador trata del modelo de IA |
 
 ## Próximas fases
 
