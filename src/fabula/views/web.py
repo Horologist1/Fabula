@@ -1,4 +1,5 @@
 """Vista web: rutas HTTP finas que solo pasan datos entre el navegador y el Controlador."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -110,6 +111,7 @@ class StorySetup(BaseModel):
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
+    duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
@@ -390,6 +392,24 @@ def paint_portraits(conversation_id: int):
 
 class RepaintRequest(BaseModel):
     nombre: str = Field(min_length=1, max_length=80)
+
+
+class OwnPortrait(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    imagen: str = Field(min_length=10, max_length=12_000_000)  # en base64 (con o sin «data:image/…;base64,»)
+
+
+@app.post("/conversations/{conversation_id}/retratos/propio")
+def own_portrait(conversation_id: int, r: OwnPortrait):
+    """Pone como retrato una imagen del jugador (de internet o dibujada por él)."""
+    try:
+        image = base64.b64decode(r.imagen.partition("base64,")[2] or r.imagen, validate=True)
+    except ValueError:
+        raise HTTPException(422, "La imagen no llegó bien")
+    result = controller.set_portrait(conversation_id, r.nombre, image)
+    if result is None:
+        raise HTTPException(404, "Personaje no encontrado")
+    return result
 
 
 @app.post("/conversations/{conversation_id}/retratos/repintar")

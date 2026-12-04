@@ -234,6 +234,8 @@
   .portrait img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top;
                   border: 1.5px solid #3b2a1a; border-radius: 3px; }
   .portrait .repaint { display: block; margin: 0 auto 8px; padding: 2px 10px; font-size: 0.75rem; }
+  .own-portrait { justify-self: center; }
+  .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
   .feelings { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
@@ -318,6 +320,10 @@
     <fieldset>
       <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
       <div class="genres" id="rhythm"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
+      <div class="genres" id="duration"></div>
     </fieldset>
     <fieldset>
       <legend>Fantasía <small>(contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
@@ -515,6 +521,7 @@
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
   chips($("fantasy"), "radio", "fantasy", ["contenida", "equilibrada", "desbordante"], ["contenida"]);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
+  chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
   // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
@@ -554,6 +561,7 @@
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
       ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
+      duracion: storyForm.querySelector('input[name="duration"]:checked')?.value || "media",
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
@@ -1393,24 +1401,67 @@
     if (c.pronombres) h.append(el("span", "badge", c.pronombres));
     if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
     const [last, ...older] = c.pensamientos;
-    let portrait = null;
+    const own = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+    own.type = "button";
+    own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+    own.onclick = () => pickPortrait(c.nombre, own);
+    let portrait = el("div", "portrait");
     if (c.retrato) {
-      portrait = el("div", "portrait");
       const img = el("img");
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
       img.loading = "lazy";
-      const again = el("button", "ghost repaint", "Repintar");
-      again.type = "button";
-      again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
-      again.onclick = () => repaint(c.nombre, again);
-      portrait.append(img, el("div", "card-name", c.nombre), again);
+      portrait.append(img, el("div", "card-name", c.nombre));
+      if (portraitsOn) {
+        const again = el("button", "ghost repaint", "Repintar");
+        again.type = "button";
+        again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
+        again.onclick = () => repaint(c.nombre, again);
+        portrait.append(again);
+      }
+      portrait.append(own);
+    } else {
+      portrait = el("div", "own-portrait");
+      portrait.append(own);
     }
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  }
+
+  // «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla
+  function pickPortrait(name, button) {
+    const input = el("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/gif";
+    input.onchange = () => {
+      const file = input.files[0];
+      if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = async () => {
+        URL.revokeObjectURL(url);
+        const w = Math.min(img.naturalWidth, img.naturalHeight * 2 / 3), h = w * 3 / 2;
+        const canvas = el("canvas");
+        canvas.width = Math.min(640, Math.round(w));
+        canvas.height = Math.round(canvas.width * 3 / 2);
+        canvas.getContext("2d").drawImage(img, (img.naturalWidth - w) / 2, 0, w, h, 0, 0, canvas.width, canvas.height);
+        button.disabled = true;
+        button.textContent = "Poniendo…";
+        try {
+          const r = await (await api("POST", "/conversations/" + currentId + "/retratos/propio",
+            { nombre: name, imagen: canvas.toDataURL("image/jpeg", 0.88) })).json();
+          if (r.error || r.detail) bubble("note", r.error || "No se pudo poner la imagen.");
+        } catch (err) {
+          bubble("note", "No se pudo poner la imagen (" + err.message + ").");
+        }
+        renderSheets();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); bubble("note", "Esa imagen no se puede abrir."); };
+      img.src = url;
+    };
+    input.click();
   }
 
   async function repaint(name, button) {  // otro retrato para ese personaje (tarda unos segundos)
