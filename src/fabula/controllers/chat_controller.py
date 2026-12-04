@@ -40,6 +40,7 @@ PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un n
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
 RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
+PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún personaje se llama así por slug
 PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
@@ -241,7 +242,10 @@ class ChatController:
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
-                                                "consecuencias": self._consequences_view(state)}) if setup else {}
+                                                "consecuencias": self._consequences_view(state),
+                                                "retrato": self._portrait_url(conversation_id, story, None,
+                                                                              self._portraits_dir(story) / PROTAGONIST_FILE),
+                                                "pintor": bool(self.painter)}) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
@@ -338,8 +342,9 @@ class ChatController:
     def _portrait_path(self, story: Story, character: Character) -> Path:
         return self._portraits_dir(story) / f"{slug(character.name)}.png"
 
-    def _portrait_url(self, conversation_id: int, story: Story, character: Character) -> str:
-        path = self._portrait_path(story, character)
+    def _portrait_url(self, conversation_id: int, story: Story, character: Character | None,
+                      path: Path | None = None) -> str:
+        path = path or self._portrait_path(story, character)
         if not path.exists():
             return ""
         return f"/conversations/{int(conversation_id)}/retratos/{path.name}?v={int(path.stat().st_mtime)}"
@@ -373,35 +378,54 @@ class ChatController:
         (si se ha editado el aspecto, cuenta). None si no existe el personaje; {"error"} si no se pudo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
-        character = CharacterBook.find(name, story.characters.all()) if setup else None
-        if character is None or not self.wants_portraits(conversation_id):
+        target = self._portrait_target(story, setup, name) if setup else None
+        if target is None or not self.painter:  # con un pintor basta: la protagonista se pinta aunque la partida no
             return None
+        character, path = target
         state = story.load_state()
         attempts = state.setdefault("repintados", {})
         attempts[character.name] = attempts.get(character.name, 0) + 1
         story.save_state(state)
-        error = self._paint(story, setup, [character], attempts)
-        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character)}
+        error = self._paint(story, setup, [character], attempts, [path])
+        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character, path)}
+
+    @staticmethod
+    def _protagonist(setup: dict) -> Character:
+        """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
+        who = definers(setup).get("eres") or setup.get("quien", "")
+        looks = " ".join(filter(None, [setup.get("aspecto", "").rstrip(". ") + "." if setup.get("aspecto") else "",
+                                       f"Pronombres: {setup['pronombres']}." if setup.get("pronombres") else ""]))
+        return Character(setup.get("nombre") or "Protagonista", who, {LOOKS: looks} if looks else {})
+
+    def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:
+        """(personaje, archivo de su retrato) para ese nombre; la protagonista va en «protagonista.png»."""
+        if setup.get("nombre") and same_person(name, setup["nombre"]):
+            return self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE
+        character = CharacterBook.find(name, story.characters.all())
+        return (character, self._portrait_path(story, character)) if character else None
 
     def set_portrait(self, conversation_id: int, name: str, image: bytes) -> dict | None:
         """«Poner imagen»: el jugador pone su propio retrato (de internet o dibujado por él), sin IA de imágenes.
         Sustituye al que hubiera. None si no existe el personaje; {"error"} si no es una imagen."""
         story = self.story(conversation_id)
-        character = CharacterBook.find(name, story.characters.all()) if story.load_setup() else None
-        if character is None:
+        setup = story.load_setup()
+        target = self._portrait_target(story, setup, name) if setup else None
+        if target is None:
             return None
         if len(image) > PORTRAIT_MAX_BYTES or not image.startswith(IMAGE_SIGNATURES):
             return {"error": "Esa imagen no vale: tiene que ser PNG, JPG, WEBP o GIF, de menos de 8 MB."}
-        path = self._portrait_path(story, character)
+        character, path = target
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(image)  # se llama .png aunque sea JPG, como los de Infomaniak: el navegador lo reconoce igual
-        return {"retrato": self._portrait_url(conversation_id, story, character)}
+        return {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
-    def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict) -> str:
+    def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict,
+               paths: list[Path] | None = None) -> str:
         """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
         build = getattr(self.painter, "prompt", portraits.prompt)  # los retratos en internet llevan su prompt corto
-        jobs = [(self._portrait_path(story, c), build(c, setup, attempts.get(c.name, 0)),
-                 portraits.seed(c, attempts.get(c.name, 0))) for c in characters]
+        paths = paths or [self._portrait_path(story, c) for c in characters]
+        jobs = [(path, build(c, setup, attempts.get(c.name, 0)), portraits.seed(c, attempts.get(c.name, 0)))
+                for c, path in zip(characters, paths)]
         with self._gpu_lock:
             try:
                 if hasattr(self.client, "unload") and self.client.model:

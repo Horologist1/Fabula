@@ -234,7 +234,7 @@
   .portrait img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top;
                   border: 1.5px solid #3b2a1a; border-radius: 3px; }
   .portrait .repaint { display: block; margin: 0 auto 8px; padding: 2px 10px; font-size: 0.75rem; }
-  .own-portrait { justify-self: center; }
+  .own-portrait { justify-self: center; display: flex; gap: 6px; }
   .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
@@ -1504,7 +1504,7 @@
           el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
       }
       const defs = p.definidores || {};
-      cards.push(card(h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+      cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
         field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
         field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
@@ -1520,6 +1520,30 @@
       field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
+  }
+
+  // El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
+  function playerPortrait(p) {
+    const box = el("div", p.retrato ? "portrait" : "own-portrait");
+    if (p.retrato) {
+      const img = el("img");
+      img.src = p.retrato;
+      img.alt = "Retrato de " + p.nombre;
+      box.append(img, el("div", "card-name", p.nombre));
+    }
+    const own = el("button", "ghost repaint", p.retrato ? "Cambiar imagen" : "Poner imagen");
+    own.type = "button";
+    own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+    own.onclick = () => pickPortrait(p.nombre, own);
+    box.append(own);
+    if (p.pintor) {
+      const paint = el("button", "ghost repaint", p.retrato ? "Repintar con IA" : "Pintar con IA");
+      paint.type = "button";
+      paint.title = "La IA te pinta con el aspecto de tu ficha (tarda unos segundos)";
+      paint.onclick = () => repaint(p.nombre, paint);
+      box.append(paint);
+    }
+    return box;
   }
 
   function placeCard(p) {

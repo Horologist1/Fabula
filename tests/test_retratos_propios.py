@@ -28,3 +28,29 @@ def test_rechaza_lo_que_no_es_una_imagen_y_los_personajes_que_no_existen(tmp_pat
     assert "error" in controller.set_portrait(cid, "Nela", b"\xff\xd8\xff" + b"0" * (9 * 1024 * 1024))
     assert controller.set_portrait(cid, "Nadie", JPG) is None
     assert not (story.folder / "imagenes" / "nela.png").exists()
+
+
+def test_la_protagonista_tambien_tiene_retrato_propio(tmp_path):
+    controller, cid, story = game(tmp_path)
+    r = controller.set_portrait(cid, "Aria", JPG)  # la protagonista no tiene ficha: va en su propio archivo
+    assert "/retratos/protagonista.png" in r["retrato"]
+    assert (story.folder / "imagenes" / "protagonista.png").read_bytes() == JPG
+    assert "/retratos/protagonista.png" in controller.sheets(cid)["protagonista"]["retrato"]
+    assert controller.sheets(cid)["protagonista"]["pintor"] is False
+
+
+def test_la_ia_pinta_a_la_protagonista_con_su_aspecto(tmp_path):
+    jobs = []
+
+    def painter(batch):
+        jobs.extend(batch)
+        for path, _, _ in batch:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(JPG)
+
+    controller, cid, story = game(tmp_path)
+    controller.painter = painter
+    r = controller.repaint_portrait(cid, "Aria")
+    assert "/retratos/protagonista.png" in r["retrato"]
+    path, prompt, _ = jobs[0]
+    assert path.name == "protagonista.png" and "pelo rapado" in prompt and "ella" in prompt
