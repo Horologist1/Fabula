@@ -40,6 +40,9 @@ PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un n
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
 RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
+WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
+SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
+              "una IA de internet: pulsa «Cambiar» junto al modelo y elige «En internet, con tu clave».")
 PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún personaje se llama así por slug
 PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
@@ -76,6 +79,11 @@ class ChatController:
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
         self._gpu_lock = threading.Lock()
         self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes
+        self.world_progress: dict[int, int] = {}  # partida → caracteres que lleva escritos el mundo que se crea
+
+    def world_status(self, conversation_id: int) -> int | None:
+        """Cuánto lleva escrito la IA del mundo que se está creando (caracteres), o None si no se está creando."""
+        return self.world_progress.get(conversation_id)
 
     def story(self, conversation_id: int) -> Story:
         return Story(self.stories_dir / str(int(conversation_id)))
@@ -122,10 +130,16 @@ class ChatController:
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
         spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
+        self.world_progress[conversation_id] = 0
         try:
-            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent())
+            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
+                                          on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
+        except TimeoutError:
+            return {"error": SLOW_WORLD}
         except (OSError, ValueError) as e:
-            return {"error": f"No se pudo crear el mundo: {e}"}
+            return {"error": SLOW_WORLD if "timed out" in str(e) else f"No se pudo crear el mundo: {e}"}
+        finally:
+            self.world_progress.pop(conversation_id, None)
         story.save_setup(setup | {"mundo": world})
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)

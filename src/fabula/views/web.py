@@ -14,10 +14,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fabula import config
-from fabula.controllers.chat_controller import ChatController
+from fabula.controllers.chat_controller import WORLD_CHARS, ChatController
 from fabula.controllers.model_controller import ModelController
 from fabula.models.settings import Settings
-from fabula.ollama_setup import gpu_memory_gb
+from fabula.ollama_setup import gpu_memory_gb, ram_gb
 from fabula import image_setup
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
@@ -36,7 +36,8 @@ ollama = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el mode
 client = AIClient(ollama)  # Ollama o, si se elige, una API en internet con la clave del usuario
 settings = Settings(config.DATA_DIR / "settings.json")  # preferencias: modelo elegido, clave de la API y tema
 model_controller = ModelController(ollama, settings, gpu_memory_gb(), config.MODEL_OVERRIDE,
-                                   build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL), ai=client)
+                                   build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL), ai=client,
+                                   ram_gb=ram_gb())
 controller = ChatController(
     client,
     ConversationStore(config.DATA_DIR / "fabula.db", NARRATOR_PROMPT),
@@ -168,6 +169,12 @@ def create_world(conversation_id: int):
     if result is None:
         raise HTTPException(404, "Partida no encontrada o sin historia elegida")
     return result
+
+
+@app.get("/conversations/{conversation_id}/world/progress")
+def world_progress(conversation_id: int):
+    """Cuánto lleva escrito el mundo que se está creando: {"caracteres", "esperados"} (caracteres null si no se crea)."""
+    return {"caracteres": controller.world_status(conversation_id), "esperados": WORLD_CHARS}
 
 
 @app.get("/")

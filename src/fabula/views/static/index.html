@@ -234,6 +234,9 @@
   .portrait img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top;
                   border: 1.5px solid #3b2a1a; border-radius: 3px; }
   .portrait .repaint { display: block; margin: 0 auto 8px; padding: 2px 10px; font-size: 0.75rem; }
+  .slow-warning { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e0a100 18%, transparent);
+    font-size: 0.9rem; }
+  .slow-warning p { margin: 0 0 8px; }
   .own-portrait { justify-self: center; display: flex; gap: 6px; }
   .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
@@ -420,6 +423,10 @@
     </div>
     <div id="localBox" class="setup-box">
       <p id="setupHint"></p>
+      <div id="slowWarning" class="slow-warning" hidden>
+        <p id="slowText"></p>
+        <button type="button" class="ghost" id="slowToApi">Usar una IA de internet</button>
+      </div>
       <div id="options" style="display:grid; gap:8px"></div>
       <label id="removeOld" hidden style="display:flex; gap:8px; align-items:center; font-size:0.875rem">
         <input type="checkbox" id="removeOldBox" checked><span id="removeOldText"></span>
@@ -598,12 +605,23 @@
     const box = document.createElement("div"), text = document.createElement("p"), bar = document.createElement("progress");
     const hint = document.createElement("small"), started = Date.now();
     box.className = "world-progress";
-    hint.textContent = "Suele tardar entre 20 segundos y un minuto.";
+    hint.textContent = modelState?.usar_api ? "Suele tardar entre 20 segundos y un minuto."
+      : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.";
     box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
     inWorld("worldText").replaceChildren(box);
+    let percent = null;
     const tick = () => {
       const secs = Math.floor((Date.now() - started) / 1000);
-      text.textContent = WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length] + " (" + secs + " s)";
+      text.textContent = (percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
+        : "Escribiendo el mundo… " + percent + " %") + " (" + secs + " s)";
+      if (secs % 2 === 0 && currentId !== null) {  // con la IA local, cuánto lleva escrito (la de internet va de golpe)
+        api("GET", "/conversations/" + currentId + "/world/progress").then((r) => r.json()).then((p) => {
+          if (!p.caracteres) return;
+          percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
+          bar.max = 100;
+          bar.value = percent;
+        }).catch(() => {});
+      }
     };
     tick();
     return setInterval(tick, 1000);
@@ -843,6 +861,14 @@
     $("setupHint").textContent = !s.ollama ? "Ollama no responde. Ábrelo y vuelve a intentarlo."
       : "Se descarga una sola vez y después funciona sin internet." +
         (s.gpu_memory_gb ? " Tu tarjeta gráfica tiene " + s.gpu_memory_gb + " GB." : "");
+    // sin tarjeta gráfica suficiente (o con poca RAM), la IA local va con el procesador: avisar antes de descargar
+    const lowRam = s.ram_gb && s.ram_gb < 12;
+    $("slowWarning").hidden = !s.ollama || !(s.lento || lowRam);
+    $("slowText").textContent = (s.gpu_memory_gb ? "Tu tarjeta gráfica tiene poca memoria"
+      : "No hemos encontrado una tarjeta gráfica NVIDIA") + (s.ram_gb ? " y tu ordenador tiene " + s.ram_gb + " GB de RAM" : "")
+      + ". La IA irá con el procesador: crear el mundo puede tardar varios minutos y cada turno, uno o dos, "
+      + (lowRam ? "y el ordenador puede quedarse congelado. " : "y con el modelo Potente el ordenador puede ir muy justo. ")
+      + "Te recomendamos una IA de internet (con Infomaniak, céntimos por partida).";
     const chosen = s.model && s.options.some((o) => o.id === s.model) ? s.model : s.recommended;
     $("options").replaceChildren(...s.options.map((o) => {
       const label = document.createElement("label"), radio = document.createElement("input");
@@ -892,6 +918,7 @@
     else document.querySelector('input[name="model"]:checked')?.onchange();  // pone su texto al botón
   }
   document.querySelectorAll('input[name="aiMode"]').forEach((r) => { r.onchange = () => setMode(r.value); });
+  $("slowToApi").onclick = () => setMode("api");
 
   function showProvider() {
     const p = modelState.providers.find((x) => x.id === $("apiProvider").value);

@@ -9,6 +9,7 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 - Python saca una carta de tarot para cada parte del mundo (la «tirada», ver POSITIONS y tarot.py) y la IA la interpreta;
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
+import inspect
 import re
 
 from fabula.models.conversation import Message
@@ -462,7 +463,17 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
     return world, faces
 
 
-def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ()) -> tuple[dict, list[dict]]:
+def _progress(client, on_progress) -> dict:
+    """{"on_progress": …} si el cliente sabe avisar del avance (Ollama, o el conmutador Ollama/API); si no, nada."""
+    if on_progress is None:
+        return {}
+    params = inspect.signature(client.chat_json).parameters
+    accepts = "on_progress" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+    return {"on_progress": on_progress} if accepts else {}
+
+
+def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
+             on_progress=None) -> tuple[dict, list[dict]]:
     """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -490,7 +501,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
-                            temperature=0.8, max_tokens=2000)
+                            temperature=0.8, max_tokens=2000, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     world, faces = parse(data, plots.main(setup)["roles"])

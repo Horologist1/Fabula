@@ -16,10 +16,12 @@ class ModelController:
 
     def __init__(self, client: OllamaClient, settings: Settings, gpu_memory_gb: float | None,
                  override: str | None = None, options: tuple[ModelOption, ...] = DEFAULT_OPTIONS,
-                 ai: AIClient | None = None, make_api=ApiClient, find_infomaniak=infomaniak_url):
+                 ai: AIClient | None = None, make_api=ApiClient, find_infomaniak=infomaniak_url,
+                 ram_gb: float | None = None):
         self.client = client      # Ollama
         self.settings = settings
         self.gpu_memory_gb = gpu_memory_gb
+        self.ram_gb = ram_gb
         self.override = override  # FABULA_MODEL: fija el modelo y no se pregunta
         self.options = options    # Ligero y Potente (FABULA_MODEL_LIGERO / FABULA_MODEL_POTENTE)
         self.ai = ai              # lo que usan el narrador y el analista: Ollama o la API
@@ -48,6 +50,9 @@ class ModelController:
             "ollama": installed is not None,
             "fixed": self.override is not None,
             "gpu_memory_gb": round(self.gpu_memory_gb, 1) if self.gpu_memory_gb else None,
+            "ram_gb": round(self.ram_gb, 1) if self.ram_gb else None,
+            # sin tarjeta NVIDIA suficiente, el modelo va con el procesador: el mundo puede tardar muchos minutos
+            "lento": not self.gpu_memory_gb or self.gpu_memory_gb < self.options[0].min_vram_gb,
             "recommended": recommended_option(self.gpu_memory_gb, self.options).id,
             "options": [asdict(o) | {"installed": installed is not None and o.id in installed}
                         for o in self.options],

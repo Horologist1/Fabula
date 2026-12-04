@@ -61,7 +61,8 @@ class ApiClient:
         ids = [m["id"].removeprefix("models/") for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]
         return sorted(i for i in ids if not NOT_CHAT.search(i))
 
-    def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500):
+    def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500,
+                  on_progress=None):  # las APIs responden en segundos: el avance no hace falta
         """Como OllamaClient.chat_json. Las APIs no siempre obligan a seguir un esquema, así que se le pide en el
         mensaje de sistema y se comprueba al leer. Lanza OSError si la API falla y ValueError si no es JSON."""
         rule = ("Responde solo con un objeto JSON válido, sin texto alrededor, que siga este esquema JSON:\n"
