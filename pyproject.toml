@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 dependencies = [
     "fastapi>=0.110",
+    "opentelemetry-api<1.46",  # FastAPI 0.165 aún llama a get_logger como antes de 1.46: error 500 en cada página
     "uvicorn>=0.29",
     "pywebview>=5; sys_platform == 'win32'",  # ventana de escritorio; Docker no la usa
 ]

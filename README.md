@@ -3,6 +3,7 @@
 Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y deja la escena abierta para que tú decidas. Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
 
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
+- **O con una IA de internet:** si tu ordenador no tiene tarjeta gráfica y va lento, puedes usar tu propia clave de Infomaniak (Suiza, energía renovable), Groq (gratis), Gemini, OpenRouter, DeepSeek, OpenAI, Mistral u otra API compatible con OpenAI. Entonces lo que escribes se envía a ese servicio. Con Infomaniak, además, puedes elegir que pinte los retratos sin descargar el motor de imágenes (gasta créditos).
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
@@ -16,6 +17,7 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - Windows 10 u 11.
 - 16 GB de RAM recomendados. Una tarjeta gráfica con 6 GB o más hace que vaya mucho más rápido, pero no es obligatoria.
 - Unos 7-8 GB libres para el modelo de IA.
+- Con una IA de internet no hace falta nada de lo anterior: basta con conexión y una clave de API.
 
 ## Descarga
 
@@ -69,6 +71,7 @@ El enlace de descarga (`releases/latest/download/Fabula.exe`) pasa a dar la vers
 2. Elige el modelo de IA. Fábula recomienda el que mejor encaja con tu tarjeta gráfica:
    - **Ligero** (`gemma4:e4b`, ~7 GB): rápido, para ordenadores con poca tarjeta gráfica.
    - **Potente** (`gemma4:12b`, ~8 GB): narra con más estilo y recuerda mejor. Recomendado con 10 GB de tarjeta gráfica o más.
+   - **En internet, con tu clave**: eliges el servicio, pegas tu clave, pulsas «Ver modelos» y «Probar y usar». La clave se guarda solo en `settings.json`, en tu ordenador. Si no quieres instalar Ollama, di que no al principio y elige esta opción.
 
    Se descarga una sola vez; después funciona sin internet. Se puede cambiar desde la barra lateral.
 
@@ -109,6 +112,7 @@ src/fabula/
 │   ├── conversation.py         mensajes y recorte del contexto
 │   ├── conversation_store.py   guarda las partidas en SQLite
 │   ├── llm_client.py           habla con la API de Ollama
+│   ├── api_client.py           IA en internet (APIs compatibles con OpenAI) y el conmutador Ollama/API
 │   ├── model_catalog.py        los modelos que se ofrecen (Ligero / Potente)
 │   ├── settings.py             preferencias guardadas (modelo elegido)
 │   ├── narrator_prompt.py      instrucciones del narrador (su "personalidad")

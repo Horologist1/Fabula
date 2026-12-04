@@ -14,6 +14,7 @@ import webview
 
 from fabula import config, ollama_setup
 from fabula.models.llm_client import OllamaClient
+from fabula.models.settings import Settings
 
 URL = f"http://{config.HOST}:{config.PORT}"
 
@@ -45,9 +46,13 @@ def wait_for_ollama(client: OllamaClient, seconds: int = 60) -> list[str] | None
     return None
 
 
+NO_OLLAMA = "\n\nTambién puedes usar una IA de internet con tu propia clave: elígela al abrir Fábula."
+
+
 def ensure_ollama(client: OllamaClient) -> bool:
     """Deja Ollama instalado y encendido, preguntando antes de instalar.
-    El modelo se elige y descarga después, dentro de la ventana de Fábula."""
+    El modelo se elige y descarga después, dentro de la ventana de Fábula. Si no se puede, Fábula se abre
+    igualmente: se puede jugar con una IA de internet (API)."""
     try:
         client.installed_models()
         return True
@@ -55,15 +60,17 @@ def ensure_ollama(client: OllamaClient) -> bool:
         pass
     exe = ollama_setup.find_ollama()
     if not exe:
-        if not ask("Fábula necesita Ollama (gratuito y open source) y no está instalado.\n\n¿Instalarlo ahora?"):
+        if not ask("Para usar la IA en este ordenador, Fábula necesita Ollama (gratuito y open source) y no está "
+                   "instalado.\n\n¿Instalarlo ahora?\n\nSi dices que no, podrás usar una IA de internet con tu "
+                   "propia clave (por ejemplo, Groq, que es gratis)."):
             return False
         exe = ollama_setup.find_ollama() if ollama_setup.install() else None
         if not exe:
-            error("No se pudo instalar Ollama.\nDescárgalo desde https://ollama.com y vuelve a abrir Fábula.")
+            error("No se pudo instalar Ollama.\nDescárgalo desde https://ollama.com y vuelve a abrir Fábula." + NO_OLLAMA)
             return False
     ollama_setup.start(exe)
     if wait_for_ollama(client) is None:
-        error("Ollama no responde.\nÁbrelo desde el menú Inicio y vuelve a abrir Fábula.")
+        error("Ollama no responde.\nÁbrelo desde el menú Inicio y vuelve a abrir Fábula." + NO_OLLAMA)
         return False
     return True
 
@@ -78,8 +85,9 @@ def main():
     if already_running():
         message("Fábula ya está abierto.")
         return
-    if not ensure_ollama(OllamaClient(config.OLLAMA_URL, None)):
-        return
+    # con una IA de internet elegida no hace falta Ollama; sin él, Fábula se abre igual y deja elegir una
+    if not Settings(config.DATA_DIR / "settings.json").get("usar_api"):
+        ensure_ollama(OllamaClient(config.OLLAMA_URL, None))
 
     from fabula.views.web import app  # import directo (no "fabula.views.web:app") para que funcione dentro del .exe
 

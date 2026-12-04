@@ -54,7 +54,7 @@ def test_si_ollama_falla_no_guarda_nada(tmp_path):
     controller, store = make(tmp_path, BrokenClient())
     conv = controller.create()
     out = "".join(controller.send(conv.id, "hola"))
-    assert "No puedo hablar con Ollama" in out
+    assert "No puedo hablar con la IA" in out
     assert store.get(conv.id).messages == []
 
 
