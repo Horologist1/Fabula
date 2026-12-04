@@ -2,9 +2,12 @@
 
 Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y quién eres; Fábula crea un mundo original, narra como un director de juego y deja la escena abierta para que tú decidas. Puedes intentar cualquier cosa. Lo importante son los personajes y su relación contigo.
 
+![Una partida en el tema «noche estrellada»: el narrador, los personajes en escena y lo que piensa uno de ellos](docs/capturas/partida-noche.png)
+
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **O con una IA de internet:** si tu ordenador no tiene tarjeta gráfica y va lento, puedes usar tu propia clave de Infomaniak (Suiza, energía renovable), Groq (gratis), Gemini, OpenRouter, DeepSeek, OpenAI, Mistral u otra API compatible con OpenAI. Entonces lo que escribes se envía a ese servicio. Con Infomaniak, además, puedes elegir que pinte los retratos sin descargar el motor de imágenes (gasta créditos).
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
+- **Una tirada de tarot inspira cada mundo:** cada carta (baraja Rider-Waite-Smith de 1909, de dominio público) da una pieza de la historia: cómo está el mundo, el enigma, el sospechoso, el primer paso…
 - **Aventuras en tres actos:** de 3, 5 o 10 mini-misiones (corta, media o larga), cada una con uno de los personajes clave. Entre acto y acto, el mundo mueve ficha: algo extraño que luego encaja, la verdadera cara de tu adversario y la amenaza que estalla. Fábula lleva un registro de cómo terminó cada parte para que el narrador no lo olvide.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
@@ -13,6 +16,8 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
 - **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
 - **Texto a tu medida:** botones A− y A+ para hacerlo más pequeño o hasta tres veces más grande.
+
+<img src="docs/capturas/mundo.png" alt="La tirada que inspira el mundo y la ficha de tu personaje" width="49%"> <img src="docs/capturas/fichas.png" alt="Panel de fichas: lo que siente cada personaje por ti, su aspecto, lo que quiere y lo que piensa" width="49%">
 
 ## Requisitos
 
