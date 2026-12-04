@@ -1,4 +1,5 @@
 """Vista web: rutas HTTP finas que solo pasan datos entre el navegador y el Controlador."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -13,10 +14,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fabula import config
-from fabula.controllers.chat_controller import ChatController
-from fabula.controllers.model_controller import ModelController
+from fabula.controllers.chat import WORLD_CHARS, ChatController
+from fabula.controllers.ai_model import AIModelController
 from fabula.models.settings import Settings
-from fabula.ollama_setup import gpu_memory_gb
+from fabula.ollama_setup import gpu_memory_gb, ram_gb
 from fabula import image_setup
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
@@ -31,11 +32,12 @@ app = FastAPI(title="Fábula")
 # no hay login: solo atiende peticiones dirigidas a este ordenador (evita ataques de "DNS rebinding")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-ollama = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone ModelController
+ollama = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone AIModelController
 client = AIClient(ollama)  # Ollama o, si se elige, una API en internet con la clave del usuario
 settings = Settings(config.DATA_DIR / "settings.json")  # preferencias: modelo elegido, clave de la API y tema
-model_controller = ModelController(ollama, settings, gpu_memory_gb(), config.MODEL_OVERRIDE,
-                                   build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL), ai=client)
+ai_model_controller = AIModelController(ollama, settings, gpu_memory_gb(), config.MODEL_OVERRIDE,
+                                        build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL), ai=client,
+                                        ram_gb=ram_gb())
 controller = ChatController(
     client,
     ConversationStore(config.DATA_DIR / "fabula.db", NARRATOR_PROMPT),
@@ -110,6 +112,7 @@ class StorySetup(BaseModel):
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
+    duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
@@ -168,6 +171,12 @@ def create_world(conversation_id: int):
     return result
 
 
+@app.get("/conversations/{conversation_id}/world/progress")
+def world_progress(conversation_id: int):
+    """Cuánto lleva escrito el mundo que se está creando: {"caracteres", "esperados"} (caracteres null si no se crea)."""
+    return {"caracteres": controller.world_status(conversation_id), "esperados": WORLD_CHARS}
+
+
 @app.get("/")
 def index():
     # tema y tamaño de texto elegidos se ponen ya en la página que se sirve: así no hay parpadeo al arrancar
@@ -204,13 +213,13 @@ def save_preferences(prefs: Preferences):
 
 @app.get("/model")
 def model_status():
-    return model_controller.status()
+    return ai_model_controller.status()
 
 
 @app.post("/model")
 def choose_model(choice: ModelChoice):
     def lines():
-        for event in model_controller.choose(choice.id, choice.remove_previous):
+        for event in ai_model_controller.choose(choice.id, choice.remove_previous):
             yield json.dumps(event, ensure_ascii=False) + "\n"
         controller.painter = pick_painter()  # con un modelo local, los retratos ya no van a Infomaniak
     return StreamingResponse(lines(), media_type="application/x-ndjson")  # un JSON por línea: el progreso
@@ -218,12 +227,12 @@ def choose_model(choice: ModelChoice):
 
 @app.post("/model/api/models")
 def api_models(choice: ApiChoice):
-    return model_controller.api_models(choice.provider, choice.url, choice.key)
+    return ai_model_controller.api_models(choice.provider, choice.url, choice.key)
 
 
 @app.post("/model/api")
 def use_api(choice: ApiChoice):
-    result = model_controller.use_api(choice.provider, choice.url, choice.key, choice.model)
+    result = ai_model_controller.use_api(choice.provider, choice.url, choice.key, choice.model)
     controller.painter = pick_painter()
     return result
 
@@ -390,6 +399,24 @@ def paint_portraits(conversation_id: int):
 
 class RepaintRequest(BaseModel):
     nombre: str = Field(min_length=1, max_length=80)
+
+
+class OwnPortrait(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    imagen: str = Field(min_length=10, max_length=12_000_000)  # en base64 (con o sin «data:image/…;base64,»)
+
+
+@app.post("/conversations/{conversation_id}/retratos/propio")
+def own_portrait(conversation_id: int, r: OwnPortrait):
+    """Pone como retrato una imagen del jugador (de internet o dibujada por él)."""
+    try:
+        image = base64.b64decode(r.imagen.partition("base64,")[2] or r.imagen, validate=True)
+    except ValueError:
+        raise HTTPException(422, "La imagen no llegó bien")
+    result = controller.set_portrait(conversation_id, r.nombre, image)
+    if result is None:
+        raise HTTPException(404, "Personaje no encontrado")
+    return result
 
 
 @app.post("/conversations/{conversation_id}/retratos/repintar")

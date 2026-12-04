@@ -234,6 +234,11 @@
   .portrait img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top;
                   border: 1.5px solid #3b2a1a; border-radius: 3px; }
   .portrait .repaint { display: block; margin: 0 auto 8px; padding: 2px 10px; font-size: 0.75rem; }
+  .slow-warning { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e0a100 18%, transparent);
+    font-size: 0.9rem; }
+  .slow-warning p { margin: 0 0 8px; }
+  .own-portrait { justify-self: center; display: flex; gap: 6px; }
+  .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
   .feelings { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 0.8rem; }
@@ -318,6 +323,10 @@
     <fieldset>
       <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
       <div class="genres" id="rhythm"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
+      <div class="genres" id="duration"></div>
     </fieldset>
     <fieldset>
       <legend>Fantasía <small>(contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
@@ -414,6 +423,10 @@
     </div>
     <div id="localBox" class="setup-box">
       <p id="setupHint"></p>
+      <div id="slowWarning" class="slow-warning" hidden>
+        <p id="slowText"></p>
+        <button type="button" class="ghost" id="slowToApi">Usar una IA de internet</button>
+      </div>
       <div id="options" style="display:grid; gap:8px"></div>
       <label id="removeOld" hidden style="display:flex; gap:8px; align-items:center; font-size:0.875rem">
         <input type="checkbox" id="removeOldBox" checked><span id="removeOldText"></span>
@@ -515,6 +528,7 @@
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
   chips($("fantasy"), "radio", "fantasy", ["contenida", "equilibrada", "desbordante"], ["contenida"]);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
+  chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
   // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
@@ -554,6 +568,7 @@
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
       ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
+      duracion: storyForm.querySelector('input[name="duration"]:checked')?.value || "media",
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
@@ -590,12 +605,23 @@
     const box = document.createElement("div"), text = document.createElement("p"), bar = document.createElement("progress");
     const hint = document.createElement("small"), started = Date.now();
     box.className = "world-progress";
-    hint.textContent = "Suele tardar entre 20 segundos y un minuto.";
+    hint.textContent = modelState?.usar_api ? "Suele tardar entre 20 segundos y un minuto."
+      : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.";
     box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
     inWorld("worldText").replaceChildren(box);
+    let percent = null;
     const tick = () => {
       const secs = Math.floor((Date.now() - started) / 1000);
-      text.textContent = WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length] + " (" + secs + " s)";
+      text.textContent = (percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
+        : "Escribiendo el mundo… " + percent + " %") + " (" + secs + " s)";
+      if (secs % 2 === 0 && currentId !== null) {  // con la IA local, cuánto lleva escrito (la de internet va de golpe)
+        api("GET", "/conversations/" + currentId + "/world/progress").then((r) => r.json()).then((p) => {
+          if (!p.caracteres) return;
+          percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
+          bar.max = 100;
+          bar.value = percent;
+        }).catch(() => {});
+      }
     };
     tick();
     return setInterval(tick, 1000);
@@ -835,6 +861,14 @@
     $("setupHint").textContent = !s.ollama ? "Ollama no responde. Ábrelo y vuelve a intentarlo."
       : "Se descarga una sola vez y después funciona sin internet." +
         (s.gpu_memory_gb ? " Tu tarjeta gráfica tiene " + s.gpu_memory_gb + " GB." : "");
+    // sin tarjeta gráfica suficiente (o con poca RAM), la IA local va con el procesador: avisar antes de descargar
+    const lowRam = s.ram_gb && s.ram_gb < 12;
+    $("slowWarning").hidden = !s.ollama || !(s.lento || lowRam);
+    $("slowText").textContent = (s.gpu_memory_gb ? "Tu tarjeta gráfica tiene poca memoria"
+      : "No hemos encontrado una tarjeta gráfica NVIDIA") + (s.ram_gb ? " y tu ordenador tiene " + s.ram_gb + " GB de RAM" : "")
+      + ". La IA irá con el procesador: crear el mundo puede tardar varios minutos y cada turno, uno o dos, "
+      + (lowRam ? "y el ordenador puede quedarse congelado. " : "y con el modelo Potente el ordenador puede ir muy justo. ")
+      + "Te recomendamos una IA de internet (con Infomaniak, céntimos por partida).";
     const chosen = s.model && s.options.some((o) => o.id === s.model) ? s.model : s.recommended;
     $("options").replaceChildren(...s.options.map((o) => {
       const label = document.createElement("label"), radio = document.createElement("input");
@@ -884,6 +918,7 @@
     else document.querySelector('input[name="model"]:checked')?.onchange();  // pone su texto al botón
   }
   document.querySelectorAll('input[name="aiMode"]').forEach((r) => { r.onchange = () => setMode(r.value); });
+  $("slowToApi").onclick = () => setMode("api");
 
   function showProvider() {
     const p = modelState.providers.find((x) => x.id === $("apiProvider").value);
@@ -1393,24 +1428,67 @@
     if (c.pronombres) h.append(el("span", "badge", c.pronombres));
     if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
     const [last, ...older] = c.pensamientos;
-    let portrait = null;
+    const own = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+    own.type = "button";
+    own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+    own.onclick = () => pickPortrait(c.nombre, own);
+    let portrait = el("div", "portrait");
     if (c.retrato) {
-      portrait = el("div", "portrait");
       const img = el("img");
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
       img.loading = "lazy";
-      const again = el("button", "ghost repaint", "Repintar");
-      again.type = "button";
-      again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
-      again.onclick = () => repaint(c.nombre, again);
-      portrait.append(img, el("div", "card-name", c.nombre), again);
+      portrait.append(img, el("div", "card-name", c.nombre));
+      if (portraitsOn) {
+        const again = el("button", "ghost repaint", "Repintar");
+        again.type = "button";
+        again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
+        again.onclick = () => repaint(c.nombre, again);
+        portrait.append(again);
+      }
+      portrait.append(own);
+    } else {
+      portrait = el("div", "own-portrait");
+      portrait.append(own);
     }
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  }
+
+  // «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla
+  function pickPortrait(name, button) {
+    const input = el("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/gif";
+    input.onchange = () => {
+      const file = input.files[0];
+      if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = async () => {
+        URL.revokeObjectURL(url);
+        const w = Math.min(img.naturalWidth, img.naturalHeight * 2 / 3), h = w * 3 / 2;
+        const canvas = el("canvas");
+        canvas.width = Math.min(640, Math.round(w));
+        canvas.height = Math.round(canvas.width * 3 / 2);
+        canvas.getContext("2d").drawImage(img, (img.naturalWidth - w) / 2, 0, w, h, 0, 0, canvas.width, canvas.height);
+        button.disabled = true;
+        button.textContent = "Poniendo…";
+        try {
+          const r = await (await api("POST", "/conversations/" + currentId + "/retratos/propio",
+            { nombre: name, imagen: canvas.toDataURL("image/jpeg", 0.88) })).json();
+          if (r.error || r.detail) bubble("note", r.error || "No se pudo poner la imagen.");
+        } catch (err) {
+          bubble("note", "No se pudo poner la imagen (" + err.message + ").");
+        }
+        renderSheets();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); bubble("note", "Esa imagen no se puede abrir."); };
+      img.src = url;
+    };
+    input.click();
   }
 
   async function repaint(name, button) {  // otro retrato para ese personaje (tarda unos segundos)
@@ -1453,7 +1531,7 @@
           el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
       }
       const defs = p.definidores || {};
-      cards.push(card(h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+      cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
         field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
         field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
@@ -1469,6 +1547,30 @@
       field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
+  }
+
+  // El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
+  function playerPortrait(p) {
+    const box = el("div", p.retrato ? "portrait" : "own-portrait");
+    if (p.retrato) {
+      const img = el("img");
+      img.src = p.retrato;
+      img.alt = "Retrato de " + p.nombre;
+      box.append(img, el("div", "card-name", p.nombre));
+    }
+    const own = el("button", "ghost repaint", p.retrato ? "Cambiar imagen" : "Poner imagen");
+    own.type = "button";
+    own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+    own.onclick = () => pickPortrait(p.nombre, own);
+    box.append(own);
+    if (p.pintor) {
+      const paint = el("button", "ghost repaint", p.retrato ? "Repintar con IA" : "Pintar con IA");
+      paint.type = "button";
+      paint.title = "La IA te pinta con el aspecto de tu ficha (tarda unos segundos)";
+      paint.onclick = () => repaint(p.nombre, paint);
+      box.append(paint);
+    }
+    return box;
   }
 
   function placeCard(p) {

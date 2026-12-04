@@ -5,8 +5,10 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **O con una IA de internet:** si tu ordenador no tiene tarjeta gráfica y va lento, puedes usar tu propia clave de Infomaniak (Suiza, energía renovable), Groq (gratis), Gemini, OpenRouter, DeepSeek, OpenAI, Mistral u otra API compatible con OpenAI. Entonces lo que escribes se envía a ese servicio. Con Infomaniak, además, puedes elegir que pinte los retratos sin descargar el motor de imágenes (gasta créditos).
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
+- **Aventuras en tres actos:** de 3, 5 o 10 mini-misiones (corta, media o larga), cada una con uno de los personajes clave. Entre acto y acto, el mundo mueve ficha: algo extraño que luego encaja, la verdadera cara de tu adversario y la amenaza que estalla. Fábula lleva un registro de cómo terminó cada parte para que el narrador no lo olvide.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
+- **Tus propios retratos:** en la ficha de cada personaje y en la tuya, **Poner imagen** usa una imagen tuya (dibujada por ti o de internet) como retrato. Tu protagonista también puede pintarla la IA con su aspecto. No hace falta ninguna IA de imágenes, y se queda solo en tu partida.
 - **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
 - **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
@@ -121,8 +123,8 @@ src/fabula/
 │   ├── characters.py           fichas .md de personajes: pensamientos, recuerdos
 │   └── story.py                carpeta de cada partida (historia, fichas, crónica)
 ├── controllers/
-│   ├── chat_controller.py      partidas y turnos (narrar + analizar)
-│   └── model_controller.py     elegir, descargar y recordar el modelo
+│   ├── chat.py                 partidas y turnos (narrar + analizar)
+│   └── ai_model.py             elegir, descargar y recordar el modelo
 └── views/                rutas web (FastAPI) y la página
 ```
 
@@ -132,4 +134,4 @@ Las explicaciones de cada decisión están en [`NOTAS_DEV.md`](NOTAS_DEV.md).
 
 [AGPL-3.0](LICENSE). Fábula nace de la base de [Grasp](https://github.com/hopensource-st/grasp), un tutor de programación local.
 
-La creación del mundo (amenaza vigente, amenaza al acecho y rostros) se inspira en la «Máquina del Apocalipsis» de *[Caucho y Cromo](https://devir.es/catalogo/rol/caucho-y-cromo)*, de Roberto Alhambra (Devir), adaptada a cualquier género.
+La creación del mundo (amenaza vigente, amenaza al acecho y rostros) se inspira en la «Máquina del Apocalipsis» de *[Caucho y Cromo](https://devir.es/catalogo/rol/caucho-y-cromo)*, de Roberto Alhambra (Devir), adaptada a cualquier género. La estructura de cada aventura sigue las *[9Qs](https://solonexus.blogspot.com)*, motor de rol en solitario de John Fiore (CC BY-NC-SA), con nuestras propias palabras.

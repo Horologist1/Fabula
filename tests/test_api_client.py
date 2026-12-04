@@ -1,9 +1,9 @@
 import pytest
 
-from fabula.controllers.model_controller import ModelController
+from fabula.controllers.ai_model import AIModelController
 from fabula.models.api_client import AIClient, parse_json
 from fabula.models.settings import Settings
-from test_model_controller import FakeOllama
+from test_ai_model import FakeOllama
 
 
 class FakeApi:
@@ -29,7 +29,7 @@ class FakeApi:
 def make(tmp_path, ollama=None):
     ollama = ollama or FakeOllama()
     ai = AIClient(ollama)
-    return ModelController(ollama, Settings(tmp_path / "settings.json"), None, ai=ai, make_api=FakeApi), ai
+    return AIModelController(ollama, Settings(tmp_path / "settings.json"), None, ai=ai, make_api=FakeApi), ai
 
 
 def test_lee_el_json_aunque_venga_adornado():
@@ -107,7 +107,7 @@ def test_infomaniak_averigua_la_direccion_con_la_clave(tmp_path):
 
     ollama = FakeOllama()
     ai = AIClient(ollama)
-    controller = ModelController(ollama, Settings(tmp_path / "settings.json"), None, ai=ai, make_api=FakeApi,
+    controller = AIModelController(ollama, Settings(tmp_path / "settings.json"), None, ai=ai, make_api=FakeApi,
                                  find_infomaniak=find)
     assert controller.use_api("infomaniak", "", "clave-1", "mistral")["done"]
     assert ai.remote.base_url == "https://api.infomaniak.com/2/ai/42/openai/v1"

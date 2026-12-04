@@ -5,6 +5,7 @@
         personajes/*.md   una ficha por personaje (ver characters.py)
         cronica.md        lo importante que ha pasado, una línea por momento
         resumen.md        resumen de los turnos antiguos (lo que el narrador ya no recibe entero)
+        aventura.md       registro por actos y misiones: qué pasó en cada paso de cada aventura
         estado.json       lo que Python necesita recordar entre turnos (no hace falta tocarlo)
 
 historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista y en el mundo:
@@ -30,7 +31,7 @@ STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
-    "ritmo": (STORY, "Ritmo"),
+    "ritmo": (STORY, "Ritmo"), "duracion": (STORY, "Duración de la aventura"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"),
@@ -82,6 +83,7 @@ class Story:
         self.chronicle_path = folder / "cronica.md"
         self.setup_path = folder / "historia.md"
         self.summary_path = folder / "resumen.md"
+        self.log_path = folder / "aventura.md"
 
     # --- historia.md ---
 
@@ -145,6 +147,22 @@ class Story:
         new = not self.summary_path.exists()
         with self.summary_path.open("a", encoding="utf-8") as f:
             f.write(("# Lo que ha pasado\n\n" if new else "") + f"- {' '.join(text.split())}\n")
+
+    def load_log(self) -> list[str]:
+        """El registro de la aventura: «## Aventura N» y, debajo, una línea por paso terminado."""
+        try:
+            return [line for line in self.log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        except OSError:
+            return []
+
+    def add_log(self, adventure: int, line: str) -> None:
+        """Apunta un paso terminado; abre la sección de la aventura si es la primera línea de esa aventura."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        header = f"## Aventura {adventure}"
+        lines = self.load_log()
+        start = "" if header in lines else (("\n" if lines else "# Registro de la aventura\n\n") + header + "\n")
+        with self.log_path.open("a", encoding="utf-8") as f:
+            f.write(start + f"- {' '.join(line.split())}\n")
 
     def load_chronicle(self) -> list[str]:
         try:

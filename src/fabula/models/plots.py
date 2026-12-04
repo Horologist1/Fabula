@@ -46,12 +46,18 @@ PLOTS = {
                   "Oros": "pierde algo (quizá por un tiempo) o la amenaza avanza"},
         "cierre": "alguien espera respuesta, un peligro que asoma, una puerta",
         "hilo": "un peligro o un hallazgo",
+        "extraño": "algo extraño que no parece tener que ver con la misión: una desaparición, una señal, alguien que no debería estar ahí",
+        "enlace": ("Todo está conectado", "Lo extraño de antes resulta estar ligado a la amenaza vigente, y asoma la que acecha: {acecho} Aún no estalla, pero se adivina."),
+        "revelacion": ("La verdadera cara", "Lo que el protagonista ha ganado se tambalea: se descubre la verdadera cara o el verdadero plan de {adversario} (una traición o una revelación)."),
+        "tension": "una complicación o un conflicto (alguien se opone, algo se tuerce, un peligro asoma)",
     },
     "romance": {
         "palabras": ("romance", "romántic"),
         "motor": "el vínculo entre el protagonista y el interés romántico: lo que les une, lo que les separa y lo "
                  "que están dispuestos a arriesgar",
-        "regla": "El interés romántico está en el centro: lo que os separa y lo que se avecina le afectan de lleno.",
+        "regla": "El interés romántico está en el centro: lo que os separa y lo que se avecina le afectan de lleno. "
+                 "La misión y los lugares, a la escala del vínculo: el peligro físico es secundario o no existe, y "
+                 "las otras tramas dan color, no amenazas constantes.",
         "titulos": {"amenaza_vigente": "Lo que os separa", "amenaza_acecho": "Lo que os obligará a elegir",
                     "rostro_aprovecha": "Quien se interpone", "rostro_acecho": "Tu rival",
                     "rostro_cambia": "Quien os acerca", "mision": "Lo que os obliga a estar juntos"},
@@ -62,7 +68,8 @@ PLOTS = {
                   "rostro_acecho": "tu rival: quiere lo mismo que tú, o a la misma persona",
                   "rostro_cambia": "os acerca, o conoce al interés romántico mejor que nadie"},
         "mision": "algo que el protagonista y el interés romántico tienen que hacer juntos (un encargo, un viaje, "
-                  "una tarea) y les obliga a convivir, ligado a uno de los rostros",
+                  "una tarea, un compromiso; no un golpe, una infiltración ni un combate) y les obliga a convivir, ligado a "
+                  "uno de los rostros",
         "objetivos": "compartir, convencer, proteger, descubrir algo del otro, reconciliar, confesar...",
         "resumen": "«[El interés romántico] y tú [lo que os une], pero [lo que os separa]. Debéis ir a [el primer "
                    "lugar] para [el objetivo], y [rostro_aprovecha] no os lo pondrá fácil.»",
@@ -80,6 +87,10 @@ PLOTS = {
                   "Oros": "alguien os ve juntos, o se pierde algo que importaba"},
         "cierre": "una mirada que espera respuesta, una confesión a medias, alguien que os interrumpe",
         "hilo": "un momento con {romance} que acerque o tense el vínculo",
+        "extraño": "algo de {romance} que no cuadra: una ausencia, una carta, alguien de su pasado",
+        "enlace": ("Lo que no sabías", "Lo que no cuadraba y lo que os separa resultan estar unidos; asoma lo que os obligará a elegir: {acecho} Aún no estalla."),
+        "revelacion": ("La verdad", "Sale a la luz lo que {romance} ocultaba, o el verdadero juego de {adversario}; lo que habíais ganado juntos se tambalea."),
+        "tension": "tensión en el vínculo: celos, un malentendido, el rival, una verdad a medias o algo que os separa un momento; nada de peligro físico",
     },
     "misterio": {
         "palabras": ("misterio", "detectiv", "policiac", "policíac", "enigma", "investigac"),
@@ -110,6 +121,10 @@ PLOTS = {
                   "Oros": "la pista se pierde, se destruye o era falsa"},
         "cierre": "un dato que no encaja, alguien que miente, una puerta que no debería estar abierta",
         "hilo": "una pista sobre el secreto o alguien que miente",
+        "extraño": "un hecho raro que no parece tener que ver con el caso: un objeto fuera de sitio, un testigo que desaparece, un rumor",
+        "enlace": ("Las piezas encajan", "Lo raro de antes resulta ser parte del caso; asoma lo que pasará si no se resuelve: {acecho}"),
+        "revelacion": ("Nada es lo que parecía", "Una pista clave resulta falsa o alguien de confianza mentía: se intuye la verdadera cara de {adversario}, y lo averiguado se tambalea."),
+        "tension": "una complicación en la investigación: alguien miente, una pista se tuerce, alguien te vigila",
     },
     "terror": {
         "palabras": ("terror", "horror"),
@@ -138,6 +153,10 @@ PLOTS = {
                   "Copas": "alguien le abandona, no le cree o le traiciona", "Oros": "pierde algo que le protegía"},
         "cierre": "un ruido, un silencio que no debería haber, algo que se mueve en el borde de la vista",
         "hilo": "un detalle inquietante que no encaja",
+        "extraño": "algo inquietante sin explicación: un sonido, una ausencia, una regla que se rompe",
+        "enlace": ("Hay un patrón", "Lo inquietante de antes y lo que va mal son la misma cosa; lo que acecha se deja intuir: {acecho}"),
+        "revelacion": ("Lo que de verdad es", "Se descubre qué es de verdad lo que pasa, o qué esconde {adversario}; lo que parecía un refugio deja de serlo."),
+        "tension": "algo inquietante: un ruido, una sombra, alguien que actúa raro, una regla que se rompe",
     },
     "thriller": {
         "palabras": ("thriller", "suspense", "espionaje", "espía", "conspira", "intriga"),
@@ -166,6 +185,10 @@ PLOTS = {
                   "Copas": "alguien le delata o le retira su apoyo", "Oros": "pierde la información o deja un rastro"},
         "cierre": "un mensaje inesperado, un reloj que corre, alguien que mira demasiado",
         "hilo": "alguien que vigila o una información que cambia de manos",
+        "extraño": "un suceso raro que no encaja: un mensaje anónimo, una muerte, un archivo que desaparece",
+        "enlace": ("Los hilos se cruzan", "Lo raro de antes forma parte de la conspiración; se intuye el golpe que se prepara: {acecho}"),
+        "revelacion": ("Doble juego", "Lo conseguido se vuelve en contra: se descubre el verdadero plan de {adversario} o una traición."),
+        "tension": "presión: alguien vigila, un plan se complica, el tiempo aprieta",
     },
     "cozy": {
         "palabras": ("cozy", "slice of life", "acogedor", "costumbrista", "comedia", "humor"),
@@ -194,6 +217,10 @@ PLOTS = {
                   "Copas": "alguien se enfada o se siente dolido", "Oros": "algo se rompe, se pierde o se retrasa"},
         "cierre": "una invitación, una sorpresa, alguien que llama a la puerta",
         "hilo": "un gesto amable o un momento de humor",
+        "extraño": "algo curioso que no parece tener que ver: un paquete sin remitente, un vecino que actúa raro, un ruido en el desván",
+        "enlace": ("Ah, era eso", "Lo curioso de antes tiene que ver con el problema, y el día señalado se complica: {acecho}"),
+        "revelacion": ("Cambio de planes", "Lo que se había conseguido se tuerce: {adversario} tenía sus razones, o un plan distinto del que parecía."),
+        "tension": "un contratiempo pequeño y con gracia, o un roce entre vecinos",
     },
 }
 # un arcano mayor en un paso: un giro, sea cual sea la trama
@@ -225,8 +252,9 @@ def main(setup: dict) -> dict:
     return PLOTS[of(setup)[0]]
 
 
-def fill(text: str, romance: str = "", threat: str = "") -> str:
-    return text.replace("{romance}", romance or "el interés romántico").replace("{acecho}", threat)
+def fill(text: str, romance: str = "", threat: str = "", adversary: str = "") -> str:
+    return (text.replace("{romance}", romance or "el interés romántico").replace("{acecho}", threat)
+            .replace("{adversario}", adversary or "tu adversario"))
 
 
 def road(plot: dict, card: dict | None) -> str:

@@ -1,4 +1,4 @@
-from fabula.controllers.chat_controller import PULSE, ChatController
+from fabula.controllers.chat import PULSE, ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label
@@ -206,7 +206,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "duracion": "",
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -327,7 +327,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
     kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
-    assert streak == 1 and PULSE[kind] in scene
+    assert streak == 1 and PULSE[kind].partition("{tension}")[0] in scene
 
     controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo y sus rostros
     assert story.load_setup()["mundo"] is None and story.characters.all() == []
@@ -1038,7 +1038,7 @@ def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
 
 
 def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
-    from fabula.controllers.chat_controller import ChatController
+    from fabula.controllers.chat import ChatController
     from fabula.models.world import adventure_steps, parse
     world, _ = parse(WORLD_JSON)
     cards = [{"carta": "As de Oros", "invertida": False}] * 2 + [{"carta": "Dos de Copas", "invertida": False},

@@ -17,15 +17,17 @@ from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import plots, portraits
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
-                                 player_line, public_view, spread_positions, titles, wants_romance)
+                                 player_line, public_view, spread_positions, titles, wants_romance,
+                                 DURATIONS, generate_missions, mission_index)
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
 MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los vistos más recientemente)
 RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
+LOG_SENT = 12            # líneas del registro de la aventura que recibe el narrador (una por paso terminado)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
@@ -38,9 +40,18 @@ PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un n
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
 RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
+WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
+SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
+              "una IA de internet: pulsa «Cambiar» junto al modelo y elige «En internet, con tu clave».")
+PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún personaje se llama así por slug
+PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
+IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
+EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 PULSE = {
-    "tension": "Pulso de este turno: tensión. Trae una complicación o un conflicto propio de la trama (alguien se "
-               "opone, algo se tuerce, un peligro asoma), aunque sea pequeño.",
+    # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
+    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño.",
+    "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
+                    "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
                "descubrimiento o un momento entre personajes. Cierra con un gancho suave (una pregunta, una mirada, "
                "una invitación).",
@@ -68,6 +79,11 @@ class ChatController:
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
         self._gpu_lock = threading.Lock()
         self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes
+        self.world_progress: dict[int, int] = {}  # partida → caracteres que lleva escritos el mundo que se crea
+
+    def world_status(self, conversation_id: int) -> int | None:
+        """Cuánto lleva escrito la IA del mundo que se está creando (caracteres), o None si no se está creando."""
+        return self.world_progress.get(conversation_id)
 
     def story(self, conversation_id: int) -> Story:
         return Story(self.stories_dir / str(int(conversation_id)))
@@ -114,10 +130,16 @@ class ChatController:
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
         spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
+        self.world_progress[conversation_id] = 0
         try:
-            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent())
+            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
+                                          on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
+        except TimeoutError:
+            return {"error": SLOW_WORLD}
         except (OSError, ValueError) as e:
-            return {"error": f"No se pudo crear el mundo: {e}"}
+            return {"error": SLOW_WORLD if "timed out" in str(e) else f"No se pudo crear el mundo: {e}"}
+        finally:
+            self.world_progress.pop(conversation_id, None)
         story.save_setup(setup | {"mundo": world})
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
@@ -234,7 +256,10 @@ class ChatController:
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
-                                                "consecuencias": self._consequences_view(state)}) if setup else {}
+                                                "consecuencias": self._consequences_view(state),
+                                                "retrato": self._portrait_url(conversation_id, story, None,
+                                                                              self._portraits_dir(story) / PROTAGONIST_FILE),
+                                                "pintor": bool(self.painter)}) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
@@ -287,7 +312,7 @@ class ChatController:
             yield "*La historia ha terminado.*"
             return
         # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
-        extra = [m for m in [self._setup_message(story), self._summary_message(story)] if m]
+        extra = [m for m in [self._setup_message(story), self._summary_message(story), self._log_message(story)] if m]
         pulse = self._pulse(story.load_setup() or {}, state)
         tail = [m for m in [self._scene_message(story, state, text, pulse),
                             self._trial_message(state.get("prueba"), choice, own_telling,
@@ -311,7 +336,7 @@ class ChatController:
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
         # la racha del pulso; una prueba narrada cuenta como tensión, y el prólogo, el giro y el clímax la cortan
-        kind = pulse or ("tension" if "resultado" in state.get("prueba", {}) else "")
+        kind = "tension" if pulse == "prueba_suave" else pulse or ("tension" if "resultado" in state.get("prueba", {}) else "")
         last, streak = state.get("pulso") or ["", 0]
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
         if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
@@ -331,8 +356,9 @@ class ChatController:
     def _portrait_path(self, story: Story, character: Character) -> Path:
         return self._portraits_dir(story) / f"{slug(character.name)}.png"
 
-    def _portrait_url(self, conversation_id: int, story: Story, character: Character) -> str:
-        path = self._portrait_path(story, character)
+    def _portrait_url(self, conversation_id: int, story: Story, character: Character | None,
+                      path: Path | None = None) -> str:
+        path = path or self._portrait_path(story, character)
         if not path.exists():
             return ""
         return f"/conversations/{int(conversation_id)}/retratos/{path.name}?v={int(path.stat().st_mtime)}"
@@ -366,21 +392,54 @@ class ChatController:
         (si se ha editado el aspecto, cuenta). None si no existe el personaje; {"error"} si no se pudo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
-        character = CharacterBook.find(name, story.characters.all()) if setup else None
-        if character is None or not self.wants_portraits(conversation_id):
+        target = self._portrait_target(story, setup, name) if setup else None
+        if target is None or not self.painter:  # con un pintor basta: la protagonista se pinta aunque la partida no
             return None
+        character, path = target
         state = story.load_state()
         attempts = state.setdefault("repintados", {})
         attempts[character.name] = attempts.get(character.name, 0) + 1
         story.save_state(state)
-        error = self._paint(story, setup, [character], attempts)
-        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character)}
+        error = self._paint(story, setup, [character], attempts, [path])
+        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
-    def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict) -> str:
+    @staticmethod
+    def _protagonist(setup: dict) -> Character:
+        """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
+        who = definers(setup).get("eres") or setup.get("quien", "")
+        looks = " ".join(filter(None, [setup.get("aspecto", "").rstrip(". ") + "." if setup.get("aspecto") else "",
+                                       f"Pronombres: {setup['pronombres']}." if setup.get("pronombres") else ""]))
+        return Character(setup.get("nombre") or "Protagonista", who, {LOOKS: looks} if looks else {})
+
+    def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:
+        """(personaje, archivo de su retrato) para ese nombre; la protagonista va en «protagonista.png»."""
+        if setup.get("nombre") and same_person(name, setup["nombre"]):
+            return self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE
+        character = CharacterBook.find(name, story.characters.all())
+        return (character, self._portrait_path(story, character)) if character else None
+
+    def set_portrait(self, conversation_id: int, name: str, image: bytes) -> dict | None:
+        """«Poner imagen»: el jugador pone su propio retrato (de internet o dibujado por él), sin IA de imágenes.
+        Sustituye al que hubiera. None si no existe el personaje; {"error"} si no es una imagen."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        target = self._portrait_target(story, setup, name) if setup else None
+        if target is None:
+            return None
+        if len(image) > PORTRAIT_MAX_BYTES or not image.startswith(IMAGE_SIGNATURES):
+            return {"error": "Esa imagen no vale: tiene que ser PNG, JPG, WEBP o GIF, de menos de 8 MB."}
+        character, path = target
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(image)  # se llama .png aunque sea JPG, como los de Infomaniak: el navegador lo reconoce igual
+        return {"retrato": self._portrait_url(conversation_id, story, character, path)}
+
+    def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict,
+               paths: list[Path] | None = None) -> str:
         """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
         build = getattr(self.painter, "prompt", portraits.prompt)  # los retratos en internet llevan su prompt corto
-        jobs = [(self._portrait_path(story, c), build(c, setup, attempts.get(c.name, 0)),
-                 portraits.seed(c, attempts.get(c.name, 0))) for c in characters]
+        paths = paths or [self._portrait_path(story, c) for c in characters]
+        jobs = [(path, build(c, setup, attempts.get(c.name, 0)), portraits.seed(c, attempts.get(c.name, 0)))
+                for c, path in zip(characters, paths)]
         with self._gpu_lock:
             try:
                 if hasattr(self.client, "unload") and self.client.model:
@@ -613,7 +672,12 @@ class ChatController:
         if not world:
             return []
         return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.of(setup),
-                               (state or {}).get("cartas_pasos", []))
+                               (state or {}).get("cartas_pasos", []), setup.get("duracion", ""))
+
+    @staticmethod
+    def _kinds(setup: dict) -> list[str]:
+        """El tipo de cada paso (ver world.adventure_kinds); vacío si no hay mundo."""
+        return adventure_kinds(setup["mundo"], setup.get("duracion", "")) if setup.get("mundo") else []
 
     def _step_line(self, setup: dict, state: dict) -> str:
         steps = self._steps(setup, state)
@@ -649,13 +713,14 @@ class ChatController:
     def _pulse(self, setup: dict, state: dict) -> str:
         """«tension» o «respiro» para este turno, echado a suertes según el ritmo y con topes de racha; "" si el
         turno ya trae su propio pulso: el prólogo, el giro, el clímax, el final o una prueba que narrar."""
-        steps = self._steps(setup)
+        kinds = self._kinds(setup)
         i = state.get("paso", 0)
-        if (not steps or i == 0 or len(steps) - 3 <= i <= len(steps) - 2 or state.get("final")
-                or "resultado" in state.get("prueba", {})):
-            return ""
         chance, max_tension, max_calm = RHYTHM.get(setup.get("ritmo"), RHYTHM["equilibrado"])
         last, streak = state.get("pulso") or ["", 0]
+        if not kinds or i >= len(kinds) or kinds[i] in ("prologo", "suceso", "climax") or state.get("final"):
+            return ""
+        if "resultado" in state.get("prueba", {}):  # la prueba ya trae tensión; si ya hubo de sobra, sin más
+            return "prueba_suave" if last == "tension" and streak >= max_tension else ""
         if last == "tension" and streak >= max_tension:
             return "respiro"
         if last == "respiro" and streak >= max_calm:
@@ -666,7 +731,8 @@ class ChatController:
         """Lo que cambia cada turno: el paso, el pulso, el lugar actual y las fichas (completas para los que están
         en escena, una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
-        parts = [line for line in [self._step_line(setup, state), PULSE.get(pulse, ""),
+        pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
+        parts = [line for line in [self._step_line(setup, state), pulse_line,
                                    place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._consequences_line(state)] if line]
         characters = story.characters.all()
@@ -783,17 +849,25 @@ class ChatController:
             del visited[:-30]  # ponytail: los 30 últimos bastan para el panel
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
             in_step = state.get("turnos_en_paso", 0) + 1
-            least, most = (1, 1) if step == 0 else (MIN_STEP_TURNS, MAX_STEP_TURNS)  # el prólogo dura un turno
+            kinds = self._kinds(setup)
+            kind = kinds[step] if step < len(kinds) else ""
+            least, most = ((1, 1) if step == 0 else EVENT_TURNS if kind == "suceso"  # el prólogo dura un turno
+                           else (MIN_STEP_TURNS, MAX_STEP_TURNS))
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
                 done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
             else:
                 done = (analysis.step_done and in_step >= least) or in_step >= most
             if done:
+                self._log_step(story, state, setup, steps, kinds, step, turn)
                 state["paso"], in_step = step + 1, 0
+                state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
                 if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
+                if step + 1 < len(kinds) and kinds[step + 1] == "suceso":
+                    setup = self._prepare_missions(story, setup, step + 1)
+                    steps = self._steps(setup, state)
                 cards = state.get("cartas_pasos", [])
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
                     c = cards[step + 1]
@@ -812,6 +886,61 @@ class ChatController:
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions}
+
+    @staticmethod
+    def _act(kinds: list[str], step: int) -> str:
+        """«Acto II · » para las mini-misiones de las 9Qs (según los sucesos que van antes); "" en lo demás."""
+        if step >= len(kinds) or kinds[step] != "mision" or "climax" not in kinds or kinds.count("suceso") < 3:
+            return ""
+        before = kinds[:step].count("suceso")
+        return ("Acto I · ", "Acto II · ", "Acto II · ", "Acto III · ")[min(before, 3)]
+
+    def _log_step(self, story: Story, state: dict, setup: dict, steps: list, kinds: list[str], step: int,
+                  turn: int) -> None:
+        """Apunta en aventura.md cómo terminó el paso: lo que la crónica recogió mientras duraba (sin llamar a la IA)."""
+        since = state.get("inicio_paso", 0)
+        facts = [line.partition(") ")[2] for line in story.load_chronicle()
+                 if line.startswith("(Turno ") and since <= int(line[7:].partition(")")[0] or 0) <= turn]
+        result = " ".join(facts[-3:]) or "pasó sin nada destacado."
+        story.add_log(state.get("aventura", 1), f"{self._act(kinds, step)}{steps[step][0]}: {result}")
+
+    @staticmethod
+    def _log_message(story: Story) -> Message | None:
+        """Lo que va de esta aventura, por partes (los pasos ya terminados), para que el narrador lo tenga presente."""
+        log = story.load_log()
+        heads = [i for i, line in enumerate(log) if line.startswith("## Aventura")]
+        lines = [line[2:] for line in log[heads[-1] + 1:] if line.startswith("- ")] if heads else []
+        if not lines:
+            return None
+        return Message("system", "Lo que va de esta aventura, por partes (tenlo presente y no lo contradigas):\n"
+                       + "\n".join(lines[-LOG_SENT:]))
+
+    def _prepare_missions(self, story: Story, setup: dict, step: int) -> dict:
+        """Al llegar a un paso que mueve el mundo, prepara los lugares de las mini-misiones que vienen detrás (hasta el
+        siguiente suceso o el clímax), con lo que ya ha pasado. Si la IA falla, el narrador las improvisa."""
+        kinds, world = self._kinds(setup), setup["mundo"]
+        if setup.get("duracion") not in DURATIONS:
+            return setup
+        after = kinds[step + 1:]
+        coming = next((i for i, k in enumerate(after) if k != "mision"), len(after))
+        start = mission_index(kinds, step + 1)
+        missing = start + coming - len(world.get("localizaciones", []))
+        if coming == 0 or missing <= 0:
+            return setup
+        first = start + coming - missing
+        moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
+        told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        try:
+            new = generate_missions(self.client, setup, "\n".join(told), first, missing, moment,
+                                    self.used_names.recent())
+        except (OSError, ValueError):
+            return setup
+        # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
+        world = world | {"localizaciones": world.get("localizaciones", [])[:first] + new}
+        setup = setup | {"mundo": world}
+        story.save_setup(setup)
+        self.used_names.add(*(p.partition(":")[0] for p in new))
+        return setup
 
     def _progress_view(self, setup: dict, state: dict) -> dict | None:
         """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
@@ -852,7 +981,7 @@ class ChatController:
                   if key not in (ROMANCE_ROLE[0], "situacion")]
         characters = story.characters.all()
         people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
-        told = story.load_summary()[-SUMMARY_SENT:] + story.load_chronicle()[-10:]
+        told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent())
@@ -865,6 +994,7 @@ class ChatController:
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
+                  "inicio_paso": state.get("turno", 0) + 1,
                   "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
         story.save_setup(setup | {"mundo": world})
         story.save_state(state)

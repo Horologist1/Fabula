@@ -24,6 +24,24 @@ def start(exe: str) -> None:
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def ram_gb() -> float | None:
+    """La memoria RAM total del ordenador en GB, o None si no se puede saber (solo Windows)."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Status(ctypes.Structure):  # MEMORYSTATUSEX
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                    ("avail", ctypes.c_ulonglong), ("page_total", ctypes.c_ulonglong),
+                    ("page_avail", ctypes.c_ulonglong), ("virtual_total", ctypes.c_ulonglong),
+                    ("virtual_avail", ctypes.c_ulonglong), ("extended", ctypes.c_ulonglong)]
+
+    status = Status(length=ctypes.sizeof(Status))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return status.total / 1024 ** 3
+
+
 def gpu_memory_gb() -> float | None:
     """Memoria de la tarjeta gráfica NVIDIA en GB, o None si no hay o no se puede saber."""
     # ponytail: solo NVIDIA (nvidia-smi); con AMD/Intel se recomienda el modelo ligero

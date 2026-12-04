@@ -9,6 +9,7 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 - Python saca una carta de tarot para cada parte del mundo (la «tirada», ver POSITIONS y tarot.py) y la IA la interpreta;
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
+import inspect
 import re
 
 from fabula.models.conversation import Message
@@ -57,6 +58,45 @@ POSITIONS = {
     "mision": "El objetivo de la misión",
     "arranque": "El primer paso",
 }
+
+# La aventura sigue las 9Qs (The 9Qs, motor de rol en solitario de John Fiore, CC BY-NC-SA; solo la estructura,
+# con nuestras palabras): tres actos de mini-misiones separados por lo que mueve el mundo.
+#   Acto I (Q1-Q2): chocas con la amenaza vigente; en la última misión pasa algo extraño.
+#   Q3 «enlace»: lo extraño y la amenaza están unidos; asoma la que acecha.
+#   Acto II (Q4): ganas terreno; a mitad, Q5 «revelación»: la verdadera cara del adversario.
+#   Q6 «crisis»: estalla la amenaza al acecho (el giro de la trama).
+#   Acto III (Q7): preparas el golpe final. Q8 clímax. Q9: «Después» y «El mundo cambia».
+# Duración → mini-misiones de cada acto. Las partidas sin duración (anteriores a las 9Qs) siguen como antes.
+DURATIONS = {"corta": (1, 1, 1), "media": (2, 2, 1), "larga": (3, 5, 2)}
+# el rostro que protagoniza cada mini-misión, por turnos (la última, siempre el adversario)
+FACE_ROTATION = ("rostro_cambia", "rostro_acecho", "rostro_aprovecha")
+
+
+def mission_faces(duration: str) -> list[str]:
+    """La clave del rostro de cada mini-misión de la aventura, en orden."""
+    total = sum(DURATIONS.get(duration, ()))
+    faces = [FACE_ROTATION[i % len(FACE_ROTATION)] for i in range(total)]
+    return faces[:-1] + ["rostro_aprovecha"] if faces else []
+
+
+def face_name(world: dict, roles: dict[str, str], key: str) -> str:
+    """El nombre del rostro con esa clave («rostro_cambia»), según su papel en la trama; "" si no está."""
+    role = roles.get(key, "")
+    return next((r.partition(":")[0].strip() for r in world.get("rostros", []) if role and r.endswith(role)), "")
+
+
+def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
+    """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
+    goals = f"objetivo (qué hay que conseguir allí: {plots.main(setup)['objetivos']})"
+    text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion sensorial (menos de 15 palabras) "
+            f"y {goals}.")
+    duration = setup.get("duracion")
+    if duration not in DURATIONS:
+        return text
+    faces = mission_faces(duration)[start:start + count]
+    return text + " Cada lugar es una mini-misión que gira en torno a un rostro: " + "; ".join(
+        f"el {i + 1}.º, a quien {roles.get(k, k)}" for i, k in enumerate(faces)) + "."
+
 
 _TEXT = {"type": "string"}
 _PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
@@ -121,8 +161,7 @@ aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincid
 quiere; oculta (un secreto suyo o una intención que no confiesa).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de {mision}, y rostro (su nombre).
-- localizaciones: 3 lugares para la misión, con nombre, descripcion sensorial (menos de 15 palabras) \
-y objetivo (qué hay que conseguir allí: {objetivos}).
+- localizaciones: {places}
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
@@ -132,7 +171,7 @@ hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
-Los rostros (y el interés romántico) muy distintos entre sí: mezcla edades, géneros, complexiones y orígenes, \
+Los rostros muy distintos entre sí: mezcla edades, géneros, complexiones y orígenes, \
 y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido).
 Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
@@ -179,7 +218,8 @@ FANTASY = {
 }
 
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
-                "no perfecto. Puede ser alguien nuevo o uno de los rostros: si es un rostro, usa exactamente su mismo "
+                "no perfecto. Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
+                "no se sabe). Puede ser alguien nuevo o uno de los rostros: si es un rostro, usa exactamente su mismo "
                 "nombre y diséñalo como una sola persona con los dos papeles a la vez (que su quien, quiere y oculta "
                 "encajen con ambos).\n")
 
@@ -199,6 +239,8 @@ def plot_fields(setup: dict) -> dict[str, str]:
             f"misión. {main['regla']}")
     if len(keys) > 1:
         line += " Con un hilo de " + " y otro de ".join(f"{k} ({plots.PLOTS[k]['motor']})" for k in keys[1:]) + "."
+        line += (f" La misión es de {keys[0]}: los hilos solo dan ambientación y algún obstáculo, no la convierten en "
+                 "otra cosa.")
     return {"plot": line.strip(), **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
             **main["roles"]}
 
@@ -277,7 +319,7 @@ def _person(data, role: str) -> dict | None:
     return person
 
 
-def _places(items) -> list[str]:
+def _places(items, limit: int = 3) -> list[str]:
     """«Nombre: descripción | Objetivo: …», sin nombres repetidos."""
     out, seen = [], set()
     for item in items or []:
@@ -288,7 +330,7 @@ def _places(items) -> list[str]:
         if item.get("objetivo"):
             line += f" | Objetivo: {_text(item['objetivo'], 15)}"
         out.append(line)
-        if len(out) == 3:
+        if len(out) == limit:
             break
     return out
 
@@ -421,7 +463,17 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
     return world, faces
 
 
-def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ()) -> tuple[dict, list[dict]]:
+def _progress(client, on_progress) -> dict:
+    """{"on_progress": …} si el cliente sabe avisar del avance (Ollama, o el conmutador Ollama/API); si no, nada."""
+    if on_progress is None:
+        return {}
+    params = inspect.signature(client.chat_json).parameters
+    accepts = "on_progress" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+    return {"on_progress": on_progress} if accepts else {}
+
+
+def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
+             on_progress=None) -> tuple[dict, list[dict]]:
     """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -445,13 +497,15 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = ())
         romance=ROMANCE_RULE.format(pref=pref) if romance else "",
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
-        if used else "", spare=SPARE_NAMES, **plot_fields(setup))
+        if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"]),
+        **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
-                            temperature=0.8, max_tokens=2000)
+                            temperature=0.8, max_tokens=2000, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     world, faces = parse(data, plots.main(setup)["roles"])
+    world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
     world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
@@ -498,8 +552,7 @@ nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es 
 si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de {mision}, y rostro (su nombre).
-- localizaciones: 3 lugares nuevos para la misión, con nombre, descripcion sensorial (menos de 15 palabras) y \
-objetivo (qué hay que conseguir allí: {objetivos}).
+- localizaciones: {places}
 - secreto: el mismo secreto si el protagonista aún no lo ha descubierto (cópialo); si ya se reveló, una verdad \
 oculta nueva que descubrirá poco a poco (1 frase).
 - resumen: {resumen}
@@ -528,12 +581,14 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread)
                + "\n") if spread else "",
-        banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, **plot_fields(setup))
+        banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE,
+        places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
                             temperature=0.8, max_tokens=2000)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     fresh, faces = parse(data, plots.main(setup)["roles"])
+    fresh["localizaciones"] = fresh["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     for c in spread:
         c["lectura"] = _text(readings.get(c["posicion"], ""), 30)
@@ -644,15 +699,35 @@ def place_line(world: dict | None, place: str) -> str:
 
 # --- la aventura, paso a paso ---
 
+def first_places(setup: dict) -> int:
+    """Lugares que se piden al crear la aventura: los de la misión (3) o, con duración, los del acto I."""
+    return DURATIONS[setup["duracion"]][0] if setup.get("duracion") in DURATIONS else 3
+
+
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list[str] = (),
-                    cards: list[dict] = ()) -> list[tuple[str, str]]:
+                    cards: list[dict] = (), duration: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
-    Prólogo → rostro y misión → una escena por lugar (con el viaje como transición) → el giro (estalla lo que
-    acechaba) → clímax → después (juego libre). La trama principal pone los títulos, el giro y el clímax; la segunda,
-    un hilo en cada escena; la tercera, en el giro y el clímax (ver plots.py). `cards`: las cartas de los pasos;
-    la de cada lugar decide qué pasa por el camino."""
+    Con duración, las 9Qs (ver DURATIONS); sin ella (partidas de antes), la aventura clásica:
+    Prólogo → rostro y misión → una escena por lugar → el giro → clímax → después.
+    La trama principal pone los títulos y los giros; la segunda, un hilo en cada escena; la tercera, en el giro y el
+    clímax (ver plots.py). `cards`: las cartas de los pasos; la de cada lugar decide qué pasa por el camino."""
+    return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration)]
+
+
+def adventure_kinds(world: dict, duration: str = "") -> list[str]:
+    """El tipo de cada paso: prologo, mision, suceso (lo mueve el mundo: Q3, Q5, Q6 o el giro), climax o despues."""
+    return [kind for *_, kind in _steps(world, "", "", (), (), duration)]
+
+
+def mission_index(kinds: list[str], step: int) -> int:
+    """Qué mini-misión es el paso `step` (0 la primera), contando solo los pasos de misión anteriores."""
+    return kinds[:step].count("mision")
+
+
+def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tuple[str, str, str]]:
     main, *threads = [plots.PLOTS[k] for k in plot_keys if k in plots.PLOTS] or [plots.PLOTS[plots.DEFAULT]]
-    fill = lambda text: plots.fill(text, romance_name, world["amenaza_acecho"])
+    adversary = face_name(world, main["roles"], "rostro_aprovecha")
+    fill = lambda text: plots.fill(text, romance_name, world["amenaza_acecho"], adversary)
     scene_thread = f" Además, {fill(threads[0]['hilo'])}." if threads else ""
     end_thread = f" Que también asome {fill(threads[1]['hilo'])}." if len(threads) > 1 else ""
     if not romance_name:
@@ -661,24 +736,110 @@ def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys:
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [
-        ("Prólogo", f"Este turno, 200-250 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
-                    f"{world['ubicacion']} y cómo le afecta esto: {world['amenaza_vigente']} Termina con el "
-                    f"arranque: {world['objetivo']} ({world['motivo']})."),
-        (main["pasos"][0], f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque "
-                           f"la misión: {world['mision']}.{meet}"),
-    ]
-    for entry in world.get("localizaciones", []):
-        name, _, rest = entry.partition(":")
-        goal = rest.partition("| Objetivo:")[2].strip()
-        card = cards[len(steps)] if len(steps) < len(cards) else None
-        steps.append((name.strip(), f"Viaje hasta {name.strip()}; por el camino, {fill(plots.road(main, card))}. "
-                                    "Luego, escena allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread))
-    steps += [
-        (main["pasos"][1], fill(main["giro"]) + end_thread),
-        (main["pasos"][2], fill(main["climax"]) + end_thread + " Cuando se resuelva, cierra la historia con sus "
-                                                               "consecuencias."),
-        ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
-                    "nuevos rumbos."),
-    ]
-    return steps
+    steps = [("Prólogo", f"Este turno, 200-250 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
+                         f"{world['ubicacion']} y cómo le afecta esto: {world['amenaza_vigente']} Termina con el "
+                         f"arranque: {world['objetivo']} ({world['motivo']}).", "prologo")]
+    propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
+               f"{world['mision']}.{meet}")
+    climax = (main["pasos"][2], fill(main["climax"]) + end_thread + " Cuando se resuelva, cierra la historia con sus "
+                                                                    "consecuencias.", "climax")
+    after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
+                        "nuevos rumbos.", "despues")
+    places = world.get("localizaciones", [])
+
+    def road(card_index: int) -> str:
+        card = cards[card_index] if card_index < len(cards) else None
+        return fill(plots.road(main, card))
+
+    if duration not in DURATIONS:  # la aventura clásica
+        steps.append((main["pasos"][0], propose, "mision"))
+        for entry in places:
+            name, _, rest = entry.partition(":")
+            goal = rest.partition("| Objetivo:")[2].strip()
+            steps.append((name.strip(), f"Viaje hasta {name.strip()}; por el camino, {road(len(steps))}. Luego, escena "
+                                        "allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread, "mision"))
+        return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
+
+    act1, act2, act3 = DURATIONS[duration]
+    faces = mission_faces(duration)
+    count = 0  # mini-misiones ya puestas
+
+    def missions(n: int, extra_last: str = "") -> None:
+        nonlocal count
+        for k in range(n):
+            i, key = count, faces[count]
+            face = face_name(world, main["roles"], key) or "un rostro"
+            focus = f" En esta parte cobra protagonismo {face} ({main['roles'][key]})."
+            if i < len(places):
+                name, _, rest = places[i].partition(":")
+                title, goal = name.strip(), rest.partition("| Objetivo:")[2].strip()
+                guide = (f"Viaje hasta {title}; por el camino, {road(len(steps))}. Luego, escena allí."
+                         + (f" Objetivo: {goal}." if goal else ""))
+            else:  # aún no preparada (se prepara al llegar a su acto): el narrador improvisa
+                title = f"Misión {i + 1}"
+                guide = (f"Una nueva parte de la misión, en un lugar nuevo y con un objetivo que acerque al final; por "
+                         f"el camino, {road(len(steps))}.")
+            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread
+            if k == n - 1 and extra_last:
+                guide += " " + extra_last
+            steps.append((title, guide, "mision"))
+            count += 1
+
+    missions(act1, f"Además, ocurre {fill(main['extraño'])}, sin explicarlo todavía.")
+    steps.append((main["enlace"][0], fill(main["enlace"][1]), "suceso"))
+    missions((act2 + 1) // 2)
+    steps.append((main["revelacion"][0], fill(main["revelacion"][1]), "suceso"))
+    missions(act2 // 2)
+    steps.append((main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"))
+    missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
+                   f"{adversary or 'su adversario'}.")
+    return steps + [climax, after]
+
+
+# --- las mini-misiones de los actos II y III: se preparan al llegar, con lo que ya ha pasado ---
+
+MISSIONS_PROMPT = """Continúas una historia interactiva. Prepara las siguientes partes de la misión.
+Tipo de historia: {genres}. {tone}
+EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
+{plot}
+El mundo:
+{world}
+Lugares que ya han salido: {old_places}.
+Personajes que existen: {people}. No inventes personajes con nombre: si hace falta alguien nuevo, sin nombre.
+Lo que ha pasado en la historia:
+{story}
+Momento de la aventura: {moment}
+Devuelve solo JSON con localizaciones: {places} Lugares nuevos, distintos de los anteriores, coherentes con lo que \
+ha pasado. Nombres de lugar inventados, sin repetir ninguno ya usado ni estos: {banned}. En los nombres evita palabras gastadas: {banned_words}.
+{language}
+"""
+MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están unidos; ahora toca llevar la lucha al "
+                     "adversario y ganar terreno.",
+           "revelacion": "se acaba de descubrir la verdadera cara del adversario y lo ganado se tambalea; toca "
+                         "recuperarse y seguir avanzando.",
+           "crisis": "acaba de estallar lo que acechaba y todo está en juego; toca preparar el golpe final."}
+
+
+def generate_missions(client, setup: dict, story: str, start: int, count: int, moment: str,
+                      used: list[str] = ()) -> list[str]:
+    """Los lugares de las mini-misiones `start`..`start+count-1` («Nombre: descripción | Objetivo: …»).
+    Lanza OSError si la IA falla y ValueError si no responde JSON."""
+    world, main = setup["mundo"], plots.main(setup)
+    prompt = MISSIONS_PROMPT.format(
+        genres=", ".join(setup.get("generos") or ["libre"]), tone=tone_line(setup), scale=scale_rule(setup),
+        plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)),
+        old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
+        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start),
+        people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
+        banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE)
+    place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo")},
+             "required": ["nombre", "descripcion", "objetivo"]}
+    data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {
+        "localizaciones": {"type": "array", "items": place}}, "required": ["localizaciones"]},
+        temperature=0.8, max_tokens=800)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    known = {n.lower() for n in _place_names(world)}
+    return [p for p in _places(data.get("localizaciones"), count) if p.partition(":")[0].strip().lower() not in known
+            and not any(_clashes(word, [*BANNED_NAMES, *used]) for word in p.partition(":")[0].split()
+                        if word[:1].isupper())]  # «Torre Vark»: cuenta cada nombre propio

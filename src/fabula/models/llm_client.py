@@ -46,26 +46,41 @@ class OllamaClient:
         req = urllib.request.Request(self.base_url + "/api/generate", body, {"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=60).close()
 
-    def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500):
+    def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500,
+                  on_progress=None):
         """Respuesta completa (sin streaming) obligada a seguir el esquema JSON.
         temperature 0 = siempre la misma respuesta (para analizar); más alta = más creativa (para inventar).
         max_tokens: tope de longitud. A veces el modelo entra en bucle (espacios o elementos sin fin) y sin tope
         no terminaría nunca; si se corta a medias, el JSON no es válido y se avisa con ValueError.
+        on_progress(caracteres): si se da, la respuesta llega por partes y se avisa de lo que va escrito. Así se
+        puede enseñar el avance, y el tiempo de espera cuenta entre trozo y trozo, no para la respuesta entera
+        (en un ordenador lento, el mundo tarda más de 5 minutos).
         Lanza OSError si Ollama falla y ValueError si la respuesta no es JSON."""
         body = json.dumps({
             "model": self.model,
             "messages": [asdict(m) for m in messages],
-            "stream": False,
+            "stream": on_progress is not None,
             "format": schema,  # Ollama obliga al modelo a responder con esta forma
             "think": False,  # modelos que "piensan" (Gemma 4): sin esto gastan el tope pensando y el JSON llega vacío
             "options": {"num_ctx": self.context_tokens, "temperature": temperature, "num_predict": max_tokens},
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as resp:
-            data = json.load(resp)
-        if "error" in data:
-            raise OSError(data["error"])
-        return json.loads(data["message"]["content"])
+            if on_progress is None:
+                data = json.load(resp)
+                if "error" in data:
+                    raise OSError(data["error"])
+                return json.loads(data["message"]["content"])
+            text = []
+            for line in resp:
+                if not line.strip():
+                    continue
+                part = json.loads(line)
+                if "error" in part:
+                    raise OSError(part["error"])
+                text.append(part.get("message", {}).get("content", ""))
+                on_progress(sum(map(len, text)))
+        return json.loads("".join(text))
 
     def stream_chat(self, messages: list[Message]) -> Iterator[str]:
         """Devuelve la respuesta trozo a trozo. Lanza OSError si Ollama no responde."""
