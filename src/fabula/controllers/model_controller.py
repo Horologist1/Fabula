@@ -1,31 +1,50 @@
 from collections.abc import Iterator
 from dataclasses import asdict
 
+from fabula.models.api_client import PROVIDERS, AIClient, ApiClient, infomaniak_url
+from fabula.models.conversation import Message
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import DEFAULT_OPTIONS, ModelOption, find_option, recommended_option
 from fabula.models.settings import Settings
 
 
+TEST_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+
+
 class ModelController:
-    """Elegir, descargar y recordar el modelo de IA."""
+    """Elegir, descargar y recordar el modelo de IA: uno de Ollama en este ordenador o uno en internet (API)."""
 
     def __init__(self, client: OllamaClient, settings: Settings, gpu_memory_gb: float | None,
-                 override: str | None = None, options: tuple[ModelOption, ...] = DEFAULT_OPTIONS):
-        self.client = client
+                 override: str | None = None, options: tuple[ModelOption, ...] = DEFAULT_OPTIONS,
+                 ai: AIClient | None = None, make_api=ApiClient, find_infomaniak=infomaniak_url):
+        self.client = client      # Ollama
         self.settings = settings
         self.gpu_memory_gb = gpu_memory_gb
         self.override = override  # FABULA_MODEL: fija el modelo y no se pregunta
         self.options = options    # Ligero y Potente (FABULA_MODEL_LIGERO / FABULA_MODEL_POTENTE)
+        self.ai = ai              # lo que usan el narrador y el analista: Ollama o la API
+        self.make_api = make_api  # en los tests se cambia por uno falso
+        self.find_infomaniak = find_infomaniak  # la dirección de Infomaniak a partir de la clave (falsa en los tests)
         client.model = override or settings.get("model")
+        api = settings.get("api")
+        if ai and api and settings.get("usar_api") and not override:
+            ai.remote = make_api(api["url"], api["key"], api["model"], getattr(client, "context_tokens", 8192))
 
     def status(self) -> dict:
         try:
             installed = set(self.client.installed_models())
         except OSError:
             installed = None
+        api = self.settings.get("api") or {}
+        using_api = bool(self.ai and self.ai.remote)
         return {
             "model": self.client.model,
-            "ready": installed is not None and self.client.model in installed,
+            "ready": using_api or (installed is not None and self.client.model in installed),
+            "usar_api": using_api,
+            # la clave nunca vuelve a la página: solo el final, para reconocerla
+            "api": {k: api.get(k) for k in ("provider", "url", "model")} | {"key_hint": "…" + api["key"][-4:]}
+            if api.get("key") else None,
+            "providers": [{"id": k, "name": n, "url": u, "keys": keys} for k, (n, u, keys) in PROVIDERS.items()],
             "ollama": installed is not None,
             "fixed": self.override is not None,
             "gpu_memory_gb": round(self.gpu_memory_gb, 1) if self.gpu_memory_gb else None,
@@ -55,6 +74,9 @@ class ModelController:
             return
         self.client.model = model_id
         self.settings.set("model", model_id)
+        if self.ai:  # elegir un modelo de este ordenador deja de usar la API (su clave se queda guardada)
+            self.ai.remote = None
+            self.settings.set("usar_api", False)
         # solo se borran modelos de nuestra lista: otros modelos de Ollama pueden usarse fuera de Fábula
         old = find_option(previous, self.options) if remove_previous and previous != model_id else None
         if old:
@@ -64,3 +86,51 @@ class ModelController:
             except OSError as e:
                 yield {"status": f"No se pudo borrar {previous}: {e}"}  # no es grave: el nuevo ya funciona
         yield {"done": True, "model": model_id}
+
+    def _api(self, provider: str, url: str, key: str, model: str | None = None) -> ApiClient:
+        """El cliente para esa API. Sin clave, usa la guardada (si es la misma API). Lanza ValueError si falta algo."""
+        if provider not in PROVIDERS:
+            raise ValueError(f"Proveedor desconocido: {provider}")
+        saved = self.settings.get("api") or {}
+        if provider == "infomaniak":  # la dirección depende de la clave (lleva el número de producto)
+            key = key.strip() or (saved.get("key", "") if saved.get("provider") == provider else "")
+            if not key:
+                raise ValueError("Escribe tu clave de la API.")
+            same = saved.get("provider") == provider and saved.get("key") == key
+            url = saved["url"] if same else self.find_infomaniak(key)  # OSError si la clave no vale
+            return self.make_api(url, key, model, getattr(self.client, "context_tokens", 8192))
+        url = PROVIDERS[provider][1] or url.strip()
+        if not url.startswith(("https://", "http://")):
+            raise ValueError("Escribe la dirección de la API (empieza por https://).")
+        key = key.strip() or (saved.get("key", "") if saved.get("url") == url else "")
+        if not key:
+            raise ValueError("Escribe tu clave de la API.")
+        return self.make_api(url, key, model, getattr(self.client, "context_tokens", 8192))
+
+    def api_models(self, provider: str, url: str = "", key: str = "") -> dict:
+        """Los modelos que ofrece la API con esa clave: {"models": [...]} o {"error": ...}."""
+        try:
+            return {"models": self._api(provider, url, key).models()}
+        except (OSError, ValueError) as e:
+            return {"error": f"No se pudo consultar la API: {e}"}
+
+    def use_api(self, provider: str, url: str, key: str, model: str) -> dict:
+        """Prueba la API con una pregunta mínima y, si responde, la deja elegida. {"done": True} o {"error": ...}."""
+        if self.override or not self.ai:
+            return {"error": "El modelo está fijado con la variable FABULA_MODEL."}
+        try:
+            api = self._api(provider, url, key, model.strip())
+        except ValueError as e:
+            return {"error": str(e)}
+        except OSError as e:
+            return {"error": f"No se pudo consultar la API: {e}"}
+        if not api.model:
+            return {"error": "Elige un modelo."}
+        try:
+            api.chat_json([Message("user", "Responde {\"ok\": true}")], TEST_SCHEMA, max_tokens=50)
+        except (OSError, ValueError, KeyError, IndexError) as e:
+            return {"error": f"La API no respondió bien: {e}"}
+        self.settings.set("api", {"provider": provider, "url": api.base_url, "key": api.key, "model": api.model})
+        self.settings.set("usar_api", True)
+        self.ai.remote = api
+        return {"done": True, "model": api.model}

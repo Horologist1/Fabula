@@ -19,9 +19,11 @@ from fabula.models.settings import Settings
 from fabula.ollama_setup import gpu_memory_gb
 from fabula import image_setup
 from fabula.models.conversation_store import ConversationStore
+from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
+from fabula.models.portraits import CloudPainter
 
 STATIC = Path(__file__).parent / "static"
 
@@ -29,22 +31,55 @@ app = FastAPI(title="Fábula")
 # no hay login: solo atiende peticiones dirigidas a este ordenador (evita ataques de "DNS rebinding")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-client = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone ModelController
-settings = Settings(config.DATA_DIR / "settings.json")  # preferencias: modelo elegido y tema
-model_controller = ModelController(client, settings, gpu_memory_gb(),
-                                   config.MODEL_OVERRIDE, build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL))
+ollama = OllamaClient(config.OLLAMA_URL, None, config.CONTEXT_TOKENS)  # el modelo lo pone ModelController
+client = AIClient(ollama)  # Ollama o, si se elige, una API en internet con la clave del usuario
+settings = Settings(config.DATA_DIR / "settings.json")  # preferencias: modelo elegido, clave de la API y tema
+model_controller = ModelController(ollama, settings, gpu_memory_gb(), config.MODEL_OVERRIDE,
+                                   build_options(config.MODEL_LIGHT, config.MODEL_POWERFUL), ai=client)
 controller = ChatController(
     client,
     ConversationStore(config.DATA_DIR / "fabula.db", NARRATOR_PROMPT),
     config.CONTEXT_TOKENS,
     config.DATA_DIR / "partidas",
-    image_setup.paint if image_setup.available() else None,  # retratos, si el motor de imágenes está instalado
 )
+
+
+def infomaniak_painter() -> CloudPainter | None:
+    """Los retratos con Infomaniak, si hay una clave suya guardada (aunque el texto vaya ahora en local)."""
+    api = settings.get("api") or {}
+    if api.get("provider") == "infomaniak" and api.get("key") and api.get("url"):
+        return CloudPainter(api["url"], api["key"], client)  # traduce el aspecto con la IA de texto que haya
+    return None
+
+
+def pick_painter():
+    """Quién pinta los retratos. Lo que eligió el jugador («retratos»: local o infomaniak), si se puede; si no ha
+    elegido: el motor local si está instalado (gratis y sin salir del ordenador) o Infomaniak si es la IA de texto."""
+    local = image_setup.paint if image_setup.available() else None
+    choice = settings.get("retratos")
+    if choice == "local":
+        return local
+    if choice == "infomaniak":
+        return infomaniak_painter()
+    if local:
+        return local
+    return infomaniak_painter() if client.remote else None
+
+
+controller.painter = pick_painter()
 
 
 class ModelChoice(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     remove_previous: bool = False
+
+
+class ApiChoice(BaseModel):
+    """Una IA en internet: proveedor, dirección (solo para «otro»), clave (vacía: la guardada) y modelo."""
+    provider: str = Field(min_length=1, max_length=40)
+    url: str = Field(default="", max_length=300)
+    key: str = Field(default="", max_length=500)
+    model: str = Field(default="", max_length=200)
 
 
 class Question(BaseModel):
@@ -174,8 +209,23 @@ def model_status():
 
 @app.post("/model")
 def choose_model(choice: ModelChoice):
-    lines = (json.dumps(event, ensure_ascii=False) + "\n" for event in model_controller.choose(choice.id, choice.remove_previous))
-    return StreamingResponse(lines, media_type="application/x-ndjson")  # un JSON por línea: el progreso
+    def lines():
+        for event in model_controller.choose(choice.id, choice.remove_previous):
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+        controller.painter = pick_painter()  # con un modelo local, los retratos ya no van a Infomaniak
+    return StreamingResponse(lines(), media_type="application/x-ndjson")  # un JSON por línea: el progreso
+
+
+@app.post("/model/api/models")
+def api_models(choice: ApiChoice):
+    return model_controller.api_models(choice.provider, choice.url, choice.key)
+
+
+@app.post("/model/api")
+def use_api(choice: ApiChoice):
+    result = model_controller.use_api(choice.provider, choice.url, choice.key, choice.model)
+    controller.painter = pick_painter()
+    return result
 
 
 @app.get("/conversations")
@@ -287,8 +337,22 @@ def next_adventure(conversation_id: int):
 
 @app.get("/imagenes")
 def images_status():
-    """Si el motor de imágenes está instalado y cuánto ocupa descargarlo."""
-    return {"disponible": controller.painter is not None, "tamano_gb": image_setup.DOWNLOAD_GB}
+    """Si se pueden pintar retratos, con qué (motor local o Infomaniak) y cuánto ocupa descargar el motor."""
+    return {"disponible": controller.painter is not None, "tamano_gb": image_setup.DOWNLOAD_GB,
+            "nube": isinstance(controller.painter, CloudPainter),  # ahora pinta Infomaniak
+            "infomaniak": infomaniak_painter() is not None}        # se puede elegir Infomaniak
+
+
+class PortraitEngine(BaseModel):
+    motor: Literal["local", "infomaniak"]
+
+
+@app.post("/imagenes/motor")
+def choose_portrait_engine(choice: PortraitEngine):
+    """El jugador elige quién pinta los retratos; Fábula lo recuerda."""
+    settings.set("retratos", choice.motor)
+    controller.painter = pick_painter()
+    return images_status()
 
 
 @app.post("/imagenes")
@@ -297,7 +361,7 @@ def install_images():
     def events():
         for event in image_setup.install():
             if event.get("done"):
-                controller.painter = image_setup.paint  # desde ya, sin reiniciar Fábula
+                controller.painter = pick_painter()  # desde ya, sin reiniciar Fábula
             yield json.dumps(event, ensure_ascii=False) + "\n"
     return StreamingResponse(events(), media_type="application/x-ndjson")
 
@@ -309,8 +373,9 @@ def remove_images():
     try:
         image_setup.remove()
     except OSError as e:  # p. ej. si está pintando: Windows no deja borrar lo que está en uso
-        controller.painter = image_setup.paint if image_setup.available() else None
         raise HTTPException(409, f"No se pudo borrar el motor de imágenes: {e}")
+    finally:
+        controller.painter = pick_painter()  # si la IA es Infomaniak, los retratos siguen con ella
     return {"ok": True}
 
 

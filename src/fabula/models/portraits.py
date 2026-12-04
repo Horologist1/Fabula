@@ -138,6 +138,104 @@ class ImageClient:
         return base64.b64decode(images[0])
 
 
+# --- Retratos en internet (Infomaniak, FLUX) ---
+# Su API solo admite 400 caracteres y FLUX entiende mejor el inglés: el mismo estilo, condensado y en inglés, y el
+# aspecto del personaje lo traduce la IA de texto. Las listas van en el mismo orden que POSES, LIGHTS y COLORS:
+# así cada personaje tiene la misma composición que tendría con el motor local.
+API_PROMPT_MAX = 400
+# sin «no text»: con FLUX, nombrar las letras las hacía salir; un fondo «limpio y vacío» funciona mejor
+STYLE_EN = ("Waist-up fantasy portrait, impressionist oil painting with visible brushstrokes, detailed "
+            "semi-realistic face, clean plain single-color background, empty and smooth.")
+TINTS_EN = {"oscuro": "Muted dark palette.", "cozy": "Warm pastel palette.", "scifi": "Cool blue and silver palette.",
+            "neutro": "Earthy harmonious palette."}
+POSES_EN = ["facing front", "three-quarter view to the left", "three-quarter view to the right", "in profile",
+            "head slightly tilted", "seen slightly from below"]
+LIGHTS_EN = ["warm side light", "rim backlight", "cold light from above", "golden light from below",
+             "hard grey light", "soft diffuse light"]
+COLORS_EN = ["crimson", "sage green", "cobalt blue", "golden ochre", "violet", "turquoise", "rust orange",
+             "ash pink", "pastel blue", "garnet and gold"]
+# como con el motor local: FLUX, sin esto, ponía escotes a cualquier personaje femenino
+CLOTHES_EN = "Fully clothed, high neckline."
+ROMANTIC_EN = "Fully clothed, at most a small neckline, confident pose."
+
+
+def short_prompt(character: Character, setup: dict, attempt: int = 0, translate=None) -> str:
+    """El prompt para la API (como mucho API_PROMPT_MAX caracteres). `translate(looks, who, ropa, sitio)` devuelve
+    el aspecto en inglés; si no hay o falla, va el aspecto tal cual (en castellano, recortado)."""
+    n = seed(character, attempt)
+    romantic = "interés romántico" in character.sections.get(ROLE, "") and setup.get("intensidad") == "intensa"
+    head = " ".join([STYLE_EN, TINTS_EN[tint(setup)],
+                     f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
+                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.", ROMANTIC_EN if romantic else CLOTHES_EN])
+    room = API_PROMPT_MAX - len(head) - 1
+    looks = character.sections.get(LOOKS, "") or character.description
+    who = character.description if character.description != looks else ""
+    text = looks
+    if translate:
+        try:
+            text = translate(looks, who, wardrobe(setup, looks), room)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # mejor un retrato con el aspecto en castellano que ninguno
+    return f"{head} {_cut(text, room)}".strip()
+
+
+def _cut(text: str, room: int) -> str:
+    """El texto en `room` caracteres como mucho, sin cortar palabras."""
+    text = " ".join(text.split())
+    return text if len(text) <= room else text[:room + 1].rsplit(" ", 1)[0].rstrip(",;:")
+
+
+ENGLISH_SCHEMA = {"type": "object", "properties": {"en": {"type": "string"}}, "required": ["en"]}
+
+
+def english_looks(ai):
+    """Un `translate` para short_prompt que usa la IA de texto (la de la partida)."""
+    from fabula.models.conversation import Message  # aquí: este módulo no necesita nada más de la conversación
+
+    def translate(looks: str, who: str, clothes: str, room: int) -> str:
+        return ai.chat_json([
+            Message("system", "Conviertes la ficha de un personaje en una descripción breve en inglés para un retrato."),
+            Message("user", f"Aspecto: {looks}\nCarácter: {who}\nRopa, si el aspecto no la dice: {clothes}\n\n"
+                            f"Escribe en inglés, en menos de {room} caracteres, solo su físico, su ropa y su expresión. "
+                            "Sin nombres, sin lugar ni escenario, y sin objetos salvo los que diga el aspecto.")],
+            ENGLISH_SCHEMA, max_tokens=150)["en"]
+    return translate
+
+
+class CloudPainter:
+    """Pinta retratos con la API de imágenes de Infomaniak (FLUX): no hay que descargar nada, pero cada retrato gasta
+    créditos y la descripción del personaje sale a internet. Se usa como `painter` de ChatController."""
+    MODEL, SIZE = "flux", "1024x1792"  # su tamaño vertical más parecido al 2:3 de la carta
+
+    def __init__(self, text_url: str, key: str, ai):
+        from fabula.models.api_client import ApiClient
+        # la de texto es …/2/ai/<producto>/openai/v1; la de imágenes, …/1/ai/<producto>/openai
+        self.api = ApiClient(text_url.replace("/2/ai/", "/1/ai/").removesuffix("/v1"), key, self.MODEL)
+        self.translate = english_looks(ai)
+
+    def prompt(self, character: Character, setup: dict, attempt: int = 0) -> str:
+        return short_prompt(character, setup, attempt, self.translate)
+
+    def generate(self, text: str, seed_value: int = 0) -> bytes:
+        """La imagen (JPEG). La API no admite semilla: al repintar sale otra cara. Lanza OSError o ValueError."""
+        body = {"model": self.MODEL, "prompt": text[:API_PROMPT_MAX], "n": 1, "size": self.SIZE,
+                "response_format": "b64_json"}
+        with self.api._request("/images/generations", body, timeout=120) as resp:
+            images = json.load(resp).get("data") or []
+        if not images or not images[0].get("b64_json"):
+            raise ValueError("Infomaniak no ha devuelto ninguna imagen")
+        return base64.b64decode(images[0]["b64_json"])
+
+    def __call__(self, jobs: list) -> list:
+        """Como image_setup.paint: [(dónde guardarlo, prompt, semilla)] → los que ha pintado."""
+        done = []
+        for path, text, seed_value in jobs:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.generate(text, seed_value))
+            done.append(path)
+        return done
+
+
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.portraits
     nela = Character("Nela", "cazadora de ecos orgullosa", {LOOKS: "mujer joven, trenza negra, capa verde"})
     dark = {"generos": ["Fantasía oscura"], "intensidad": "intensa"}

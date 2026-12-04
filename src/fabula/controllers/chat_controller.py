@@ -304,8 +304,8 @@ class ChatController:
                 for chunk in self.client.stream_chat(window):
                     reply.append(chunk)
                     yield chunk
-        except OSError as e:  # URLError y los errores de Ollama son OSError
-            yield f"\n\n*No puedo hablar con Ollama: {e}. ¿Está encendido?*"
+        except OSError as e:  # URLError y los errores de Ollama o de la API son OSError
+            yield f"\n\n*No puedo hablar con la IA: {e}*"
             return  # no se guarda nada: así no queda un turno sin respuesta
         self.store.add_message(conversation.id, "user", text)
         self.store.add_message(conversation.id, "assistant", "".join(reply))
@@ -378,7 +378,8 @@ class ChatController:
 
     def _paint(self, story: Story, setup: dict, characters: list[Character], attempts: dict) -> str:
         """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
-        jobs = [(self._portrait_path(story, c), portraits.prompt(c, setup, attempts.get(c.name, 0)),
+        build = getattr(self.painter, "prompt", portraits.prompt)  # los retratos en internet llevan su prompt corto
+        jobs = [(self._portrait_path(story, c), build(c, setup, attempts.get(c.name, 0)),
                  portraits.seed(c, attempts.get(c.name, 0))) for c in characters]
         with self._gpu_lock:
             try:
