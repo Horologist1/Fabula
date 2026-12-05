@@ -157,7 +157,6 @@
   .wv-places span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; }
   .wv-secret { color: var(--muted); font-size: 0.85rem; }
   @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
-  .story-slot { display: grid; justify-items: center; gap: 8px; }
   .story-draw { display: grid; gap: 8px; }
   .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
@@ -413,8 +412,9 @@
     </label>
     <section class="story-draw">
       <h4>Tu tirada</h4>
-      <small>Tres cartas dan forma a tu historia: de qué trata en el fondo, qué lo cambiará todo y hacia dónde va. El mundo saldrá de ellas y de lo que elijas abajo. Pasa el ratón por una carta para leerla; si no te convence, tira otra.</small>
+      <small>Una carta por acto: planteamiento, nudo y desenlace. La del primer acto da forma al mundo; las otras se leen al llegar a su acto, según lo que hayas vivido. Pasa el ratón por una carta para leerla.</small>
       <div id="storyCards"></div>
+      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Otra tirada</button></div>
     </section>
     <section class="step-box">
       <h3 class="step">Narrador <small>(cómo se cuenta)</small></h3>
@@ -826,19 +826,12 @@
   // La tirada de tu historia (tema, giro y destino), arriba del formulario. Cada carta se puede volver a tirar;
   // las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
   let formStory = {};
-  async function drawStory(posicion = "") {
+  $("storyAgain").onclick = () => drawStory();
+  async function drawStory() {  // las tres a la vez
     try {
-      const result = await (await api("POST", "/tirada", { posicion, ...formStory })).json();
+      const result = await (await api("POST", "/tirada", {})).json();
       formStory = result.cartas;
-      const row = el("div", "tarot-table tarot-row");
-      for (const c of result.tirada) {
-        const slot = el("div", "story-slot"), again = el("button", "ghost", "Otra carta");
-        again.type = "button";
-        again.onclick = () => drawStory(c.posicion);
-        slot.append(tcard(c), again);
-        row.append(slot);
-      }
-      $("storyCards").replaceChildren(row);
+      $("storyCards").replaceChildren(cardRow(result.tirada));
     } catch (err) {
       $("storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
     }
@@ -945,7 +938,7 @@
     limitGenres();
     limitSettings();
     showAges();
-    if (!formStory.carta_tema) drawStory();
+    if (!formStory.carta_acto1) drawStory();
     formStep = -1;
     markStep();
     showRegister();
@@ -1062,7 +1055,7 @@
   // Al pasar el ratón (o tocar) una carta, sale su posición, la carta y cómo se ha leído en esta historia.
   const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
                          rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
-  const STORY_POSITIONS = ["tema", "giro", "destino"];
+  const STORY_POSITIONS = ["acto1", "acto2", "acto3"];
   function tcard(c, extra = "") {  // una carta sobre la mesa, con su mensaje al pasar el ratón
     const [name, reversed] = cardOf(c.carta);
     const box = el("div", "tcard" + extra), tip = el("div", "ttip");

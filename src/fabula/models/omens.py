@@ -2,8 +2,9 @@
 
 1. «Echar las cartas» (formulario): cada opción que el jugador no ha tocado (trama, ambientación, tono, fantasía) sale
    de una carta. La carta decide la opción por su arcano y su palo, y su sentido explica por qué salió.
-2. La tirada de la historia (antes del mundo): tres cartas, Tema, Giro y Destino. El creador del mundo las interpreta:
-   el tema tiñe todo, el giro inspira el secreto y el destino, el objetivo final. Se pueden volver a tirar una a una.
+2. La tirada de la historia (en el formulario): tres cartas, una por acto. La del acto I la lee el creador del mundo
+   (el mundo de partida y la misión) y la del acto III inspira el objetivo final; cada una se vuelve a leer al empezar
+   su acto, para escribir el objetivo de esa parte con lo vivido (world.prepare_event). Se tiran las tres a la vez.
 """
 import random
 
@@ -83,11 +84,13 @@ def cast_form(fields: list[str], rng: random.Random, minor: bool = False, deck: 
 
 # --- 2. La tirada de la historia: tres cartas antes del mundo ---
 STORY_CARDS = {
-    "tema": ("El tema", "de qué trata en el fondo la historia: tiñe el mundo, los rostros y la misión"),
-    "giro": ("El giro", "la sorpresa que lo cambiará todo a mitad: inspira el secreto"),
-    "destino": ("El destino", "hacia dónde va la historia: inspira el objetivo final"),
+    "acto1": ("Acto I · Planteamiento", "el primer acto: el mundo de partida, la misión y el primer paso"),
+    "acto2": ("Acto II · Nudo", "el segundo acto, que aún no ha llegado: no lo uses ahora, solo como rumbo lejano"),
+    "acto3": ("Acto III · Desenlace", "el tercer acto, que aún no ha llegado: inspira solo el objetivo final"),
 }
-SETUP_KEY = "carta_{}"  # en historia.md: «Carta del tema: La Luna, invertida»
+# qué acto empieza en cada parte de la aventura (las partes las separan el enlace, la revelación y la crisis)
+PART_ACTS = {1: "acto1", 2: "acto2", 3: "acto2", 4: "acto3"}
+SETUP_KEY = "carta_{}"  # en historia.md: «Carta del acto I: La Luna, invertida»
 
 
 def stored(setup: dict) -> list[dict]:
@@ -124,6 +127,13 @@ def story_view(setup: dict) -> list[dict]:
              "lectura": meaning(c["carta"], c["invertida"])} for c in stored(setup)]
 
 
+def act_card(setup: dict, part: int) -> str:
+    """La carta del acto en el que empieza la parte `part` de la aventura, con su sentido; "" si no hay tirada."""
+    key = PART_ACTS.get(part, "acto3")
+    card = next((c for c in stored(setup) if c["posicion"] == key), None)
+    return f"{STORY_CARDS[key][0]}: {label(card['carta'], card['invertida'])}" if card else ""
+
+
 def story_hint(position: str) -> str:
     """Qué significa la posición, para el creador del mundo («tema (de qué trata en el fondo…)»)."""
     return f" ({STORY_CARDS[position][1]})" if position in STORY_CARDS else ""
@@ -136,6 +146,7 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.ome
     assert option_for("trama", "Los Enamorados", False, minor=True) == "Aventura"
     saved = draw_story({}, rng)
     assert len(saved) == 3 and len({v.removesuffix(", invertida") for v in saved.values()}) == 3
-    again = draw_story(saved, rng, only="giro")
-    assert list(again) == ["carta_giro"]
+    again = draw_story(saved, rng, only="acto2")
+    assert list(again) == ["carta_acto2"]
+    assert act_card(saved, 4).startswith("Acto III") and act_card({}, 2) == ""
     print("ok", label(stored(saved)[0]["carta"], stored(saved)[0]["invertida"]))

@@ -1181,6 +1181,9 @@ quedó abierto.
 en infinitivo): concreto, consecuencia de lo que hizo y de lo que quedó abierto, y que le acerque al objetivo final. \
 Si lo que ha hecho el protagonista no encaja con lo previsto, manda lo que ha hecho.
 """
+# la carta del acto que empieza (la tirada de la historia, omens.py): el rumbo de esta parte, sin fijar lo que pasa
+ACT_RULE = ("La tirada de la historia marca el rumbo de este acto con esta carta: {card}. Interprétala de forma "
+            "concreta (sin nombrarla) para el objetivo de esta parte y el momento, siempre a partir de lo vivido.\n")
 MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están unidos; ahora toca llevar la lucha al "
                      "adversario y ganar terreno.",
            "revelacion": "se acaba de descubrir la verdadera cara del adversario y lo ganado se tambalea; toca "
@@ -1189,7 +1192,7 @@ MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están un
 
 
 def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
-                  event: tuple[str, str] = (), part: dict | None = None) -> tuple[list[str], str]:
+                  event: tuple[str, str] = (), part: dict | None = None, act: str = "") -> tuple[list[str], str]:
     """Al llegar a un gran momento: (lugares de las mini-misiones `start`..`start+count-1`, «Nombre: descripción | Objetivo: …»; cómo
     ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
     Con count 0 solo se escribe el momento. `part`: si llega (un dict), se pide además el cierre de la parte anterior y
@@ -1205,7 +1208,8 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         event=EVENT_PROMPT.format(title=event[0], guide=event[1], final=(
             f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "
             "complique el camino hacia él.\n") if world.get("objetivo_final") else "")
-        + (PART_PROMPT if part is not None else "") if event else "",
+        + (PART_PROMPT if part is not None else "")
+        + (ACT_RULE.format(card=act) if part is not None and act else "") if event else "",
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         **names_fields(setup))

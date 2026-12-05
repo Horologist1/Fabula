@@ -208,7 +208,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"concepto": "", "edad": "", "carta_tema": "", "carta_giro": "", "carta_destino": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "edad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -1417,11 +1417,27 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     drawn = controller.draw_story({})
     first = drawn["tirada"]
     assert [c["posicion"] for c in first] == list(STORY_CARDS) and all(c["lectura"] for c in first)
-    again = controller.draw_story(drawn["cartas"], "giro")["tirada"]
-    assert again[0] == first[0] and again[2] == first[2]  # solo cambia el giro
+    again = controller.draw_story(drawn["cartas"], "acto2")["tirada"]
+    assert again[0] == first[0] and again[2] == first[2]  # solo cambia la del acto II
     assert controller.start_story(conv.id, ARIA | drawn["cartas"])  # viajan con el formulario
     controller.create_world(conv.id)
-    assert "- tema (de qué trata en el fondo" in client.world_prompt
+    assert "- acto1 (el primer acto" in client.world_prompt
     assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
     cast = cast_form(["trama", "registro"], random.Random(1), minor=True)
     assert [c["campo"] for c in cast] == ["trama", "registro"] and cast[1]["valor"] != "oscuro"
+
+
+def test_la_carta_del_acto_llega_al_empezar_su_parte():
+    from fabula.models.world import parse, prepare_event
+
+    class Capture(FakeClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompt = messages[0].content
+            return {"localizaciones": [], "momento": "algo", "cierre": "fin", "objetivo_parte": "seguir"}
+
+    client = Capture()
+    world, _ = parse(WORLD_JSON)
+    part = {}
+    prepare_event(client, ARIA | {"mundo": world}, "", 0, 0, "enlace", (), ("Enlace", "todo se une"), part,
+                  "Acto II · Nudo: La Torre — un derrumbe")
+    assert "Acto II · Nudo: La Torre" in client.prompt and part["objetivo"] == "seguir"

@@ -159,8 +159,8 @@ class ChatController:
         return describe_protagonist(self.client, setup)
 
     def draw_story(self, current: dict, only: str = "") -> dict:
-        """La tirada de la historia (tema, giro y destino) del formulario, o una de sus cartas otra vez.
-        `current`: las que ya hay ({"carta_tema": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
+        """La tirada de la historia (una carta por acto) del formulario, o una de sus cartas otra vez.
+        `current`: las que ya hay ({"carta_acto1": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
         viajan con el resto del formulario y se guardan con él."""
         cards = {k: v for k, v in current.items() if k.startswith("carta_")}
         cards |= omens.draw_story(cards, self.rng, only if only in omens.STORY_CARDS else "")
@@ -1115,8 +1115,9 @@ class ChatController:
             told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
+            act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
             new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                         self.used_names.recent(), event, part)
+                                         self.used_names.recent(), event, part, act)
         except (OSError, ValueError):
             return setup
         if happens:
