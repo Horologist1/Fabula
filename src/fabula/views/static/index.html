@@ -284,6 +284,8 @@
     #stage { display: none; }
     #sheets { position: fixed; inset: 0 0 0 auto; width: min(380px, 100%); z-index: 15; box-shadow: 0 0 24px #0005; }
   }
+  .story h3.step { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font: 600 1.2rem "Fraunces", Georgia, serif; }
+  .story h3.step small { font: 400 0.8rem system-ui, sans-serif; }
 </style>
 </head>
 <body>
@@ -315,6 +317,29 @@
   <form id="story" class="msg assistant story" hidden>
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
+    <h3 class="step">1 · Narrador <small>(cómo se cuenta)</small></h3>
+    <fieldset>
+      <legend>Narrador <small>(cómo cuenta Fábula la historia: noir es seco y cínico; bardo, teatral; cronista, sobrio; acogedor, cálido y desenfadado; romántico, centrado en la relación)</small></legend>
+      <div class="genres" id="narrator"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Prosa <small>(directa: frases cortas y sencillas · elaborada: frases largas y más descripciones)</small></legend>
+      <div class="genres" id="prose"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Tono</legend>
+      <div class="genres" id="register"></div>
+      <small id="registerHelp"></small>
+    </fieldset>
+    <fieldset>
+      <legend>Intensidad</legend>
+      <div class="genres" id="intensity"></div>
+    </fieldset>
+    <label><span>Detalles y estilo</span>
+      <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
+      <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
+    </label>
+    <h3 class="step">2 · Historia <small>(qué pasa)</small></h3>
     <fieldset>
       <legend>Trama <small>(qué mueve la historia; hasta 3, y la primera que marques es la que manda)</small></legend>
       <div class="genres" id="genres"></div>
@@ -326,33 +351,8 @@
       <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
     </fieldset>
     <fieldset>
-      <legend>Tono</legend>
-      <div class="genres" id="register"></div>
-      <small id="registerHelp"></small>
-    </fieldset>
-    <label><span>Detalles y estilo</span>
-      <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
-      <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
-    </label>
-    <fieldset>
-      <legend>Intensidad</legend>
-      <div class="genres" id="intensity"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
-      <div class="genres" id="rhythm"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Narrador <small>(cómo cuenta Fábula la historia: noir es seco y cínico; bardo, teatral; cronista, sobrio; acogedor, cálido y desenfadado; romántico, centrado en la relación)</small></legend>
-      <div class="genres" id="narrator"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Prosa <small>(directa: frases cortas y sencillas · elaborada: frases largas y más descripciones)</small></legend>
-      <div class="genres" id="prose"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
-      <div class="genres" id="duration"></div>
+      <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
+      <div class="genres" id="fantasy"></div>
     </fieldset>
     <fieldset>
       <legend>Elementos de la historia <small>(piezas que aparecen en la aventura, cada una con su carta · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
@@ -360,9 +360,32 @@
       <div class="genres" id="elements" hidden></div>
     </fieldset>
     <fieldset>
-      <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
-      <div class="genres" id="fantasy"></div>
+      <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
+      <div class="genres" id="rhythm"></div>
     </fieldset>
+    <fieldset>
+      <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
+      <div class="genres" id="duration"></div>
+    </fieldset>
+    <div class="row">
+      <label><span>Interés romántico</span>
+        <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
+      </label>
+      <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
+    </div>
+    <fieldset>
+      <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
+      <div class="genres" id="obsession"></div>
+    </fieldset>
+    <label><span>Evitar</span>
+      <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
+    </label>
+    <details class="machine">
+      <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
+      <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
+      <label><span>Amenaza vigente</span><input type="text" id="wThreat" maxlength="300" placeholder="El peligro que ya está aquí"></label>
+      <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
+    </details>
     <label class="check"><input type="checkbox" id="mechanics" checked>
       <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
     </label>
@@ -387,25 +410,7 @@
     <label class="check"><input type="checkbox" id="death">
       <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
     </label>
-    <fieldset>
-      <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
-      <div class="genres" id="obsession"></div>
-    </fieldset>
-    <label><span>Evitar</span>
-      <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
-    </label>
-    <div class="row">
-      <label><span>Interés romántico</span>
-        <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
-      </label>
-      <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
-    </div>
-    <details class="machine">
-      <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
-      <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
-      <label><span>Amenaza vigente</span><input type="text" id="wThreat" maxlength="300" placeholder="El peligro que ya está aquí"></label>
-      <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
-    </details>
+    <h3 class="step">3 · Personaje <small>(quién eres)</small></h3>
     <div class="row">
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
