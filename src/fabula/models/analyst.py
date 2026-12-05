@@ -191,7 +191,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
     rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
-    step_rule = (f"true si en este turno ya se ha cumplido este objetivo de la historia: «{step}». Si no, false."
+    step_rule = (f"true solo si, en lo narrado, el protagonista ya lo ha conseguido (o ha pasado) del todo: «{step}». "
+                 "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí. Si no, false."
                  if step else "false.")
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,

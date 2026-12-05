@@ -40,6 +40,7 @@ saltes de un asunto a otro ni abras varios a la vez: como mucho, una sola cosa n
 personajes reaccionan a ese tema, no a sus propios asuntos.
 - Acaba con la escena abierta, en un momento que pida reacción (con los ganchos propios de la trama, nacidos del \
 tema de la escena), y detente ahí. No preguntes qué hace ni ofrezcas opciones.
+- Lugares: nombra solo dónde estás y, si toca, adónde vas; los demás, solo si alguien los necesita.
 - Puede intentar cualquier cosa; si no es posible, el mundo reacciona de forma creíble.
 Sin emojis.
 """

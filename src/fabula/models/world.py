@@ -1322,7 +1322,6 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
         f"Misión: {world['mision']}",
         *([f"Objetivo final de la aventura (fijo: todo el camino lleva hacia él): {world['objetivo_final']}"]
           if world.get("objetivo_final") else []),
-        "Lugares de la misión: " + ", ".join(_place_names(world)),
         f"Secreto (solo lo sabes tú; desvélalo con pistas, poco a poco): {world['secreto']}",
     ])
 
@@ -1387,6 +1386,19 @@ def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys:
     La trama principal pone los títulos y los giros; la segunda, un hilo en cada escena; la tercera, en el giro y el
     clímax (ver plots.py). `cards`: las cartas de los pasos; la de cada lugar decide qué pasa por el camino."""
     return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration, style)]
+
+
+def step_goal(title: str, guide: str, kind: str, happens: str = "") -> str:
+    """Lo que el analista comprueba para dar el paso por cumplido, en una frase clara. Antes recibía la guía entera
+    del narrador («Viaje hasta…; por el camino…; cobra protagonismo…»), y no sabía qué mirar (Miguel: «revisamos cómo
+    funciona checkear objetivos»). Misión: su objetivo y su lugar; suceso o clímax: que haya ocurrido."""
+    if kind == "mision":
+        goal = guide.partition("Objetivo: ")[2].partition(".")[0].strip()
+        if goal:
+            return f"{goal} (en {title})"
+        return f"conseguir lo que pide esta parte de la misión ({title})"
+    what = happens or guide.partition(". ")[0]
+    return f"que haya ocurrido esto: {what.strip().rstrip('.')}" if what else ""
 
 
 def adventure_kinds(world: dict, duration: str = "") -> list[str]:

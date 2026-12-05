@@ -22,7 +22,7 @@ from fabula.models import review
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
-from fabula.models.world import (world_card, step_faces, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
+from fabula.models.world import (world_card, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
 
 
@@ -928,7 +928,7 @@ class ChatController(TurnPrompt):
         try:
             analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
                                setup.get("nombre", ""), setup.get("pronombres", ""), places,
-                               steps[step][1] if step < len(steps) - 1 else "",
+                               self._step_goal(setup, state, steps, step),
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
                                self._goal(setup, state), self._pending_consequence(state),
                                threads.for_analyst(open_threads), persona.line(setup),
@@ -1042,7 +1042,15 @@ class ChatController(TurnPrompt):
                              if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
-        state["objetivo"] = analysis.goal or self._goal(setup, state)
+        # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
+        now = state.get("paso", 0)
+        kinds_now = self._kinds(setup)
+        new_goal = self._step_goal(setup, state, steps, now) if now != step else ""
+        if " (en " in new_goal and now < len(kinds_now) and kinds_now[now] == "mision":
+            goal = new_goal.partition(" (en ")[0]
+            state["objetivo"] = goal[:1].upper() + goal[1:]
+        else:
+            state["objetivo"] = analysis.goal or self._goal(setup, state)
         # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
         # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
         for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):
@@ -1328,6 +1336,14 @@ class ChatController(TurnPrompt):
         """«moderada y física» si el turno que se analiza dejó una consecuencia sin nombre; si no, ""."""
         slots, i = state.get("consecuencias") or [], state.get("consecuencia_pendiente")
         return f"{slots[i]['gravedad']} y {slots[i]['tipo']}" if i is not None and i < len(slots) and slots[i] else ""
+
+    def _step_goal(self, setup: dict, state: dict, steps: list, i: int) -> str:
+        """Lo que el analista comprueba en el paso i (world.step_goal); "" en el último («Después»)."""
+        if i >= len(steps) - 1:
+            return ""
+        kinds = self._kinds(setup)
+        return step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
+                         state.get("momentos", {}).get(str(i), ""))
 
     @staticmethod
     def _goal(setup: dict, state: dict) -> str:

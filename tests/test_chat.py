@@ -1404,7 +1404,7 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Contemporánea urbana"]})
     controller.create_world(conv.id)
-    assert "Nombres de personas reales y corrientes" in client.world_prompt and "raros" not in client.world_prompt
+    assert "Nombres de personas reales y corrientes" in client.world_prompt and "Nombres inventados, raros" not in client.world_prompt
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Fantasía"]})
     controller.create_world(conv.id)
     assert "Nombres inventados, raros" in client.world_prompt
@@ -1749,3 +1749,15 @@ def test_el_dado_del_personaje_trae_ideas_variadas():
                   {"eres": "cartógrafa", "pesa": "", "buscas": ""}, random.Random(3))
     assert "Ideas para pesa:" in c.prompt and "Ideas para eres" not in c.prompt and "inventa otras" in c.prompt
     assert all(len(v) >= 34 for v in DEFINER_SEEDS.values())
+
+
+def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares():
+    """Miguel: demasiadas menciones a lugares y dudas sobre cómo se da un objetivo por cumplido."""
+    from fabula.models.world import step_goal, narrator_view
+    guide = "Viaje hasta La Abadía; por el camino, algo. Luego, escena allí. Objetivo: encontrar el badajo. En esta parte…"
+    assert step_goal("La Abadía", guide, "mision") == "encontrar el badajo (en La Abadía)"
+    assert step_goal("El giro", "Alguien te traiciona. Y más.", "suceso") == "que haya ocurrido esto: Alguien te traiciona"
+    assert step_goal("El giro", "x", "suceso", "Nela huye con el mapa.") == "que haya ocurrido esto: Nela huye con el mapa"
+    world = {"nombre": "M", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b", "estilo_nombres": "e",
+             "mision": "m", "secreto": "x", "localizaciones": ["La Abadía: campanas | Objetivo: encontrar el badajo"]}
+    assert "La Abadía" not in narrator_view(world)
