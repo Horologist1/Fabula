@@ -67,13 +67,13 @@ const REGISTERS = {
 };
 // un ejemplo de cómo suena cada narrador (models/narrator_prompt.py: NARRATOR_STYLES)
 const NARRATORS = {
-  // la misma escena en cada voz (como narrator_prompt.STYLE_EXAMPLES), para comparar
-  "clásico": "«En el andén, una mujer con el paraguas cerrado mira el reloj, te mira a ti y no se mueve.»",
-  noir: "«Último tren. Una mujer en el andén, con el paraguas cerrado aunque llueve. Nadie espera tanto a un desconocido. Salvo que no lo seas.»",
-  bardo: "«Y aquí, amigo mío, bajo la lluvia de un andén olvidado, empieza la parte que luego cantarán: la mujer del paraguas lleva toda la noche esperándote.»",
-  cronista: "«Andén dos, once y cuarto de la noche. El tren llega con nueve minutos de retraso; en el banco del fondo te espera una mujer que no figura en ninguna lista.»",
-  acogedor: "«—Llegas tarde y empapado —dice la mujer del andén, y te tiende un termo—. Primero el café; las malas noticias aguantan un rato.»",
-  "romántico": "«Baja el paraguas cuando te acercas, como si quisiera que la lluvia os alcanzara a los dos. Tarda un segundo de más en soltarte la mano.»",
+  // la misma escena en cada voz (como narrator_prompt.STYLE_EXAMPLES): vale para cualquier época y lugar
+  "clásico": "«Bajo la lluvia, junto a tu puerta, alguien te espera con una mano escondida a la espalda. Al verte, sonríe un poco tarde.»",
+  noir: "«Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.»",
+  bardo: "«Y ahí estaba, amigo mío, bajo la lluvia y en tu misma puerta: el principio de esta historia, con una mano escondida y una sonrisa que no acababa de llegar.»",
+  cronista: "«Pasada la medianoche, con la lluvia en su tercera hora, encuentras a alguien esperando en tu puerta. Lleva la mano derecha a la espalda desde que te ha visto.»",
+  acogedor: "«—Por fin. Entra, que te calas —dice quien te espera en la puerta, con algo escondido a la espalda—. Lo que traigo puede esperar a que te seques.»",
+  "romántico": "«Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.»",
 };
 const storyForm = $("story"), worldCard = $("worldCard");
 // Coloca la explicación de un «?» encima (o debajo, si arriba no cabe por el índice fijo), siempre dentro de la ventana
