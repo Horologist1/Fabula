@@ -1329,3 +1329,32 @@ def test_protagonista_menor_historia_para_todos_los_publicos():
     assert (teen["registro"], teen["intensidad"], teen["obsesion"], teen["romance"]) == ("drama", "media", "nunca", "no")
     assert not wants_romance(teen) and "menor de edad" in age_rule(teen)
     assert minor_safe(ARIA) == ARIA  # adulto: nada cambia
+
+
+class DefinersClient(FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.prompts = []
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        self.prompts.append(messages[0].content)
+        keys = schema["properties"]["definidores"]["required"]
+        return {"definidores": {k: f"frase de {k}" for k in keys}, "lecturas": {k: f"lectura de {k}" for k in keys}}
+
+
+def test_tirar_cartas_para_los_definidores(tmp_path):
+    from fabula.models.world import parse
+    client = DefinersClient()
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.start_story(conv.id, ARIA)
+    assert controller.roll_definers(conv.id, {}) is None  # sin mundo, todavía no
+    world, _ = parse(WORLD_JSON)
+    story = controller.story(conv.id)
+    story.save_setup(story.load_setup() | {"mundo": world})
+    result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})
+    assert [c["posicion"] for c in result["tirada"]] == ["pesa", "buscas"]  # lo escrito no saca carta
+    assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa", "buscas": "frase de buscas"}
+    assert result["tirada"][0]["titulo"] == "Lo que te pesa" and result["tirada"][0]["lectura"] == "lectura de pesa"
+    assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0]
+    assert len(story.load_state()["tirada_personaje"]) == 2  # se guarda para el resumen

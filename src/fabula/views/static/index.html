@@ -137,6 +137,9 @@
   .tcard .tarot-img { width: 78px; transition: transform .15s; }
   .tcard:hover > .tarot-img, .tcard:focus > .tarot-img { transform: translateY(-3px); }
   body.creating #folder, body.creating #clear, body.creating #sheets, body.creating #stage { display: none !important; }
+  .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
+  .recap-cards { display: grid; gap: 8px; margin-top: 10px; }
+  .recap-cards h4 { margin: 6px 0 0; }
   .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
   .tcard.cross { position: absolute; top: 34px; left: 50%; width: 78px; margin-left: -39px; }
   .tcard.cross > .tarot-img { transform: rotate(90deg); }
@@ -1022,17 +1025,22 @@
   // Al pasar el ratón (o tocar) una carta, sale su posición, la carta y cómo se ha leído en esta historia.
   const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
                          rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
+  function tcard(c, extra = "") {  // una carta sobre la mesa, con su mensaje al pasar el ratón
+    const [name, reversed] = cardOf(c.carta);
+    const box = el("div", "tcard" + extra), tip = el("div", "ttip");
+    box.tabIndex = 0;
+    tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), c.lectura ? el("span", null, c.lectura) : "");
+    box.append(tarotImg(name, reversed), el("small", null, c.titulo), tip);
+    return box;
+  }
+  function cardRow(cards) {  // una tirada pequeña, en fila (la de tu personaje)
+    const row = el("div", "tarot-table tarot-row");
+    cards.forEach((c) => row.append(tcard(c)));
+    return row;
+  }
   function tarotTable(cards) {
     const table = el("div", "tarot-table");
     const byPos = Object.fromEntries(cards.map((c) => [c.posicion, c]));
-    const tcard = (c, extra = "") => {
-      const [name, reversed] = cardOf(c.carta);
-      const box = el("div", "tcard" + extra), tip = el("div", "ttip");
-      box.tabIndex = 0;
-      tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), c.lectura ? el("span", null, c.lectura) : "");
-      box.append(tarotImg(name, reversed), el("small", null, c.titulo), tip);
-      return box;
-    };
     for (const [pos, area] of Object.entries(SPREAD_SLOTS)) {
       let c = byPos[pos];
       if (pos === "situacion" && !c && byPos.amenaza_vigente) c = byPos.amenaza_vigente;  // sin mundo dado, la vigente en el centro
@@ -1145,12 +1153,19 @@
       label.append(el("span", "label", title), input);
       return label;
     });
+    const roll = el("button", "ghost", "Tirar cartas");
+    roll.type = "button";
+    roll.title = "Una carta para cada frase que no hayas escrito: la IA la escribe según su carta y el mundo";
+    roll.onclick = () => rollDefiners(roll);
+    const pcSpread = el("div");
+    pcSpread.id = "pcSpread";
+    if (lastPcSpread.length) pcSpread.append(cardRow(lastPcSpread));
     const describe = el("button", "ghost", "Proponer descripción");
     describe.type = "button";
     describe.onclick = () => proposeLooks(describe);
     box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
                                     + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
-      grid, left, ...defs, describe);
+      grid, left, ...defs.slice(0, 3), roll, pcSpread, ...defs.slice(3), describe);
     count();
   }
 
@@ -1175,6 +1190,8 @@
       lastWorld = result.world || "";
       inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
       if (result.world) {
+        lastSpread = result.tirada || [];
+        lastPcSpread = [];
         showSpread(result);
         showPlayerSheet(result.ficha);
         portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;
@@ -1240,11 +1257,38 @@
       line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
     ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");
     inWorld("recap").innerHTML = render(md);
+    // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
+    const cards = el("div", "recap-cards");
+    if (lastPcSpread.length) cards.append(el("h4", null, "Tu tirada"), cardRow(lastPcSpread));
+    if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
+    if (cards.children.length) inWorld("recap").append(cards);
     if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
       const img = el("img", "recap-portrait");
       img.src = inWorld("pcPortrait").src;
       img.alt = "Tu retrato";
       inWorld("recap").prepend(img);
+    }
+  }
+
+  // «Tirar cartas»: quién eres, a partir de tres cartas (solo para las frases que no hayas escrito)
+  let lastPcSpread = [], lastSpread = [];
+  async function rollDefiners(button) {
+    const box = inWorld("playerSheet");
+    const input = (key) => box.querySelector('input[data-definer="' + key + '"]');
+    const written = Object.fromEntries(Object.keys(DEFINERS).map((k) => [k, input(k).value.trim()]));
+    if (Object.values(written).every(Boolean)) return alert("Ya has escrito las tres frases: borra la que quieras sortear.");
+    button.disabled = true;
+    button.textContent = "Tirando…";
+    try {
+      const result = await (await api("POST", "/conversations/" + currentId + "/definidores", written)).json();
+      for (const [k, v] of Object.entries(result.definidores)) if (!written[k]) input(k).value = v;
+      lastPcSpread = result.tirada;
+      inWorld("pcSpread").replaceChildren(cardRow(lastPcSpread));
+    } catch (err) {
+      alert("No se pudo hacer la tirada (" + err.message + ").");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Tirar cartas";
     }
   }
 
@@ -1351,7 +1395,7 @@
 
   // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
   function resetCreator() {
-    lastWorld = ""; lastSetup = {};
+    lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
     $("stage").hidden = true;
     $("stageCards").replaceChildren();
     inWorld("pcName").value = inWorld("pcWho").value = "";

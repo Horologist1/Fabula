@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, romance_wish,
                                  DURATIONS, mission_index, prepare_event)
@@ -158,6 +158,30 @@ class ChatController:
         self._need_model()
         return describe_protagonist(self.client, setup)
 
+    def roll_definers(self, conversation_id: int, written: dict[str, str]) -> dict | None:
+        """«Tirar cartas» en «Tu personaje»: una carta por cada definidor que el jugador no ha escrito, y la IA
+        escribe cada uno a partir de su carta. Las cartas se guardan (estado.json) para el resumen y las fichas.
+        Devuelve {"tirada": [...], "definidores": {...}}; None si la partida no tiene mundo. Lanza OSError si la IA falla."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if not setup or not setup.get("mundo"):
+            return None
+        self._need_model()
+        state = story.load_state()
+        decks = state.get("mazos") or new_decks(self.rng)
+        keep = {k: " ".join(str(written.get(k, "")).split()) for k in DEFINERS}
+        cards = [{"posicion": k} | draw_vision(decks, self.rng) for k in DEFINERS if not keep[k]]
+        if not cards:
+            return {"tirada": [], "definidores": keep}
+        try:
+            new, readings = roll_definers(self.client, setup, cards, keep)
+        except ValueError:
+            new, readings = {}, {}
+        for c in cards:
+            c["lectura"] = readings.get(c["posicion"], "")
+        story.save_state(state | {"mazos": decks, "tirada_personaje": cards})
+        return {"tirada": self._spread_view(cards, setup), "definidores": keep | {k: v for k, v in new.items() if v}}
+
     def suggest_concepts(self, setup: dict) -> list[str]:
         """Ideas de partida para «¿De qué va tu historia?». Lanza OSError si la IA falla."""
         self._need_model()
@@ -273,7 +297,7 @@ class ChatController:
 
     @staticmethod
     def _spread_view(spread: list[dict], setup: dict) -> list[dict]:
-        names = titles(setup)
+        names = titles(setup) | DEFINERS  # la tirada del personaje: «Lo que eres», «Lo que te pesa», «Lo que buscas»
         return [{"posicion": c["posicion"], "titulo": names.get(c["posicion"], c["posicion"]),
                  "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
                  "lectura": c.get("lectura") or label(c["carta"], c["invertida"]).partition(" — ")[2]} for c in spread]

@@ -766,6 +766,42 @@ def describe_protagonist(client, setup: dict) -> str:
     return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.9, 300) or "", 60)
 
 
+DEFINERS_PROMPT = """\
+Escribe quién es el protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada una \
+de sus tres frases. Frases cortas en primera persona (menos de 18 palabras), cada una con dos caras (lo que le ayuda \
+también le complica), sin describir su aspecto ni nombrar las cartas:
+- eres: su oficio o su don.
+- pesa: su pasado o su herida.
+- buscas: su deseo.
+Tipo de historia: {kinds}. Mundo: {world}.
+Protagonista: {player}.
+{cards}{keep}{language}"""
+
+
+def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str]) -> tuple[dict, dict]:
+    """La tirada del personaje (el botón «Tirar cartas»): cada definidor sin escribir, a partir de su carta.
+    `cards`: [{"posicion": "eres"|"pesa"|"buscas", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
+    Devuelve (definidores, lecturas). Lanza OSError si la IA falla y ValueError si no responde JSON."""
+    world = setup.get("mundo") or {}
+    prompt = DEFINERS_PROMPT.format(
+        kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
+        player=player_line({k: v for k, v in setup.items() if k not in DEFINERS} | {"mundo": None}) or "aún sin describir",
+        cards=CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in cards) + "\n",
+        keep=("Ya escrito por el jugador (respétalo y que lo nuevo encaje): "
+              + "; ".join(f"{DEFINERS[k]}: {v}" for k, v in keep.items() if v) + "\n") if any(keep.values()) else "",
+        language=LANGUAGE)
+    keys = [c["posicion"] for c in cards]
+    schema = {"type": "object", "properties": {
+        "definidores": {"type": "object", "properties": {k: _TEXT for k in keys}, "required": keys},
+        "lecturas": {"type": "object", "properties": {k: _TEXT for k in keys}, "required": keys}},
+        "required": ["definidores", "lecturas"]}
+    data = client.chat_json([Message("user", prompt)], schema, temperature=0.9, max_tokens=500)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    pick = lambda key, words: {k: _text(str((data.get(key) or {}).get(k, "")), words) for k in keys}
+    return pick("definidores", 25), pick("lecturas", 30)
+
+
 CONCEPTS_PROMPT = """\
 Propón {n} ideas de partida para una historia de rol interactiva, una frase cada una (máximo 25 palabras).
 Tipo de historia: {kinds}.{tone}

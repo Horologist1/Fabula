@@ -171,6 +171,25 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
     return {"ok": True}
 
 
+class Written(BaseModel):
+    """Los definidores que el jugador ya ha escrito: la tirada solo saca carta para los vacíos."""
+    eres: str = Field(default="", max_length=200)
+    pesa: str = Field(default="", max_length=200)
+    buscas: str = Field(default="", max_length=200)
+
+
+@app.post("/conversations/{conversation_id}/definidores")
+def roll_definers(conversation_id: int, written: Written):
+    """«Tirar cartas»: quién es tu personaje, a partir de una tirada de tres cartas."""
+    try:
+        result = controller.roll_definers(conversation_id, written.model_dump())
+    except OSError as e:
+        raise HTTPException(503, f"La IA no responde: {e}")
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada o sin mundo")
+    return result
+
+
 @app.post("/conversations/{conversation_id}/descripcion")
 def describe_protagonist(conversation_id: int):
     """«Proponer descripción»: el aspecto del protagonista, escrito por la IA según el mundo y su ficha."""
