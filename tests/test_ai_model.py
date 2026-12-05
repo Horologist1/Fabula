@@ -108,12 +108,12 @@ def test_nunca_borra_modelos_que_no_son_de_fabula(tmp_path):
 
 def test_variables_de_entorno_cambian_las_opciones(tmp_path):
     options = build_options(light="qwen3-coder:8b", powerful=None)
-    assert [o.id for o in options] == ["qwen3-coder:8b", POWERFUL]
+    assert [o.id for o in options] == ["qwen3-coder:8b", POWERFUL, "gemma4:26b-a4b"]
     assert options[0].name == "Ligero" and options[0].size_gb is None  # tamaño desconocido: no se muestra
     client = FakeOllama()
     controller = make(tmp_path, client)
     controller.options = options
-    assert [o["id"] for o in controller.status()["options"]] == ["qwen3-coder:8b", POWERFUL]
+    assert [o["id"] for o in controller.status()["options"]] == ["qwen3-coder:8b", POWERFUL, "gemma4:26b-a4b"]
     assert "desconocido" in list(controller.choose(LIGHT))[0]["error"]  # el ligero original ya no se ofrece
     list(controller.choose("qwen3-coder:8b"))
     assert client.model == "qwen3-coder:8b"
@@ -123,3 +123,9 @@ def test_el_muy_potente_solo_se_recomienda_si_cabe_en_la_tarjeta():
     assert recommended_option(12).id == "gemma4:12b"  # con 12 GB no cabe entero: tarda en recargarse
     assert recommended_option(16).id == "gemma4:26b-a4b"
     assert recommended_option(None).id == LIGHT
+
+
+def test_la_pagina_recibe_las_tres_opciones():
+    # la página usa build_options (con las variables de entorno), no DEFAULT_OPTIONS: ahí se perdía la tercera
+    assert [o.name for o in build_options()] == ["Ligero", "Potente", "Muy potente"]
+    assert [o.name for o in build_options("otro:1b")][2] == "Muy potente"

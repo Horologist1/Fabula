@@ -32,11 +32,11 @@ DEFAULT_OPTIONS = (
 
 def build_options(light: str | None = None, powerful: str | None = None) -> tuple[ModelOption, ...]:
     """Las opciones por defecto, sustituyendo el modelo ligero y/o el potente si se indican.
-    De un modelo puesto a mano no se conoce el tamaño, así que no se muestra."""
-    options = []
-    for option, custom in zip(DEFAULT_OPTIONS, (light, powerful)):
-        options.append(replace(option, id=custom, size_gb=None) if custom and custom != option.id else option)
-    return tuple(options)
+    De un modelo puesto a mano no se conoce el tamaño, así que no se muestra. Las demás opciones (el muy potente)
+    se quedan como están: con un zip de dos, se perdían."""
+    customs = (light, powerful) + (None,) * (len(DEFAULT_OPTIONS) - 2)
+    return tuple(replace(option, id=custom, size_gb=None) if custom and custom != option.id else option
+                 for option, custom in zip(DEFAULT_OPTIONS, customs))
 
 
 def find_option(model_id: str, options=DEFAULT_OPTIONS) -> ModelOption | None:
