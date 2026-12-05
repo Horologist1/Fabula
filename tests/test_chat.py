@@ -1499,3 +1499,11 @@ def test_cada_mundo_abre_el_prologo_de_una_forma():
     from fabula.models.world import opening
     forms = {opening({"nombre": f"Mundo {i}", "ubicacion": "un puerto"}) for i in range(40)}
     assert len(forms) > 5 and opening({"nombre": "Grisal"}) == opening({"nombre": "Grisal"})
+
+
+def test_el_mundo_tiene_margen_para_no_cortarse(tmp_path):
+    """Con 2000 tokens, el JSON del mundo (que ha crecido mucho) se cortaba a medias."""
+    from fabula.models.world import WORLD_TOKENS, EVENT_TOKENS
+    from fabula import config
+    assert WORLD_TOKENS >= 3500 and EVENT_TOKENS >= 1500
+    assert WORLD_TOKENS + 3000 <= config.CONTEXT_TOKENS  # y aún cabe el prompt en el contexto de Ollama

@@ -143,6 +143,13 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
     return {"type": "object", "properties": props, "required": list(props)}
 
 
+# Tope de longitud de las respuestas largas. El JSON del mundo ha crecido (objetivo final, cartas de los actos,
+# lecturas, rostros con edad, interés romántico, hasta 10 lugares en una aventura larga) y con 2000 se cortaba a medias:
+# «No se pudo crear el mundo; la respuesta se cortó a medias». El prompt ronda los 2500 tokens: con 3500 de respuesta
+# sigue cabiendo en los 8192 de contexto de Ollama
+WORLD_TOKENS = 3500
+EVENT_TOKENS = 1500  # lugares de los actos siguientes + el gran momento + cierre de la parte (antes 900)
+
 PROMPT = """\
 Diseñas el mundo inicial de una historia interactiva. El mundo se define por dos tensiones (la que ya está \
 y la que se avecina) y por las personas que se mueven a su alrededor. Original, concreto y con algo en juego desde el principio.
@@ -722,7 +729,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
-                            temperature=0.8, max_tokens=2000, **_progress(client, on_progress))
+                            temperature=0.8, max_tokens=WORLD_TOKENS, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     world, faces = parse(data, plots.main(setup)["roles"])
@@ -810,7 +817,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),
         places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
-                            temperature=0.8, max_tokens=2000)
+                            temperature=0.8, max_tokens=WORLD_TOKENS)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     fresh, faces = parse(data, plots.main(setup)["roles"])
@@ -1259,7 +1266,7 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         properties |= {"cierre": _TEXT, "objetivo_parte": _TEXT}
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": properties,
                                                         "required": list(properties)},
-                            temperature=0.8, max_tokens=900)
+                            temperature=0.8, max_tokens=EVENT_TOKENS)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     known = {n.lower() for n in _place_names(world)}

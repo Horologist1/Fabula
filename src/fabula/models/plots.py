@@ -354,7 +354,7 @@ def invent(client, setup: dict, kinds: str, scale: str) -> dict[str, dict]:
         prompt = INVENT_PROMPT.format(name=key, kinds=kinds, scale=scale, example_name=example_name,
                                       example=json.dumps(example, ensure_ascii=False, indent=1))
         try:
-            data = client.chat_json([Message("user", prompt)], _schema(SHAPE), temperature=0.7, max_tokens=2000)
+            data = client.chat_json([Message("user", prompt)], _schema(SHAPE), temperature=0.7, max_tokens=3000)
         except ValueError:
             data = {}
         found[key] = build(data, key, fallback | {"motor": key})
