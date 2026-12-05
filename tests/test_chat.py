@@ -1584,3 +1584,16 @@ def test_cambiar_el_narrador_en_mitad_de_la_partida(tmp_path):
     assert setup["narrador"] == "noir" and setup["prosa"] == "elaborada" and setup["mecanicas"] == "no"
     assert controller.voice_settings(conv.id) == {"narrador": "noir", "prosa": "elaborada", "intensidad": ARIA["intensidad"],
                                                  "ritmo": "equilibrado", "menor": False}
+
+
+def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
+    from fabula.models.world import parse, world_card, public_view, cliches, world_voice, SEEDS
+    assert not any("festival" in s or "concurso" in s or "boda" in s for s in SEEDS["cozy"])
+    assert "festivales" in cliches({"concepto": "un faro"}) and cliches({"concepto": "la feria del pueblo"}) == ""
+    assert world_voice({"narrador": "clásico"}) == "" and "noir" in world_voice({"narrador": "noir"})
+    world, faces = parse(WORLD_JSON)
+    card = world_card(world, faces)
+    assert all(set(f) == {"nombre", "aparenta", "romance"} for f in card["rostros"])  # ni papel, ni quién es de verdad
+    text = public_view(world, faces)
+    for f in faces:
+        assert f["papel"] not in text and (not f.get("oculta") or f["oculta"] not in text)

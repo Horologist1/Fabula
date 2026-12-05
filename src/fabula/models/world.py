@@ -17,7 +17,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import persona, omens, plots
-from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 
 
@@ -160,6 +160,7 @@ EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {sc
 {fantasy}
 Concreto y sin grandilocuencia: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos \
 en cosas), ni profecías, ni elegidos. Las amenazas y los rostros tienen motivos humanos, a la escala de la historia.
+{cliches}
 Protagonista: {player}.
 {answers}{cards}
 Devuelve solo JSON:
@@ -192,8 +193,29 @@ Los rostros muy distintos entre sí: mezcla géneros, complexiones y orígenes, 
 y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido). {ages}
 {names_rule} Nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
-{language}
+{voice}{language}
 """
+# Fiestas, festivales y ferias salían en casi todos los mundos (sobre todo amables): el modelo tira de ellos si nadie
+# se lo impide. Si el jugador los pide (en su idea, la trama, el tono…), sí
+CLICHES = ("Evita los tópicos: nada de fiestas, festivales, ferias, concursos, bodas ni celebraciones como centro "
+           "del mundo, de la amenaza o de la misión, salvo que el jugador lo pida.")
+FESTIVE_WORDS = ("fiesta", "festival", "feria", "celebra", "carnaval", "boda", "concurso", "verbena", "banquete")
+
+
+def cliches(setup: dict) -> str:
+    """La regla contra los tópicos, salvo que el jugador haya pedido justo eso."""
+    asked = " ".join(str(setup.get(k, "")) for k in ("concepto", "tono", "situacion", "amenaza_vigente",
+                                                      "amenaza_acecho", "generos", "ambientacion")).lower()
+    return "" if any(w in asked for w in FESTIVE_WORDS) else CLICHES
+
+
+def world_voice(setup: dict) -> str:
+    """Los textos del mundo que lee el jugador (resumen, situación, amenazas) con la voz del narrador elegido."""
+    rule = NARRATOR_STYLES.get(setup.get("narrador", ""), "")
+    return (f"Escribe resumen, situacion y las amenazas con la voz del narrador de esta historia ({setup['narrador']}): "
+            f"{rule} Sin cambiar los hechos, solo la forma de contarlos.\n") if rule else ""
+
+
 # La escala de los conflictos según el tipo de historia: sin esto, los mundos salían siempre de supervivencia y
 # drama social, aunque se pidiera algo acogedor (ver scale_rule)
 COZY_WORDS = ("cozy", "acogedor", "slice of life", "cuento", "hadas", "infantil", "comedia", "humor", "amable",
@@ -212,11 +234,11 @@ INTENSITY = {
 # Semillas: ideas que se sortean en cada mundo, solo como inspiración. Antes iban fijas en las instrucciones y el
 # modelo cogía casi siempre la primera (salían festivales en todas las partidas amables, «poder» en todos los dramas)
 SEEDS = {
-    "cozy": ["un festival que peligra", "una tienda que no remonta", "un vecino que se marcha", "un hechizo travieso",
+    "cozy": ["una obra que no se termina", "una tienda que no remonta", "un vecino que se marcha", "un hechizo travieso",
              "una rivalidad entre oficios", "un malentendido que crece", "una receta perdida", "una carta sin abrir",
-             "un animal que se escapa", "un concurso", "una casa que hay que salvar", "un invitado inesperado",
+             "un animal que se escapa", "una apuesta tonta", "una casa que hay que salvar", "un invitado inesperado",
              "un puente que nadie arregla", "una promesa de infancia", "un barco que no zarpa",
-             "un jardín que se muere", "un taller heredado", "una boda que nadie quiere",
+             "un jardín que se muere", "un taller heredado", "un compromiso que nadie quiere",
              "un secreto de familia pequeño", "un mapa a medias", "orgullo", "celos", "timidez", "miedo al cambio"],
     "drama": ["poder", "miedo", "amor", "deseo", "culpa", "venganza", "supervivencia", "lealtad rota", "ambición",
               "un secreto de familia", "un crimen sin resolver", "una pasión prohibida", "una traición",
@@ -715,6 +737,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
+        cliches=cliches(setup), voice=world_voice(setup),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
@@ -762,6 +785,7 @@ Tipo de historia: {genres}. {tone}
 EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
 {plot}
 {fantasy}
+{cliches}
 {premise}El mundo hasta ahora:
 {world}
 Lo que ha pasado en la historia:
@@ -808,6 +832,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     prompt = NEXT_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
+        cliches=cliches(setup),
         premise=premise(setup),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
@@ -1020,9 +1045,8 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
              world["situacion"], "",
              f"**{names['amenaza_vigente']}:** {world['amenaza_vigente']}", "",
              f"**{names['amenaza_acecho']}:** {world['amenaza_acecho']}", "", "**Rostros**"]
-    for p in faces:
-        extra = f" *{p['choque']}*" if p.get("choque") else ""
-        lines.append(f"- **{p['nombre']}**, {p['papel']}: {p.get('quien', '')}{extra}")
+    for p in faces:  # solo lo que aparentan: sus motivos, su papel y lo que ocultan se descubren jugando
+        lines.append(f"- **{p['nombre']}**" + (f": {p['aparenta']}" if p.get("aparenta") else ""))
     lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
               *([f"**Objetivo final:** {world['objetivo_final']}", ""] if world.get("objetivo_final") else []),
@@ -1036,7 +1060,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
     return {"nombre": world["nombre"], "resumen": world.get("resumen", ""), "situacion": world["situacion"],
             "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]},
                          {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
-            "rostros": [{"nombre": p["nombre"], "papel": p["papel"], "quien": p.get("quien", ""),
+            # de los rostros, solo lo que aparentan: su papel, sus motivos y lo que ocultan se descubren jugando
+            "rostros": [{"nombre": p["nombre"], "aparenta": p.get("aparenta", ""),
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}

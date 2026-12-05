@@ -953,11 +953,11 @@
     })).json()).nombres,
     pick: (name) => { inWorld("pcName").value = name; },
   });
-  // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Obligatoria, sin ninguna por
-  // defecto: se pasan las cartas en un carrusel (del derecho) o se saca una al azar (que puede salir invertida)
+  // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Obligatoria; el carrusel empieza
+  // en una al azar (del derecho, idea de Miguel), y se pasan con las flechas o se saca otra al azar (que puede salir invertida)
   const PERSONAS = [/*personalidades*/];
   const PERSONA_TEXT = Object.fromEntries(PERSONAS.map((p) => [p.carta, p]));
-  let pcPersona = "";
+  let pcPersona = "", personaPicked = false;
   const personaMeaning = (v) => { const [name, rev] = cardOf(v); return PERSONA_TEXT[name] ? PERSONA_TEXT[name][rev ? "invertida" : "derecho"] : ""; };
   function showPersona(v) {
     pcPersona = v || "";
@@ -978,13 +978,15 @@
     const next = at < 0 ? (d > 0 ? 0 : PERSONAS.length - 1) : (at + d + PERSONAS.length) % PERSONAS.length;
     showPersona(PERSONAS[next].carta);
   };
-  inWorld("personaPrev").onclick = () => stepPersona(-1);
-  inWorld("personaNext").onclick = () => stepPersona(1);
+  inWorld("personaPrev").onclick = () => { personaPicked = true; stepPersona(-1); };
+  inWorld("personaNext").onclick = () => { personaPicked = true; stepPersona(1); };
   inWorld("personaRoll").onclick = () => {
+    personaPicked = true;
     const card = PERSONAS[Math.floor(Math.random() * PERSONAS.length)].carta;
     showPersona(card + (Math.random() < 0.5 ? ", invertida" : ""));
   };
-  showPersona("");
+  const randomPersona = () => PERSONAS[Math.floor(Math.random() * PERSONAS.length)]?.carta || "";
+  showPersona(randomPersona());
 
   const showRomance = () => {  // «Sin romance» apaga el interés romántico
     const off = $("noRomance").checked;
@@ -1049,6 +1051,21 @@
     showRomance();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
+    if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
+  }
+  // Lo elegido en el formulario al volver del mundo, para deshacer los cambios si cancelas «se va a regenerar el mundo»
+  let formSnapshot = null;
+  function snapshotForm() {
+    formSnapshot = { fields: [...storyForm.elements].filter((e) => e.type !== "file").map((e) => [e, e.value, e.checked]),
+                     genreOrder: [...genreOrder], formStory: { ...formStory }, cards: [...$("storyCards").children] };
+  }
+  function restoreForm() {
+    if (!formSnapshot) return;
+    for (const [e, value, checked] of formSnapshot.fields) { e.value = value; e.checked = checked; }
+    genreOrder = [...formSnapshot.genreOrder];
+    formStory = { ...formSnapshot.formStory };
+    $("storyCards").replaceChildren(...formSnapshot.cards);
+    limitGenres(); limitSettings(); showAges(); showPortraitStyle(); showRegister(); showElements(); showNarrator(); showRomance();
   }
 
   storyForm.addEventListener("submit", async (e) => {
@@ -1108,9 +1125,7 @@
         log.replaceChildren(worldCard);
         return showPhase("mundo");
       }
-      const names = [...new Set(worldChanges.map((k) => CHANGE_NAMES[k] || k))].join(", ");
-      if (!confirm("Has cambiado " + names + ", y eso da forma al mundo. Para que se note hay que crear un mundo "
-                   + "nuevo y el actual se pierde (tu personaje se conserva). ¿Crear un mundo nuevo?")) return;
+      if (!confirm("Has realizado cambios: se va a regenerar el mundo.")) return restoreForm();  // cancelar: como estaba
     }
     $("storyGo").disabled = true;
     try {
@@ -1133,14 +1148,8 @@
     await createWorld();
   });
 
-  // lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS) y cómo se llama lo demás al preguntar
+  // lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS)
   const SOFT_SETTINGS = ["narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
-  const CHANGE_NAMES = { generos: "la trama", ambientacion: "la ambientación", registro: "el tono", concepto: "la idea",
-    tono: "los detalles", fantasia: "la fantasía", duracion: "la duración", elementos_modo: "los elementos",
-    elementos: "los elementos", edad: "la edad", evitar: "lo que evitar", interes: "el romance",
-    interes_pronombres: "el romance", romance: "el romance", situacion: "tus ideas del mundo",
-    amenaza_vigente: "tus ideas del mundo", amenaza_acecho: "tus ideas del mundo", obsesion: "la obsesión secreta",
-    carta_acto1: "la tirada", carta_acto2: "la tirada", carta_acto3: "la tirada" };
 
   // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
   // Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir
@@ -1363,7 +1372,8 @@
     const faces = el("div", "wv-faces");
     for (const f of m.rostros) {
       const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
-      card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), el("small", null, f.papel), el("span", null, f.quien));
+      // solo lo que aparenta: su papel, sus motivos y lo que oculta se descubren jugando
+      card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.aparenta ? el("span", null, f.aparenta) : "");
       faces.append(card);
     }
     box.append(section("Rostros", faces));
@@ -1407,6 +1417,7 @@
       lastWorld = result.world || "";
       if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo));
       else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+      if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
       if (result.world) {
         lastSpread = result.tirada || [];
         lastPcSpread = [];
@@ -1605,7 +1616,7 @@
     const pc = {}, name = inWorld("pcName").value.trim();
     if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
     if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
-    if (pcPersona) pc.personalidad = pcPersona;
+    if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
     inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
     return pc;
   }
@@ -1660,7 +1671,8 @@
     stageChoice = null;  // otra partida: el panel de escena vuelve a decidir solo
     inWorld("pcName").value = inWorld("pcWho").value = "";
     inWorld("pcAge").value = "25 a 35 años";
-    showPersona("");
+    showPersona(randomPersona());  // cada partida nueva empieza en una carta distinta
+    personaPicked = false;
     showPcPortrait("");
     inWorld("pcPaint").textContent = "Pintar mi retrato";
     inWorld("nameOptions").replaceChildren();
