@@ -198,7 +198,7 @@ class ChatController(TurnPrompt):
             return {"tirada": [], "definidores": keep}
         try:
             with self._text_turn():
-                new, readings = roll_definers(self.client, setup, cards, keep)
+                new, readings = roll_definers(self.client, setup, cards, keep, self.rng)
         except ValueError:
             new, readings = {}, {}
         for c in cards:

@@ -1733,3 +1733,19 @@ def test_cada_turno_sigue_al_anterior_y_el_cronista_no_repite_la_hora():
     assert "Intensa no es repetir" in block
     assert "horas" not in NARRATOR_STYLES["cronista"] and "medianoche" not in STYLE_EXAMPLES["cronista"]
     assert "Continuidad" not in voice_block("cronista", "", "drama", "", random.Random(1), epilogue=True)
+
+
+def test_el_dado_del_personaje_trae_ideas_variadas():
+    """Miguel: las frases de «Tu personaje» salían siempre parecidas; ahora llevan ideas sorteadas de una bolsa."""
+    import random
+    from fabula.models.world import DEFINER_SEEDS, roll_definers
+
+    class C:
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompt = messages[0].content
+            return {"definidores": {"pesa": "x"}, "lecturas": {"pesa": "y"}}
+    c = C()
+    roll_definers(c, {"mundo": {"nombre": "M"}}, [{"posicion": "pesa", "carta": "La Torre", "invertida": False}],
+                  {"eres": "cartógrafa", "pesa": "", "buscas": ""}, random.Random(3))
+    assert "Ideas para pesa:" in c.prompt and "Ideas para eres" not in c.prompt and "inventa otras" in c.prompt
+    assert all(len(v) >= 34 for v in DEFINER_SEEDS.values())

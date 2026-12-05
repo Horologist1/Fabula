@@ -1859,11 +1859,13 @@ function worldCards(data) {
       if ((p.personalidad.cambios || []).length) text.append(el("p", null, "Has cambiado: " + p.personalidad.cambios.join("; ") + "."));
       mine.append(tarotImg(...cardOf(p.personalidad.carta)), text);
     }
-    cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), mine, p.quien && el("p", null, p.quien),
+    // tus datos de juego en una ficha y tu personalidad (carta y las tres frases) en otra, aparte (Miguel)
+    cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
       field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
-      ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
+    const lines = Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])).filter(Boolean);
+    if (mine || lines.length) cards.push(card(el("h3", null, "Tu forma de ser"), mine, ...lines));
   }
   if (!w) {
     cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));

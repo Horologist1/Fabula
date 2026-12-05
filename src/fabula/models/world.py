@@ -1100,6 +1100,56 @@ def describe_protagonist(client, setup: dict) -> str:
     return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.9, 300) or "", 60)
 
 
+# Ideas para las tres frases del protagonista (el dado ⚄ de «Tu personaje»): salían siempre las mismas (Miguel
+# pidió agrandarlas). Sirven para cualquier ambientación y son SOLO inspiración: la IA las adapta al mundo y a la carta
+DEFINER_SEEDS = {
+    "eres": [
+        "remiendas lo que otros rompen", "llevas mensajes que no puedes leer", "cobras deudas ajenas",
+        "curas sin título ni permiso", "sabes abrir lo que está cerrado", "cuentas historias por unas monedas",
+        "falsificas sellos y firmas", "cuidas de los muertos antes del entierro", "guías a quien se pierde",
+        "trabajas de noche cuando nadie mira", "recuerdas todo lo que oyes", "hablas cinco lenguas y ninguna bien",
+        "vendes lo que otros tiran", "eres la mano derecha de alguien peor que tú", "arreglas máquinas o artefactos viejos",
+        "cocinas para gente que no paga", "enseñas a niños que no quieren aprender", "encuentras cosas perdidas",
+        "eres el último aprendiz de un oficio que muere", "vigilas una puerta que nadie cruza", "apuestas y casi siempre ganas",
+        "negocias en nombre de otros", "notas cuando alguien miente", "tienes buena mano con los animales",
+        "sobrevives a lo que mata a otros", "copias libros, archivos o datos", "pintas retratos por encargo",
+        "haces de intermediario en lo turbio", "construyes con lo que encuentras", "trabajas para quien paga más",
+        "duermes poco y oyes mucho", "eres bueno escondiéndote a plena vista", "cantas donde haga falta",
+        "conoces los atajos de la ciudad o del bosque", "tienes un don que prefieres no usar", "llevas las cuentas de otros",
+        "eres hijo o hija de alguien famoso", "te ganas la vida peleando", "inventas cosas que casi funcionan",
+        "cuidas de alguien que no puede valerse",
+    ],
+    "pesa": [
+        "dejaste a alguien atrás para salvarte", "una deuda que no puedes pagar", "una promesa rota a quien ya no está",
+        "te echaron de tu casa o de tu gremio", "firmaste algo sin leerlo", "un error tuyo costó una vida",
+        "mentiste una vez y la mentira creció", "no estabas cuando te necesitaron", "alguien cargó con tu culpa",
+        "perdiste lo único que te dejaron", "traicionaste a tu mejor amigo", "huiste de una boda, de un juicio o de una guerra",
+        "nunca supiste quiénes eran tus padres", "tu hermano o hermana te odia, con razón", "robaste algo que no debías",
+        "tienes un nombre que no es el tuyo", "te creyeron muerto y no lo desmentiste", "sobreviviste cuando otros no",
+        "hiciste un trato con quien no debías", "callaste algo que habría cambiado todo", "te persigue alguien de tu pasado",
+        "fallaste a tu maestro o maestra", "una enfermedad o una marca que escondes", "vendiste a alguien por dinero",
+        "te enamoraste de quien no debías", "rompiste una ley que creías justa", "dejaste un trabajo a medias que aún hace daño",
+        "te avergüenzas de dónde vienes", "aún sueñas con lo que pasó aquella noche", "alguien murió creyendo en ti",
+        "elegiste mal entre dos personas", "tu silencio protegió a un culpable", "perdiste la fe en lo que más querías",
+        "te quitaron algo y no te defendiste", "le debes la vida a tu enemigo",
+    ],
+    "buscas": [
+        "saldar una deuda antes de que te cobren", "encontrar a alguien que desapareció", "volver a casa con la cabeza alta",
+        "un lugar donde nadie te conozca", "que alguien te perdone", "demostrar que no fuiste tú",
+        "recuperar lo que te robaron", "aprender lo que te negaron", "proteger a alguien que no sabe que lo necesita",
+        "dinero suficiente para empezar de cero", "la verdad sobre tu familia", "vengarte, aunque ya no estás seguro",
+        "un nombre propio, no el de tu familia", "que tu trabajo importe", "cumplir la promesa que rompiste",
+        "una cura para alguien querido", "salir de un trato que te ata", "ser libre de quien te manda",
+        "terminar lo que empezó tu maestro", "que te dejen en paz", "un hogar, aunque sea pequeño",
+        "ganarte el respeto de quien te despreció", "descubrir qué eres capaz de hacer", "deshacer tu mayor error",
+        "encontrar a quien te salvó y no dijo su nombre", "llegar a un lugar del que solo has oído hablar",
+        "una segunda oportunidad con alguien", "olvidar, o que te olviden", "entender por qué te eligieron a ti",
+        "que la persona que quieres esté a salvo", "probar que tus ideas funcionan", "devolver lo que te llevaste",
+        "una vida tranquila que nunca has tenido", "saber si aquello fue real",
+    ],
+}
+
+
 DEFINERS_PROMPT = """\
 Escribe quién es el protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada una \
 de sus tres frases. Frases cortas en primera persona (menos de 18 palabras), cada una con dos caras (lo que le ayuda \
@@ -1109,10 +1159,10 @@ también le complica), sin describir su aspecto ni nombrar las cartas:
 - buscas: su deseo.
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
-{cards}{keep}{language}"""
+{cards}{keep}{seeds}{language}"""
 
 
-def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str]) -> tuple[dict, dict]:
+def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], rng=random) -> tuple[dict, dict]:
     """La tirada del personaje (el botón «Tirar cartas»): cada definidor sin escribir, a partir de su carta.
     `cards`: [{"posicion": "eres"|"pesa"|"buscas", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
     Devuelve (definidores, lecturas). Lanza OSError si la IA falla y ValueError si no responde JSON."""
@@ -1123,6 +1173,8 @@ def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str]) 
         cards=CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in cards) + "\n",
         keep=("Ya escrito por el jugador (respétalo y que lo nuevo encaje): "
               + "; ".join(f"{DEFINERS[k]}: {v}" for k, v in keep.items() if v) + "\n") if any(keep.values()) else "",
+        seeds="".join(f"Ideas para {k}: {ideas(DEFINER_SEEDS[k], 4, rng)}.\n" for k in DEFINERS
+                      if any(c["posicion"] == k for c in cards)),
         language=LANGUAGE)
     keys = [c["posicion"] for c in cards]
     schema = {"type": "object", "properties": {
