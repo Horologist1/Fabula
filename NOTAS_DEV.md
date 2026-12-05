@@ -647,3 +647,8 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 - Campo opcional **«Cómo es tu personaje»** en el formulario, junto al nombre (`quien`, que ya existía de antes de los Definidores): aspecto, carácter o papel en la trama, como cada cual quiera.
 - El creador del mundo la recibe con la orden de que el mundo, los rostros, la misión y los Definidores propuestos encajen con ella. Probado con gemma4:26b: «la cartera que lee a escondidas las cartas ajenas» dio un mundo de documentos robados y un secreto de familia, y Definidores como «pesa la culpa de haber leído lo que no debías».
 - El narrador la recibe en cada turno (`player_line`), y el retrato de la protagonista la usa si la ficha no tiene aspecto.
+
+## Turnos de tres o cuatro párrafos con drama (2026-12-05)
+
+- Con «dos párrafos, unas 80 palabras», gemma4:26b daba 70-95 palabras y se quedaba corto. Ahora la regla pide **tres o cuatro párrafos como máximo (unas 200 palabras)**, con una sola descripción y el resto para los personajes, y añade una regla de **drama en las reacciones** (se ofenden, se tensan, contraatacan…; réplicas con carga, gestos que delatan, silencios).
+- Medido con gemma4:26b en 4 acciones: 245-312 palabras en 4-5 párrafos, 10-13 s por turno. Sin «como máximo» ni la cifra se iba a 6-7 párrafos.
