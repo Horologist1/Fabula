@@ -37,6 +37,30 @@ Sin emojis.
 """
 NARRATOR_PROMPT += LANGUAGE + "\n"
 
+# Estilos de narrador que se eligen al crear la partida. Cada uno es una instrucción corta que se suma al
+# NARRATOR_PROMPT; «clásico» no añade nada (es el narrador de siempre, y el de las partidas de antes).
+# Para añadir un estilo: una línea aquí, su valor en StorySetup.narrador (views/web.py) y en el formulario (index.html).
+NARRATOR_STYLES = {
+    "clásico": "",
+    "noir": ("Frases cortas y secas, con un deje cínico. Ciudad de sombras, lluvia, humo y luces de neón; "
+             "todo el mundo esconde algo y nadie es del todo inocente."),
+    "bardo": ("Cuenta como un bardo en una taberna: cálido, teatral y con algo de humor, con ritmo de relato oral "
+              "y algún guiño al oyente, sin perder la segunda persona."),
+    "cronista": ("Cuenta con la sobriedad de un cronista: preciso, detallista y algo distante, atento a fechas, "
+                 "lugares, costumbres y consecuencias."),
+    "acogedor": ("Tono desenfadado y acogedor: calidez, humor amable, pequeños placeres (comida, refugio, "
+                 "compañía) y personajes entrañables. Los problemas existen, pero el mundo no es cruel."),
+    "romántico": ("Pon el foco en la relación y en la química: miradas, cercanía, roces, lo que se dice y lo que se "
+                  "calla; deseo y vulnerabilidad que crecen poco a poco, con emoción pero sin cursilería."),
+}
+
+
+def style_rule(style: str) -> str:
+    """La instrucción del estilo de narrador elegido; "" para el clásico o uno desconocido (partidas de antes)."""
+    rule = NARRATOR_STYLES.get(style, "")
+    return f"Estilo del narrador ({style}): {rule}" if rule else ""
+
+
 # Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80
 # palabras», gemma4:26b se quedaba en 70-95 y resultaba corto; ahora, tres o cuatro (ver NOTAS_DEV.md)
 LENGTH_REMINDER = ("Longitud: salvo que el paso pida otra, tres o cuatro párrafos como máximo (unas 200 palabras), "

@@ -209,7 +209,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "duracion": "",
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "duracion": "",
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
@@ -1104,6 +1104,23 @@ def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
     told = ChatController._trial_message(fail, "", "", {"trama": ["romance"]}).content
     assert "se enfría" in told and "amenaza" not in told
     assert "la amenaza avanza" in ChatController._trial_message(fail | {"palo": "Oros"}, "", "", {}).content
+
+
+def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
+    client = StoryClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.start_story(conv.id, ARIA | {"narrador": "noir"})
+    assert controller.story(conv.id).load_setup()["narrador"] == "noir"  # se guarda en historia.md
+    play(controller, conv.id, "Empieza la historia")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Estilo del narrador (noir)" in setup_msg and "cínico" in setup_msg
+
+
+def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():
+    from fabula.models.narrator_prompt import NARRATOR_STYLES, style_rule
+    assert style_rule("clásico") == style_rule("") == style_rule("inventado") == ""
+    assert all(style_rule(s) for s in NARRATOR_STYLES if s != "clásico")
 
 
 def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
