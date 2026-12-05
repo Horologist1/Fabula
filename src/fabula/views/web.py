@@ -107,10 +107,12 @@ class CardPlay(BaseModel):
 
 class StorySetup(BaseModel):
     """Lo que se elige al empezar una historia."""
-    generos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=1, max_length=4)
-    tono: str = Field(default="", max_length=300)
+    generos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=4)  # tramas
+    ambientacion: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default=[], max_length=3)
+    registro: Literal["", "amable", "drama", "melancolico", "oscuro"] = ""  # el tono (world.REGISTERS); vacío: se deduce
+    tono: str = Field(default="", max_length=300)  # detalles y estilo, con sus palabras
     intensidad: Literal["suave", "media", "intensa"] = "media"
-    fantasia: Literal["contenida", "equilibrada", "desbordante"] = "contenida"
+    fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
@@ -173,8 +175,10 @@ def create_world(conversation_id: int):
 
 @app.get("/conversations/{conversation_id}/world/progress")
 def world_progress(conversation_id: int):
-    """Cuánto lleva escrito el mundo que se está creando: {"caracteres", "esperados"} (caracteres null si no se crea)."""
-    return {"caracteres": controller.world_status(conversation_id), "esperados": WORLD_CHARS}
+    """Cuánto lleva escrito el mundo que se está creando: {"caracteres", "esperados"} (caracteres null si no se crea)
+    y, antes del mundo, la trama libre que la IA está inventando: {"trama"} (null si no hay)."""
+    return {"caracteres": controller.world_status(conversation_id), "esperados": WORLD_CHARS,
+            "trama": controller.plot_status(conversation_id)}
 
 
 @app.get("/")

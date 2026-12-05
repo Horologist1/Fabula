@@ -53,4 +53,4 @@ def test_la_ia_pinta_a_la_protagonista_con_su_aspecto(tmp_path):
     r = controller.repaint_portrait(cid, "Aria")
     assert "/retratos/protagonista.png" in r["retrato"]
     path, prompt, _ = jobs[0]
-    assert path.name == "protagonista.png" and "pelo rapado" in prompt and "ella" in prompt
+    assert path.name == "protagonista.png" and "pelo rapado" in prompt and "Es una mujer." in prompt

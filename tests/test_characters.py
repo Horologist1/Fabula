@@ -76,12 +76,13 @@ def test_carpeta_de_fichas(tmp_path):
 
 
 def test_el_analista_filtra_respuestas_raras():
-    data = {"presentes": [{"nombre": "Mira"}, {"nombre": "tú"}, {"nombre": "  "}, "basura",
-                          {"nombre": "Vex", "quien": "guardia", "hacia_ti": {"Afinidad": "+", "confianza": "=", "miedo": "raro"}}],
+    data = {"presentes": [{"nombre": "Mira", "pronombres": "ella"}, {"nombre": "tú"}, {"nombre": "  "}, "basura",
+                          {"nombre": "Vex", "pronombres": "suyo", "quien": "guardia", "hacia_ti": {"Afinidad": "+", "confianza": "=", "miedo": "raro"}}],
             "pensamiento": {"tono": "!!", "texto": "Otro forastero."}, "cronica": None}
     a = parse(data, thinker="Mira")
     assert [p["nombre"] for p in a.present] == ["Mira", "Vex"]
-    assert a.present[1] == {"nombre": "Vex", "quien": "guardia", "aspecto": "", "quiere": "",
+    assert a.present[0]["pronombres"] == "ella"
+    assert a.present[1] == {"nombre": "Vex", "pronombres": "", "quien": "guardia", "aspecto": "", "quiere": "",
                             "hacia_ti": {"afinidad": "+"}}
     assert a.thought == ("=", "Otro forastero.") and a.chronicle == ""
     assert parse(data, thinker=None).thought is None  # sin nadie a quien tocase pensar, no hay pensamiento
@@ -100,3 +101,11 @@ def test_el_tono_oscuro_manda_sobre_el_cuento():
     assert scale_rule({"generos": ["Fantasía oscura", "Aventura", "Cuento de hadas"]}) == SCALE["cuento oscuro"]
     assert scale_rule({"generos": ["Cuento de hadas"], "intensidad": "intensa"}) == SCALE["cuento oscuro"]
     assert scale_rule({"generos": ["Terror"]}) == SCALE["drama"]
+
+
+def test_el_tono_elegido_manda_sobre_los_generos():
+    from fabula.models.world import SCALE, scale_rule
+    assert scale_rule({"generos": ["Terror"], "registro": "amable"}) == SCALE["cozy"]
+    assert scale_rule({"generos": ["Cozy / slice of life"], "registro": "oscuro"}) == SCALE["oscuro"]
+    assert scale_rule({"ambientacion": ["Cuento de hadas"], "registro": "oscuro"}) == SCALE["cuento oscuro"]
+    assert scale_rule({"generos": ["Venganza"], "registro": "melancolico"}) == SCALE["melancolico"]

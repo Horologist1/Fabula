@@ -7,16 +7,19 @@ historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
   puede insinuar; la paleta, del ambiente (oscuro, cozy, ciencia ficción o neutro).
 - La figura sale del aspecto de la ficha; la expresión, de su carácter. Pose, luz y color propios de cada personaje.
 - Semilla fija por personaje (su nombre): así, si se repinta, es la misma cara.
+- El género va explícito, al principio, según sus pronombres: si el aspecto no lo dejaba claro, una mujer podía
+  salir pintada como un hombre.
 - Sin el nombre del personaje ni palabras como «carta» o «libro»: el modelo las dibuja. El marco y el nombre los
   pone la página. Con este modelo (CFG 1) las indicaciones negativas no sirven: se describe solo lo que se quiere.
 """
 import base64
 import json
+import re
 import urllib.request
 import zlib
 
-from fabula.models.characters import LOOKS, ROLE, Character, slug
-from fabula.models.world import COZY_WORDS, DARK_WORDS
+from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character, slug
+from fabula.models.world import COZY_WORDS, DARK_WORDS, story_text
 
 FRAMING = ("Retrato de medio cuerpo, de la cintura para arriba, en vertical, sobre un fondo liso de un solo color; "
            "mirada intensa y expresión contenida.")
@@ -56,19 +59,34 @@ WARDROBE = [
 WARDROBE_DEFAULT = "Ropa propia de su oficio y de su mundo, con tejidos y detalles cuidados."
 # cuánto puede insinuar la ropa, según la intensidad de la historia. Lo sensual, solo para el interés romántico:
 # aplicado a todos, cada personaje de una historia intensa salía provocativo (y con ejemplos, los copiaba tal cual)
-COVERED = "Lleva la ropa abrochada y el torso cubierto."  # el modelo pinta a los chicos jóvenes con el pecho al aire
+# el modelo pinta a los chicos jóvenes con el pecho al aire: «torso cubierto» no bastaba; nombrar las prendas, sí
+COVERED = ("Viste varias capas: una camisa, blusa o túnica cerrada hasta el cuello y, encima, chaqueta, chaleco, capa "
+           "o abrigo. El pecho, los hombros y el vientre quedan tapados por la ropa.")
 INTENSITY_LOOK = {"suave": f"Vestuario sin escotes ni transparencias. {COVERED}", "media": COVERED,
                   "intensa": COVERED}
 # como mucho, un pequeño escote o una postura algo sensual: nunca sin ropa ni enseñando de más
 # (con la palabra «sensual» a secas, el modelo quitaba ropa: lo sensual va en la postura y la mirada)
 ROMANTIC_LOOK = ("Lleva la ropa completa, con el torso y el vientre cubiertos; como mucho, un pequeño escote. Lo "
                  "sensual está en su postura segura y su mirada, sin exagerar.")
+GENDER = {"ella": "Es una mujer.", "él": "Es un hombre.", "elle": "Es una persona no binaria, de aspecto andrógino."}
+GENDER_EN = {"ella": "A woman.", "él": "A man.", "elle": "An androgynous non-binary person."}
+# lo que la IA escribe a veces en el aspecto y el motor pinta al pie de la letra (con CFG 1 no se puede negar)
+BARE = re.compile(r",?\s*\b(sin camisa|con el (pecho|torso) (descubierto|desnudo|al aire)|(pecho|torso) "
+                  r"(descubierto|desnudo|al aire)|semidesnud[oa]s?)\b", re.IGNORECASE)
+OPEN = re.compile(r"\b(camisa|blusa|chaqueta|túnica|camisola)\s+(abierta|desabrochada|entreabierta)\b", re.IGNORECASE)
+
+
+def dressed(looks: str) -> str:
+    """El aspecto sin lo que deja el torso al aire: «camisa abierta» → «camisa cerrada»; «sin camisa», fuera."""
+    return " ".join(OPEN.sub(r"\1 cerrada", BARE.sub("", looks)).split())
+
+
 SIZE, STEPS = (704, 1056), 8  # 2:3 vertical. Z-Image Turbo: 8 pasos y CFG 1 bastan
 
 
 def tint(setup: dict) -> str:
     """La paleta de los retratos de una partida, según su tipo de historia, su tono y su intensidad."""
-    text = _story_text(setup)
+    text = story_text(setup)
     if any(w in text for w in SCIFI_WORDS):
         return "scifi"
     if any(w in text for w in DARK_WORDS) or setup.get("intensidad") == "intensa":
@@ -88,15 +106,11 @@ def wardrobe(setup: dict, looks: str = "", romantic: bool = False) -> str:
     intensity = INTENSITY_LOOK.get(setup.get("intensidad"), COVERED)
     if romantic and setup.get("intensidad") == "intensa":
         intensity = ROMANTIC_LOOK
-    text = _story_text(setup)
+    text = story_text(setup)
     clothes = next((rule for words, rule in WARDROBE if any(w in text for w in words)), WARDROBE_DEFAULT)
     if any(w in looks.lower() for w in CLOTHING_WORDS):  # lo que no diga el aspecto lo rellenaba con sus clichés
         return f"Viste como dice su aspecto; para lo que no diga: {clothes} {intensity}".strip()
     return f"{clothes} {intensity}".strip()
-
-
-def _story_text(setup: dict) -> str:
-    return " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
 
 
 def variation(character: Character, attempt: int = 0) -> str:
@@ -107,9 +121,11 @@ def variation(character: Character, attempt: int = 0) -> str:
 
 
 def prompt(character: Character, setup: dict, attempt: int = 0) -> str:
-    looks = character.sections.get(LOOKS, "") or character.description
+    looks = dressed(character.sections.get(LOOKS, "") or character.description)
     who = character.description
-    return " ".join(filter(None, [FRAMING, STYLE, TINTS[tint(setup)], variation(character, attempt), f"Personaje: {looks}.",
+    gender = GENDER.get(character.sections.get(PRONOUNS, ""), "")
+    return " ".join(filter(None, [FRAMING, STYLE, TINTS[tint(setup)], variation(character, attempt),
+                                  f"Personaje: {gender} {looks}".rstrip(". ") + ".",
                                   f"Carácter: {who}." if who and who != looks else "",
                                   wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, ""))]))
 
@@ -155,7 +171,7 @@ LIGHTS_EN = ["warm side light", "rim backlight", "cold light from above", "golde
 COLORS_EN = ["crimson", "sage green", "cobalt blue", "golden ochre", "violet", "turquoise", "rust orange",
              "ash pink", "pastel blue", "garnet and gold"]
 # como con el motor local: FLUX, sin esto, ponía escotes a cualquier personaje femenino
-CLOTHES_EN = "Fully clothed, high neckline."
+CLOTHES_EN = "Fully clothed in layers: buttoned shirt, high neckline, jacket or coat; chest covered."
 ROMANTIC_EN = "Fully clothed, at most a small neckline, confident pose."
 
 
@@ -166,9 +182,10 @@ def short_prompt(character: Character, setup: dict, attempt: int = 0, translate=
     romantic = "interés romántico" in character.sections.get(ROLE, "") and setup.get("intensidad") == "intensa"
     head = " ".join([STYLE_EN, TINTS_EN[tint(setup)],
                      f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
-                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.", ROMANTIC_EN if romantic else CLOTHES_EN])
+                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.", ROMANTIC_EN if romantic else CLOTHES_EN,
+                     GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]).strip()
     room = API_PROMPT_MAX - len(head) - 1
-    looks = character.sections.get(LOOKS, "") or character.description
+    looks = dressed(character.sections.get(LOOKS, "") or character.description)
     who = character.description if character.description != looks else ""
     text = looks
     if translate:

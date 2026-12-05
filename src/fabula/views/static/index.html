@@ -308,12 +308,22 @@
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
     <fieldset>
-      <legend>Tipo de historia <small>(elige hasta 3; el primero que marques es el que manda)</small></legend>
+      <legend>Trama <small>(qué mueve la historia; hasta 3, y la primera que marques es la que manda)</small></legend>
       <div class="genres" id="genres"></div>
-      <input type="text" id="genreOther" maxlength="40" placeholder="¿Otro? Escríbelo: western, cyberpunk, gótico…" aria-label="Otro tipo de historia">
+      <input type="text" id="genreOther" maxlength="40" placeholder="¿Otra? Escríbela: un exilio, una herencia, una apuesta…" aria-label="Otra trama">
     </fieldset>
-    <label><span>Tono y estilo</span>
-      <textarea id="tone" maxlength="300" rows="2" placeholder="Dark romance lento, con mucho terror psicológico, en un mundo de fantasía oscura…"></textarea>
+    <fieldset>
+      <legend>Ambientación <small>(dónde y cuándo; hasta 2)</small></legend>
+      <div class="genres" id="settings"></div>
+      <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
+    </fieldset>
+    <fieldset>
+      <legend>Tono</legend>
+      <div class="genres" id="register"></div>
+      <small id="registerHelp"></small>
+    </fieldset>
+    <label><span>Detalles y estilo</span>
+      <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
       <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
     </label>
     <fieldset>
@@ -329,7 +339,7 @@
       <div class="genres" id="duration"></div>
     </fieldset>
     <fieldset>
-      <legend>Fantasía <small>(contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
+      <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
       <div class="genres" id="fantasy"></div>
     </fieldset>
     <label class="check"><input type="checkbox" id="mechanics" checked>
@@ -507,9 +517,20 @@
   }
 
   // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
-  const GENRES = ["Fantasía", "Fantasía oscura", "Ciencia ficción", "Terror", "Misterio", "Romance", "Dark romance",
-                  "Aventura", "Thriller", "Histórica", "Postapocalíptica", "Cuento de hadas", "Cozy / slice of life"];
+  // tramas: las seis primeras tienen plantilla (plots.py); las demás, y la que se escriba, las inventa la IA
+  const GENRES = ["Aventura", "Romance", "Misterio", "Terror", "Thriller", "Cozy / slice of life",
+                  "Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"];
   const MAX_GENRES = 3;
+  const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Cyberpunk", "Histórica",
+                    "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"];
+  const MAX_SETTINGS = 2;
+  // el tono (world.REGISTERS): marca la escala de los conflictos
+  const REGISTERS = {
+    amable: "Calidez, humor y asombro. Problemas pequeños y cercanos; nadie muere y nadie es del todo malo.",
+    drama: "Tensión y peligro reales, con motivos como poder, amor, culpa o venganza.",
+    melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
+    oscuro: "Peligro y crueldad reales, con consecuencias. Decisiones con un precio terrible.",
+  };
   const storyForm = $("story"), worldCard = $("worldCard");
   // lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
   const inWorld = (id) => worldCard.querySelector("#" + id);
@@ -526,7 +547,25 @@
   }
   chips($("genres"), "checkbox", "genre", GENRES, []);
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
-  chips($("fantasy"), "radio", "fantasy", ["contenida", "equilibrada", "desbordante"], ["contenida"]);
+  chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
+  chips($("settings"), "checkbox", "setting", SETTINGS, []);
+  chips($("register"), "radio", "register", Object.keys(REGISTERS), ["drama"]);
+  $("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es la clave; se lee con tilde
+    if (l.lastChild.textContent === "melancolico") l.lastChild.textContent = "melancólico";
+  });
+  const pickedRegister = () => storyForm.querySelector('input[name="register"]:checked')?.value || "drama";
+  const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
+  $("register").addEventListener("change", showRegister);
+  const pickedSettings = () => {
+    const other = $("settingOther").value.trim();
+    return [...storyForm.querySelectorAll('input[name="setting"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+  };
+  function limitSettings() {  // como los géneros, pero sin orden: al llegar a MAX_SETTINGS, bloquea los demás
+    const full = pickedSettings().length >= MAX_SETTINGS;
+    storyForm.querySelectorAll('input[name="setting"]').forEach((i) => { i.disabled = full && !i.checked; });
+  }
+  $("settings").addEventListener("change", limitSettings);
+  $("settingOther").addEventListener("input", limitSettings);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
@@ -556,6 +595,8 @@
     log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
     if (!keepAnswers) storyForm.reset();
     limitGenres();
+    limitSettings();
+    showRegister();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();
@@ -564,7 +605,8 @@
   storyForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const setup = {
-      generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
+      generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+      registro: pickedRegister(), tono: $("tone").value.trim(),
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
       ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
@@ -577,7 +619,8 @@
       muerte: $("death").checked ? "sí" : "no",
       imagenes: imagesReady && $("portraits").checked ? "sí" : "no",
     };
-    if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
+    if (!setup.generos.length && !setup.ambientacion.length)
+      return alert("Elige al menos una trama o una ambientación (o escribe la tuya).");
     if (!setup.nombre) return $("pcName").focus();
     $("storyGo").disabled = true;
     try {
@@ -609,13 +652,20 @@
       : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.";
     box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
     inWorld("worldText").replaceChildren(box);
-    let percent = null;
+    let percent = null, plot = null, plotHint = false;
     const tick = () => {
       const secs = Math.floor((Date.now() - started) / 1000);
-      text.textContent = (percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
+      text.textContent = (plot ? "Inventando la trama «" + plot + "»…"
+        : percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
         : "Escribiendo el mundo… " + percent + " %") + " (" + secs + " s)";
       if (secs % 2 === 0 && currentId !== null) {  // con la IA local, cuánto lleva escrito (la de internet va de golpe)
         api("GET", "/conversations/" + currentId + "/world/progress").then((r) => r.json()).then((p) => {
+          plot = p.trama;
+          if (plot && !plotHint) {  // una trama sin plantilla: la IA la inventa antes del mundo, y eso alarga la espera
+            plotHint = true;
+            hint.textContent = "Tu trama no tiene plantilla: Fábula la inventa primero y después crea el mundo. "
+              + (modelState?.usar_api ? "Tardará unos segundos más." : "En este ordenador puede tardar un minuto más.");
+          }
           if (!p.caracteres) return;
           percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
           bar.max = 100;
@@ -1534,7 +1584,8 @@
       cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
         field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
-        field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
+        field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
+          p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     }
     if (!w) {
       cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
