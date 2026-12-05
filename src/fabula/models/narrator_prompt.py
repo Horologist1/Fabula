@@ -86,11 +86,17 @@ PROSE_LEVELS = {
 # Una frase de ejemplo por estilo (las mismas que enseña el formulario): a un modelo pequeño le cambia más la voz
 # un ejemplo que una descripción
 STYLE_EXAMPLES = {
-    "noir": "Media cara de Marta queda en sombra; la otra media miente igual de bien.",
-    "bardo": "Ah, amigo, aquí empieza lo bueno: la primera puerta de tu leyenda, abierta de par en par.",
-    "cronista": "Pasada la medianoche, con la marea alta, preguntas por tu hermano, visto por última vez el día 3.",
-    "acogedor": "—Primero comes. Con el estómago vacío no se busca a nadie.",
-    "romántico": "Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.",
+    # la misma escena (alguien te espera en un andén de noche) en cada voz, para que se note la diferencia
+    "noir": "Último tren. Una mujer en el andén, con el paraguas cerrado aunque llueve. Nadie espera tanto a un "
+            "desconocido. Salvo que no lo seas.",
+    "bardo": "Y aquí, amigo mío, bajo la lluvia de un andén olvidado, empieza la parte que luego cantarán: la mujer "
+             "del paraguas lleva toda la noche esperándote.",
+    "cronista": "Andén dos, once y cuarto de la noche. El tren llega con nueve minutos de retraso; en el banco del "
+                "fondo te espera una mujer que no figura en ninguna lista.",
+    "acogedor": "—Llegas tarde y empapado —dice la mujer del andén, y te tiende un termo—. Primero el café; las malas "
+                "noticias aguantan un rato.",
+    "romántico": "Baja el paraguas cuando te acercas, como si quisiera que la lluvia os alcanzara a los dos. Tarda un "
+                 "segundo de más en soltarte la mano.",
 }
 
 
@@ -138,6 +144,7 @@ TONE_RHYTHMS = {
     "amable": "réplicas ágiles y algún respiro de humor; nada se alarga demasiado",
     "drama": "alterna la tensión con una pausa breve antes del golpe",
     "melancolico": "frases que se demoran, silencios y una imagen que se queda",
+    "neutro": "mezcla tensión y respiro según lo pida la escena",
     "oscuro": "frases que cortan; lo que no se ve inquieta más que lo que se ve",
 }
 
@@ -154,7 +161,8 @@ def turn_shape(style: str, register: str, rng) -> str:
 LENGTH = "unas 200 palabras salvo que el paso pida otra, con reacciones vivas de los personajes"
 
 
-def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False) -> str:
+def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False,
+                closing: str = "") -> str:
     """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
     prosa y su ejemplo), la intensidad, la forma del turno y la longitud. Antes iban arriba y abajo a la vez, y con
     dos versiones de lo mismo el modelo no sabía cuál seguir; abajo es donde más pesan (si no, tras unos turnos imita
@@ -176,5 +184,7 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:
         parts.append(turn_shape(style, register, rng).strip() + " No empieces ni acabes como el turno anterior.")
+        if closing:
+            parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
         parts.append(f"Longitud: {LENGTH}.")
     return " ".join(parts)

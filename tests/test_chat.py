@@ -1372,7 +1372,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     from fabula.models.narrator_prompt import voice_block, turn_shape
     import random as r
     noir = voice_block("noir", "elaborada", "", "", r.Random(0))
-    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Media cara de Marta" in noir
+    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie espera tanto a un desconocido" in noir
     assert "frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
     assert "El estilo marca el largo de las frases" in noir
     assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
@@ -1701,4 +1701,23 @@ def test_lugares_y_misiones_con_ideas_sorteadas():
     assert len(rules) > 10 and all("tabernas" in t for t in rules)
     assert "Para la misión" in w.seeds({"registro": "oscuro"})
     pools = w.PLACE_SEEDS + [m for ms in w.MISSION_SEEDS.values() for m in ms]
+    assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)
+
+
+def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
+    from fabula.models import world as w
+    from fabula.models.narrator_prompt import voice_block
+    import random as r
+    assert w.scale_rule({"registro": "neutro"}) == w.SCALE["neutro"] and "Para la misión" in w.seeds({"registro": "neutro"})
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"registro": "neutro"})
+    controller.create_world(conv.id)
+    prompt = client.world_prompt
+    assert "ideas de manías" in prompt and "Por ejemplo, del tipo" in prompt and "Para lo que se avecina" in prompt
+    assert "solo ideas: varíalas" in prompt  # las bolsas son inspiración, no obligación
+    assert "Para cerrar el turno, por ejemplo" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
+    assert "Un final posible" in w.ending_hint({"nombre": "Cendal"})
+    pools = w.QUIRK_SEEDS + w.SECRET_SEEDS + w.THREAT_SEEDS + w.ODD_SEEDS + w.CLOSING_SEEDS + w.ENDING_SEEDS
     assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)

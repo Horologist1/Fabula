@@ -15,6 +15,7 @@ from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, persona, plots, threads
 from fabula.models.narrator_prompt import voice_block
+from fabula.models.world import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitudes,
                                  custom_feelings, definers, free_names, narrator_view, place_line,
                                  kinds, player_line, scale_rule, titles, romance_wish,
@@ -74,8 +75,13 @@ class TurnPrompt:
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
                                           "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
         # voz, intensidad, forma y longitud: todo junto y solo aquí, lo último antes de la acción (es lo que más pesa)
+        # un par de ganchos sorteados para cerrar (además de los de la trama, arriba): que no acaben todos igual
+        closing = ideas(CLOSING_SEEDS, 2, self.rng) if setup.get("mundo") else ""
+        if epilogue:
+            tail[-1] = Message("system", tail[-1].content + " Un final posible: "
+                               + ENDING_SEEDS[self.rng.randrange(len(ENDING_SEEDS))] + " (o el que pida lo vivido).")
         if voice := voice_block(setup.get("narrador", ""), setup.get("prosa", ""), setup.get("registro", ""),
-                                INTENSITY.get(setup.get("intensidad"), ""), self.rng, epilogue):
+                                INTENSITY.get(setup.get("intensidad"), ""), self.rng, epilogue, closing):
             tail.append(Message("system", voice))
         return extra, tail, pulse, event
 
@@ -216,7 +222,7 @@ class TurnPrompt:
             return ""
         text = plots.fill(plots.main(setup)["extraño"], self._romance_name(setup), world.get("amenaza_acecho", ""))
         head, _, options = text.partition(": ")
-        items = [o.strip() for o in options.split(",") if o.strip()]
+        items = [o.strip() for o in options.split(",") if o.strip()] + ODD_SEEDS  # los de la trama y la bolsa común
         odd = f"{head} ({items[seed % len(items)]})" if items else head
         return f"Además, una sola vez en esta escena, ocurre {odd}, sin explicarlo todavía; que nazca de lo que pasa."
 

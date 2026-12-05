@@ -59,6 +59,7 @@ const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapoca
 const MAX_SETTINGS = 2;
 // el tono (world.REGISTERS): marca la escala de los conflictos
 const REGISTERS = {
+  neutro: "Equilibrado: hay tensión y peligro, pero también humor y respiro. Ni amable ni oscuro.",
   amable: "Calidez, humor y asombro. Problemas pequeños y cercanos; nadie muere y nadie es del todo malo.",
   drama: "Tensión y peligro reales, con motivos como poder, amor, culpa o venganza.",
   melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
@@ -66,12 +67,13 @@ const REGISTERS = {
 };
 // un ejemplo de cómo suena cada narrador (models/narrator_prompt.py: NARRATOR_STYLES)
 const NARRATORS = {
-  "clásico": "«Marta deja de secar la jarra a medio gesto. Luego sigue, más despacio.»",
-  noir: "«Media cara de Marta queda en sombra; la otra media miente igual de bien.»",
-  bardo: "«Ah, amigo, aquí empieza lo bueno: la primera puerta de tu leyenda, abierta de par en par.»",
-  cronista: "«Pasada la medianoche, con la marea alta, preguntas por tu hermano, visto por última vez el día 3.»",
-  acogedor: "«—Primero comes. Con el estómago vacío no se busca a nadie.»",
-  "romántico": "«Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.»",
+  // la misma escena en cada voz (como narrator_prompt.STYLE_EXAMPLES), para comparar
+  "clásico": "«En el andén, una mujer con el paraguas cerrado mira el reloj, te mira a ti y no se mueve.»",
+  noir: "«Último tren. Una mujer en el andén, con el paraguas cerrado aunque llueve. Nadie espera tanto a un desconocido. Salvo que no lo seas.»",
+  bardo: "«Y aquí, amigo mío, bajo la lluvia de un andén olvidado, empieza la parte que luego cantarán: la mujer del paraguas lleva toda la noche esperándote.»",
+  cronista: "«Andén dos, once y cuarto de la noche. El tren llega con nueve minutos de retraso; en el banco del fondo te espera una mujer que no figura en ninguna lista.»",
+  acogedor: "«—Llegas tarde y empapado —dice la mujer del andén, y te tiende un termo—. Primero el café; las malas noticias aguantan un rato.»",
+  "romántico": "«Baja el paraguas cuando te acercas, como si quisiera que la lluvia os alcanzara a los dos. Tarda un segundo de más en soltarte la mano.»",
 };
 const storyForm = $("story"), worldCard = $("worldCard");
 // Coloca la explicación de un «?» encima (o debajo, si arriba no cabe por el índice fijo), siempre dentro de la ventana
@@ -153,13 +155,13 @@ const pickedPortraitStyle = () => $("portraitStyle").value === "otro" ? $("portr
 chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
 chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
 chips($("settings"), "checkbox", "setting", SETTINGS, []);
-chips($("register"), "radio", "register", Object.keys(REGISTERS), ["drama"]);
+chips($("register"), "radio", "register", Object.keys(REGISTERS), ["neutro"]);
 $("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es la clave; se lee con tilde
   if (l.lastChild.textContent === "melancolico") l.lastChild.textContent = "melancólico";
 });
 // el valor marcado de un grupo de opciones del formulario (radio), o el de por defecto
 const picked = (name, fallback) => storyForm.querySelector('input[name="' + name + '"]:checked')?.value || fallback;
-const pickedRegister = () => picked("register", "drama");
+const pickedRegister = () => picked("register", "neutro");
 // Protagonista de 14 a 17 años (como world.is_minor): fuera el romance, la obsesión, lo oscuro y lo intenso
 const isMinor = (age) => /^1[0-7]\b/.test(age || "");
 function showAges() {
@@ -171,7 +173,7 @@ function showAges() {
     const off = minor && values.includes(i.value);
     if (off && i.checked) {
       i.checked = false;
-      if (i.type === "radio") storyForm.querySelector('input[name="' + name + '"][value="' + (name === "register" ? "drama" : "media") + '"]').checked = true;
+      if (i.type === "radio") storyForm.querySelector('input[name="' + name + '"][value="' + (name === "register" ? "neutro" : "media") + '"]').checked = true;
     }
     i.disabled = off;
   });

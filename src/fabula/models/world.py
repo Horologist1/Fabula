@@ -203,13 +203,13 @@ Devuelve solo JSON:
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
 {romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
-cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
+cómo habla, una manía; menos de 20 palabras; ideas de manías: {quirks}; de formas de hablar: {speech}; ninguna repetida entre rostros); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (solo «ella», «él» o «elle»).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
-- secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
+- secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase). Por ejemplo, del tipo: {secrets}.
 - objetivo_final: {final}
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
@@ -379,6 +379,65 @@ def objectives(plot_verbs: str, rng=random) -> str:
     return ", ".join(verbs) + "..."
 
 
+SEEDS["neutro"] = SEEDS["drama"] + SEEDS["cozy"][:25] + SEEDS["melancolico"][:15]  # un poco de todo
+
+# Bolsas de ideas (Miguel): siempre solo inspiración, la IA puede variarlas, mezclarlas o inventar otras
+QUIRK_SEEDS = ["nunca se sienta de espaldas a una puerta", "tararea cuando miente", "cuenta las cosas en voz baja",
+               "colecciona botones", "corrige cómo hablan los demás", "come siempre de pie", "duerme con la luz encendida",
+               "lleva una lista de agravios", "da regalos raros", "se ríe en los peores momentos", "huele todo antes de tocarlo",
+               "no soporta el silencio", "lleva un amuleto que dice no creer", "dibuja en cualquier papel",
+               "pide perdón por todo", "nunca dice su edad", "apuesta por cualquier cosa", "se aprende los nombres de todos",
+               "habla con los animales", "colecciona secretos ajenos en un cuaderno", "se muerde las uñas cuando piensa",
+               "siempre llega antes que nadie", "cambia de tema si le preguntan por su familia", "regala consejos que nadie pide",
+               "va descalzo siempre que puede", "guarda las cartas sin abrir", "repara cosas que no están rotas",
+               "nunca termina una comida", "se inventa refranes", "mira el cielo antes de decidir"]
+SPEECH_SEEDS = ["frases cortas y secas", "refranes", "contesta con preguntas", "palabras de su oficio",
+                "diminutivos para todo", "formalidad excesiva", "palabrotas ingeniosas", "silencios largos",
+                "bromas a destiempo", "habla muy deprisa", "cita a su madre", "exagera todo", "susurra",
+                "termina las frases de los demás", "habla de sí en tercera persona", "metáforas de cocina",
+                "cuenta historias que no vienen a cuento", "promete mucho", "nunca dice que no"]
+SECRET_SEEDS = ["lo que todos creen un accidente fue planeado", "dos bandos enfrentados comparten un origen",
+                "el lugar se levantó sobre algo que no debía despertarse", "alguien respetado no es quien dice ser",
+                "lo que protege a todos es también lo que los amenaza", "un desaparecido nunca se fue",
+                "un pacto antiguo que nadie recuerda sigue vigente", "quien intenta arreglar la amenaza la provocó",
+                "la cura es peor que el mal", "lo que se busca nunca existió", "un testigo lo vio todo y nadie le pregunta",
+                "la historia oficial se escribió al revés", "un muerto sigue moviendo los hilos",
+                "el enemigo intenta evitar algo peor", "alguien cercano al protagonista ya estaba metido en esto",
+                "la ley que todos cumplen se hizo para tapar un crimen", "dos personas son en realidad la misma",
+                "el lugar está cambiando y solo los niños lo notan", "el tesoro es una persona"]
+THREAT_SEEDS = ["una tormenta", "una visita importante", "una ley nueva", "un regreso", "una elección", "una inspección",
+                "el deshielo", "un aniversario", "un juicio", "el fin de una tregua", "un eclipse", "la llegada de un ejército",
+                "un rumor que crece", "un incendio que avanza", "la marea más alta en cien años", "una expedición que vuelve",
+                "un nombramiento", "un secreto a punto de publicarse", "una rebelión", "una puerta sellada que se abre",
+                "un heredero que llega", "una cacería", "un invierno adelantado", "una carta que alguien va a leer en público"]
+ODD_SEEDS = ["un objeto que aparece donde no estaba", "alguien que te saluda por un nombre que no es el tuyo",
+             "un animal que te sigue", "una carta con tu letra", "un lugar que recuerdas sin haber estado",
+             "una luz encendida en una casa vacía", "una canción que solo oyes tú", "relojes parados a la misma hora",
+             "huellas que acaban de golpe", "un desconocido que sabe algo de tu pasado", "un mensaje escrito al revés",
+             "alguien que lleva tu misma prenda", "una puerta que antes no estaba"]
+CLOSING_SEEDS = ["una pregunta directa al protagonista", "alguien llega sin avisar", "un ruido fuera de escena",
+                 "un objeto que cambia de manos", "una decisión urgente", "una mirada que dice demasiado",
+                 "una noticia a medias", "un silencio incómodo", "una oferta", "una amenaza velada",
+                 "una pista que no encaja", "alguien que se marcha", "una herida que se nota ahora",
+                 "un plazo que se acorta", "una broma que deja de serlo", "una promesa que alguien pide",
+                 "un nombre que nadie esperaba oír", "un gesto amable que desarma"]
+ENDING_SEEDS = ["agridulce: se gana, pero algo se pierde", "a un precio que se pagará después",
+                "una victoria que cambia a quien la logra", "una derrota que abre otra puerta",
+                "un final abierto con una decisión tomada", "la paz, pero no para todos", "un reencuentro",
+                "una despedida", "el secreto sale a la luz y lo reordena todo", "cálido y merecido"]
+
+
+def ideas(pool: list[str], n: int, rng=random) -> str:
+    """Unas pocas de la bolsa, como inspiración: «a, b o c (o lo que quieras)»."""
+    return _sample(pool, n, rng) + " (solo ideas: varíalas, mézclalas o inventa otras)"
+
+
+def ending_hint(world: dict) -> str:
+    """Un final posible para el clímax, fijo por mundo (no cambia de un turno a otro)."""
+    seed = zlib.crc32(f"{world.get('nombre', '')}|final".encode())
+    return f" Un final posible: {ENDING_SEEDS[seed % len(ENDING_SEEDS)]}; pero manda lo vivido."
+
+
 FEELING_SEEDS = ["miedo", "rencor", "lealtad", "deuda", "envidia", "admiración", "culpa", "gratitud", "sospecha",
                  "orgullo", "lástima", "respeto", "celos", "esperanza", "ternura", "desprecio"]
 
@@ -386,9 +445,11 @@ FEELING_SEEDS = ["miedo", "rencor", "lealtad", "deuda", "envidia", "admiración"
 def seeds(setup: dict, rng=random) -> str:
     """Tres ideas al azar para el tono de la historia, como inspiración (no como obligación)."""
     key = next((k for k, v in SCALE.items() if v == scale_rule(setup)), "drama")
-    missions = MISSION_SEEDS["suave" if key in ("cozy", "melancolico") else "tensa"]
+    missions = (MISSION_SEEDS["suave"] + MISSION_SEEDS["tensa"] if key == "neutro"
+                else MISSION_SEEDS["suave" if key in ("cozy", "melancolico") else "tensa"])
     return ("Ideas solo como inspiración (no tienen por qué salir; inventa lo tuyo): "
-            + ", ".join(rng.sample(SEEDS[key], 3)) + ". Para la misión, por ejemplo: " + _sample(missions, 2, rng) + ".")
+            + ", ".join(rng.sample(SEEDS[key], 3)) + ". Para la misión, por ejemplo: " + _sample(missions, 2, rng)
+            + ". Para lo que se avecina: " + _sample(THREAT_SEEDS, 2, rng) + ".")
 
 
 def feeling_seeds(rng=random) -> str:
@@ -404,6 +465,9 @@ SCALE = {
     "cuento oscuro": "Es un cuento oscuro, como los cuentos antiguos: hay maravilla y magia, pero el peligro es real. "
                      "Las amenazas y los rostros salen de los cuentos, contados en serio. Nada de festivales, gremios ni problemas pequeños, y evita escasez, cosechas, "
                      "suministros, burocracia, plagas o enfermedades.",
+    "neutro": "Tono equilibrado: hay tensión y peligro de verdad, pero también humor, respiro y momentos cálidos; ni "
+              "cuento amable ni historia oscura. Conflictos variados, a la escala de la historia. Evita escasez, deudas, "
+              "cosechas, burocracia, plagas o enfermedades.",
     "melancolico": "Es una historia melancólica: pérdida, nostalgia y belleza triste. El peligro existe, pero pesa más "
                    "lo que ya se perdió o se está perdiendo: ritmo pausado, silencios, recuerdos y pequeños consuelos, "
                    "sin llegar al horror. Evita escasez, deudas, cosechas, burocracia, plagas o enfermedades.",
@@ -412,7 +476,7 @@ SCALE = {
               "burocracia, plagas o enfermedades.",
 }
 # el tono que elige el jugador (selector del formulario) → su escala; las partidas de antes lo deducen de los géneros
-REGISTERS = {"amable": "cozy", "drama": "drama", "melancolico": "melancolico", "oscuro": "oscuro"}
+REGISTERS = {"neutro": "neutro", "amable": "cozy", "drama": "drama", "melancolico": "melancolico", "oscuro": "oscuro"}
 # cuánta fantasía cabe en el mundo (selector del formulario); «contenida» por defecto
 FANTASY = {
     # el terror se iba a los monstruos aunque se eligiera «ninguna»: sin una alternativa concreta, el modelo rellenaba
@@ -863,6 +927,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(), voice=world_voice(setup),
+        quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
@@ -1310,7 +1375,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
                f"{world['mision']}.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
-    climax = (main["pasos"][2], fill(main["climax"]) + final + end_thread + " Cuando se resuelva, cierra la historia "
+    climax = (main["pasos"][2], fill(main["climax"]) + final + end_thread + ending_hint(world) + " Cuando se resuelva, cierra la historia "
                                                                             "con sus consecuencias.", "climax")
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
