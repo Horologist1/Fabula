@@ -1229,3 +1229,23 @@ def test_sugerir_nombres_para_el_protagonista(tmp_path):
     names = controller.suggest_names({"generos": ["Misterio"], "ambientacion": ["Años 20"], "pronombres": "elle"})
     assert names == ["Inés", "Bruna", "Candela"]  # sin los gastados (Elara), repetidos ni frases
     assert "Misterio, Años 20" in client.prompts[0] and "no marquen género" in client.prompts[0]
+
+
+def test_el_personaje_se_crea_despues_del_mundo(tmp_path):
+    from fabula.models.world import parse
+    client = NamesClient(["Tadeo", "Brisa"])
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    sin_pj = ARIA | {"nombre": "", "quien": ""}
+    assert controller.start_story(conv.id, sin_pj)
+    assert store.get(conv.id).title == "Fantasía oscura / Dark romance"  # aún sin protagonista
+    assert not controller.save_protagonist(conv.id, "Aria", "ella", "")  # sin mundo, todavía no
+    world, _ = parse(WORLD_JSON)
+    story = controller.story(conv.id)
+    story.save_setup(story.load_setup() | {"mundo": world})
+    assert controller.save_protagonist(conv.id, " Aria ", "ella", "ladrona que huye")
+    setup = story.load_setup()
+    assert (setup["nombre"], setup["quien"]) == ("Aria", "ladrona que huye") and setup["mundo"]  # el mundo sigue
+    assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"
+    assert controller.suggest_names({"pronombres": "él"}, conv.id) == ["Tadeo", "Brisa"]
+    assert world["estilo_nombres"] in client.prompts[0]  # los nombres suenan como los del mundo

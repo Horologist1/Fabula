@@ -545,6 +545,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         pref += (f" (sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
                  "lo que escribas de este personaje)")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
+    if not player:  # el jugador crea su personaje después, a partir de lo que propongas
+        player = "aún por crear: el jugador lo hará después de ver el mundo, partiendo de los definidores que propongas"
     if setup.get("quien"):  # lo describió el jugador: todo lo demás se crea alrededor
         player += (". El jugador lo ha descrito así; el mundo, los rostros, la misión y los definidores que propongas "
                    "deben encajar con ello, sea su aspecto, su carácter o el papel que tiene en la historia")
@@ -682,6 +684,9 @@ def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list
     Cada llamada da otros: temperatura alta y los ya usados, prohibidos. Lanza OSError si la IA falla."""
     pron = setup.get("pronombres") or "ella"
     gender = {"ella": "Nombres femeninos.", "él": "Nombres masculinos."}.get(pron, "Nombres que no marquen género.")
+    world = setup.get("mundo") or {}
+    if world.get("estilo_nombres"):  # con el mundo ya creado, que suenen como los de ese mundo
+        gender += f" Que suenen como los de este mundo ({world.get('nombre', '')}): {world['estilo_nombres']}."
     prompt = NAMES_PROMPT.format(n=n, kinds=kinds(setup), pron=pron, gender=gender,
                                  tone=f" Detalles: {setup['tono']}." if setup.get("tono") else "",
                                  banned=", ".join([*BANNED_NAMES, *used]))

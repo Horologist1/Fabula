@@ -131,8 +131,9 @@ class StorySetup(BaseModel):
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
     interes_pronombres: Literal["", "ella", "él", "elle"] = ""  # vacío: da igual
     romance: Literal["sí", "no"] = "sí"  # «no»: sin interés romántico ni flirteos
-    nombre: str = Field(min_length=1, max_length=60)
-    pronombres: Literal["ella", "él", "elle"]
+    # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
+    nombre: str = Field(default="", max_length=60)
+    pronombres: Literal["ella", "él", "elle"] = "ella"
     # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
@@ -152,19 +153,34 @@ class PlayerSheet(BaseModel):
     aspecto: str = Field(default="", max_length=200)
 
 
+class Protagonist(BaseModel):
+    """El paso «Tu personaje», después de aceptar el mundo."""
+    nombre: str = Field(min_length=1, max_length=60)
+    pronombres: Literal["ella", "él", "elle"]
+    quien: str = Field(default="", max_length=200)
+
+
+@app.put("/conversations/{conversation_id}/protagonist")
+def save_protagonist(conversation_id: int, pc: Protagonist):
+    if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien):
+        raise HTTPException(404, "Partida no encontrada o sin mundo")
+    return {"ok": True}
+
+
 class NameRequest(BaseModel):
     """Lo elegido en el formulario hasta ahora, para sugerir nombres que encajen."""
     generos: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=4)
     ambientacion: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=3)
     tono: str = Field(default="", max_length=300)
     pronombres: Literal["ella", "él", "elle"] = "ella"
+    partida: int | None = None  # con mundo ya creado, los nombres siguen su estilo
 
 
 @app.post("/nombres")
 def suggest_names(request: NameRequest):
     """El botón «Sugerir nombres»: cada vez, otros nombres para el protagonista."""
     try:
-        return {"nombres": controller.suggest_names(request.model_dump())}
+        return {"nombres": controller.suggest_names(request.model_dump(exclude={"partida"}), request.partida)}
     except OSError as e:
         raise HTTPException(503, f"La IA no responde: {e}")
 

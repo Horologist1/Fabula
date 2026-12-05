@@ -112,7 +112,7 @@ class ChatController:
     def start_story(self, conversation_id: int, setup: dict) -> bool:
         """Guarda lo elegido al empezar (tipo de historia y protagonista). Devuelve False si la partida no existe.
         El mundo se borra: hay que generarlo de nuevo para lo elegido."""
-        if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'] + setup.get('ambientacion', []))}"):
+        if not self.store.rename(conversation_id, self._title(setup)):
             return False
         story = self.story(conversation_id)
         before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
@@ -122,11 +122,35 @@ class ChatController:
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         return True
 
-    def suggest_names(self, setup: dict) -> list[str]:
-        """Nombres para el protagonista según la historia elegida en el formulario. Lanza OSError si la IA falla."""
+    @staticmethod
+    def _title(setup: dict) -> str:
+        """«Aria · Misterio / Años 20»; sin protagonista todavía, solo el tipo de historia."""
+        kinds = " / ".join(setup.get("generos", []) + setup.get("ambientacion", []))
+        return f"{setup['nombre']} · {kinds}" if setup.get("nombre") else kinds or "Nueva historia"
+
+    def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str) -> bool:
+        """El paso «Tu personaje», con el mundo ya aceptado: guarda nombre, pronombres y cómo es sin tocar el mundo.
+        False si la partida no existe o aún no tiene mundo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
+            return False
+        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split())}
+        story.save_setup(setup)
+        self.store.rename(conversation_id, self._title(setup))
+        return True
+
+    def suggest_names(self, setup: dict, conversation_id: int | None = None) -> list[str]:
+        """Nombres para el protagonista según la historia elegida en el formulario; si la partida ya tiene mundo,
+        con su estilo de nombres y sin los de sus personajes. Lanza OSError si la IA falla."""
         if not self.client.model:
             raise OSError("no hay modelo de IA elegido")
-        return suggest_names(self.client, setup, self.used_names.recent())
+        taken = []
+        saved = self.story(conversation_id).load_setup() if conversation_id is not None else None
+        if saved and saved.get("mundo"):
+            setup = saved | {"pronombres": setup.get("pronombres", saved.get("pronombres", ""))}
+            taken = [c.name for c in self.story(conversation_id).characters.all()]
+        return suggest_names(self.client, setup, [*taken, *self.used_names.recent()])
 
     def create_world(self, conversation_id: int) -> dict | None:
         """Genera (o vuelve a generar, con «Otro mundo») el mundo de la historia a partir de una tirada de cartas nueva.
