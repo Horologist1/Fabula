@@ -2102,14 +2102,16 @@ function showStage(open) {
 $("stageToggle").onclick = () => showStage(stageChoice = $("stage").hidden);
 $("stageClose").onclick = () => showStage(stageChoice = false);
 function renderStage(data) {
+  // tú, siempre la primera (idea de Miguel), y luego quien está en escena
+  const me = data.protagonista?.nombre ? [{ ...data.protagonista, tu: true }] : [];
   const present = (data.personajes || []).filter((c) => c.en_escena);
   $("stageToggle").hidden = !present.length;
   $("stageToggle").textContent = "En escena (" + present.length + ")";
   showStage(stageChoice ?? hasImages(data));
-  $("stageCards").replaceChildren(...present.map((c) => {
-    const box = el("div", "stage-card");
+  $("stageCards").replaceChildren(...[...me, ...present].map((c) => {
+    const box = el("div", c.tu ? "stage-card me" : "stage-card");
     box.dataset.name = c.nombre;
-    box.title = c.papel ? c.nombre + ", " + c.papel : c.nombre;
+    box.title = c.tu ? "Tú: " + c.nombre : c.papel ? c.nombre + ", " + c.papel : c.nombre;
     if (c.retrato) {
       const img = el("img");
       img.src = c.retrato;
@@ -2121,7 +2123,7 @@ function renderStage(data) {
       box.title += " · pulsa para poner su imagen";
       box.onclick = () => pickPortrait(c.nombre, el("button"));
     }
-    box.append(el("div", "card-name", c.nombre), el("div", "bubbles"));
+    box.append(el("div", "card-name", c.tu ? "Tú · " + c.nombre : c.nombre), el("div", "bubbles"));
     return box;
   }));
 }
