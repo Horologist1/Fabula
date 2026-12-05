@@ -235,15 +235,11 @@ FANTASY = {
     "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
 }
 
-# Lo que el jugador escribe en «Interés romántico» manda: si pide que sea su rival o su enemigo, puede serlo
-ROMANCE_SIDE = ("Si el jugador pide que sea su rival o su enemigo, es el rostro_acecho. Si no, está o puede llegar "
-                "a estar de su lado (no es el rival del protagonista ni el villano): mejor alguien nuevo, y si "
-                "coincide con un rostro, solo puede ser rostro_cambia. Si es un rostro, ")
-def romance_wish(setup: dict) -> str:
-    """Lo que el jugador escribió del interés romántico (quién y qué relación), como orden; "" si nada o sin romance."""
-    wish = setup.get("interes", "").strip()
-    return (f"El jugador lo ha pedido así, y manda sobre todo lo demás, también sobre su relación con el protagonista: "
-            f"«{wish}».") if wish and wants_romance(setup) else ""
+# Lo que el jugador escribe en «Interés romántico» manda. El interés puede ser cualquier rostro, también el rival,
+# pero el rival no es la opción por defecto (antes Gemma lo fundía casi siempre con él)
+ROMANCE_SIDE = ("Puede ser alguien nuevo o uno de los rostros, cualquiera de ellos. No lo conviertas en el rival del "
+                "protagonista por defecto: solo si el jugador lo pide o encaja de verdad con lo que ha pedido. "
+                "Si es un rostro, ")
 
 
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "

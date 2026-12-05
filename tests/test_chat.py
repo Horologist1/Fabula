@@ -1124,7 +1124,7 @@ def test_lo_que_pide_el_jugador_del_interes_romantico_manda(tmp_path):
     assert romance_wish(ARIA) == ""  # no escribió nada: lo decide la IA
     assert "«mi rival en el torneo»" in romance_wish(ARIA | {"interes": "mi rival en el torneo"})
     assert romance_wish(ARIA | {"interes": "mi rival", "romance": "no"}) == ""
-    assert "rival o su enemigo, es el rostro_acecho" in ROMANCE_SIDE  # si lo pide, puede ser el rival
+    assert "rival del protagonista por defecto" in ROMANCE_SIDE  # puede serlo, pero no por defecto
     client = StoryClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
