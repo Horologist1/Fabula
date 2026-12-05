@@ -70,7 +70,7 @@ def test_cada_parte_tiene_su_objetivo_escrito_al_llegar_con_el_cierre_de_la_ante
     assert "Le debes un favor a Mira" in client.prompt and "objetivo_parte" in client.schema["properties"]
     assert state["partes"] == {"2": "Averiguar quién paga a Brenn"}
     assert story.load_log()[-1].startswith("- Cierre de la parte 1: Aria salvó a Brenn")
-    assert "Objetivo de esta parte de la aventura (parte 2): Averiguar quién paga a Brenn." in \
+    assert "objetivo de esta parte (parte 2): Averiguar quién paga a Brenn." in \
         controller._scene_message(story, state, "").content
     # el clímax no abre una parte nueva: no pide objetivo
     controller._prepare_missions(story, setup, kinds.index("climax"), {"paso": kinds.index("climax")})
@@ -115,7 +115,7 @@ def test_una_decision_vuelve_unos_turnos_despues_con_su_carta(tmp_path):
 
 
 def test_el_pulso_sigue_lo_que_pide_la_escena(tmp_path):
-    from fabula.controllers.chat import MAX_STEP_TURNS, PUSH_TURNS
+    from fabula.controllers.turn_prompt import MAX_STEP_TURNS, PUSH_TURNS
     controller, _ = make(tmp_path, StoryClient([]))
     story = Story(tmp_path / "p")
     setup = ARIA | {"mundo": world(), "duracion": "corta"}
@@ -277,7 +277,8 @@ def test_todo_se_ata_a_la_mision_principal(tmp_path):
     story.save_setup(setup)
     mission = controller._kinds(setup).index("mision")
     scene = controller._scene_message(story, {"paso": mission}, "", "tension").content
-    assert "tiene que ver con la misión principal" in scene and "Destronar al Conde antes del invierno" in scene
+    assert "Rumbo: objetivo final de la aventura: Destronar al Conde antes del invierno → objetivo de esta parte" in scene
+    assert "nada suelto" in scene
     assert "estorbe o complique la misión" in scene
     assert controller.sheets  # el panel sigue enseñando solo el objetivo de la parte
     assert controller._part(setup, {"paso": mission})[1] == w["mision"].rstrip(".")

@@ -1,0 +1,483 @@
+"""Lo que recibe el narrador en cada turno: el mundo, la escena, el pulso, el suceso nuevo y la voz.
+
+Todo lo que se le dice a la IA que narra se arma aquí, en un solo sitio, para que una regla no acabe repetida o
+contradicha en otra parte (auditoría del 5 dic 2026). ChatController (chat.py) hereda de TurnPrompt; lo demás
+(guardar, analizar, retratos, pruebas) sigue en chat.py."""
+import zlib
+
+from fabula.models.characters import (PROFILE, ROLE, WANTS, Character, CharacterBook,
+                                      mentioned)
+from fabula.models.conversation import Message
+from fabula.models import feelings as feel
+from fabula.models.story import Story
+from fabula.models.tarot import label
+from fabula.models import trial
+from fabula.models import consequences as conseq
+from fabula.models import arcs, cast, decisions, elements, memory, offscreen, persona, plots, threads
+from fabula.models.narrator_prompt import voice_block
+from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitudes,
+                                 custom_feelings, definers, free_names, narrator_view, place_line,
+                                 kinds, player_line, scale_rule, titles, romance_wish,
+                                 DURATIONS)
+
+
+MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
+MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los vistos más recientemente)
+RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
+LOG_SENT = 12            # líneas del registro de la aventura que recibe el narrador (una por paso terminado)
+SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
+MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
+PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
+COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
+COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
+CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
+# el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
+# ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
+RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
+PULSE = {
+    # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
+    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena y "
+               "que estorbe o complique la misión.",
+    "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
+                    "nuevas, y que al final la escena respire.",
+    "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
+               "descubrimiento o un momento entre personajes. Cierra con un gancho suave (una pregunta, una mirada, "
+               "una invitación).",
+    "empuje": "Pulso de este turno: la escena lleva tiempo sin avanzar. Desde el tema de la escena, que algo o alguien "
+              "acerque al protagonista a lo que pide este paso, de forma natural (una noticia, una visita, una pista, "
+              "una prisa). No lo resuelvas por él.",
+    # «retomar» se completa con lo que vuelve (_comeback): un hilo antiguo o un rostro que lleva tiempo sin salir
+    "retomar": "Pulso de este turno: vuelve algo que se había quedado atrás: {retomar} Tráelo desde el tema de la "
+               "escena, sin forzarlo y sin peligros nuevos.",
+}
+
+
+class TurnPrompt:
+    """Arma los mensajes del narrador. Necesita de quien la herede: self.rng (azar) y self.used_names."""
+
+    def _narrator_messages(self, story: Story, state: dict, text: str, choice: str = "",
+                           own_telling: str = "") -> tuple[list[Message], list[Message], str, str]:
+        """Todo lo que recibe el narrador este turno, menos su prompt fijo y los turnos anteriores:
+        (arriba, abajo, pulso, suceso). Arriba va lo que casi no cambia (Ollama lo reutiliza de un turno a otro:
+        mundo, lo fijado en el Diario, resumen y registro); abajo, lo que cambia cada turno (escena, prueba y, lo
+        último, la voz). El pulso y el suceso se devuelven para apuntarlos cuando el turno ya está narrado."""
+        setup = story.load_setup() or {}
+        extra = [m for m in [self._setup_message(story), self._always_message(story), self._summary_message(story),
+                             self._log_message(story)] if m]
+        pulse = self._pulse(setup, state, story)
+        event, event_line = self._event(story, setup, state, pulse)
+        tail = [m for m in [self._scene_message(story, state, text, pulse, event_line),
+                            self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
+        epilogue = state.get("final") == "epilogo"
+        if epilogue:
+            tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
+                                          "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
+                                          "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
+        # voz, intensidad, forma y longitud: todo junto y solo aquí, lo último antes de la acción (es lo que más pesa)
+        if voice := voice_block(setup.get("narrador", ""), setup.get("prosa", ""), setup.get("registro", ""),
+                                INTENSITY.get(setup.get("intensidad"), ""), self.rng, epilogue):
+            tail.append(Message("system", voice))
+        return extra, tail, pulse, event
+
+    def _climax_clock(self, setup: dict, state: dict) -> int | None:
+        """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
+        steps = self._steps(setup)
+        if (len(steps) < 2 or state.get("paso", 0) != len(steps) - 2 or setup.get("mecanicas") == "no"
+                or not aptitudes(setup.get("mundo"))):
+            return None
+        return state.get("reloj", 0)
+
+    @staticmethod
+    def _trial_message(t: dict | None, choice: str, own_telling: str, setup: dict) -> Message | None:
+        """La prueba resuelta, para el narrador: una o dos líneas, sin números."""
+        if not t or "resultado" not in t:
+            return None
+        result = t["resultado"]
+        choice = t.get("eleccion") or choice
+        key = (choice if choice in ("precio", "retirarse") else "precio") if result == "complicacion" else result
+        # el fallo, según la trama y con qué lo intentaba (en un romance, fallar con Empatía trae celos, no peligros)
+        told = (f"No lo consigue y algo cambia a peor: {plots.main(setup)['fallo'][t['palo']]}. Nunca «no pasa nada»."
+                if key == "fallo" else trial.NARRATION[key])
+        line = f"Prueba de {APTITUDES[t['palo']]} ({t['dificultad']}): {trial.RESULTS[result]}. {told}"
+        if result == "total" and own_telling.strip():
+            line += f" El jugador cuenta cómo lo consigue: «{' '.join(own_telling.split())}». Respétalo y sigue desde ahí."
+        c = t.get("consecuencia")
+        if t.get("climax_resuelto") and not (c and c.get("final")):
+            line += " Con esto se resuelve el clímax a favor del protagonista: narra el desenlace y lo que le cuesta."
+        if c and c.get("final"):
+            line += (" Es el golpe final: la historia llega a un final dramático (muerte, captura o exilio, según lo "
+                     "ocurrido). Narra ese final y un breve epílogo, sin dejar nada abierto ni preguntar.")
+        elif c:
+            line += f" Le deja una consecuencia {c['gravedad']} y {c['tipo']}: que se vea en lo que ocurre."
+        return Message("system", line + " Narra el resultado de lo que intenta el jugador en su último mensaje.")
+
+    @staticmethod
+    def _in_scene(characters: list[Character], state: dict, text: str) -> list[Character]:
+        """Los que el analista vio en escena el turno pasado, más los que el jugador nombra ahora."""
+        names = state.get("presentes", [])
+        return [c for c in characters if c.name in names or mentioned(c.name, text)]
+
+    @staticmethod
+    def _setup_message(story: Story) -> Message | None:
+        """Tipo de historia, mundo y protagonista: van en cada turno, no solo en el primero, para que no se olviden."""
+        setup = story.load_setup()
+        if not setup:
+            return None
+        lines = [f"Tipo de historia: {kinds(setup)}."]
+        if setup.get("concepto"):  # la idea del jugador, en una frase
+            lines.append(f"Concepto de la historia: {setup['concepto']}")
+        if setup.get("registro"):  # el tono elegido en el formulario (las partidas de antes no lo tienen)
+            lines.append(scale_rule(setup))
+        if setup["tono"]:
+            lines.append(f"Tono: {setup['tono']}")
+        if setup["evitar"]:
+            lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
+        lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
+        if wish := romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
+            lines.append("Interés romántico: " + wish)
+        if setup.get("romance") == "no":
+            lines.append("Sin romance: nadie se enamora del protagonista ni coquetea; las relaciones son de "
+                         "amistad, rivalidad, lealtad, deuda o familia.")
+        if setup["mundo"]:
+            lines.append(narrator_view(setup["mundo"], titles(setup)))
+            main = plots.main(setup)
+            lines.append(f"Trama: {main['motor']}. Para cerrar el turno, ganchos propios de esta historia (son ejemplos: varíalos y no repitas el del turno anterior): "
+                         f"{plots.fill(main['cierre'])}.")
+        who = player_line(setup)
+        if who == setup["nombre"]:
+            who += " (invéntale un pasado acorde a la historia)"
+        lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {who}. "
+                     f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
+                     f"y que los demás personajes le llamen por su nombre.")
+        if character := persona.rule(setup, story.load_state().get("caracter", [])):
+            lines.append(character)
+        lines.append("Personajes nuevos. " + age_rule(setup))  # la misma regla que al crear el mundo
+        return Message("system", "\n".join(lines))
+
+    @staticmethod
+    def _romance_name(setup: dict) -> str:
+        return next((r.partition(":")[0].strip() for r in (setup.get("mundo") or {}).get("rostros", [])
+                     if r.endswith(ROMANCE_ROLE[1])), "")
+
+    def _steps(self, setup: dict, state: dict | None = None) -> list[tuple[str, str]]:
+        """Los pasos de la aventura de esta historia (vacío si no tiene mundo). Con `state`, la guía de cada lugar
+        dice qué pasa por el camino según su carta; sin él (para los títulos), lo de por defecto."""
+        world = setup.get("mundo")
+        if not world:
+            return []
+        return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
+                               (state or {}).get("cartas_pasos", []), setup.get("duracion", ""),
+                               setup.get("narrador", ""))
+
+    @staticmethod
+    def _kinds(setup: dict) -> list[str]:
+        """El tipo de cada paso (ver world.adventure_kinds); vacío si no hay mundo."""
+        return adventure_kinds(setup["mundo"], setup.get("duracion", "")) if setup.get("mundo") else []
+
+    def _step_line(self, setup: dict, state: dict, pulse: str = "") -> str:
+        steps = self._steps(setup, state)
+        if not steps:
+            return ""
+        i = min(state.get("paso", 0), len(steps) - 1)
+        title, guide = steps[i]
+        cards = state.get("cartas_pasos", [])
+        # en un respiro, la carta solo tiñe el tono: una Torre («derrumbe, caos») no puede traer peligro ese turno
+        tint = "solo el tono (este turno es de respiro)" if pulse == "respiro" else "el tono y lo que ocurre"
+        card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña {tint}, "
+                "sin nombrarla.") if i < len(cards) else ""
+        clock = self._climax_clock(setup, state)
+        if clock is not None:
+            progress = "sin avances" if clock == 0 else "a punto" if clock >= CLIMAX_CLOCK - 1 else "a medias"
+            climax = plots.fill(plots.main(setup)["climax"], self._romance_name(setup)).rstrip(".")
+            guide = (f"{climax} (va {progress}). Solo se resuelve cuando el "
+                     "protagonista lo consiga arriesgándose; mientras, cada intento cambia la situación y sube la "
+                     "tensión. No lo resuelvas por tu cuenta.")
+        happens = state.get("momentos", {}).get(str(i), "")  # escrito al llegar, con lo vivido
+        if happens:
+            guide += f" En esta historia, ocurre así: {happens}"
+        if odd := self._odd_event(setup, state, i):
+            guide += " " + odd
+        return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
+                         "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
+                         *elements.narrator_lines(state.get("elementos", []), i)])
+
+    def _odd_event(self, setup: dict, state: dict, i: int) -> str:
+        """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
+        igual y en el mismo turno; ahora cada partida elige una sola de sus formas y el turno del paso en que llega
+        (el primero o el segundo), con una semilla fija por partida y aventura: no cambia de un turno a otro, pero
+        no es predecible. "" si no toca. (Antes world lo metía en el texto del paso y aquí se recortaba buscando
+        frases exactas: cambiar una coma en world.py lo rompía sin avisar.)"""
+        kinds = self._kinds(setup)
+        if setup.get("duracion") not in DURATIONS or "suceso" not in kinds or i != kinds.index("suceso") - 1:
+            return ""
+        world = setup.get("mundo") or {}
+        seed = zlib.crc32(f"{world.get('nombre', '')}|{state.get('aventura', 1)}".encode())
+        if state.get("turnos_en_paso", 0) != seed // 7 % 2:  # en un solo turno, y no siempre el mismo
+            return ""
+        text = plots.fill(plots.main(setup)["extraño"], self._romance_name(setup), world.get("amenaza_acecho", ""))
+        head, _, options = text.partition(": ")
+        items = [o.strip() for o in options.split(",") if o.strip()]
+        odd = f"{head} ({items[seed % len(items)]})" if items else head
+        return f"Además, una sola vez en esta escena, ocurre {odd}, sin explicarlo todavía; que nazca de lo que pasa."
+
+    def _part(self, setup: dict, state: dict) -> tuple[int, str]:
+        """(número de la parte de la aventura en que estamos, su objetivo). Cada gran momento que mueve el mundo
+        (enlace, revelación, giro) abre una parte nueva, cuyo objetivo se escribe al llegar, con lo vivido
+        (_prepare_missions); el de la primera es la misión. (0, "") si la partida no tiene pasos."""
+        kinds = self._kinds(setup)
+        if not kinds:
+            return 0, ""
+        n = kinds[:state.get("paso", 0) + 1].count("suceso") + 1
+        goal = state.get("partes", {}).get(str(n), "")
+        if not goal and n == 1:
+            goal = (setup.get("mundo") or {}).get("mision", "").rstrip(".")
+        return n, goal
+
+    def _echo(self, setup: dict, state: dict) -> dict | None:
+        """La decisión que vuelve en el turno que se va a narrar: en las mini-misiones o después de la aventura,
+        y no cuando hay una prueba que narrar o un final (ya traen lo suyo). None si no toca ninguna."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if (kinds and (i >= len(kinds) or kinds[i] not in ("mision", "despues"))) or state.get("final") \
+                or "resultado" in state.get("prueba", {}):
+            return None
+        return decisions.due(state.get("decisiones", []), state.get("turno", 0) + 1)
+
+    def _past_test(self, setup: dict, state: dict) -> str:
+        """Una vez por parte, en el segundo turno de una mini-misión (arcs.TEST_TURN): lo que le pesa al protagonista (partes
+        impares) o lo que busca (pares) se le pone delante. "" si no toca."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if i >= len(kinds) or kinds[i] != "mision" or state.get("turnos_en_paso", 0) < arcs.TEST_TURN \
+                or "resultado" in state.get("prueba", {}):  # desde el segundo turno: si otro suceso le gana, espera
+            return ""
+        part = self._part(setup, state)[0]
+        if part in state.get("probado", []):
+            return ""
+        defs = definers(setup)
+        kind = "pesa" if part % 2 else "buscas"
+        if not defs.get(kind):
+            kind = "buscas" if kind == "pesa" else "pesa"
+        return arcs.test_line(kind, defs[kind].rstrip(".")) if defs.get(kind) else ""
+
+    def _arc_lines(self, setup: dict, state: dict, present: list[Character]) -> list[str]:
+        """El arco de los rostros que están en escena, según la parte de la aventura."""
+        kinds = self._kinds(setup)
+        if not kinds:
+            return []
+        n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
+        step = arcs.stage(n, parts)
+        return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
+
+    def _landmarks(self, setup: dict) -> tuple[int, int]:
+        """(paso de la revelación, paso del giro): antes de la revelación se siembran pistas del secreto; antes del
+        giro, lo que acecha se va acercando. (-1, -1) si la partida no tiene pasos."""
+        events = [i for i, k in enumerate(self._kinds(setup)) if k == "suceso"]
+        if not events:
+            return -1, -1
+        return (events[1] if len(events) >= 3 else events[-1]), events[-1]
+
+    def _event(self, story: Story, setup: dict, state: dict, pulse: str) -> tuple[str, str]:
+        """El director del turno: de todo lo que quiere entrar en la escena, elige UNO y el resto espera a otro
+        turno. Antes podían llegar hasta 9 encargos juntos (la decisión que vuelve, el rostro que mueve ficha, la
+        amenaza, una pista, lo que se avecina…) mientras NARRATOR_PROMPT pedía «una sola cosa nueva por turno», y
+        Gemma elegía al azar qué obedecer. Devuelve (clave, línea para el narrador); ("", "") si no toca nada.
+        Por prioridad: la prueba de cartas y lo extraño del acto I (ya traen lo suyo), la decisión que vuelve, el rostro que ha movido ficha
+        fuera de escena, lo que le pesa o busca al protagonista y, solo en turnos de tensión, una pista del secreto,
+        lo cerca que está lo que acecha o una señal de lo que se avecina. Los pulsos «retomar» y «empuje» ya son el
+        suceso del turno: con ellos solo pasan la decisión y el movimiento (que llegan como noticia)."""
+        if "resultado" in state.get("prueba", {}) or state.get("final"):
+            return "", ""
+        if self._odd_event(setup, state, state.get("paso", 0)):  # lo extraño del acto I ya es lo nuevo del turno
+            return "", ""
+        if echo := self._echo(setup, state):
+            return "eco", decisions.narrator_line(echo)
+        i = state.get("paso", 0)
+        moves = state.get("movimientos", [])
+        if moves and moves[-1]["paso"] == i and not moves[-1].get("contado"):
+            who = CharacterBook.find(moves[-1]["nombre"], story.characters.all())
+            return "movimiento", offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else "")
+        if pulse in ("retomar", "empuje"):
+            return "", ""
+        if test := self._past_test(setup, state):
+            return "prueba_pasado", test
+        if pulse != "tension":
+            return "", ""
+        reveal, twist = self._landmarks(setup)
+        if i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED and (setup.get("mundo") or {}).get("secreto"):
+            return "pista", offscreen.CLUE_LINE
+        if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
+            return "amenaza", threat
+        if ahead := self._ahead_line(setup, state):
+            return "avecina", ahead
+        return "", ""
+
+    def _part_line(self, setup: dict, state: dict) -> str:
+        """El rumbo, en una sola escalera: objetivo final → objetivo de esta parte (el del paso va en la línea del
+        paso). Antes llegaban hasta cinco «metas» sueltas a la vez (misión, objetivo final, de la parte, del lugar
+        y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel)."""
+        n, goal = self._part(setup, state)
+        final = ((setup.get("mundo") or {}).get("objetivo_final") or "").rstrip(".")
+        if not goal and not final:
+            return ""
+        ladder = [f"objetivo final de la aventura: {final}" if final else "",
+                  f"objetivo de esta parte (parte {n}): {goal}" if goal else ""]
+        return ("Rumbo: " + " → ".join(x for x in ladder if x) + ". Lo que pase en la escena (problemas, "
+                "complicaciones, encargos, quien aparece) acerca o estorba este rumbo; si surge algo nuevo, átalo a "
+                "él: nada suelto.")
+
+    def _ahead_line(self, setup: dict, state: dict) -> str:
+        """En los turnos de tensión de una mini-misión, el rumbo de lo que viene (el siguiente gran momento), para
+        sembrar alguna señal y que no llegue de la nada. Oculto para el jugador."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if i >= len(kinds) or kinds[i] != "mision":
+            return ""
+        nxt = next((j for j in range(i + 1, len(kinds)) if kinds[j] in ("suceso", "climax")), None)
+        steps = self._steps(setup, state)
+        if nxt is None or nxt >= len(steps):
+            return ""
+        return (f"Lo que se avecina más adelante (no lo reveles ni lo adelantes; como mucho, una señal pequeña que "
+                f"encaje con el tema de la escena): {steps[nxt][1]}")
+
+    @staticmethod
+    def _always_message(story: Story) -> Message | None:
+        """Lo que el jugador ha fijado en el Diario: va en cada turno (cambia poco: arriba, con el mundo)."""
+        line = memory.always_line(memory.load(story.diary_path))
+        return Message("system", line) if line else None
+
+    @staticmethod
+    def _recall(story: Story, state: dict, scene: str, names: list[str]) -> list[str]:
+        """Lo de antes que viene al caso en esta escena: momentos de la crónica que ya no están en los turnos que el
+        narrador recibe enteros (y que no se han archivado) y resúmenes antiguos que ya no se le envían."""
+        archived = {memory.without_turn(t).lower() for t in memory.load(story.diary_path)[memory.ARCHIVE]}
+        recent = state.get("turno", 0) - RECENT_TURNS
+        moments = [l for l in story.load_chronicle() if (memory.turn_of(l) or 0) < recent
+                   and memory.without_turn(l).lower() not in archived]
+        old = story.load_summary()[:-SUMMARY_SENT]
+        return [memory.without_turn(l) for l in memory.relevant(moments, scene, names, 2)] + memory.relevant(old, scene, names, 1)
+
+    @staticmethod
+    def _summary_message(story: Story) -> Message | None:
+        """Lo que pasó en los turnos que ya no se envían enteros."""
+        summary = story.load_summary()[-SUMMARY_SENT:]
+        # ponytail: solo los últimos SUMMARY_SENT trozos; resumir el resumen si las partidas son muy largas
+        return Message("system", "Lo que ha pasado hasta ahora:\n" + "\n".join(summary)) if summary else None
+
+    @staticmethod
+    def _consequences_line(state: dict) -> str:
+        marks = [conseq.label(e) for e in conseq.active(state.get("consecuencias"))]
+        return ("Consecuencias del protagonista (que se noten en lo que hace): " + "; ".join(marks) + ".") if marks else ""
+
+    def _pulse(self, setup: dict, state: dict, story: Story | None = None) -> str:
+        """El pulso de este turno, según lo que pide la escena: "" si el turno ya trae lo suyo (el prólogo, el giro,
+        el clímax, el final, una prueba que narrar o una decisión que vuelve); «empuje» si el paso lleva demasiado sin
+        avanzar; «retomar» si un hilo o un rostro lleva tiempo olvidado (con `story`); si no, «tension» o «respiro»,
+        con topes de racha y, cuando nada lo decide, a suertes según el ritmo."""
+        kinds = self._kinds(setup)
+        i = state.get("paso", 0)
+        chance, max_tension, max_calm = RHYTHM.get(setup.get("ritmo"), RHYTHM["equilibrado"])
+        last, streak = state.get("pulso") or ["", 0]
+        if not kinds or i >= len(kinds) or kinds[i] in ("prologo", "suceso", "climax") or state.get("final"):
+            return ""
+        if "resultado" in state.get("prueba", {}):  # la prueba ya trae tensión; si ya hubo de sobra, sin más
+            return "prueba_suave" if last == "tension" and streak >= max_tension else ""
+        if self._echo(setup, state):  # la decisión que vuelve ya es el suceso del turno
+            return ""
+        if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= MAX_STEP_TURNS - PUSH_TURNS:
+            return "empuje"
+        if last == "tension" and streak >= max_tension:
+            return "respiro"
+        if last == "respiro" and streak >= max_calm:
+            return "tension"
+        turn = state.get("turno", 0) + 1
+        if story and last != "tension" and turn - state.get("retomado", -COMEBACK_EVERY) >= COMEBACK_EVERY \
+                and self._comeback(story, state):
+            return "retomar"
+        return "tension" if self.rng.random() < chance else "respiro"
+
+    @staticmethod
+    def _comeback(story: Story, state: dict) -> str:
+        """Lo que el pulso «retomar» trae de vuelta: el hilo abierto más antiguo, si lleva COMEBACK_GAP turnos o más,
+        o el rostro que más tiempo lleva sin salir. "" si no hay nada olvidado."""
+        turn = state.get("turno", 0) + 1
+        for t in threads.load(story.threads_path)[threads.OPEN]:
+            opened = t[7:].partition(")")[0] if t.startswith("(Turno ") else ""
+            if opened.isdigit() and turn - int(opened) >= COMEBACK_GAP:
+                return threads.text_of(t)
+            break  # solo el más antiguo: los demás son más recientes
+        seen = state.get("ultimo_turno_visto", {})
+        faces = [c for c in story.characters.all() if c.sections.get(ROLE) and c.name in seen
+                 and turn - seen[c.name] >= COMEBACK_GAP and c.name not in state.get("presentes", [])]
+        if faces:
+            face = min(faces, key=lambda c: seen[c.name])
+            return f"{face.name}, que lleva tiempo sin aparecer, vuelve a cruzarse en tu camino o da señales."
+        return ""
+
+    def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "", event: str = "") -> Message | None:
+        """Lo que cambia cada turno: el paso, el pulso, el suceso nuevo que elige el director (`event`, ver _event),
+        el lugar actual y las fichas (completas para los que están en escena, una línea para los vistos hace poco)."""
+        setup = story.load_setup() or {}
+        pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
+        if pulse == "retomar":
+            pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
+        parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
+                                   event, place_line(setup.get("mundo"), state.get("lugar", "")),
+                                   self._consequences_line(state)] if line]
+        characters = story.characters.all()
+        present = self._in_scene(characters, state, text)[:MAX_PRESENT]
+        seen = state.get("ultimo_turno_visto", {})
+        absent = sorted((c for c in characters if all(c is not p for p in present)),
+                        key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
+        scene = " ".join([state.get("tema", ""), state.get("lugar", ""), text])
+        open_threads = threads.narrator_line(threads.load(story.threads_path), [c.name for c in present], scene)
+        if open_threads:
+            parts.append(open_threads)
+        if recalled := self._recall(story, state, scene, [c.name for c in present]):
+            parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
+        if state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
+            parts.append(f"Tema de la escena (sigue con él): {state['tema']}.")
+        parts += self._arc_lines(setup, state, present)
+        if links := arcs.links_between(present):
+            parts.append("Entre ellos: " + "; ".join(links) + ".")
+        if present:
+            parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
+                         + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
+                                         for c in present))
+        if absent:
+            parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
+        spare = free_names(setup.get("mundo"), [c.name for c in characters]
+                           + [p["nombre"] for p in state.get("pendientes", {}).values()])
+        if spare:
+            parts.append("Nombres libres: si aparece alguien nuevo, dale el primero que encaje: " + ", ".join(spare[:6]) + ".")
+        if setup.get("mundo") and (line := cast.narrator_line(self._next_profile(story, state, characters))):
+            parts.append(line)  # la figura del tarot de la próxima persona nueva (con mundo)
+        return Message("system", "\n\n".join(parts)) if parts else None
+
+    @staticmethod
+    def _log_message(story: Story) -> Message | None:
+        """Lo que va de esta aventura, por partes (los pasos ya terminados), para que el narrador lo tenga presente."""
+        log = story.load_log()
+        heads = [i for i, line in enumerate(log) if line.startswith("## Aventura")]
+        lines = [line[2:] for line in log[heads[-1] + 1:] if line.startswith("- ")] if heads else []
+        if not lines:
+            return None
+        return Message("system", "Lo que va de esta aventura, por partes (tenlo presente y no lo contradigas):\n"
+                       + "\n".join(lines[-LOG_SENT:]))
+
+    @staticmethod
+    def _hidden(setup: dict) -> set[str]:
+        """Sentimientos que los personajes esconden: la obsesión y los propios de la historia marcados como ocultos."""
+        return feel.HIDDEN | {name for name, hidden in custom_feelings(setup.get("mundo")) if hidden}
+
+    @staticmethod
+    def _profiles(state: dict, characters: list[Character]) -> list[str]:
+        """Las figuras ya en uso: las de las fichas y las de quien aún no la tiene."""
+        return ([c.sections[PROFILE] for c in characters if c.sections.get(PROFILE)]
+                + [p["perfil"] for p in state.get("pendientes", {}).values() if p.get("perfil")])
+
+    def _next_profile(self, story: Story, state: dict, characters: list[Character]) -> str:
+        """La figura del tarot para la próxima persona nueva (cast.py); se saca una si no hay, y se guarda ya (solo
+        ella: el estado del turno se vuelve a leer tras narrar)."""
+        if not state.get("perfil_nuevo"):
+            state["perfil_nuevo"] = cast.draw(self.rng, self._profiles(state, characters))
+            story.save_state(story.load_state() | {"perfil_nuevo": state["perfil_nuevo"]})
+        return state["perfil_nuevo"]
+

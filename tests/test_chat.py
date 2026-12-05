@@ -1,4 +1,5 @@
-from fabula.controllers.chat import PULSE, ChatController
+from fabula.controllers.chat import ChatController
+from fabula.controllers.turn_prompt import PULSE
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label

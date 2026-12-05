@@ -1132,12 +1132,13 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
 
 
 def place_line(world: dict | None, place: str) -> str:
-    """«Lugar actual: …», con descripción y objetivo si es uno de los lugares de la misión."""
+    """«Lugar actual: …», con su descripción si es uno de los lugares de la misión (su objetivo, no: ya va en la
+    línea del paso, y repetido era una meta más que atender)."""
     if not place:
         return ""
     for entry in (world or {}).get("localizaciones", []):
         if entry.partition(":")[0].strip().lower() == place.strip().lower():
-            return f"Lugar actual: {entry}"
+            return f"Lugar actual: {entry.partition('|')[0].strip()}"
     return f"Lugar actual: {place}"
 
 
