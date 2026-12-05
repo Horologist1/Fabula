@@ -58,8 +58,9 @@ NARRATOR_STYLES = {
     "bardo": ("relato oral de taberna: cálido, con ritmo y algún guiño o broma al oyente, siempre en segunda "
               "persona. En las hazañas, los combates y los momentos decisivos, sube el tono a épico: frases amplias, "
               "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana."),
-    "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (horas, distancias, "
-                 "nombres de lugares, costumbres, precios). Poca emoción en la voz: la emoción está en lo que hacen y "
+    "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (distancias, nombres, "
+                 "costumbres, precios, cifras); la hora, solo cuando cambie o importe. Poca emoción en la voz: la emoción "
+                 "está en lo que hacen y "
                  "dicen los personajes. Algún apunte de cómo esto pesará después, sin desvelar el futuro."),
     "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, refugio, compañía, manías), "
                  "humor amable y personajes entrañables con manías. Los problemas importan, pero hay hueco para "
@@ -89,7 +90,7 @@ STYLE_EXAMPLES = {
     # la misma escena en cada voz (alguien te espera en tu puerta: vale para cualquier época y lugar)
     "noir": "Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.",
     "bardo": "Y ahí estaba, amigo mío, bajo la lluvia y en tu misma puerta: el principio de esta historia, con una mano escondida y una sonrisa que no acababa de llegar.",
-    "cronista": "Pasada la medianoche, con la lluvia en su tercera hora, encuentras a alguien esperando en tu puerta. Lleva la mano derecha a la espalda desde que te ha visto.",
+    "cronista": "La lluvia no ha parado en todo el día. En tu puerta espera alguien, con la ropa empapada y la mano derecha a la espalda desde que te ha visto.",
     "acogedor": "—Por fin. Entra, que te calas —dice quien te espera en la puerta, con algo escondido a la espalda—. Lo que traigo puede esperar a que te seques.",
     "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.",
 }
@@ -104,12 +105,12 @@ STYLE_SHAPES = {
              "empieza con una réplica seca de alguien y deja que la escena se explique después; párrafos cortos",
              "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo"],
     "bardo": ["empieza dirigiéndote al oyente; dos o tres párrafos amplios, con ritmo de relato contado en voz alta",
-              "empieza con una frase de leyenda sobre lo que va a pasar (sin desvelarlo) y entra en la escena",
+              "empieza con una frase de leyenda sobre lo que acabas de hacer (sin desvelar el futuro) y sigue la escena",
               "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno"],
-    "cronista": ["empieza situando la hora, el lugar o el dato; párrafos ordenados, de los hechos a las personas, y "
+    "cronista": ["empieza por un hecho concreto de lo que acaba de pasar; párrafos ordenados, de los hechos a las personas, y "
                  "cierra con una línea sobria",
                  "empieza por lo que dice alguien, citado tal cual, y luego los hechos que lo rodean",
-                 "empieza por una costumbre o una regla del lugar y muestra cómo la escena la pone a prueba"],
+                 "cuenta lo que acaba de pasar como hechos en orden y muestra cómo choca con una costumbre o una regla del lugar"],
     "acogedor": ["empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
                  "réplicas cortas",
                  "empieza en mitad de una conversación ligera que se tuerce un poco",
@@ -126,7 +127,7 @@ STYLE_SHAPES = {
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
-    "empieza por algo que se nota antes de verse (el frío, una vibración, un roce, un sabor)",
+    "empieza por algo que se nota antes de verse (el frío, una vibración, un roce, un sabor) como efecto de lo que acabas de hacer",
     "empieza por la reacción de otro personaje a lo que has hecho",
     "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
     "empieza por un detalle pequeño y concreto que nadie más ve",
@@ -153,6 +154,11 @@ def turn_shape(style: str, register: str, rng) -> str:
     return text
 
 
+# Los turnos no hilaban (Miguel): cada forma sorteada abría con algo nuevo (un diálogo, una costumbre, una leyenda) y
+# el modelo saltaba de escena. La forma decide CÓMO se cuenta; el arranque es siempre la continuación
+CONTINUITY = ("Continuidad: arranca donde acabó tu turno anterior, con la reacción a lo que acaba de hacer el "
+              "jugador; lo que quedó en el aire se contesta antes que nada nuevo y quien estaba en escena sigue ahí.")
+
 LENGTH = "unas 200 palabras salvo que el paso pida otra, con reacciones vivas de los personajes"
 
 
@@ -178,7 +184,9 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
     if intensity:
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:
-        parts.append(turn_shape(style, register, rng).strip() + " No empieces ni acabes como el turno anterior.")
+        parts.append(CONTINUITY)
+        parts.append(turn_shape(style, register, rng).strip() + " No repitas frases, imágenes ni datos del turno anterior "
+                     "(la hora, el tiempo): cambia la forma, no el hilo.")
         if closing:
             parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
         parts.append(f"Longitud: {LENGTH}.")

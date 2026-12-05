@@ -261,7 +261,8 @@ INTENSITY = {
               "detalles crudos, y los conflictos se resuelven antes con palabras que con golpes"),
     "media": "muestra la tensión, el peligro y la oscuridad, con detalles cuando aportan y sin recrearte",
     "intensa": ("no suavices la oscuridad, el miedo ni la tensión: heridas, crueldad y deseo se ven con detalles "
-                "vívidos y dejan huella; los personajes pueden ser despiadados; siempre con calidad literaria"),
+                "vívidos y dejan huella; los personajes pueden ser despiadados; siempre con calidad literaria. Intensa no "
+                "es repetir: cada golpe es nuevo y sale de lo que pasa, sin volver a imágenes ni frases de otros turnos"),
 }
 # Semillas: ideas que se sortean en cada mundo, solo como inspiración. Antes iban fijas en las instrucciones y el
 # modelo cogía casi siempre la primera (salían festivales en todas las partidas amables, «poder» en todos los dramas)
