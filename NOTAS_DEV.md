@@ -622,3 +622,16 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 ### Retratos: sin torsos al aire
 - «Lleva la ropa abrochada y el torso cubierto» no bastaba: con CFG 1 no hay negativos y el modelo pintaba a algunos chicos sin camiseta. Ahora se **nombran las prendas** (camisa o túnica cerrada hasta el cuello y, encima, chaqueta, chaleco, capa o abrigo) y se dice que el pecho, los hombros y el vientre quedan tapados.
 - `dressed()` limpia del aspecto lo que el motor pintaría al pie de la letra: «sin camisa» o «pecho descubierto» fuera, «camisa abierta» → «camisa cerrada».
+
+## Modelo «Muy potente»: gemma4:26b-a4b (2026-12-05)
+
+- Probado contra gemma4:12b en una RTX 4070 (12 GB) con la misma prueba (cuatro turnos, una trama libre y un mundo):
+  igual de rápido al jugar (5-6 s por turno; trama ~21 s; mundo ~32 s), respeta mejor la longitud (68-96 palabras
+  frente a 82-144) y da aspectos y mundos más concretos. Es MoE: 26B parámetros, unos 4B activos por palabra.
+- La pega: con 12 GB no cabe entero y **volver a cargarlo tarda ~80 s** (el de 12B, 5 s). Pasa tras pintar retratos
+  en local (Fábula descarga el modelo de texto para dejar la tarjeta al pintor) o tras una pausa. Por eso se ofrece,
+  pero solo se recomienda con 16 GB.
+- `KEEP_ALIVE = "30m"`: Ollama lo mantiene cargado 30 minutos sin uso (antes, 5), y al cerrar Fábula se descarga.
+- La prueba destapó que el **aspecto** de los rostros no era obligatorio: el 26B lo dejaba vacío (sin aspecto no hay
+  retrato) y escribía los pronombres al principio de «quien». Ahora el aspecto es obligatorio, los pronombres van al
+  final del esquema y del prompt, y si se cuelan en «quien» se quitan.

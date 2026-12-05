@@ -105,7 +105,8 @@ PRONOUN_VALUES = ["ella", "él", "elle"]
 _PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
                                                                   "oculta")},
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
-           "required": ["nombre", "pronombres", "quien", "aparenta", "quiere", "oculta"]}
+           # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
+           "required": ["nombre", "quien", "aspecto", "aparenta", "quiere", "oculta", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -159,10 +160,10 @@ Devuelve solo JSON:
 - rostro_aprovecha (su papel): {rostro_aprovecha}.
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
-{romance}- De cada rostro: nombre de pila con el estilo de nombres; pronombres (ella, él o elle); quien (quién es y su carácter de verdad: cómo es, \
+{romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
 cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
-quiere; oculta (un secreto suyo o una intención que no confiesa).
+quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (solo «ella», «él» o «elle»).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
@@ -347,6 +348,8 @@ def _person(data, role: str) -> dict | None:
     for key, words in (("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
         if data.get(key):
             person[key] = _text(data[key], words)
+    if person.get("quien"):  # «él; un comerciante…»: los pronombres colados al principio, fuera
+        person["quien"] = re.sub(r"^(ella|él|elle)\s*[;:,.]\s*", "", person["quien"], flags=re.IGNORECASE)
     return person
 
 
@@ -579,8 +582,9 @@ continúa si la aventura no la resolvió, evoluciona si la cambió (más fuerte,
 por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha cambiado.
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
-nuevos (nombre con este estilo: {names}). De cada uno: nombre, pronombres (ella, él o elle; si ya existe, los suyos), quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
+nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
+si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta \
+y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}

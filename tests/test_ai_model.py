@@ -117,3 +117,9 @@ def test_variables_de_entorno_cambian_las_opciones(tmp_path):
     assert "desconocido" in list(controller.choose(LIGHT))[0]["error"]  # el ligero original ya no se ofrece
     list(controller.choose("qwen3-coder:8b"))
     assert client.model == "qwen3-coder:8b"
+
+
+def test_el_muy_potente_solo_se_recomienda_si_cabe_en_la_tarjeta():
+    assert recommended_option(12).id == "gemma4:12b"  # con 12 GB no cabe entero: tarda en recargarse
+    assert recommended_option(16).id == "gemma4:26b-a4b"
+    assert recommended_option(None).id == LIGHT

@@ -1,4 +1,4 @@
-"""Los modelos de IA que se ofrecen al usuario: uno ligero y uno potente.
+"""Los modelos de IA que se ofrecen al usuario: uno ligero, uno potente y uno muy potente.
 
 Se cambian editando DEFAULT_OPTIONS o, sin recompilar, con FABULA_MODEL_LIGERO / FABULA_MODEL_POTENTE.
 Para narrar interesan modelos generales de chat, no los *-coder (escriben con poca gracia).
@@ -21,6 +21,12 @@ DEFAULT_OPTIONS = (
                 "Rápido. Para ordenadores con poca tarjeta gráfica; narra algo más simple."),
     ModelOption("gemma4:12b", "Potente", 7.7, 10,
                 "Narra con más estilo y recuerda mejor a los personajes. Recomendado con 10 GB de tarjeta o más."),
+    # Gemma 4 26B MoE: unos 4B activos por palabra, así que va casi tan rápido como el de 12B. Respeta mejor la
+    # longitud y da personajes y mundos más concretos. Con 12 GB no cabe entero: volver a cargarlo tarda ~80 s (tras
+    # pintar retratos en local o una pausa larga), por eso solo se recomienda con 16 GB
+    ModelOption("gemma4:26b-a4b", "Muy potente", 18.0, 16,
+                "El que mejor escribe, igual de rápido al jugar. Con menos de 16 GB de tarjeta tarda más de un minuto "
+                "en volver a cargarse tras pintar retratos en este ordenador: mejor sin retratos o pintándolos en internet."),
 )
 
 

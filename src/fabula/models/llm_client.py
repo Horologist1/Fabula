@@ -6,6 +6,11 @@ from dataclasses import asdict
 from fabula.models.conversation import Message
 
 
+# cuánto sigue cargado el modelo sin usarse (Ollama, por defecto, 5 minutos): pensar una jugada puede llevar más, y
+# volver a cargar el modelo grande tarda más de un minuto. Al cerrar Fábula se descarga (ver __main__)
+KEEP_ALIVE = "30m"
+
+
 class OllamaClient:
     """Habla con la API HTTP de Ollama. Solo usa la librería estándar (urllib)."""
 
@@ -62,6 +67,7 @@ class OllamaClient:
             "stream": on_progress is not None,
             "format": schema,  # Ollama obliga al modelo a responder con esta forma
             "think": False,  # modelos que "piensan" (Gemma 4): sin esto gastan el tope pensando y el JSON llega vacío
+            "keep_alive": KEEP_ALIVE,
             "options": {"num_ctx": self.context_tokens, "temperature": temperature, "num_predict": max_tokens},
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
@@ -89,6 +95,7 @@ class OllamaClient:
             "messages": [asdict(m) for m in messages],
             "stream": True,
             "think": False,  # el razonamiento no se enseña: solo haría esperar más
+            "keep_alive": KEEP_ALIVE,
             "options": {"num_ctx": self.context_tokens},  # tamaño de contexto fijo y conocido
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})

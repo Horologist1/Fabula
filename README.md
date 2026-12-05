@@ -79,6 +79,7 @@ El enlace de descarga (`releases/latest/download/Fabula.exe`) pasa a dar la vers
 2. Elige el modelo de IA. Fábula recomienda el que mejor encaja con tu tarjeta gráfica:
    - **Ligero** (`gemma4:e4b`, ~7 GB): rápido, para ordenadores con poca tarjeta gráfica.
    - **Potente** (`gemma4:12b`, ~8 GB): narra con más estilo y recuerda mejor. Recomendado con 10 GB de tarjeta gráfica o más.
+   - **Muy potente** (`gemma4:26b-a4b`, ~18 GB): el que mejor escribe e igual de rápido al jugar. Recomendado con 16 GB de tarjeta gráfica o más; con menos, tarda más de un minuto en volver a cargarse después de pintar retratos en tu ordenador.
    - **En internet, con tu clave**: eliges el servicio, pegas tu clave, pulsas «Ver modelos» y «Probar y usar». La clave se guarda solo en `settings.json`, en tu ordenador. Si no quieres instalar Ollama, di que no al principio y elige esta opción.
 
    Se descarga una sola vez; después funciona sin internet. Se puede cambiar desde la barra lateral.

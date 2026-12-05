@@ -28,9 +28,10 @@ SCHEMA = {
     "properties": {
         "presentes": {"type": "array", "items": {
             "type": "object",
-            "properties": {"nombre": {"type": "string"}, "pronombres": {"type": "string", "enum": ["ella", "él", "elle"]},
-                           "quien": {"type": "string"}, "aspecto": {"type": "string"}, "quiere": {"type": "string"}},
-            "required": ["nombre", "pronombres", "quien", "aspecto", "quiere"],
+            # los pronombres, al final: delante, algún modelo los repetía al principio de «quien»
+            "properties": {"nombre": {"type": "string"}, "quien": {"type": "string"}, "aspecto": {"type": "string"},
+                           "quiere": {"type": "string"}, "pronombres": {"type": "string", "enum": ["ella", "él", "elle"]}},
+            "required": ["nombre", "quien", "aspecto", "quiere", "pronombres"],
         }},  # schema() le añade «hacia_ti» con los sentimientos de la historia
         "pensamiento": {"type": "object", "properties": {
             "tono": {"type": "string", "enum": ["+", "-", "="]}, "texto": {"type": "string"},
@@ -49,8 +50,9 @@ Analizas un turno de una historia interactiva. El jugador es «tú»{player} y n
 
 Devuelve solo JSON:
 - presentes: cada personaje con nombre propio que aparece en el turno (sin el jugador), con \
-pronombres (ella, él o elle, según cómo le nombra la narración), quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa completa: lo que la narración diga o deje claro; si no, \
-""), quiere (qué desea, si se intuye; si no, "") y hacia_ti: para cada \
+quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa completa: lo que la narración diga o deje claro; si no, \
+""), quiere (qué desea, si se intuye; si no, ""), pronombres (solo «ella», «él» o «elle», según cómo le nombra \
+la narración) y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
 «=» si no cambia. Juzga por cómo le ha tratado el jugador y por lo que ha pasado, aunque el personaje lo disimule. Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
 - pensamiento: {thought_rule}
