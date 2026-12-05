@@ -177,7 +177,7 @@ quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (s
 - nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después (mitad de mujer, mitad de \
 hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
-confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
+confianza, atracción y obsesión (por ejemplo {feelings}): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
 Los rostros muy distintos entre sí: mezcla géneros, complexiones y orígenes, \
 y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido). {ages}
@@ -198,41 +198,59 @@ INTENSITY = {
     "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
     "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
 }
-# Ideas de problema para las historias amables: se sortean unas pocas en cada mundo. Antes iban fijas en SCALE y el
-# modelo cogía casi siempre la primera (salían festivales en todas las partidas)
-COZY_SEEDS = ["un festival que peligra", "una tienda que no remonta", "un vecino que se marcha", "un hechizo travieso",
-              "una rivalidad entre oficios", "un malentendido que crece", "una receta perdida", "una carta sin abrir",
-              "un animal que se escapa", "un concurso", "una casa que hay que salvar", "un invitado inesperado",
-              "un puente que nadie arregla", "una promesa de infancia", "un barco que no zarpa", "un jardín que se muere",
-              "un taller heredado", "una boda que nadie quiere", "un secreto de familia pequeño", "un mapa a medias"]
+# Semillas: ideas que se sortean en cada mundo, solo como inspiración. Antes iban fijas en las instrucciones y el
+# modelo cogía casi siempre la primera (salían festivales en todas las partidas amables, «poder» en todos los dramas)
+SEEDS = {
+    "cozy": ["un festival que peligra", "una tienda que no remonta", "un vecino que se marcha", "un hechizo travieso",
+             "una rivalidad entre oficios", "un malentendido que crece", "una receta perdida", "una carta sin abrir",
+             "un animal que se escapa", "un concurso", "una casa que hay que salvar", "un invitado inesperado",
+             "un puente que nadie arregla", "una promesa de infancia", "un barco que no zarpa",
+             "un jardín que se muere", "un taller heredado", "una boda que nadie quiere",
+             "un secreto de familia pequeño", "un mapa a medias", "orgullo", "celos", "timidez", "miedo al cambio"],
+    "drama": ["poder", "miedo", "amor", "deseo", "culpa", "venganza", "supervivencia", "lealtad rota", "ambición",
+              "un secreto de familia", "un crimen sin resolver", "una pasión prohibida", "una traición",
+              "algo sobrenatural", "un misterio", "una deuda de honor", "una herencia disputada", "un rescate",
+              "una mentira que crece", "una promesa imposible", "un exilio", "una identidad falsa"],
+    "cuento oscuro": ["lobos que muerden", "una bruja que cobra", "un pacto con un precio terrible",
+                      "niños perdidos en el bosque", "hadas que engañan", "un bosque vivo", "una maldición",
+                      "una criatura bajo el puente", "un rey cruel", "una madrastra", "un deseo concedido con trampa",
+                      "un espejo que miente", "una torre sin puerta", "un nombre robado", "una canción que encanta"],
+    "melancolico": ["una casa que se vende", "un amor que no volvió", "un pueblo que se vacía", "un oficio que muere",
+                    "una carta tardía", "una enfermedad lenta de alguien querido", "un viaje sin retorno",
+                    "una amistad rota", "un recuerdo que se borra", "una estación que cierra", "un barco varado"],
+    "oscuro": ["secretos", "crímenes", "pasiones", "traiciones", "obsesiones", "un culto", "una desaparición",
+               "una venganza antigua", "un monstruo con razones", "una familia podrida", "un pacto", "una caza",
+               "una ciudad que calla", "un juicio injusto", "una locura que se contagia"],
+}
+FEELING_SEEDS = ["miedo", "rencor", "lealtad", "deuda", "envidia", "admiración", "culpa", "gratitud", "sospecha",
+                 "orgullo", "lástima", "respeto", "celos", "esperanza", "ternura", "desprecio"]
 
 
-def cozy_seeds(rng=random) -> str:
-    """Tres ideas de problema al azar para una historia amable, como inspiración (no como obligación)."""
-    return ("Ideas de problema solo como inspiración (no tienen por qué salir; inventa el tuyo): "
-            + ", ".join(rng.sample(COZY_SEEDS, 3)) + ".")
+def seeds(setup: dict, rng=random) -> str:
+    """Tres ideas al azar para el tono de la historia, como inspiración (no como obligación)."""
+    key = next((k for k, v in SCALE.items() if v == scale_rule(setup)), "drama")
+    return ("Ideas solo como inspiración (no tienen por qué salir; inventa lo tuyo): "
+            + ", ".join(rng.sample(SEEDS[key], 3)) + ".")
+
+
+def feeling_seeds(rng=random) -> str:
+    return ", ".join(rng.sample(FEELING_SEEDS, 3))
 
 
 SCALE = {
     "cozy": "Es una historia amable: calidez, humor y asombro. Los problemas son pequeños y cercanos "
-            "y los motivos también (orgullo, celos, timidez, miedo al cambio, un deseo). Nada de guerras, "
+            "y los motivos también. Nada de guerras, "
             "plagas, hambre, escasez ni miseria; nadie muere. Los «rostros» no son villanos: tienen sus razones.",
-    "drama": "La tensión y el peligro son reales, con motivos como poder, miedo, amor, deseo, culpa, venganza o "
-             "supervivencia. Varía los conflictos: secretos de familia, crímenes, pasiones, traiciones, lo "
-             "sobrenatural, misterios. Evita lo de siempre: escasez, deudas, cosechas, suministros, mercados, "
+    "drama": "La tensión y el peligro son reales, con motivos y conflictos variados. Evita lo de siempre: escasez, deudas, cosechas, suministros, mercados, "
              "contratos, burocracia, crisis económica, plagas o enfermedades.",
     "cuento oscuro": "Es un cuento oscuro, como los cuentos antiguos: hay maravilla y magia, pero el peligro es real. "
-                     "Lobos que muerden, brujas que cobran, pactos con un precio terrible, niños que se pierden en el "
-                     "bosque. Las amenazas y los rostros salen de los cuentos, contados en serio: brujas, hadas que "
-                     "engañan, bosques vivos, maldiciones, criaturas, reyes crueles, madrastras, deseos concedidos "
-                     "con trampa. Nada de festivales, gremios ni problemas pequeños, y evita escasez, cosechas, "
+                     "Las amenazas y los rostros salen de los cuentos, contados en serio. Nada de festivales, gremios ni problemas pequeños, y evita escasez, cosechas, "
                      "suministros, burocracia, plagas o enfermedades.",
     "melancolico": "Es una historia melancólica: pérdida, nostalgia y belleza triste. El peligro existe, pero pesa más "
                    "lo que ya se perdió o se está perdiendo: ritmo pausado, silencios, recuerdos y pequeños consuelos, "
                    "sin llegar al horror. Evita escasez, deudas, cosechas, burocracia, plagas o enfermedades.",
     "oscuro": "Es una historia oscura: el peligro y la crueldad son reales y tienen consecuencias. Miedo, pérdida y "
-              "decisiones con un precio terrible, contadas con calidad y sin regodearse. Varía los conflictos "
-              "(secretos, crímenes, pasiones, traiciones, obsesiones) y evita escasez, deudas, cosechas, suministros, "
+              "decisiones con un precio terrible, contadas con calidad y sin regodearse. Varía los conflictos y evita escasez, deudas, cosechas, suministros, "
               "burocracia, plagas o enfermedades.",
 }
 # el tono que elige el jugador (selector del formulario) → su escala; las partidas de antes lo deducen de los géneros
@@ -675,7 +693,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     prompt = PROMPT.format(
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
-        player=player, scale=scale_rule(setup) + (" " + cozy_seeds() if scale_rule(setup) == SCALE["cozy"] else ""),
+        player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread) + "\n")
@@ -766,7 +784,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
             "amenaza_acecho", *(["lecturas"] if spread else [])]
     props = {k: props[k] for k in keep} | {"cambio": _TEXT}
     prompt = NEXT_PROMPT.format(
-        genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
+        genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),

@@ -1369,12 +1369,12 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
 
 
 def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():
-    from fabula.models.world import parse, world_card, cozy_seeds, SCALE
+    from fabula.models.world import parse, world_card, seeds, SCALE
     world, faces = parse(WORLD_JSON | {"interes_romantico": "rostro_cambia"})
     card = world_card(world, faces)
     assert card["nombre"] == world["nombre"] and len(card["amenazas"]) == 2 and len(card["rostros"]) == 3
     assert [f["romance"] for f in card["rostros"]].count(True) == 1 and "secreto" not in card
-    assert "festival" not in SCALE["cozy"] and cozy_seeds().count(",") == 2
+    assert "festival" not in SCALE["cozy"] and seeds({"registro": "amable"}).count(",") == 2
 
 
 def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
