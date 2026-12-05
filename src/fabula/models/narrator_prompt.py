@@ -42,24 +42,30 @@ NARRATOR_PROMPT += LANGUAGE + "\n"
 # Para añadir un estilo: una línea aquí, su valor en StorySetup.narrador (views/web.py) y en el formulario (index.html).
 NARRATOR_STYLES = {
     "clásico": "",
-    "noir": ("Frases cortas y secas, con un deje cínico. Ciudad de sombras, lluvia, humo y luces de neón; "
-             "todo el mundo esconde algo y nadie es del todo inocente."),
-    "bardo": ("Cuenta como un bardo en una taberna: cálido, teatral y con algo de humor, con un punto épico que "
-              "engrandece las hazañas y los momentos decisivos, ritmo de relato oral y algún guiño al oyente, "
-              "sin perder la segunda persona."),
-    "cronista": ("Cuenta con la sobriedad de un cronista: preciso, detallista y algo distante, atento a fechas, "
-                 "lugares, costumbres y consecuencias."),
-    "acogedor": ("Tono desenfadado y acogedor: calidez, humor amable, pequeños placeres (comida, refugio, "
-                 "compañía) y personajes entrañables. Los problemas existen, pero el mundo no es cruel."),
-    "romántico": ("Pon el foco en la relación y en la química: miradas, cercanía, roces, lo que se dice y lo que se "
-                  "calla; deseo y vulnerabilidad que crecen poco a poco, con emoción pero sin cursilería."),
+    # Cada estilo cambia la VOZ, no el mundo ni el tono (eso lo deciden el formulario y las fichas), y respeta
+    # las reglas de arriba: segunda persona, longitud, subtexto, nada cursi ni grandilocuente fuera de lo permitido.
+    "noir": ("frases cortas y secas, alguna de una sola palabra. Comparaciones duras y cotidianas, con humor "
+             "amargo. Luz y sombra, cansancio, vicios y dinero en los detalles. Diálogos de doble filo: nadie es "
+             "del todo inocente y tú desconfías de todos. Sirve para cualquier época y lugar."),
+    "bardo": ("relato oral de taberna: cálido, con ritmo y algún guiño o broma al oyente, siempre en segunda "
+              "persona. En las hazañas, los combates y los momentos decisivos, sube el tono a épico: frases amplias, "
+              "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana."),
+    "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (horas, distancias, "
+                 "nombres de lugares, costumbres, precios). Poca emoción en la voz: la emoción está en lo que hacen y "
+                 "dicen los personajes. Algún apunte de cómo esto pesará después, sin desvelar el futuro."),
+    "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, olores, refugio, compañía), "
+                 "humor amable y personajes entrañables con manías. Los problemas importan, pero hay hueco para "
+                 "respirar y nadie es cruel sin motivo."),
+    "romántico": ("el foco en las relaciones y la química: cercanía, roces, miradas que se sostienen o se apartan, "
+                  "lo que se dice y lo que se calla. La atracción y la vulnerabilidad crecen poco a poco y con "
+                  "tensión. Emoción sin cursilería."),
 }
 
 
 def style_rule(style: str) -> str:
     """La instrucción del estilo de narrador elegido; "" para el clásico o uno desconocido (partidas de antes)."""
     rule = NARRATOR_STYLES.get(style, "")
-    return f"Estilo del narrador ({style}): {rule}" if rule else ""
+    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}" if rule else ""
 
 
 # Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80

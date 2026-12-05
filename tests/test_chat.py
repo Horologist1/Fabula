@@ -1114,7 +1114,7 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     assert controller.story(conv.id).load_setup()["narrador"] == "noir"  # se guarda en historia.md
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Estilo del narrador (noir)" in setup_msg and "cínico" in setup_msg
+    assert "Estilo del narrador (noir" in setup_msg and "doble filo" in setup_msg
 
 
 def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():
