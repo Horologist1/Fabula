@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, HIDES, LOOKS, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (CLASH, HIDES, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       mentioned, same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models import feelings as feel
@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import arcs, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
+from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -202,8 +202,12 @@ class ChatController:
             new, readings = {}, {}
         for c in cards:
             c["lectura"] = readings.get(c["posicion"], "")
-        story.save_state(state | {"mazos": decks, "tirada_personaje": cards})
-        return {"tirada": self._spread_view(cards, setup), "definidores": keep | {k: v for k, v in new.items() if v}}
+        # las cartas de lo que ya estaba escrito se quedan (el dado de cada frase solo cambia la suya)
+        before = {c["posicion"]: c for c in state.get("tirada_personaje", [])}
+        drawn = {c["posicion"]: c for c in cards}
+        spread = [drawn.get(k) or before[k] for k in DEFINERS if k in drawn or (keep[k] and k in before)]
+        story.save_state(state | {"mazos": decks, "tirada_personaje": spread})
+        return {"tirada": self._spread_view(spread, setup), "definidores": keep | {k: v for k, v in new.items() if v}}
 
     def suggest_concepts(self, setup: dict) -> list[str]:
         """Ideas de partida para «¿De qué va tu historia?». Lanza OSError si la IA falla."""
@@ -372,6 +376,8 @@ class ChatController:
                      "choque": c.sections.get(CLASH, ""), "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
                      "retrato": self._portrait_url(conversation_id, story, c)}
+            if c.sections.get(PROFILE) and cast.profile(c.sections[PROFILE]):  # boca abajo en la página hasta que la gires
+                sheet["perfil"] = {"carta": c.sections[PROFILE], "lectura": cast.profile(c.sections[PROFILE])}
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
@@ -1132,6 +1138,8 @@ class ChatController:
                            + [p["nombre"] for p in state.get("pendientes", {}).values()])
         if spare:
             parts.append("Nombres libres: si aparece alguien nuevo, dale el primero que encaje: " + ", ".join(spare[:6]) + ".")
+        if setup.get("mundo") and (line := cast.narrator_line(self._next_profile(story, state, characters))):
+            parts.append(line)  # la figura del tarot de la próxima persona nueva (con mundo)
         return Message("system", "\n\n".join(parts)) if parts else None
 
     # --- paso 2: analizar y actualizar las fichas ---
@@ -1539,7 +1547,20 @@ class ChatController:
         return emotions
 
     @staticmethod
-    def _present_after(analysis, characters: list[Character], state: dict, turn: int,
+    def _profiles(state: dict, characters: list[Character]) -> list[str]:
+        """Las figuras ya en uso: las de las fichas y las de quien aún no la tiene."""
+        return ([c.sections[PROFILE] for c in characters if c.sections.get(PROFILE)]
+                + [p["perfil"] for p in state.get("pendientes", {}).values() if p.get("perfil")])
+
+    def _next_profile(self, story: Story, state: dict, characters: list[Character]) -> str:
+        """La figura del tarot para la próxima persona nueva (cast.py); se saca una si no hay, y se guarda ya (solo
+        ella: el estado del turno se vuelve a leer tras narrar)."""
+        if not state.get("perfil_nuevo"):
+            state["perfil_nuevo"] = cast.draw(self.rng, self._profiles(state, characters))
+            story.save_state(story.load_state() | {"perfil_nuevo": state["perfil_nuevo"]})
+        return state["perfil_nuevo"]
+
+    def _present_after(self, analysis, characters: list[Character], state: dict, turn: int,
                        book: CharacterBook, messages: list) -> list[Character]:
         """Quién queda en escena. Los nombres sin ficha esperan en "pendientes" hasta salir en
         APPEARANCES_TO_CREATE turnos distintos; entonces se crea su ficha."""
@@ -1550,6 +1571,8 @@ class ChatController:
             character = book.find(name, characters)
             if character is None:
                 entry = pending.setdefault(slug(name), {"nombre": name, "quien": "", "quiere": "", "turnos": []})
+                if not entry.get("perfil"):  # la figura que esperaba es suya; la siguiente persona nueva, otra
+                    entry["perfil"] = state.pop("perfil_nuevo", "") or cast.draw(self.rng, self._profiles(state, characters))
                 entry["quien"] = seen["quien"] or entry["quien"]
                 entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
@@ -1564,6 +1587,8 @@ class ChatController:
                     character.sections[LOOKS] = entry["aspecto"]
                 if entry.get("pronombres"):
                     character.sections[PRONOUNS] = entry["pronombres"]
+                if entry.get("perfil"):
+                    character.sections[PROFILE] = entry["perfil"]
                 character.set_feelings(dict(feel.START))  # los propios de la historia se añaden al moverse
                 book.save(character)
                 characters.append(character)

@@ -162,10 +162,23 @@
   .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
   .persona-pick { margin: 10px 0 14px; }
+  .die-row { display: flex; gap: 6px; align-items: center; }
+  .die-row input { flex: 1; }
+  .die { font-size: 1.4em; line-height: 1; padding: 4px 10px; }
+  .die.rolling { animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .persona-pick h4 { margin: 0 0 6px; }
-  .persona-now:not(:empty) { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
-  .persona-now .tarot-img { width: 74px; }
-  .persona-now p { margin: 0; }
+  .profile-flip { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+  .profile-flip .tarot-img, .profile-flip .card-back { width: 56px; flex: none; }
+  .profile-flip p { margin: 2px 0 6px; font-size: .92em; }
+  .carousel { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .carousel > button { font-size: 1.8em; line-height: 1; padding: 6px 14px; }
+  .persona-now { flex: 1; display: flex; gap: 18px; align-items: center; min-height: 150px; padding: 10px 14px;
+                 border: 1px solid var(--line); border-radius: 10px; }
+  .persona-now.missing { border-color: #c0392b; box-shadow: 0 0 0 2px #c0392b33; }
+  .persona-now .tarot-img, .persona-now .card-back { width: 84px; flex: none; }
+  .persona-now p { margin: 4px 0 0; }
+  #personaCount { opacity: .7; }
   .recap-cards { display: grid; gap: 8px; margin-top: 10px; }
   .recap-cards h4 { margin: 6px 0 0; }
   .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
@@ -273,6 +286,16 @@
   .pc-portrait h4 { margin: 0 0 4px; }
   .pc-portrait img, .recap-portrait { width: 120px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
   .recap-portrait { float: right; margin: 0 0 8px 12px; }
+  .recap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .recap-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--bot); }
+  .recap-box.wide { grid-column: 1 / -1; }
+  .recap-box h4 { margin: 0 0 8px; font-size: .8em; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .recap-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  .recap-box dt { color: var(--muted); }
+  .recap-box dd { margin: 0; }
+  .recap-world-name { margin: 0; font-weight: 600; font-size: 1.1em; }
+  .recap-world-sum { margin: 4px 0 0; font-style: italic; color: var(--muted); }
+  @media (max-width: 700px) { .recap-grid { grid-template-columns: 1fr; } }
   .story .ghost-file { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--btn); color: var(--btn-fg); font-weight: 600; font-size: 0.875rem; cursor: pointer; }
   .concept-options button { text-align: left; }
   #worldText > :first-child { margin-top: 0; }
@@ -577,13 +600,13 @@
         <span id="nameOptions"></span>
       </div>
       <div class="persona-pick">
-        <h4>Tu carta <small>(tu personalidad de partida: elige una de los Arcanos Mayores o sácala al azar, que puede salir invertida; luego cambia con lo que hagas)</small></h4>
-        <div id="pcPersona" class="persona-now"></div>
-        <div class="name-roll">
-          <button type="button" class="ghost" id="personaRoll">Sacar al azar</button>
-          <button type="button" class="ghost" id="personaNone" hidden>Sin carta</button>
+        <h4>Tu carta <small>(tu personalidad de partida, de los Arcanos Mayores: pasa las cartas y quédate con una, o sácala al azar, que puede salir invertida; luego cambia con lo que hagas)</small></h4>
+        <div class="carousel">
+          <button type="button" class="ghost" id="personaPrev" aria-label="Carta anterior">‹</button>
+          <div id="pcPersona" class="persona-now"></div>
+          <button type="button" class="ghost" id="personaNext" aria-label="Carta siguiente">›</button>
         </div>
-        <div class="genres" id="personaChips"></div>
+        <div class="name-roll"><button type="button" class="ghost" id="personaRoll">Sacar al azar</button><small id="personaCount"></small></div>
       </div>
       <label><span>Cómo es tu personaje</span>
         <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
@@ -925,30 +948,38 @@
     })).json()).nombres,
     pick: (name) => { inWorld("pcName").value = name; },
   });
-  // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Ninguna por defecto
+  // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Obligatoria, sin ninguna por
+  // defecto: se pasan las cartas en un carrusel (del derecho) o se saca una al azar (que puede salir invertida)
   const PERSONAS = [/*personalidades*/];
   const PERSONA_TEXT = Object.fromEntries(PERSONAS.map((p) => [p.carta, p]));
   let pcPersona = "";
   const personaMeaning = (v) => { const [name, rev] = cardOf(v); return PERSONA_TEXT[name] ? PERSONA_TEXT[name][rev ? "invertida" : "derecho"] : ""; };
-  chips(inWorld("personaChips"), "radio", "persona", PERSONAS.map((p) => p.carta), []);
-  inWorld("personaChips").querySelectorAll("label").forEach((l) => { l.title = PERSONA_TEXT[l.firstChild.value].derecho; });
   function showPersona(v) {
     pcPersona = v || "";
     const [name, rev] = cardOf(pcPersona);
-    inWorld("personaChips").querySelectorAll("input").forEach((i) => { i.checked = i.value === name; });
-    inWorld("personaNone").hidden = !pcPersona;
-    const box = inWorld("pcPersona");
-    if (!pcPersona) return box.replaceChildren();
-    const text = el("div");
+    const box = inWorld("pcPersona"), text = el("div");
+    box.classList.remove("missing");
+    const at = PERSONAS.findIndex((p) => p.carta === name);
+    inWorld("personaCount").textContent = at >= 0 ? (at + 1) + " de " + PERSONAS.length : "";
+    if (!pcPersona) {
+      text.append(el("b", null, "Elige tu carta"), el("p", null, "Pasa las cartas con las flechas o sácala al azar."));
+      return box.replaceChildren(el("div", "card-back"), text);
+    }
     text.append(el("b", null, pcPersona), el("p", null, personaMeaning(pcPersona)));
     box.replaceChildren(tarotImg(name, rev), text);
   }
-  inWorld("personaChips").addEventListener("change", (e) => showPersona(e.target.value));
+  const stepPersona = (d) => {
+    const at = PERSONAS.findIndex((p) => p.carta === cardOf(pcPersona)[0]);
+    const next = at < 0 ? (d > 0 ? 0 : PERSONAS.length - 1) : (at + d + PERSONAS.length) % PERSONAS.length;
+    showPersona(PERSONAS[next].carta);
+  };
+  inWorld("personaPrev").onclick = () => stepPersona(-1);
+  inWorld("personaNext").onclick = () => stepPersona(1);
   inWorld("personaRoll").onclick = () => {
     const card = PERSONAS[Math.floor(Math.random() * PERSONAS.length)].carta;
     showPersona(card + (Math.random() < 0.5 ? ", invertida" : ""));
   };
-  inWorld("personaNone").onclick = () => showPersona("");
+  showPersona("");
 
   const showRomance = () => {  // «Sin romance» apaga el interés romántico
     const off = $("noRomance").checked;
@@ -1250,13 +1281,17 @@
       if (key === "aspecto") { input.rows = 3; input.maxLength = 400; } else { input.type = "text"; input.maxLength = 200; }
       input.value = values[key] || ""; input.dataset.definer = key;
       input.placeholder = PLAYER_HINTS[key];
-      label.append(el("span", "label", title), input);
+      if (key === "aspecto") { label.append(el("span", "label", title), input); return label; }
+      const die = el("button", "ghost die", "⚄");  // borra esta frase y la vuelve a sortear con una carta nueva
+      die.type = "button";
+      die.title = "Borrar y volver a sortear «" + title + "» con una carta nueva";
+      die.setAttribute("aria-label", die.title);
+      die.onclick = (e) => { e.preventDefault(); rollDefiner(key, die); };
+      const line = el("div", "die-row");
+      line.append(input, die);
+      label.append(el("span", "label", title), line);
       return label;
     });
-    const roll = el("button", "ghost", "Tirar cartas");
-    roll.type = "button";
-    roll.title = "Una carta para cada frase que no hayas escrito: la IA la escribe según su carta y el mundo";
-    roll.onclick = () => rollDefiners(roll);
     const pcSpread = el("div");
     pcSpread.id = "pcSpread";
     if (lastPcSpread.length) pcSpread.append(cardRow(lastPcSpread));
@@ -1265,7 +1300,7 @@
     describe.onclick = () => proposeLooks(describe);
     box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
                                     + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
-      grid, left, ...defs.slice(0, 3), roll, pcSpread, ...defs.slice(3), describe);
+      grid, left, ...defs.slice(0, 3), pcSpread, ...defs.slice(3), describe);
     count();
   }
 
@@ -1372,29 +1407,41 @@
     const points = [...sheet.querySelectorAll(".aptitudes > .label")].map((t, n) =>
       t.textContent.trim() + " " + (sheet.querySelectorAll('input[type="number"]')[n]?.value || 0));
     const [worldTitle, worldSummary] = lastWorld.split("\n").filter((l) => l.trim());
-    const line = (label, value) => value ? "- **" + label + ":** " + value : "";
-    const md = [
-      "#### Narrador",
-      line("Estilo", s.narrador), line("Prosa", s.prosa), line("Tono", pickedLabel("register")), line("Intensidad", s.intensidad),
-      line("Detalles", s.tono),
-      "", "#### Historia",
-      line("Concepto", s.concepto), line("Trama", (s.generos || []).join(", ")), line("Ambientación", (s.ambientacion || []).join(", ")),
-      line("Fantasía", s.fantasia), line("Ritmo", s.ritmo), line("Duración", s.duracion),
-      line("Romance", s.romance === "no" ? "sin romance" : s.interes),
-      "", "#### Mundo",
-      lastWorld ? (worldTitle || "").replace(/^#+\s*/, "**") + "**" + (worldSummary ? " " + worldSummary : "") : "*Sin mundo.*",
-      "", "#### Tu personaje",
-      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", inWorld("pcAge").value),
-      line("Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : "se definirá jugando"),
-      line("Cómo es", inWorld("pcWho").value.trim()),
-      line(DEFINERS.eres, val("eres")), line(DEFINERS.pesa, val("pesa")), line(DEFINERS.buscas, val("buscas")),
-      line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
-    ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");
-    inWorld("recap").innerHTML = render(md);
+    // cuatro paneles (Narrador, Historia, Mundo, Tu personaje) con etiqueta arriba y valor debajo; los vacíos no salen
+    const panel = (title, rows, wide = false) => {
+      const box = el("section", "recap-box" + (wide ? " wide" : "")), list = el("dl");
+      for (const [label, value] of rows) {
+        if (!value) continue;
+        list.append(el("dt", null, label), el("dd", null, value));
+      }
+      box.append(el("h4", null, title), list);
+      return box;
+    };
+    const cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
+    const grid = el("div", "recap-grid");
+    grid.append(
+      panel("Narrador", [["Estilo", cap(s.narrador)], ["Prosa", cap(s.prosa)], ["Tono", cap(pickedLabel("register"))],
+                         ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
+      panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
+                         ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
+                         ["Ritmo", cap(s.ritmo)], ["Duración", cap(s.duracion)],
+                         ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
+    const world = panel("Mundo", [], true);
+    if (lastWorld) {
+      world.append(el("p", "recap-world-name", (worldTitle || "").replace(/^#+\s*/, "")));
+      if (worldSummary) world.append(el("p", "recap-world-sum", worldSummary.replace(/^\*|\*$/g, "")));
+    } else world.append(el("p", null, "Sin mundo."));
+    const me = panel("Tu personaje", [
+      ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
+      ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
+      [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")], [DEFINERS.buscas, val("buscas")],
+      ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
+    grid.append(world, me);
+    inWorld("recap").replaceChildren(grid);
     // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
     const cards = el("div", "recap-cards");
-    if (pcPersona) cards.append(el("h4", null, "Tu carta"), cardRow([{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }]));
-    if (lastPcSpread.length) cards.append(el("h4", null, "Tu tirada"), cardRow(lastPcSpread));
+    const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
+    if (mine.length) cards.append(el("h4", null, "Tus cartas"), cardRow(mine));
     const story = lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
     if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
     if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
@@ -1403,29 +1450,28 @@
       const img = el("img", "recap-portrait");
       img.src = inWorld("pcPortrait").src;
       img.alt = "Tu retrato";
-      inWorld("recap").prepend(img);
+      me.querySelector("h4").after(img);
     }
   }
 
-  // «Tirar cartas»: quién eres, a partir de tres cartas (solo para las frases que no hayas escrito)
+  // El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)
   let lastPcSpread = [], lastSpread = [];
-  async function rollDefiners(button) {
+  async function rollDefiner(key, button) {
     const box = inWorld("playerSheet");
-    const input = (key) => box.querySelector('input[data-definer="' + key + '"]');
-    const written = Object.fromEntries(Object.keys(DEFINERS).map((k) => [k, input(k).value.trim()]));
-    if (Object.values(written).every(Boolean)) return alert("Ya has escrito las tres frases: borra la que quieras sortear.");
+    const input = (k) => box.querySelector('input[data-definer="' + k + '"]');
+    const written = Object.fromEntries(Object.keys(DEFINERS).map((k) => [k, k === key ? "" : input(k).value.trim()]));
     button.disabled = true;
-    button.textContent = "Tirando…";
+    button.classList.add("rolling");
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/definidores", written)).json();
-      for (const [k, v] of Object.entries(result.definidores)) if (!written[k]) input(k).value = v;
+      input(key).value = result.definidores[key] || "";
       lastPcSpread = result.tirada;
       inWorld("pcSpread").replaceChildren(cardRow(lastPcSpread));
     } catch (err) {
       alert("No se pudo hacer la tirada (" + err.message + ").");
     } finally {
       button.disabled = false;
-      button.textContent = "Tirar cartas";
+      button.classList.remove("rolling");
     }
   }
 
@@ -1517,6 +1563,10 @@
     if (phase === "mundo") return showPhase("personaje");
     if (phase === "personaje") {
       if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+      if (!pcPersona) {  // la carta de personalidad es obligatoria
+        inWorld("pcPersona").classList.add("missing");
+        return inWorld("pcPersona").scrollIntoView({ block: "center" });
+      }
       try { await savePlayer(); }
       catch (err) { return alert("No se pudo guardar tu personaje (" + err.message + ")."); }
       showRecap();
@@ -2276,9 +2326,32 @@
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Lazos", (c.lazos || []).join(" · ")),
-      field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
+      field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"), profileFlip(c),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  }
+
+  // La figura del tarot de un secundario (cast.py): boca abajo hasta que la gires; se recuerda cuáles has girado
+  const PROFILES_SEEN = "fabula-perfiles-vistos";
+  function profileFlip(c) {
+    if (!c.perfil) return null;
+    const key = currentId + ":" + c.nombre;
+    const seen = () => JSON.parse(localStorage.getItem(PROFILES_SEEN) || "[]");
+    const box = el("div", "profile-flip");
+    const show = () => {
+      const text = el("div");
+      text.append(el("b", null, "Su carta: " + c.perfil.carta), el("p", null, c.perfil.lectura));
+      box.replaceChildren(tarotImg(...cardOf(c.perfil.carta)), text);
+    };
+    if (seen().includes(key)) { show(); return box; }
+    const turn = el("button", "ghost", "Ver su carta");
+    turn.type = "button";
+    turn.title = "Su perfil oculto: cómo es por dentro";
+    turn.onclick = () => { localStorage.setItem(PROFILES_SEEN, JSON.stringify([...seen(), key])); show(); };
+    const text = el("div");
+    text.append(el("b", null, "Su carta"), el("p", null, "Boca abajo: descubre cómo es por dentro."), turn);
+    box.replaceChildren(el("div", "card-back"), text);
+    return box;
   }
 
   // «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla

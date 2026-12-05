@@ -12,6 +12,7 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 import inspect
 import random
 import re
+import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
@@ -1066,6 +1067,27 @@ def first_places(setup: dict) -> int:
     return DURATIONS[setup["duracion"]][0] if setup.get("duracion") in DURATIONS else 3
 
 
+# Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
+# introducciones se parecían. Cada mundo tiene la suya (fija para ese mundo: los pasos se recalculan cada turno)
+OPENINGS = [
+    "en mitad de una acción que ya está pasando, sin presentar antes el lugar",
+    "con una conversación ya empezada: alguien le pide, le reprocha o le cuenta algo",
+    "con algo que se rompe, se pierde o sale mal en su día",
+    "con un detalle pequeño y raro que nadie más ha notado",
+    "con una noticia que llega: una carta, un rumor, alguien que viene corriendo",
+    "con lo que hace siempre a esa hora, y lo que hoy no encaja",
+    "con una visita que no esperaba",
+    "con una frase de un recuerdo que la escena desmiente enseguida",
+    "con un sonido o un olor que lo cambia todo, y luego el lugar",
+    "con una pequeña victoria o una buena noticia que la amenaza estropea",
+]
+
+
+def opening(world: dict) -> str:
+    """La forma de abrir el prólogo de este mundo: al azar entre mundos, siempre la misma para el mismo."""
+    return OPENINGS[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(OPENINGS)]
+
+
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
                     cards: list[dict] = (), duration: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
@@ -1100,9 +1122,10 @@ def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tupl
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", f"Este turno, 120-160 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
-                         f"{world['ubicacion']} y cómo le afecta esto: {world['amenaza_vigente']} Termina con el "
-                         f"arranque: {world['objetivo']} ({world['motivo']}).", "prologo")]
+    steps = [("Prólogo", f"Este turno, 120-160 palabras. Abre {opening(world)}. Que se vea la vida de "
+                         f"{player or 'el protagonista'} en {world['ubicacion']} y cómo le toca esto: "
+                         f"{world['amenaza_vigente']} Termina con el arranque: {world['objetivo']} ({world['motivo']}).",
+              "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
                f"{world['mision']}.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""

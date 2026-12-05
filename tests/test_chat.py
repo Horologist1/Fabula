@@ -1473,3 +1473,29 @@ def test_la_personalidad_sale_de_una_carta_y_cambia_con_lo_que_haces(tmp_path):
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert "Cómo ha cambiado su forma de ser con lo que ha hecho: se vuelve desconfiada" in setup_msg
     assert persona.clean("Reina de Copas") == "" and len(persona.options()) == 22
+
+
+def test_los_secundarios_nuevos_sacan_una_figura_del_tarot(tmp_path):
+    from fabula.models import cast
+    from fabula.models.characters import PROFILE
+    nuevo = {"nombre": "Lio", "quien": "barquero gruñón", "aspecto": "", "quiere": ""}
+    client = WorldClient([analysis(presentes=[nuevo]), analysis(presentes=[nuevo])])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Hola")
+    waiting = controller.story(conv.id).load_state()["pendientes"]["lio"]["perfil"]
+    assert cast.profile(waiting) and any(cast.profile(waiting) in m.content for m in client.received)
+    play(controller, conv.id, "Sigo")
+    lio = next(c for c in controller.story(conv.id).characters.all() if c.name == "Lio")
+    assert lio.sections[PROFILE] == waiting and "Perfil: " in lio.card("")
+    sheet = next(c for c in controller.sheets(conv.id)["personajes"] if c["nombre"] == "Lio")
+    assert sheet["perfil"]["carta"] == waiting  # la página la enseña boca abajo hasta que la gires
+    assert controller.story(conv.id).load_state()["perfil_nuevo"] != waiting  # la siguiente persona, otra
+
+
+def test_cada_mundo_abre_el_prologo_de_una_forma():
+    from fabula.models.world import opening
+    forms = {opening({"nombre": f"Mundo {i}", "ubicacion": "un puerto"}) for i in range(40)}
+    assert len(forms) > 5 and opening({"nombre": "Grisal"}) == opening({"nombre": "Grisal"})

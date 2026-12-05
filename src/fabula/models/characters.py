@@ -28,6 +28,7 @@ ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés ro
 PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador concuerda el género con ellos
 LOOKS = "Aspecto"    # lo físico (cuerpo, ropa, un rasgo); la descripción de arriba es quién es y su carácter
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
+PROFILE = "Perfil"   # secundarios: su figura del tarot («Reina de Espadas»), ver cast.py
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
 
 
@@ -137,6 +138,10 @@ class Character:
                                (CLASH, "Choca contigo")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
+        if self.sections.get(PROFILE):  # la figura, en palabras (cast.py): el narrador no ve la carta
+            from fabula.models.cast import profile
+            if text := profile(self.sections[PROFILE]):
+                lines.append(f"Perfil: {text}")
         if feelings_text:
             lines.append(feelings_text)
         lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
