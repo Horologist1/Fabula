@@ -137,7 +137,7 @@
   .tcard { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; cursor: help; outline: none; }
   .tcard .tarot-img { width: 78px; transition: transform .15s; }
   .tcard:hover > .tarot-img, .tcard:focus > .tarot-img { transform: translateY(-3px); }
-  body.creating #folder, body.creating #clear, body.creating #sheets, body.creating #stage { display: none !important; }
+  body.creating #folder, body.creating #stageToggle, body.creating #clear, body.creating #sheets, body.creating #stage { display: none !important; }
   .world-view { display: grid; gap: 12px; }
   .world-view h3.wv-name { margin: 0; font: 600 1.6rem "Fraunces", Georgia, serif; }
   .world-view p { margin: 0; }
@@ -362,6 +362,7 @@
     font-size: 0.9rem; }
   .slow-warning p { margin: 0 0 8px; }
   .own-portrait { justify-self: center; display: flex; gap: 6px; }
+  .no-portrait { display: flex; gap: 12px; justify-content: flex-end; font-size: 0.75rem; }
   /* «Poner yo las imágenes»: los personajes del mundo nuevo, cada uno con su botón */
   .world-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
   .world-faces .face { display: grid; gap: 6px; justify-items: center; }
@@ -378,10 +379,12 @@
   .feelings .secret-bar span { background: repeating-linear-gradient(45deg, var(--accent) 0 4px, var(--btn) 4px 8px); }
   .feelings .word { color: var(--muted); font-style: italic; }
   .empty-sheet { color: var(--muted); font-size: 0.875rem; margin: 4px 2px; }
-  /* personajes en escena (izquierda): sus cartas como una tirada, con bocadillos cuando cambia lo que sienten */
+  /* personajes en escena (derecha, junto a las fichas): sus cartas como una tirada, con bocadillos cuando cambia lo que sienten */
   #stage { width: calc(210px * min(var(--fs, 1), 1.4)); flex-shrink: 0; overflow-y: auto; padding: 14px 12px;
-           display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--line); }
+           display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--line); background: var(--side); }
   #stage[hidden] { display: none; }
+  .stage-head { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  #stageClose { background: none; color: var(--muted); font-size: 1rem; padding: 0 6px; }
   #stage h2 { margin: 0; font: 600 0.6875rem system-ui; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); text-align: center; }
   #stageCards { display: contents; }
   .stage-card { position: relative; padding: 6px 6px 0; border-radius: 10px; background: #f3e9d2; border: 2px solid #3b2a1a;
@@ -420,10 +423,6 @@
     <button class="ghost danger" id="deleteAll">Borrar todas las partidas</button>
   </div>
 </aside>
-<section id="stage" hidden aria-label="Personajes en escena">
-  <h2>En escena</h2>
-  <div id="stageCards"></div>
-</section>
 <main>
   <header>
     <button class="ghost" id="menu" aria-label="Mostrar u ocultar las partidas" title="Mostrar u ocultar las partidas">☰</button>
@@ -432,6 +431,7 @@
       <button class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button>
       <button class="ghost size" id="bigger" title="Texto más grande" aria-label="Texto más grande">A+</button>
       <button class="ghost" id="theme" aria-label="Cambiar de tema" title="Cambiar de tema"></button>
+      <button class="ghost" id="stageToggle" title="Mostrar u esconder los personajes que están en escena" hidden>En escena</button>
       <button class="ghost" id="folder" title="Personajes, mundo e historia de la partida" hidden>Fichas</button>
       <button class="ghost danger" id="clear" title="La historia empieza de cero y se borran sus personajes; la partida sigue en la lista" hidden>Reiniciar partida</button>
     </div>
@@ -445,12 +445,6 @@
       <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
       <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
     </label>
-    <section class="story-draw">
-      <h4>Tu tirada</h4>
-      <small>Una carta por acto: planteamiento, nudo y desenlace. La del primer acto da forma al mundo; las otras se leen al llegar a su acto, según lo que hayas vivido. Pasa el ratón por una carta para leerla.</small>
-      <div id="storyCards"></div>
-      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Otra tirada</button></div>
-    </section>
     <section class="step-box">
       <h3 class="step">Narrador <small>(cómo se cuenta)</small></h3>
       <fieldset>
@@ -580,6 +574,12 @@
         <button type="button" class="link" id="imagesRemove" hidden>Borrar el motor de imágenes</button>
       </div>
     </section>
+    <section class="step-box story-draw">
+      <h4>Tu tirada</h4>
+      <small>Antes de crear el mundo, las cartas hablan: una por acto (planteamiento, nudo y desenlace). La del primer acto da forma al mundo; las otras se leen al llegar a su acto, según lo que hayas vivido. Pasa el ratón por una carta para leerla.</small>
+      <div id="storyCards"></div>
+      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Otra tirada</button></div>
+    </section>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
@@ -644,6 +644,10 @@
   </form>
   <div id="trial" hidden aria-live="polite"></div>
 </main>
+<section id="stage" hidden aria-label="Personajes en escena">
+  <div class="stage-head"><h2>En escena</h2><button id="stageClose" aria-label="Esconder los personajes en escena" title="Esconder">×</button></div>
+  <div id="stageCards"></div>
+</section>
 <section id="sheets" hidden aria-label="Fichas de la partida">
   <div class="sheets-head">
     <div class="tabs" role="tablist">
@@ -887,7 +891,7 @@
     [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
   }
   $("age").addEventListener("change", showAges);
-  // La tirada de tu historia (tema, giro y destino), arriba del formulario. Cada carta se puede volver a tirar;
+  // La tirada de tu historia (tres actos), al final del formulario, justo antes de «Crear mundo». Cada carta se puede volver a tirar;
   // las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
   let formStory = {};
   $("storyAgain").onclick = () => drawStory();
@@ -1651,8 +1655,9 @@
     for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
     for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
     inWorld("pcAge").value = "25 a 35 años";
-    $("stage").hidden = true;
+    $("stage").hidden = $("stageToggle").hidden = true;
     $("stageCards").replaceChildren();
+    stageChoice = null;  // otra partida: el panel de escena vuelve a decidir solo
     inWorld("pcName").value = inWorld("pcWho").value = "";
     inWorld("pcAge").value = "25 a 35 años";
     showPersona("");
@@ -2388,7 +2393,10 @@
     own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
     own.onclick = () => pickPortrait(c.nombre, own);
     let portrait = el("div", "portrait");
-    if (c.retrato) {
+    if (!sheetImages) {  // ninguna imagen en la partida: sin hueco de retrato, solo el botón, abajo
+      portrait = null;
+      own.className = "link";
+    } else if (c.retrato) {
       const img = el("img");
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
@@ -2414,6 +2422,7 @@
       portrait.append(own);
     }
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
+      !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })(),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
       field("Lazos", (c.lazos || []).join(" · ")),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"), profileFlip(c),
@@ -2572,20 +2581,21 @@
 
   // El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
   function playerPortrait(p) {
-    const box = el("div", p.retrato ? "portrait" : "own-portrait");
+    const box = el("div", p.retrato ? "portrait" : sheetImages ? "own-portrait" : "no-portrait");
     if (p.retrato) {
       const img = el("img");
       img.src = p.retrato;
       img.alt = "Retrato de " + p.nombre;
       box.append(img, el("div", "card-name", p.nombre));
     }
-    const own = el("button", "ghost repaint", p.retrato ? "Cambiar imagen" : "Poner imagen");
+    const plain = !sheetImages ? "link" : "ghost repaint";  // sin imágenes en la partida: botones discretos, sin hueco
+    const own = el("button", plain, p.retrato ? "Cambiar imagen" : "Poner imagen");
     own.type = "button";
     own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
     own.onclick = () => pickPortrait(p.nombre, own);
     box.append(own);
     if (p.pintor) {
-      const paint = el("button", "ghost repaint", p.retrato ? "Repintar con IA" : "Pintar con IA");
+      const paint = el("button", plain, p.retrato ? "Repintar con IA" : "Pintar con IA");
       paint.type = "button";
       paint.title = "La IA te pinta con el aspecto de tu ficha (tarda unos segundos)";
       paint.onclick = () => repaint(p.nombre, paint);
@@ -2687,13 +2697,14 @@
 
   async function renderSheets() {
     if (currentId === null) {
-      $("stage").hidden = true;
+      $("stage").hidden = $("stageToggle").hidden = true;
       return;
     }
     const open = !$("sheets").hidden;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === sheetsTab));
     try {
       const data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=" + $("spoilers").checked)).json();
+      sheetImages = hasImages(data);
       renderStage(data);
       if (!open) return;
       const body = sheetsTab === "personajes"
@@ -2710,10 +2721,24 @@
     }
   }
 
-  // Los personajes en escena, a la izquierda: sus cartas (retrato o inicial) con el nombre bien claro
+  // ¿Hay alguna imagen en la partida (retrato pintado o puesto)? Si no, ni el panel de escena se abre solo
+  // ni las fichas dejan hueco para el retrato
+  let sheetImages = false;
+  const hasImages = (data) => (data.personajes || []).some((c) => c.retrato) || !!data.protagonista?.retrato;
+  // Los personajes en escena, a la derecha (junto a las fichas): sus cartas (retrato o inicial) con el nombre bien claro.
+  // Se esconde con × o con el botón «En escena»; si no lo has tocado, se abre solo cuando hay imágenes
+  let stageChoice = null;  // null: decide la partida; true/false: lo que elegiste
+  function showStage(open) {
+    $("stage").hidden = !open || $("stageToggle").hidden;
+    $("stageToggle").setAttribute("aria-pressed", String(!$("stage").hidden));
+  }
+  $("stageToggle").onclick = () => showStage(stageChoice = $("stage").hidden);
+  $("stageClose").onclick = () => showStage(stageChoice = false);
   function renderStage(data) {
     const present = (data.personajes || []).filter((c) => c.en_escena);
-    $("stage").hidden = !present.length;
+    $("stageToggle").hidden = !present.length;
+    $("stageToggle").textContent = "En escena (" + present.length + ")";
+    showStage(stageChoice ?? hasImages(data));
     $("stageCards").replaceChildren(...present.map((c) => {
       const box = el("div", "stage-card");
       box.dataset.name = c.nombre;
