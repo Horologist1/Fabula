@@ -270,9 +270,67 @@ def of(setup: dict) -> list[str]:
 
 
 def resolve(setup: dict) -> list[dict]:
-    """Las plantillas de las tramas de la partida: la primera manda; las demás son hilos."""
+    """Las plantillas de las tramas de la partida: la primera manda; las demás son hilos.
+    Los papeles de los rostros sorteados para esta partida (setup "papeles", ver deal_roles) mandan sobre los de la trama."""
     free = setup.get("tramas_libres") or {}
-    return [PLOTS.get(k) or free[k] for k in of(setup)]
+    plots = [PLOTS.get(k) or free[k] for k in of(setup)]
+    if setup.get("papeles"):
+        plots[0] = dict(plots[0], roles=plots[0]["roles"] | {k: v for k, v in setup["papeles"].items() if k in plots[0]["roles"]})
+    return plots
+
+
+# Papeles de los rostros, al azar en cada mundo (idea de Miguel): el de la trama es uno más de la baraja, junto a
+# estos, que valen para cualquier trama. Cada rostro sigue teniendo su hueco en la aventura (el adversario, el que
+# gana con lo que acecha, el que quiere cambiar las cosas); lo que cambia es por qué y cómo
+ROLE_DECK = {
+    "rostro_aprovecha": [
+        "parece de tu lado, pero saca partido de lo que pasa",
+        "provocó lo que pasa, aunque nadie lo sabe",
+        "saca partido de lo que pasa para tapar un error suyo",
+        "usa lo que pasa para quedarse con lo que tú proteges",
+        "se aprovecha de lo que pasa por alguien a quien quiere",
+        "manda sobre otros gracias a lo que pasa y no piensa soltarlo",
+        "se aprovecha de lo que pasa y está convencido de que es lo justo",
+    ],
+    "rostro_acecho": [
+        "espera a que llegue lo que se avecina para ocupar un sitio",
+        "sabe lo que se avecina y no avisa a nadie",
+        "lo que se avecina le devolvería algo que perdió",
+        "ayuda a que llegue lo que se avecina, creyendo que hace lo correcto",
+        "tiene un trato con lo que se avecina",
+        "teme lo que se avecina, pero cobraría bien por ello",
+    ],
+    "rostro_cambia": [
+        "quiere arreglar las cosas a su manera y sin pedir permiso",
+        "intenta cambiar las cosas para redimirse de algo que hizo",
+        "lucha contra lo que pasa aunque le cueste lo que más quiere",
+        "quiere cambiar las cosas, pero tiene miedo y necesita un empujón",
+        "busca cambiar las cosas por venganza, no por bondad",
+        "intenta cambiar las cosas y lo arriesga todo en ello",
+    ],
+}
+# los elementos de la historia (elements.py) que piden un rostro concreto: si salen, su papel entra en la baraja
+# con más peso
+ELEMENT_ROLES = {
+    "mentor": ("rostro_cambia", "te enseña y aconseja, aunque calla parte de lo que sabe"),
+    "traicion": ("rostro_cambia", "parece tu mejor aliado, pero tiene un precio"),
+    "rival": ("rostro_acecho", "quiere lo mismo que tú y no piensa ceder"),
+    "aliado": ("rostro_acecho", "nadie lo diría, pero acabará ayudándote por su propio interés"),
+    "pasado": ("rostro_aprovecha", "conoce tu pasado y lo usa en tu contra"),
+    "objeto": ("rostro_acecho", "busca lo que todos quieren y sabe lo que vale de verdad"),
+}
+
+
+def deal_roles(setup: dict, chosen_elements: list[str], rng) -> dict[str, str]:
+    """El papel de cada rostro para este mundo, al azar: el de la trama, uno de ROLE_DECK o, si sale el elemento,
+    el suyo (que pesa el triple)."""
+    plot = resolve({k: v for k, v in setup.items() if k != "papeles"})[0]
+    roles = {}
+    for key, own in plot["roles"].items():
+        deck = [own, *ROLE_DECK.get(key, [])]
+        deck += [text for element, (slot, text) in ELEMENT_ROLES.items() if slot == key and element in chosen_elements] * 3
+        roles[key] = deck[rng.randrange(len(deck))]
+    return roles
 
 
 def main(setup: dict) -> dict:

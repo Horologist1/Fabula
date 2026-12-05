@@ -239,6 +239,8 @@ class ChatController(TurnPrompt):
         # la trama se decide una vez, aquí, y se guarda: así la partida no cambia de estructura a mitad
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
+        # los elementos se eligen antes del mundo: algunos (mentor, rival…) dan papel a un rostro
+        chosen = elements.choose(setup, self.rng)
         # primero la tirada de la historia (una carta por acto), que el jugador ya ha visto; luego la del mundo
         story_cards = omens.stored(setup)
         decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in story_cards}]
@@ -250,6 +252,7 @@ class ChatController(TurnPrompt):
                 self.inventing[conversation_id] = setup["trama"][0]
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
+            setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
@@ -293,8 +296,7 @@ class ChatController(TurnPrompt):
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
                  "influencia": influence, "consecuencias": conseq.empty(),
                  # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
-                 "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
-                                            decks, self.rng)}
+                 "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng)}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))

@@ -1598,3 +1598,30 @@ def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
     text = public_view(world, faces)
     for f in faces:
         assert f["papel"] not in text and (not f.get("oculta") or f["oculta"] not in text)
+
+
+def test_los_papeles_de_los_rostros_se_sortean_y_los_elementos_pesan():
+    import random as r
+    from fabula.models import plots
+    setup = {"trama": ["aventura"]}
+    seen = {plots.deal_roles(setup, [], r.Random(i))["rostro_aprovecha"] for i in range(60)}
+    assert len(seen) >= 5 and plots.PLOTS["aventura"]["roles"]["rostro_aprovecha"] in seen  # el de la trama, uno más
+    mentor = plots.ELEMENT_ROLES["mentor"][1]
+    hits = sum(plots.deal_roles(setup, ["mentor"], r.Random(i))["rostro_cambia"] == mentor for i in range(100))
+    assert hits > 20  # con el elemento, su papel sale mucho más
+    dealt = plots.deal_roles(setup, [], r.Random(3))
+    assert plots.main(setup | {"papeles": dealt})["roles"] == dealt  # la partida usa los suyos
+    for roles in [dealt, *(plots.deal_roles(setup, list(plots.ELEMENT_ROLES), r.Random(i)) for i in range(30))]:
+        texts = list(roles.values())  # se reconocen por el final del texto: ninguno puede acabar como otro
+        assert not any(a != b and a.endswith(b) for a in texts for b in texts)
+        assert not any(t.endswith("interés romántico") for t in texts)
+
+
+def test_crear_el_mundo_guarda_los_papeles_sorteados(tmp_path):
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    setup = controller.story(conv.id).load_setup()
+    assert set(setup["papeles"]) == {"rostro_aprovecha", "rostro_acecho", "rostro_cambia"}

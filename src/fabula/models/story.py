@@ -55,6 +55,9 @@ SETUP_FIELDS = {
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
 }
+# los papeles de los rostros sorteados para esta partida (plots.deal_roles): setup["papeles"] = {clave: papel}
+ROLE_FIELDS = {"rostro_aprovecha": "Papel del adversario", "rostro_acecho": "Papel de quien espera lo que acecha",
+               "rostro_cambia": "Papel de quien quiere cambiar las cosas"}
 WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente": "Amenaza vigente",
                 "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
                 "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
@@ -109,6 +112,9 @@ class Story:
             if section == PLAYER:
                 lines += ["", f"## {PLAYER}", ""]
             lines += [f"{label}: {value(key)}" for key, (sec, label) in SETUP_FIELDS.items() if sec == section]
+            if section == STORY:
+                lines += [f"{label}: {_one_line(setup['papeles'][key])}" for key, label in ROLE_FIELDS.items()
+                          if (setup.get("papeles") or {}).get(key)]
         world = setup.get("mundo")
         if world:
             lines += ["", f"## {WORLD}", ""] + [f"{label}: {_one_line(world.get(k, ''))}" for k, label in WORLD_FIELDS.items()]
@@ -127,6 +133,9 @@ class Story:
                  for key, (sec, label) in SETUP_FIELDS.items()}
         for key in ("generos", "ambientacion", "trama", "elementos"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
+        story_fields = sections.get(STORY, empty)["fields"]
+        if roles := {key: story_fields[label.lower()] for key, label in ROLE_FIELDS.items() if story_fields.get(label.lower())}:
+            setup["papeles"] = roles  # solo en los mundos con papeles sorteados
         world = None
         if WORLD in sections:
             fields = sections[WORLD]["fields"]
