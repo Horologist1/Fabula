@@ -1507,3 +1507,19 @@ def test_el_mundo_tiene_margen_para_no_cortarse(tmp_path):
     from fabula import config
     assert WORLD_TOKENS >= 3500 and EVENT_TOKENS >= 1500
     assert WORLD_TOKENS + 3000 <= config.CONTEXT_TOKENS  # y aún cabe el prompt en el contexto de Ollama
+
+
+def test_cambiar_el_narrador_o_los_retratos_no_borra_el_mundo(tmp_path):
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    assert not controller.update_settings(conv.id, {"narrador": "noir"})  # sin mundo, no hay nada que conservar
+    controller.create_world(conv.id)
+    world = controller.story(conv.id).load_setup()["mundo"]
+    faces = len(controller.story(conv.id).characters.all())
+    assert controller.update_settings(conv.id, ARIA | {"narrador": "noir", "imagenes": "sí", "generos": ["Terror"]})
+    setup = controller.story(conv.id).load_setup()
+    assert setup["mundo"] == world and len(controller.story(conv.id).characters.all()) == faces
+    assert setup["narrador"] == "noir" and setup["imagenes"] == "sí"
+    assert setup["generos"] == ARIA["generos"]  # lo que da forma al mundo no se cambia por aquí

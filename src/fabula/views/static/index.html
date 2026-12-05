@@ -1083,11 +1083,29 @@
       $("settings").scrollIntoView({ block: "center" });
       return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
     }
-    // vuelves del mundo sin cambiar nada: el mismo mundo y tu personaje, tal cual
-    if (lastWorld && currentId !== null && JSON.stringify(setup) === JSON.stringify(lastSetup)) {
-      storyForm.remove();
-      log.replaceChildren(worldCard);
-      return showPhase("mundo");
+    // Vuelves del mundo: lo que no le toca (narrador, prosa, retratos…) se guarda sin crear otro; lo que sí le toca
+    // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
+    if (lastWorld && currentId !== null) {
+      const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
+      const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k));
+      if (!worldChanges.length) {
+        if (changed.length) {
+          try { await api("PUT", "/conversations/" + currentId + "/ajustes", setup); }
+          catch (err) { return alert("No se pudieron guardar los cambios (" + err.message + ")."); }
+          lastSetup = setup;
+          portraitsOn = $("portraits").checked && imagesReady;
+          if (changed.includes("imagenes")) {
+            paintPortraits();
+            if ($("ownPortraits").checked) showWorldFaces();
+          }
+        }
+        storyForm.remove();
+        log.replaceChildren(worldCard);
+        return showPhase("mundo");
+      }
+      const names = [...new Set(worldChanges.map((k) => CHANGE_NAMES[k] || k))].join(", ");
+      if (!confirm("Has cambiado " + names + ", y eso da forma al mundo. Para que se note hay que crear un mundo "
+                   + "nuevo y el actual se pierde (tu personaje se conserva). ¿Crear un mundo nuevo?")) return;
     }
     $("storyGo").disabled = true;
     try {
@@ -1109,6 +1127,15 @@
     showPhase("mundo");
     await createWorld();
   });
+
+  // lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS) y cómo se llama lo demás al preguntar
+  const SOFT_SETTINGS = ["narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
+  const CHANGE_NAMES = { generos: "la trama", ambientacion: "la ambientación", registro: "el tono", concepto: "la idea",
+    tono: "los detalles", fantasia: "la fantasía", duracion: "la duración", elementos_modo: "los elementos",
+    elementos: "los elementos", edad: "la edad", evitar: "lo que evitar", interes: "el romance",
+    interes_pronombres: "el romance", romance: "el romance", situacion: "tus ideas del mundo",
+    amenaza_vigente: "tus ideas del mundo", amenaza_acecho: "tus ideas del mundo", obsesion: "la obsesión secreta",
+    carta_acto1: "la tirada", carta_acto2: "la tirada", carta_acto3: "la tirada" };
 
   // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
   // Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir

@@ -132,6 +132,19 @@ class ChatController:
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         return True
 
+    # Lo que se puede cambiar en el formulario sin crear otro mundo: cómo se cuenta y cómo se juega, no de qué va
+    SOFT_SETTINGS = ("narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos")
+
+    def update_settings(self, conversation_id: int, setup: dict) -> bool:
+        """Vuelves al formulario y solo cambias opciones que no tocan el mundo (narrador, prosa, retratos…): se
+        guardan sin borrar el mundo, los rostros ni tu personaje. False si la partida no existe o no tiene mundo."""
+        story = self.story(conversation_id)
+        current = story.load_setup()
+        if not current or not current.get("mundo") or self.store.get(conversation_id) is None:
+            return False
+        story.save_setup(minor_safe(current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}))
+        return True
+
     @staticmethod
     def _title(setup: dict) -> str:
         """«Aria · Misterio / Años 20»; sin protagonista todavía, solo el tipo de historia."""

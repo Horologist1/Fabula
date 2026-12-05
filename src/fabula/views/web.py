@@ -286,6 +286,14 @@ def start_story(conversation_id: int, setup: StorySetup):
     return {"ok": True}
 
 
+@app.put("/conversations/{conversation_id}/ajustes")
+def update_settings(conversation_id: int, setup: StorySetup):
+    """Cambios del formulario que no tocan el mundo (narrador, prosa, retratos…): sin crear otro mundo."""
+    if not controller.update_settings(conversation_id, setup.model_dump()):
+        raise HTTPException(404, "Partida no encontrada o sin mundo")
+    return {"ok": True}
+
+
 @app.put("/conversations/{conversation_id}/player")
 def save_player(conversation_id: int, sheet: PlayerSheet):
     """Guarda los cambios a la ficha del protagonista (aptitudes y Definidores) antes de empezar."""
