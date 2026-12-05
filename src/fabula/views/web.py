@@ -130,8 +130,6 @@ class StorySetup(BaseModel):
     amenaza_acecho: str = Field(default="", max_length=300)
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
     interes_pronombres: Literal["", "ella", "él", "elle"] = ""  # vacío: da igual
-    interes_dinamica: Literal["sorpresa", "aliados", "amigos a amantes", "enemigos a amantes", "rivales", "reticente", "guardián",
-                              "amor prohibido"] = "sorpresa"  # world.ROMANCE_DYNAMICS
     romance: Literal["sí", "no"] = "sí"  # «no»: sin interés romántico ni flirteos
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]

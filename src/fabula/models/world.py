@@ -233,36 +233,19 @@ FANTASY = {
     "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
 }
 
-# Cómo es la relación con el interés romántico (se elige en el formulario). «sorpresa»: la decide la IA.
-ROMANCE_DYNAMICS = {
-    "sorpresa": "",
-    "aliados": "está de tu lado desde el principio, alguien de confianza; la tensión viene de fuera, no de él o ella",
-    "amigos a amantes": "ya os conocéis y os tenéis cariño; lo difícil es dar el paso sin perder la amistad",
-    "enemigos a amantes": "empezáis enfrentados (bandos, orgullo, una ofensa) y la chispa nace del choque; el respeto "
-                          "llega poco a poco, pero no es el villano",
-    "rivales": "es tu rival: queréis lo mismo (un puesto, un premio, un tesoro, la victoria) y competís de "
-               "verdad; la atracción crece en cada choque y os obliga a elegir entre ganar y el otro",
-    "reticente": "le atraes, pero se resiste: un miedo, una herida o un deber le frena; se abre despacio y a su pesar",
-    "guardián": "te protege por oficio, por promesa o por instinto; su lealtad es firme y lo difícil es que se "
-                "permita sentir",
-    "amor prohibido": "os atraéis, pero no debéis: familia, bandos, rango o una ley os lo impiden; el peligro es que "
-                      "os descubran",
-}
+# Lo que el jugador escribe en «Interés romántico» manda: si pide que sea su rival o su enemigo, puede serlo
+ROMANCE_SIDE = ("Si el jugador pide que sea su rival o su enemigo, es el rostro_acecho. Si no, está o puede llegar "
+                "a estar de su lado (no es el rival del protagonista ni el villano): mejor alguien nuevo, y si "
+                "coincide con un rostro, solo puede ser rostro_cambia. Si es un rostro, ")
+def romance_wish(setup: dict) -> str:
+    """Lo que el jugador escribió del interés romántico (quién y qué relación), como orden; "" si nada o sin romance."""
+    wish = setup.get("interes", "").strip()
+    return (f"El jugador lo ha pedido así, y manda sobre todo lo demás, también sobre su relación con el protagonista: "
+            f"«{wish}».") if wish and wants_romance(setup) else ""
 
 
-def dynamic_line(setup: dict) -> str:
-    """La dinámica romántica elegida, como frase para los prompts; "" si es sorpresa o no hay romance."""
-    rule = ROMANCE_DYNAMICS.get(setup.get("interes_dinamica", ""), "")
-    return f"Dinámica romántica ({setup['interes_dinamica']}): {rule}." if rule and wants_romance(setup) else ""
-
-
-# Dónde puede estar el interés romántico: con «rivales», es el rival (el rostro_acecho); si no, nunca lo es
-ROMANCE_SIDE = ("Está o puede llegar a estar de su lado: no es el rival del protagonista ni el villano. Mejor alguien "
-                "nuevo; si coincide con un rostro, solo puede ser rostro_cambia (nunca rostro_aprovecha ni "
-                "rostro_acecho): ")
-ROMANCE_RIVAL = ("Es el rival del protagonista, no el villano: debe ser el rostro_acecho: ")
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
-                "no perfecto. {dynamic}Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
+                "no perfecto. {wish}Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
                 "no se sabe). {side}usa exactamente su mismo nombre y diséñalo como una sola persona con los dos "
                 "papeles a la vez (que su quien, quiere y oculta encajen con ambos).\n")
 
@@ -545,10 +528,10 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         ("situacion", "Cómo está el mundo"), ("amenaza_vigente", "Amenaza vigente"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
-    pref = f" ({setup['interes']})" if setup.get("interes") else ""
+    pref = ""
     if setup.get("interes_pronombres"):  # como el protagonista: el género lo elige el jugador
-        pref += (f"; sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
-                 "lo que escribas de este personaje")
+        pref += (f" (sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
+                 "lo que escribas de este personaje)")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
     if setup.get("quien"):  # lo describió el jugador: todo lo demás se crea alrededor
         player += (". El jugador lo ha descrito así; el mundo, los rostros, la misión y los definidores que propongas "
@@ -560,9 +543,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
         if spread else "",
-        romance=ROMANCE_RULE.format(pref=pref, dynamic=dynamic_line(setup) + " " if dynamic_line(setup) else "",
-                                    side=ROMANCE_RIVAL if setup.get("interes_dinamica") == "rivales" else ROMANCE_SIDE)
-        if romance else "",
+        romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
+                                    side=ROMANCE_SIDE) if romance else "",
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
         if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"]),

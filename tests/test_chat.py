@@ -209,7 +209,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "interes_dinamica": "sorpresa", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
@@ -1119,19 +1119,19 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     assert "Prosa directa" in setup_msg and "Sin romance" not in setup_msg
 
 
-def test_la_dinamica_romantica_llega_al_mundo_y_al_narrador(tmp_path):
-    from fabula.models.world import dynamic_line
-    assert dynamic_line(ARIA) == ""  # sorpresa
-    assert "te protege" in dynamic_line(ARIA | {"interes_dinamica": "guardián"})
-    assert dynamic_line(ARIA | {"interes_dinamica": "guardián", "romance": "no"}) == ""
+def test_lo_que_pide_el_jugador_del_interes_romantico_manda(tmp_path):
+    from fabula.models.world import ROMANCE_SIDE, romance_wish
+    assert romance_wish(ARIA) == ""  # no escribió nada: lo decide la IA
+    assert "«mi rival en el torneo»" in romance_wish(ARIA | {"interes": "mi rival en el torneo"})
+    assert romance_wish(ARIA | {"interes": "mi rival", "romance": "no"}) == ""
+    assert "rival o su enemigo, es el rostro_acecho" in ROMANCE_SIDE  # si lo pide, puede ser el rival
     client = StoryClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    assert controller.start_story(conv.id, ARIA | {"interes_dinamica": "amor prohibido"})
-    assert controller.story(conv.id).load_setup()["interes_dinamica"] == "amor prohibido"
+    assert controller.start_story(conv.id, ARIA | {"interes": "guardián protector, reticente"})
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Dinámica romántica (amor prohibido)" in setup_msg
+    assert "Interés romántico: " in setup_msg and "«guardián protector, reticente»" in setup_msg
 
 
 def test_sin_romance_no_hay_interes_romantico(tmp_path):
@@ -1229,8 +1229,3 @@ def test_sugerir_nombres_para_el_protagonista(tmp_path):
     names = controller.suggest_names({"generos": ["Misterio"], "ambientacion": ["Años 20"], "pronombres": "elle"})
     assert names == ["Inés", "Bruna", "Candela"]  # sin los gastados (Elara), repetidos ni frases
     assert "Misterio, Años 20" in client.prompts[0] and "no marquen género" in client.prompts[0]
-
-
-def test_el_interes_romantico_es_el_rival_solo_si_se_pide():
-    from fabula.models.world import ROMANCE_RIVAL, ROMANCE_SIDE
-    assert "rostro_acecho" in ROMANCE_RIVAL and "nunca rostro_aprovecha ni rostro_acecho" in ROMANCE_SIDE

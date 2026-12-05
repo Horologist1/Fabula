@@ -374,14 +374,10 @@
     </label>
     <div class="row" id="interestRow">
       <label><span>Interés romántico</span>
-        <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
+        <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
       </label>
       <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
     </div>
-    <fieldset id="dynamicRow">
-      <legend>Cómo es vuestra relación <small>(sorpresa: la decide Fábula)</small></legend>
-      <div class="genres" id="dynamic"></div>
-    </fieldset>
     <fieldset>
       <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
       <div class="genres" id="obsession"></div>
@@ -630,8 +626,6 @@
     $("narratorHelp").textContent = NARRATORS[storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico"];
   };
   $("narrator").addEventListener("change", showNarrator);
-  chips($("dynamic"), "radio", "dynamic", ["sorpresa", "aliados", "amigos a amantes", "enemigos a amantes", "rivales", "reticente",
-                                           "guardián", "amor prohibido"], ["sorpresa"]);
   // «Sugerir nombres»: la IA propone nombres que encajan con lo elegido; cada pulsación, otros
   $("nameRoll").addEventListener("click", async () => {
     const button = $("nameRoll"), box = $("nameOptions");
@@ -662,8 +656,7 @@
   const showRomance = () => {  // «Sin romance» apaga el interés romántico
     const off = $("noRomance").checked;
     $("interest").disabled = $("interestPron").disabled = off;
-    $("dynamic").querySelectorAll("input").forEach((i) => { i.disabled = off; });
-    $("interestRow").style.opacity = $("dynamicRow").style.opacity = off ? 0.5 : "";
+    $("interestRow").style.opacity = off ? 0.5 : "";
   };
   $("noRomance").addEventListener("change", showRomance);
   chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
@@ -736,8 +729,6 @@
       interes: $("noRomance").checked ? "" : $("interest").value.trim(),
       interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
       romance: $("noRomance").checked ? "no" : "sí",
-      interes_dinamica: $("noRomance").checked ? "sorpresa"
-        : storyForm.querySelector('input[name="dynamic"]:checked')?.value || "sorpresa",
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(), mecanicas: $("mechanics").checked ? "sí" : "no",
