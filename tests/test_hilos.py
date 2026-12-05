@@ -133,3 +133,25 @@ def test_el_pulso_sigue_lo_que_pide_la_escena(tmp_path):
     # una decisión que vuelve ya es el suceso del turno
     echo = {"texto": "Mentiste a Brenn", "turno": 1, "vuelve": 10, "vuelto": False, "carta": "El Sol", "invertida": False}
     assert controller._pulse(setup, state | {"decisiones": [echo]}, story) == ""
+
+
+def test_el_mundo_se_mueve_fuera_de_escena(tmp_path):
+    from fabula.models import offscreen
+    from fabula.models.analyst import parse as parse_analysis
+    controller, _ = make(tmp_path, StoryClient([]))
+    story = Story(tmp_path / "p")
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    kinds = controller._kinds(setup)
+    reveal, twist = controller._landmarks(setup)
+    assert kinds[reveal] == kinds[twist] == "suceso" and reveal < twist
+    mission = kinds.index("mision")
+    move = {"nombre": "Brenn", "paso": mission, "carta": "El Sol", "invertida": True}
+    state = {"paso": mission, "amenaza": 3, "movimientos": [move]}
+    lines = " ".join(controller._offscreen_lines(story, setup, state, "tension"))
+    assert "Brenn" in lines and "fuera de escena" in lines  # el primer turno de la mini-misión
+    assert "se acerca" in lines and "pista pequeña del secreto" in lines
+    later = " ".join(controller._offscreen_lines(story, setup, state | {"turnos_en_paso": 1, "pistas": 2}, "respiro"))
+    assert "Brenn" not in later and "pista" not in later and "se acerca" in later
+    assert controller._offscreen_lines(story, setup, {"paso": twist + 1, "amenaza": 6}, "tension") == []  # ya estalló
+    assert parse_analysis({"pista_secreto": True}, None).clue and not parse_analysis({}, None).clue
+    assert offscreen.advance(offscreen.THREAT_SLOTS) == offscreen.THREAT_SLOTS

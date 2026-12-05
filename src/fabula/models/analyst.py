@@ -48,9 +48,10 @@ SCHEMA = {
         "hilos_cerrados": {"type": "array", "items": {"type": "integer"}},
         "decision": {"type": "string"},
         "caracter": {"type": "string"},
+        "pista_secreto": {"type": "boolean"},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter"],
+                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto"],
 }
 
 PROMPT = """\
@@ -85,6 +86,7 @@ Hilos abiertos:
 traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y no a otro), cuéntala en una frase en \
 segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \
 una decisión: "".
+- pista_secreto: {secret}
 {language}
 """
 
@@ -125,6 +127,7 @@ class Analysis:
     closed_threads: list[int] = field(default_factory=list)    # números de los hilos abiertos que se cierran
     decision: str = ""                   # una decisión con coste del jugador (ver decisions.py)
     character: str = ""                  # cómo cambia la forma de ser del jugador (ver persona.py); casi siempre ""
+    clue: bool = False                   # el turno deja ver una pista del secreto del mundo (ver offscreen.py)
 
 
 def _clean_name(value) -> str:
@@ -165,13 +168,14 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     [n for n in (data.get("hilos_cerrados") or []) if isinstance(n, int) and not isinstance(n, bool)]
                     if isinstance(data.get("hilos_cerrados"), list) else [],
                     _cut(data.get("decision") or "", CHRONICLE_WORDS) if isinstance(data.get("decision"), str) else "",
-                    _cut(data.get("caracter") or "", CHARACTER_WORDS).rstrip("."))
+                    _cut(data.get("caracter") or "", CHARACTER_WORDS).rstrip("."),
+                    data.get("pista_secreto") is True)
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
-            personality: str = "") -> Analysis:
+            personality: str = "", secret: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -189,6 +193,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                                       '"". Casi siempre "".') if personality else
                            ('si en este turno el jugador muestra con claridad un rasgo de su forma de ser (valiente, '
                             'cruel, generoso…), dilo en menos de 10 palabras; si no, "". Casi siempre "".'),
+                           secret=(f"true si en este turno se ha dejado ver algo que apunta a este secreto, aunque sea "
+                                   f"poco y sin desvelarlo: «{secret}». Si no, false." if secret else "false."),
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
                                         "desconfía de ti»)." if consequence else '""'))

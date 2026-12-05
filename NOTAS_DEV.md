@@ -681,3 +681,10 @@ El pulso de cada turno ya no se echa a suertes sin más: primero mira lo que pid
 - **«Empuje»** en los 3 últimos turnos antes del tope de un paso (10): algo o alguien acerca al protagonista a lo que pide el paso desde el tema de la escena, en lugar de cortarlo de golpe al llegar al tope.
 - **«Retomar»**, como mucho cada 5 turnos y nunca justo tras la tensión: vuelve el hilo abierto más antiguo, si lleva 6 turnos o más, o el rostro que más tiempo lleva sin salir.
 - Solo si nada de eso decide, tensión o respiro como antes (con topes de racha y según el ritmo elegido).
+
+## Sistema narrativo, fase 3 — El mundo se mueve (2026-12-05)
+
+`models/offscreen.py`. Python lleva las cuentas; la IA lo cuenta.
+- **Los rostros mueven ficha fuera de escena:** al empezar cada mini-misión (salvo la primera), el rostro que no está en escena y más tiempo lleva sin moverse da un paso en sus planes, en el sentido de una carta de Visión (del derecho le sale bien; invertida se le tuerce o deja rastro). El narrador lo cuenta en el primer turno de esa mini-misión como rumor, noticia o señal. En el chat: «Mientras tanto · … mueve ficha».
+- **Reloj de la amenaza** (PLAN, apartado 7): 6 casillas; avanza al terminar cada mini-misión y con cada prueba fallida. Al narrador le llega en palabras hasta el giro; en el panel del mundo, «Lo que acecha». Todavía no adelanta el giro al llenarse: solo se nota más en cada escena.
+- **Pistas del secreto:** el analista dice si un turno deja ver una pista del secreto. Antes de la revelación, mientras haya menos de dos, en los turnos de tensión el narrador siembra una. Los grandes momentos saben cuántas ha visto el protagonista.

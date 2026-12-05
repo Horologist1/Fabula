@@ -2303,6 +2303,7 @@
     cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
       field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
       field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho),
+      field("Lo que acecha", data.amenaza),
       field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final),
       field("Objetivo de esta parte", data.objetivo_parte), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));

@@ -1,0 +1,73 @@
+"""El mundo se mueve aunque el protagonista no mire: los rostros avanzan sus planes fuera de escena, la amenaza al
+acecho se acerca y el secreto deja pistas antes de desvelarse. Python lleva las cuentas; la IA lo cuenta.
+
+- **Movimientos:** al empezar cada mini-misión, un rostro que no está en escena (el que más tiempo lleva sin moverse)
+  da un paso en sus planes, en el sentido de una carta de Visión. El protagonista se entera por un rumor, una
+  noticia o una señal. Se guarda en estado.json («movimientos»).
+- **Reloj de la amenaza** (PLAN.md, apartado 7): 6 casillas. Avanza una al terminar cada mini-misión y otra con
+  cada prueba fallida. Al narrador le llega en palabras («se acerca»), no en números, hasta que estalla en el giro.
+- **Pistas del secreto:** el analista dice si un turno ha dejado ver una pista del secreto. Mientras haya menos de
+  CLUES_NEEDED antes de la revelación, en los turnos de tensión el narrador siembra una.
+"""
+import random
+
+from fabula.models.tarot import draw_vision, label
+
+THREAT_SLOTS = 6
+THREAT_WORDS = ["", "da sus primeras señales", "se nota cada vez más", "se acerca", "se acerca deprisa",
+                "es inminente", "está a punto de estallar"]
+CLUES_NEEDED = 2
+KEPT_MOVES = 12
+
+
+def threat_line(value: int) -> str:
+    if value <= 0:
+        return ""
+    word = THREAT_WORDS[min(value, THREAT_SLOTS)]
+    return (f"Lo que acecha {word}: que se note en el ambiente (rumores, señales, gente nerviosa) en esa medida, "
+            "sin que estalle todavía.")
+
+
+def advance(value: int, amount: int = 1) -> int:
+    return min(THREAT_SLOTS, max(0, value + amount))
+
+
+def pick_mover(faces: list[str], present: list[str], moves: list[dict]) -> str:
+    """El rostro que se mueve: uno que no está en escena, el que más tiempo lleva sin moverse (o que nunca se movió)."""
+    absent = [f for f in faces if f not in present]
+    if not absent:
+        return ""
+    last = {m["nombre"]: i for i, m in enumerate(moves)}
+    return min(absent, key=lambda f: last.get(f, -1))
+
+
+def move(name: str, step: int, decks: dict, rng: random.Random) -> dict:
+    return {"nombre": name, "paso": step} | draw_vision(decks, rng)
+
+
+def narrator_line(entry: dict, wants: str = "") -> str:
+    aim = f" (quiere: {wants.rstrip('.')})" if wants else ""
+    way = "le sale bien: gana terreno" if not entry["invertida"] else "se le tuerce o deja un rastro que le delata"
+    return (f"Mientras tanto, fuera de escena, {entry['nombre']}{aim} ha dado un paso en sus planes, en el sentido de "
+            f"{label(entry['carta'], entry['invertida'])}; {way}. Que el protagonista se entere este turno por un "
+            "rumor, una noticia o una señal, sin que aparezca en persona ni se cuente todo. Sin nombrar la carta.")
+
+
+def reveal_line(entry: dict) -> str:
+    return f"**Mientras tanto** · {entry['nombre']} mueve ficha · {label(entry['carta'], entry['invertida'])}"
+
+
+CLUE_LINE = ("Deja caer una pista pequeña del secreto (un detalle, una contradicción, algo fuera de sitio), "
+             "ligada a la escena y sin revelarlo.")
+
+
+if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.offscreen
+    from fabula.models.tarot import new_decks
+    assert threat_line(0) == "" and "se acerca" in threat_line(3) and advance(5, 3) == THREAT_SLOTS
+    moves = [{"nombre": "Brenn"}, {"nombre": "Ilse"}]
+    assert pick_mover(["Brenn", "Ilse", "Odo"], [], moves) == "Odo"
+    assert pick_mover(["Brenn", "Ilse"], [], moves) == "Brenn" and pick_mover(["Brenn"], ["Brenn"], moves) == ""
+    rng = random.Random(1)
+    m = move("Odo", 3, new_decks(rng), rng)
+    assert "Odo (quiere: el trono)" in narrator_line(m, "el trono.") and "mueve ficha" in reveal_line(m)
+    print("ok")

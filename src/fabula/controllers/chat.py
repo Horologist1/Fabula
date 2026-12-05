@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import decisions, elements, omens, persona, plots, portraits, threads
+from fabula.models import decisions, elements, offscreen, omens, persona, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -396,6 +396,8 @@ class ChatController:
                 "objetivo_parte": self._part_line(setup, state).partition(": ")[2].rstrip("."),
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
                 "decisiones": decisions.panel(state.get("decisiones", [])),
+                "amenaza": (f"{offscreen.THREAT_WORDS[state['amenaza']]} ({state['amenaza']}/{offscreen.THREAT_SLOTS})"
+                            if state.get("amenaza") else ""),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     @staticmethod
@@ -654,6 +656,7 @@ class ChatController:
         self.store.add_message(conversation_id, "tarot", message)
         messages = [message]
         if t["resultado"] == "fallo":
+            state["amenaza"] = offscreen.advance(state.get("amenaza", 0))  # cada fallo acerca lo que acecha
             gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card))
             messages += self._add_consequence(conversation_id, state, t, gravity)
         elif t["resultado"] == "total":
@@ -874,6 +877,30 @@ class ChatController:
             return None
         return decisions.due(state.get("decisiones", []), state.get("turno", 0) + 1)
 
+    def _landmarks(self, setup: dict) -> tuple[int, int]:
+        """(paso de la revelación, paso del giro): antes de la revelación se siembran pistas del secreto; antes del
+        giro, lo que acecha se va acercando. (-1, -1) si la partida no tiene pasos."""
+        events = [i for i, k in enumerate(self._kinds(setup)) if k == "suceso"]
+        if not events:
+            return -1, -1
+        return (events[1] if len(events) >= 3 else events[-1]), events[-1]
+
+    def _offscreen_lines(self, story: Story, setup: dict, state: dict, pulse: str) -> list[str]:
+        """El mundo que se mueve: el rostro que acaba de mover ficha (al empezar la mini-misión), lo cerca que está lo
+        que acecha y, en los turnos de tensión antes de la revelación, una pista del secreto si aún faltan."""
+        lines, i = [], state.get("paso", 0)
+        reveal, twist = self._landmarks(setup)
+        moves = state.get("movimientos", [])
+        if moves and moves[-1]["paso"] == i and state.get("turnos_en_paso", 0) == 0:
+            who = CharacterBook.find(moves[-1]["nombre"], story.characters.all())
+            lines.append(offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else ""))
+        if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
+            lines.append(threat)
+        if pulse == "tension" and i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED \
+                and (setup.get("mundo") or {}).get("secreto"):
+            lines.append(offscreen.CLUE_LINE)
+        return lines
+
     def _part_line(self, setup: dict, state: dict) -> str:
         n, goal = self._part(setup, state)
         return f"Objetivo de esta parte de la aventura (parte {n}): {goal}." if goal else ""
@@ -961,6 +988,7 @@ class ChatController:
                                    self._consequences_line(state)] if line]
         if echo := self._echo(setup, state):
             parts.append(decisions.narrator_line(echo))
+        parts += self._offscreen_lines(story, setup, state, pulse)
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("visto", {})
@@ -1040,7 +1068,8 @@ class ChatController:
                                steps[step][1] if step < len(steps) - 1 else "",
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
                                self._goal(setup, state), self._pending_consequence(state),
-                               threads.for_analyst(open_threads), persona.line(setup))
+                               threads.for_analyst(open_threads), persona.line(setup),
+                               (setup.get("mundo") or {}).get("secreto", ""))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1069,6 +1098,8 @@ class ChatController:
         state["tema"] = analysis.theme or state.get("tema", "")
         if aviso := state.pop("eco_aviso", ""):
             messages.append(("tarot", aviso))
+        if analysis.clue:
+            state["pistas"] = state.get("pistas", 0) + 1
         if analysis.decision:
             if not state.get("mazos"):
                 state["mazos"] = new_decks(self.rng)
@@ -1106,6 +1137,18 @@ class ChatController:
                 done = (analysis.step_done and in_step >= least) or in_step >= most
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
+                if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca
+                    state["amenaza"] = offscreen.advance(state.get("amenaza", 0))
+                # fuera de escena, un rostro mueve ficha (no en la primera mini-misión: ahí aún se están presentando)
+                if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0:
+                    faces = [c.name for c in story.characters.all() if c.sections.get(ROLE)]
+                    if mover := offscreen.pick_mover(faces, [c.name for c in present], state.get("movimientos", [])):
+                        if not state.get("mazos"):
+                            state["mazos"] = new_decks(self.rng)
+                        entry = offscreen.move(mover, step + 1, state["mazos"], self.rng)
+                        state.setdefault("movimientos", []).append(entry)
+                        del state["movimientos"][:-offscreen.KEPT_MOVES]
+                        messages.append(("tarot", offscreen.reveal_line(entry)))
                 state["paso"], in_step = step + 1, 0
                 state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
@@ -1188,6 +1231,8 @@ class ChatController:
             told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
         if state is not None and (chosen := decisions.story_line(state.get("decisiones", []))):
             told.append(chosen)
+        if state is not None:
+            told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
@@ -1267,7 +1312,7 @@ class ChatController:
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema"):
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
