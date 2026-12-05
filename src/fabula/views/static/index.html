@@ -319,8 +319,9 @@
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
     <h3 class="step">1 · Narrador <small>(cómo se cuenta)</small></h3>
     <fieldset>
-      <legend>Narrador <small>(cómo cuenta Fábula la historia: noir es seco y cínico; bardo, teatral; cronista, sobrio; acogedor, cálido y desenfadado; romántico, centrado en la relación)</small></legend>
+      <legend>Narrador</legend>
       <div class="genres" id="narrator"></div>
+      <small id="narratorHelp"></small>
     </fieldset>
     <fieldset>
       <legend>Prosa <small>(directa: frases cortas y sencillas · elaborada: frases largas y más descripciones)</small></legend>
@@ -564,6 +565,15 @@
     melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
     oscuro: "Peligro y crueldad reales, con consecuencias. Decisiones con un precio terrible.",
   };
+  // un ejemplo de cómo suena cada narrador (models/narrator_prompt.py: NARRATOR_STYLES)
+  const NARRATORS = {
+    "clásico": "«Marta deja de secar la jarra a medio gesto. Luego sigue, más despacio.»",
+    noir: "«Media cara de Marta queda en sombra; la otra media miente igual de bien.»",
+    bardo: "«Ah, amigo, aquí empieza lo bueno: la primera puerta de tu leyenda, abierta de par en par.»",
+    cronista: "«Pasada la medianoche, con la marea alta, preguntas por tu hermano, visto por última vez el día 3.»",
+    acogedor: "«—Primero comes. Con el estómago vacío no se busca a nadie.»",
+    "romántico": "«Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.»",
+  };
   const storyForm = $("story"), worldCard = $("worldCard");
   // lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
   const inWorld = (id) => worldCard.querySelector("#" + id);
@@ -603,7 +613,11 @@
   $("settings").addEventListener("change", limitSettings);
   $("settingOther").addEventListener("input", limitSettings);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
-  chips($("narrator"), "radio", "narrator", ["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"], ["clásico"]);
+  chips($("narrator"), "radio", "narrator", Object.keys(NARRATORS), ["clásico"]);
+  const showNarrator = () => {
+    $("narratorHelp").textContent = NARRATORS[storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico"];
+  };
+  $("narrator").addEventListener("change", showNarrator);
   chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   // elementos de la historia (elements.py): la clave va al servidor; el nombre, en la casilla
@@ -647,6 +661,7 @@
     limitSettings();
     showRegister();
     showElements();
+    showNarrator();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();
