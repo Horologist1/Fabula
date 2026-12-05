@@ -711,3 +711,9 @@ Idea de Miguel: que los problemas y las misiones tengan que ver con la misión p
 - El pulso de tensión pide una complicación que estorbe la misión, no un peligro cualquiera.
 - Cuando un rostro mueve ficha fuera de escena, eso afecta a la misión del protagonista.
 - Al crear los lugares de las mini-misiones, cada objetivo debe ser un paso hacia el objetivo final.
+
+## Arreglo: siempre había un ruido que interrumpía hacia el turno 3 (2026-12-05)
+
+Lo vio Miguel. La causa: la última mini-misión del acto I lleva «lo extraño» de la trama («algo extraño… una desaparición, una señal, alguien que no debería estar ahí»; en terror, «un sonido»). En una aventura corta esa mini-misión es la primera después del prólogo, así que llegaba siempre en los turnos 2-3, y el modelo lo contaba casi siempre como un ruido que corta la escena. Ayudaban la pauta del narrador («a veces abre con… un sonido»), una forma de turno («empieza por un sonido») y los ganchos de cierre fijos («una puerta», «un ruido»).
+- Ahora cada partida elige una sola forma de lo extraño y el turno del paso en que llega (el primero o el segundo), con una semilla fija por partida y aventura (`ChatController._odd_event`): no cambia de un turno a otro, pero no es predecible. Y llega una sola vez, saliendo de lo que pasa, no como ruido o llamada a la puerta.
+- La tensión y la pauta del narrador piden no repetir el mismo recurso para complicar la escena; los ganchos de cierre son ejemplos que hay que variar.

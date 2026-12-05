@@ -269,3 +269,18 @@ def test_todo_se_ata_a_la_mision_principal(tmp_path):
     assert controller._part(setup, {"paso": mission})[1] == w["mision"].rstrip(".")
     move = {"nombre": "Brenn", "paso": 1, "carta": "El Sol", "invertida": False}
     assert "afecta a la misión" in offscreen.narrator_line(move)
+
+
+def test_lo_extrano_del_acto_i_varia_de_partida_en_partida(tmp_path):
+    controller, _ = make(tmp_path, StoryClient([]))
+    seen_forms, seen_turns = set(), set()
+    for name in ["Velmora", "Ardana", "Coruxe", "Trevia", "Lumbre", "Osaria", "Pelaya", "Quiro", "Rasca", "Sabín"]:
+        setup = ARIA | {"mundo": world() | {"nombre": name}, "duracion": "corta"}
+        mission = controller._kinds(setup).index("mision")
+        first = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 0})
+        second = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1})
+        assert "ocurre algo extraño" in second and "una sola vez" in second  # en el segundo turno, seguro
+        seen_turns.add("algo extraño" in first)
+        seen_forms.add(second.partition("ocurre algo extraño")[2].partition("(")[2].partition(")")[0])
+        assert controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1}) == second  # fijo dentro de la partida
+    assert seen_turns == {True, False} and len(seen_forms) >= 2  # ni el mismo turno ni la misma forma siempre

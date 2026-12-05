@@ -35,7 +35,8 @@ los nombres libres que recibas.
 - Nunca decidas lo que el protagonista dice, hace, piensa o siente.
 - Sigue el pulso del turno que recibas (tensión o respiro).
 - Varía la forma de un turno a otro: no empieces siempre por el lugar o una descripción, ni acabes siempre igual; \
-a veces abre con una frase de alguien, un gesto o un sonido.
+a veces abre con una frase de alguien o un gesto. No uses siempre el mismo recurso para \
+complicar la escena (un ruido, alguien que llama o irrumpe): cada complicación sale de la historia.
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una sola cosa nueva por turno. Los \
 personajes reaccionan a ese tema, no a sus propios asuntos.
@@ -125,7 +126,7 @@ STYLE_SHAPES = {
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
-    "empieza por un sonido o algo que se nota antes de verse",
+    "empieza por algo que se nota antes de verse (un olor, el frío, una vibración, un sabor)",
     "empieza por la reacción de otro personaje a lo que has hecho",
     "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
     "empieza por un detalle pequeño y concreto que nadie más ve",

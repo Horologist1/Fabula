@@ -3,6 +3,7 @@ import inspect
 import random
 import shutil
 import threading
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -54,10 +55,12 @@ PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún pe
 PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
+ODD_START, ODD_END = "Además, ocurre ", ", sin explicarlo todavía."  # lo extraño del acto I (world._steps)
 PULSE = {
     # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
     "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena y "
-               "que estorbe o complique la misión.",
+               "que estorbe o complique la misión. Que no sea otra vez un ruido o alguien que interrumpe: que salga de "
+               "lo que hacen los personajes o de la misión.",
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
@@ -966,7 +969,7 @@ class ChatController:
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
-            lines.append(f"Trama: {main['motor']}. Para cerrar el turno, ganchos propios de esta historia: "
+            lines.append(f"Trama: {main['motor']}. Para cerrar el turno, ganchos propios de esta historia (son ejemplos: varíalos y no repitas el del turno anterior): "
                          f"{plots.fill(main['cierre'])}.")
         who = player_line(setup)
         if who == setup["nombre"]:
@@ -1018,9 +1021,30 @@ class ChatController:
         happens = state.get("momentos", {}).get(str(i), "")  # escrito al llegar, con lo vivido
         if happens:
             guide += f" En esta historia, ocurre así: {happens}"
+        guide = self._odd_event(guide, setup, state)
         return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
+
+    @staticmethod
+    def _odd_event(guide: str, setup: dict, state: dict) -> str:
+        """«Lo extraño» del acto I (plots.py) salía siempre igual y en el mismo turno (casi siempre como un ruido que
+        interrumpe, hacia el turno 3). Ahora cada partida elige una sola de sus formas y el turno del paso en que
+        llega (el primero o el segundo), con una semilla fija por partida y aventura: así no cambia de un turno a
+        otro, pero no es predecible."""
+        start, end = guide.find(ODD_START), guide.find(ODD_END)
+        if start < 0 or end < start:
+            return guide
+        head, _, options = guide[start + len(ODD_START):end].partition(": ")
+        world = setup.get("mundo") or {}
+        seed = zlib.crc32(f"{world.get('nombre', '')}|{state.get('aventura', 1)}".encode())
+        if state.get("turnos_en_paso", 0) < seed // 7 % 2:  # aún no: que no llegue siempre en el mismo turno
+            return (guide[:start] + guide[end + len(ODD_END):]).strip()
+        items = [o.strip() for o in options.split(",") if o.strip()]
+        odd = f"{head} ({items[seed % len(items)]})" if items else head
+        return (guide[:start] + f"Además, una sola vez en esta escena, ocurre {odd}, sin explicarlo todavía; que nazca "
+                "de lo que pasa, no un ruido o una llamada a la puerta que corte la conversación."
+                + guide[end + len(ODD_END):])
 
     def _part(self, setup: dict, state: dict) -> tuple[int, str]:
         """(número de la parte de la aventura en que estamos, su objetivo). Cada gran momento que mueve el mundo
