@@ -212,6 +212,8 @@
   .story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .story .feature h4 { color: var(--accent); }
   .concept-options { display: grid; gap: 6px; }
+  .minor-note { color: var(--accent) !important; }
+  #romanceBox { display: grid; gap: 14px; }
   /* índice del creador: fijo arriba mientras bajas, marca el apartado en el que estás */
   .story-nav { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 -4px;
                padding: 8px 4px; background: var(--bot); border-bottom: 1px solid var(--line); }
@@ -426,7 +428,8 @@
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
       <label><span>Tu personaje: edad</span>
-        <select id="age"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
+        <small id="minorNote" class="minor-note" hidden>Menor de edad: historia para todos los públicos, sin romance ni obsesiones, sin tono oscuro ni intensidad intensa, y con más gente de su edad.</small>
+        <select id="age"><option>14 a 17 años</option><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
       </label>
       <fieldset>
         <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
@@ -466,6 +469,8 @@
     </section>
     <section class="step-box">
       <h3 class="step">Romance y relaciones <small>(quién te atrae, y si alguien se obsesiona contigo)</small></h3>
+      <p id="minorRomance" class="minor-note" hidden>Con un personaje de 14 a 17 años no hay romance ni obsesiones.</p>
+      <div id="romanceBox">
       <label class="check"><input type="checkbox" id="noRomance">
         <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
       </label>
@@ -479,6 +484,7 @@
         <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
         <div class="genres" id="obsession"></div>
       </fieldset>
+      </div>
     </section>
     <section class="step-box">
       <h3 class="step">Imágenes <small>(retratos de los personajes)</small></h3>
@@ -515,7 +521,7 @@
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
-        <label><span>Edad</span><select id="pcAge"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select></label>
+        <label><span>Edad</span><select id="pcAge"><option>14 a 17 años</option><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select></label>
       </div>
       <div class="name-roll">
         <button type="button" class="ghost" id="nameRoll">Sugerir nombres</button>
@@ -768,6 +774,29 @@
   // el valor marcado de un grupo de opciones del formulario (radio), o el de por defecto
   const picked = (name, fallback) => storyForm.querySelector('input[name="' + name + '"]:checked')?.value || fallback;
   const pickedRegister = () => picked("register", "drama");
+  // Protagonista de 14 a 17 años (como world.is_minor): fuera el romance, la obsesión, lo oscuro y lo intenso
+  const isMinor = (age) => /^1[0-7]\b/.test(age || "");
+  function showAges() {
+    const minor = isMinor($("age").value);
+    $("minorNote").hidden = !minor;
+    $("minorRomance").hidden = !minor;
+    $("romanceBox").hidden = minor;
+    const block = (name, values) => storyForm.querySelectorAll('input[name="' + name + '"]').forEach((i) => {
+      const off = minor && values.includes(i.value);
+      if (off && i.checked) {
+        i.checked = false;
+        if (i.type === "radio") storyForm.querySelector('input[name="' + name + '"][value="' + (name === "register" ? "drama" : "media") + '"]').checked = true;
+      }
+      i.disabled = off;
+    });
+    block("register", ["oscuro"]);
+    block("intensity", ["intensa"]);
+    block("genre", ["Romance"]);
+    limitGenres();
+    // en «Tu personaje», la edad sigue en el mismo lado: el mundo ya está hecho para un menor o para un adulto
+    [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
+  }
+  $("age").addEventListener("change", showAges);
   const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
   $("register").addEventListener("change", showRegister);
   const pickedSettings = () => {
@@ -855,8 +884,9 @@
     const checked = [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value);
     genreOrder = genreOrder.filter((g) => checked.includes(g)).concat(checked.filter((g) => !genreOrder.includes(g)));
     const full = pickedGenres().length >= MAX_GENRES;
+    const minor = isMinor($("age")?.value);
     storyForm.querySelectorAll('input[name="genre"]').forEach((i) => {
-      i.disabled = full && !i.checked;
+      i.disabled = (full && !i.checked) || (minor && i.value === "Romance");
       const n = genreOrder.indexOf(i.value);
       if (n < 0) delete i.parentElement.dataset.n;
       else i.parentElement.dataset.n = n + 1;
@@ -876,6 +906,7 @@
     }
     limitGenres();
     limitSettings();
+    showAges();
     formStep = -1;
     markStep();
     showRegister();

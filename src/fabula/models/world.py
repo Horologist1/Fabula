@@ -248,6 +248,8 @@ def age_of(setup: dict) -> str:
 
 def age_rule(setup: dict) -> str:
     """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos."""
+    if is_minor(setup):
+        return MINOR_RULE
     return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
             "(una mentora, un patriarca). Cualquier personaje con romance, atracción o coqueteo es adulto.")
 
@@ -276,8 +278,39 @@ def story_text(setup: dict) -> str:
                      setup.get("registro", "")]).lower()
 
 
+# Protagonista menor (14 a 17 años; también escrito en palabras): historia para todos los públicos, como en el main
+# de Paloma. Sin romance, sensualidad ni obsesiones, sin tono oscuro, intensidad suave o media y sin tramas adultas
+MINOR_WORDS = ("niñ", "adolescen", "crío", "cría", "chaval", "pequeñ", "infan", "menor")
+MINOR_RULE = ("El protagonista es menor de edad: historia apta para todos los públicos, sin romance, atracción, "
+              "sensualidad, obsesiones ni violencia explícita. Su mundo es el de su edad: al menos dos rostros son de "
+              "una edad parecida (amigos, hermanos, rivales del instituto o del barrio) y los adultos tienen un papel "
+              "secundario.")
+ADULT_PLOT_WORDS = ("romance", "romántic", "dark", "erótic", "sensual", "sexo", "sexual", "gore")
+
+
+def is_minor(setup: dict) -> bool:
+    age = str(setup.get("edad", "")).lower()
+    if m := re.search(r"\d+", age):
+        return int(m[0]) < 18
+    return any(w in age for w in MINOR_WORDS)
+
+
+def minor_safe(setup: dict) -> dict:
+    """Con protagonista menor, lo elegido se ajusta a una historia para todos los públicos (aunque la página ya lo
+    limite: así vale también para lo que se escriba a mano)."""
+    if not is_minor(setup):
+        return setup
+    safe = dict(setup, romance="no", interes="", interes_pronombres="", obsesion="nunca")
+    safe["generos"] = [g for g in setup.get("generos") or [] if not any(w in g.lower() for w in ADULT_PLOT_WORDS)]
+    if setup.get("registro") == "oscuro":
+        safe["registro"] = "drama"
+    if setup.get("intensidad") == "intensa":
+        safe["intensidad"] = "media"
+    return safe
+
+
 def wants_romance(setup: dict) -> bool:
-    if setup.get("romance") == "no":  # «Sin romance» en el formulario: manda sobre todo lo demás
+    if setup.get("romance") == "no" or is_minor(setup):  # «Sin romance» en el formulario: manda sobre todo lo demás
         return False
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return ("romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))

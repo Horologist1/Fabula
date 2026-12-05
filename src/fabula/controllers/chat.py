@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, romance_wish,
                                  DURATIONS, mission_index, prepare_event)
@@ -115,6 +115,7 @@ class ChatController:
         if not self.store.rename(conversation_id, self._title(setup)):
             return False
         story = self.story(conversation_id)
+        setup = minor_safe(setup)
         before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
         kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto") if not setup.get(k) and before.get(k)}
         story.save_setup(setup | kept | {"mundo": None})
@@ -135,8 +136,10 @@ class ChatController:
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
-                  "edad": " ".join(age.split())}
+        age = " ".join(age.split())
+        if is_minor({"edad": age}) != is_minor(setup):  # el mundo ya se creó para un adulto o para un menor
+            age = setup.get("edad", "")
+        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()), "edad": age}
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         return True
@@ -1218,6 +1221,8 @@ class ChatController:
         for c in present:
             signals = next((p["hacia_ti"] for p in analysis.present
                             if CharacterBook.find(p["nombre"], [c]) is not None), {})
+            if is_minor(setup):  # con protagonista menor, ni atracción ni obsesión
+                signals = {k: v for k, v in signals.items() if k not in ("atracción", "obsesión")}
             current = c.feelings
             current = {name: current.get(name, feel.START.get(name, feel.CUSTOM_START)) for name in names}
             moved = feel.apply(current, signals, steady={"obsesión"} if c.name in obsessive else set())
