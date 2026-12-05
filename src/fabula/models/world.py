@@ -159,7 +159,7 @@ EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {sc
 {plot}
 {fantasy}
 Concreto y sin grandilocuencia: ni metáforas hechas realidad (lágrimas, esperanza, almas o recuerdos convertidos \
-en cosas), ni profecías, ni elegidos. Las amenazas y los rostros tienen motivos humanos, a la escala de la historia.
+en cosas), {prophecy}ni elegidos. Las amenazas y los rostros tienen motivos humanos, a la escala de la historia.
 {cliches}
 Protagonista: {player}.
 {answers}{cards}
@@ -202,8 +202,10 @@ CLICHES = ("Evita los tópicos: nada de fiestas, festivales, ferias, concursos, 
 FESTIVE_WORDS = ("fiesta", "festival", "feria", "celebra", "carnaval", "boda", "concurso", "verbena", "banquete")
 
 
-def cliches(setup: dict) -> str:
-    """La regla contra los tópicos, salvo que el jugador haya pedido justo eso."""
+def cliches(setup: dict, seeded: list[str] = ()) -> str:
+    """La regla contra los tópicos, salvo que el jugador haya pedido justo eso (también con el elemento «fiesta»)."""
+    if "fiesta" in seeded:
+        return ""
     asked = " ".join(str(setup.get(k, "")) for k in ("concepto", "tono", "situacion", "amenaza_vigente",
                                                       "amenaza_acecho", "generos", "ambientacion")).lower()
     return "" if any(w in asked for w in FESTIVE_WORDS) else CLICHES
@@ -785,7 +787,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
-        cliches=(cliches(setup) + "\n" + elements.seed_line(list(seeded))).strip(), voice=world_voice(setup),
+        cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(), voice=world_voice(setup),
+        prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
@@ -868,7 +871,7 @@ NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "mo
 
 
 def generate_next(client, setup: dict, story: str, people: list[str], change: dict, spread: list[dict] = (),
-                  used: list[str] = ()) -> tuple[dict, list[dict], str]:
+                  used: list[str] = (), seeded: list[str] = ()) -> tuple[dict, list[dict], str]:
     """La siguiente aventura en el mismo mundo: (mundo actualizado, rostros, qué ha cambiado). `story`: lo que ha
     pasado; `people`: «Nombre (papel)» de los personajes que ya existen; `change`: la carta de «El mundo cambia».
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -880,7 +883,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     prompt = NEXT_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
-        cliches=cliches(setup),
+        cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(),
         premise=premise(setup),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
@@ -1196,6 +1199,14 @@ def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys:
 def adventure_kinds(world: dict, duration: str = "") -> list[str]:
     """El tipo de cada paso: prologo, mision, suceso (lo mueve el mundo: Q3, Q5, Q6 o el giro), climax o despues."""
     return [kind for *_, kind in _steps(world, "", "", (), (), duration)]
+
+
+def step_faces(world: dict, duration: str = "") -> dict[int, str]:
+    """{paso: clave del rostro que protagoniza esa mini-misión} (ver mission_faces); vacío en la aventura clásica."""
+    if duration not in DURATIONS:
+        return {}
+    missions = [i for i, kind in enumerate(adventure_kinds(world, duration)) if kind == "mision"]
+    return dict(zip(missions, mission_faces(duration)))
 
 
 def mission_index(kinds: list[str], step: int) -> int:

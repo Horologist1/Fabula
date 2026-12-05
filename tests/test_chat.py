@@ -1649,3 +1649,24 @@ def test_elementos_de_giro_sembrados_en_el_mundo_y_personajes_como_rostros(tmp_p
     controller.create_world(conv.id)
     assert "objeto misterioso" in client.world_prompt  # el giro, sembrado desde el principio
     assert controller.story(conv.id).load_setup()["papeles"]["rostro_cambia"] == elements.CHARACTER_ROLES["mentor"][0][1]
+
+
+def test_auditoria_creacion_sin_contradicciones_y_papeles_sin_destripar(tmp_path):
+    import random as r
+    from fabula.models import elements, world as w
+    assert w.cliches({}, ["fiesta"]) == "" and w.cliches({}, []) != ""  # si sale la fiesta, no se prohíbe
+    # el rival (rostro_acecho) cae en la mini-misión de su rostro
+    faces = {1: "rostro_cambia", 2: "rostro_acecho", 4: "rostro_aprovecha"}
+    decks = {"visiones": [f"c{i}" for i in range(50)], "descarte_visiones": []}
+    for i in range(10):
+        dealt = elements.deal(["rival"], ["prologo", "mision", "mision", "suceso", "mision", "climax"], decks, r.Random(i), faces)
+        assert dealt[0]["paso"] == 2
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"elementos_modo": "elegir", "elementos": ["profecia", "fiesta"]})
+    controller.create_world(conv.id)
+    assert "ni profecías" not in client.world_prompt and "nada de fiestas" not in client.world_prompt
+    hidden = controller.sheets(conv.id)["personajes"]
+    shown = controller.sheets(conv.id, spoilers=True)["personajes"]
+    assert all(c["papel"] in ("", "interés romántico") for c in hidden) and any(c["papel"] for c in shown)

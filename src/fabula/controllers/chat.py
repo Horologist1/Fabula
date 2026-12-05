@@ -21,7 +21,7 @@ from fabula.models import arcs, cast, decisions, elements, memory, offscreen, om
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
-from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
+from fabula.models.world import (world_card, step_faces, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
 
 
@@ -296,7 +296,8 @@ class ChatController(TurnPrompt):
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
                  "influencia": influence, "consecuencias": conseq.empty(),
                  # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
-                 "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng)}
+                 "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
+                                            step_faces(world, setup.get("duracion", "")))}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
@@ -385,7 +386,8 @@ class ChatController(TurnPrompt):
                 continue
             known = spoilers or not role or seen.get(c.name, 0) >= KNOWN_AFTER
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
-                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, "") if known else "",
+                     # su papel cuenta sus motivos (o su traición): solo con «Ver secretos»; que es tu interés romántico, sí
+                     "papel": role if spoilers else (ROMANCE_ROLE[1] if role.endswith(ROMANCE_ROLE[1]) else ""), "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, "") if known else "",
                      "lazos": c._items(arcs.LINKS), "choque": c.sections.get(CLASH, "") if known else "", "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
                      "retrato": self._portrait_url(conversation_id, story, c)}
@@ -1162,9 +1164,12 @@ class ChatController(TurnPrompt):
             told.append(chosen)
         if fixed := memory.always_line(memory.load(story.diary_path)):
             told.append(fixed)
+        # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
+        chosen = elements.choose(setup, self.rng)
+        setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
-                                                  self.used_names.recent())
+                                                  self.used_names.recent(), seeded=chosen)
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
         self._cast_next(story, characters, faces, world, setup)
@@ -1174,8 +1179,8 @@ class ChatController(TurnPrompt):
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
-                  "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
-                                             decks, self.rng),
+                  "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
+                                             step_faces(world, setup.get("duracion", ""))),
                   "inicio_paso": state.get("turno", 0) + 1,
                   "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
         story.save_setup(setup | {"mundo": world})

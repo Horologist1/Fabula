@@ -112,7 +112,8 @@ def choose(setup: dict, rng: random.Random) -> list[str]:
     return []  # partidas de antes de los elementos
 
 
-def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random) -> list[dict]:
+def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random,
+         faces: dict[int, str] | None = None) -> list[dict]:
     """Reparte los elementos por los pasos de la aventura y les da su carta. `kinds`: el tipo de cada paso
     (world.adventure_kinds). Cada elemento va al tercio de la aventura que mejor le encaja, a un paso libre si queda;
     si hay más elementos que pasos, alguno comparte paso."""
@@ -124,8 +125,12 @@ def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random) -> 
              "tarde": slots[len(slots) - third:], "cualquiera": slots}
     used, dealt = set(), []
     cast_keys = {element for element, _ in cast_roles(keys).values()}
+    slot_of = {element: slot for slot, (element, _) in cast_roles(keys).items()}
     for key in keys:
         zone = zones[ELEMENTS[key][4]]
+        if key in slot_of and faces:  # un elemento de personaje, en la mini-misión que protagoniza su rostro
+            own = [s for s, face in faces.items() if face == slot_of[key] and s in slots]
+            zone = [s for s in own if s in zone] or own or zone
         free = [s for s in zone if s not in used] or [s for s in slots if s not in used] or zone
         step = rng.choice(free)
         used.add(step)
