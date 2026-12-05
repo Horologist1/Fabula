@@ -722,6 +722,7 @@ function applyWorld(result) {
 function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mientras estabas en otra
   const cached = creatorCache[id];
   lastSetup = cached.setup;
+  portraitsOn = cached.setup.imagenes === "sí" && imagesReady;  // los de esta partida, no los de la anterior
   storyForm.remove();
   log.replaceChildren(worldCard);
   worldCard.hidden = false;
@@ -972,6 +973,7 @@ function resetCreator() {
 
 function newConversation() {
   currentId = null;
+  portraitsOn = false;  // una partida nueva no pinta nada hasta que marques «Retratos»
   resetCreator();
   hideTrial();
   setMechanics(false);
@@ -2263,8 +2265,7 @@ async function getImages() {
         if (event.percent != null) $("imagesBar").value = event.percent;
         if (event.status) $("imagesText").textContent = event.status + (event.percent != null ? " " + event.percent + " %" : "");
         if (event.done) {
-          showImages(true, "Listo: ya puedes pedir retratos.");
-          $("portraits").checked = true;
+          showImages(true, "Listo: marca «Retratos» si quieres que se pinten.");  // sin marcarlo tú, no se pinta nada
           showPortraitStyle();
         }
       }
