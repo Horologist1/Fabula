@@ -21,7 +21,7 @@ from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, dynamic_line,
-                                 DURATIONS, generate_missions, mission_index)
+                                 DURATIONS, mission_index, prepare_event)
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -728,6 +728,9 @@ class ChatController:
             guide = (f"{climax} (va {progress}). Solo se resuelve cuando el "
                      "protagonista lo consiga arriesgándose; mientras, cada intento cambia la situación y sube la "
                      "tensión. No lo resuelvas por tu cuenta.")
+        happens = state.get("momentos", {}).get(str(i), "")  # escrito al llegar, con lo vivido
+        if happens:
+            guide += f" En esta historia, ocurre así: {happens}"
         return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
@@ -899,8 +902,8 @@ class ChatController:
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
                 if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
-                if step + 1 < len(kinds) and kinds[step + 1] == "suceso":
-                    setup = self._prepare_missions(story, setup, step + 1)
+                if step + 1 < len(kinds) and kinds[step + 1] in ("suceso", "climax"):
+                    setup = self._prepare_missions(story, setup, step + 1, state)
                     steps = self._steps(setup, state)
                 cards = state.get("cartas_pasos", [])
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
@@ -951,25 +954,33 @@ class ChatController:
         return Message("system", "Lo que va de esta aventura, por partes (tenlo presente y no lo contradigas):\n"
                        + "\n".join(lines[-LOG_SENT:]))
 
-    def _prepare_missions(self, story: Story, setup: dict, step: int) -> dict:
-        """Al llegar a un paso que mueve el mundo, prepara los lugares de las mini-misiones que vienen detrás (hasta el
-        siguiente suceso o el clímax), con lo que ya ha pasado. Si la IA falla, el narrador las improvisa."""
+    def _prepare_missions(self, story: Story, setup: dict, step: int, state: dict | None = None) -> dict:
+        """Al llegar a un gran momento (lo que mueve el mundo o el clímax), con lo que ya ha pasado: la IA concreta
+        cómo ocurre ese momento en esta historia (se guarda en state["momentos"], si llega `state`) y prepara los
+        lugares de las mini-misiones que vienen detrás (hasta el siguiente suceso o el clímax). Una sola llamada.
+        Si la IA falla, el narrador sigue con la plantilla e improvisa los lugares."""
         kinds, world = self._kinds(setup), setup["mundo"]
-        if setup.get("duracion") not in DURATIONS:
+        missing, first = 0, 0
+        if setup.get("duracion") in DURATIONS:
+            after = kinds[step + 1:]
+            coming = next((i for i, k in enumerate(after) if k != "mision"), len(after))
+            start = mission_index(kinds, step + 1)
+            missing = max(0, start + coming - len(world.get("localizaciones", []))) if coming else 0
+            first = start + coming - missing
+        steps = self._steps(setup, state)
+        event = steps[step] if state is not None and step < len(steps) else ()
+        if not missing and not event:
             return setup
-        after = kinds[step + 1:]
-        coming = next((i for i, k in enumerate(after) if k != "mision"), len(after))
-        start = mission_index(kinds, step + 1)
-        missing = start + coming - len(world.get("localizaciones", []))
-        if coming == 0 or missing <= 0:
-            return setup
-        first = start + coming - missing
         moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
         told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
         try:
-            new = generate_missions(self.client, setup, "\n".join(told), first, missing, moment,
-                                    self.used_names.recent())
+            new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
+                                         self.used_names.recent(), event)
         except (OSError, ValueError):
+            return setup
+        if happens:
+            state.setdefault("momentos", {})[str(step)] = happens
+        if not new:
             return setup
         # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
         world = world | {"localizaciones": world.get("localizaciones", [])[:first] + new}
@@ -1027,7 +1038,7 @@ class ChatController:
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso"):
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),

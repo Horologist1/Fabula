@@ -874,9 +874,16 @@ Personajes que existen: {people}. No inventes personajes con nombre: si hace fal
 Lo que ha pasado en la historia:
 {story}
 Momento de la aventura: {moment}
-Devuelve solo JSON con localizaciones: {places} Lugares nuevos, distintos de los anteriores, coherentes con lo que \
+{event}Devuelve solo JSON con localizaciones: {places} Lugares nuevos, distintos de los anteriores, coherentes con lo que \
 ha pasado. Nombres de lugar inventados, sin repetir ninguno ya usado ni estos: {banned}. En los nombres evita palabras gastadas: {banned_words}.
 {language}
+"""
+# el gran momento al que se acaba de llegar (enlace, revelación, giro o clímax): su plantilla es la intención; la IA
+# la concreta con lo que ha pasado de verdad, para que no parezca escrito antes de empezar
+EVENT_PROMPT = """El gran momento al que llega ahora la historia: {title}. Lo que debe ocurrir, en general: {guide}
+Escribe en «momento» cómo ocurre en ESTA historia (máximo 50 palabras): concreto, con los personajes, lugares y \
+decisiones que ya han salido, y que sea consecuencia de lo que el protagonista ha hecho. Respeta la intención de lo \
+que debe ocurrir; no lo resuelvas ni cierres la historia.
 """
 MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están unidos; ahora toca llevar la lucha al "
                      "adversario y ganar terreno.",
@@ -889,22 +896,34 @@ def generate_missions(client, setup: dict, story: str, start: int, count: int, m
                       used: list[str] = ()) -> list[str]:
     """Los lugares de las mini-misiones `start`..`start+count-1` («Nombre: descripción | Objetivo: …»).
     Lanza OSError si la IA falla y ValueError si no responde JSON."""
+    return prepare_event(client, setup, story, start, count, moment, used)[0]
+
+
+def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
+                  event: tuple[str, str] = ()) -> tuple[list[str], str]:
+    """Al llegar a un gran momento: (lugares de las mini-misiones que vienen detrás, como generate_missions; cómo
+    ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
+    Con count 0 solo se escribe el momento. Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
         plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)),
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
-        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start),
+        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start) if count else
+        "una lista vacía (no hacen falta lugares).",
+        event=EVENT_PROMPT.format(title=event[0], guide=event[1]) if event else "",
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE)
     place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo")},
              "required": ["nombre", "descripcion", "objetivo"]}
-    data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {
-        "localizaciones": {"type": "array", "items": place}}, "required": ["localizaciones"]},
-        temperature=0.8, max_tokens=800)
+    properties = {"localizaciones": {"type": "array", "items": place}} | ({"momento": _TEXT} if event else {})
+    data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": properties,
+                                                        "required": list(properties)},
+                            temperature=0.8, max_tokens=900)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     known = {n.lower() for n in _place_names(world)}
+    happens = _text(data.get("momento"), 60) if event else ""
     return [p for p in _places(data.get("localizaciones"), count) if p.partition(":")[0].strip().lower() not in known
             and not any(_clashes(word, [*BANNED_NAMES, *used]) for word in p.partition(":")[0].split()
-                        if word[:1].isupper())]  # «Torre Vark»: cuenta cada nombre propio
+                        if word[:1].isupper())][:count], happens  # «Torre Vark»: cuenta cada nombre propio

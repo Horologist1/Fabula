@@ -80,3 +80,25 @@ def test_al_llegar_al_enlace_se_preparan_las_misiones_del_acto_siguiente(tmp_pat
     assert story.load_setup()["mundo"]["localizaciones"][1].startswith("Faro Roto")
     assert "llevar la lucha al adversario" in client.prompt
     assert controller._steps(setup)[3][0] == "Faro Roto"
+
+
+def test_los_grandes_momentos_se_escriben_al_llegar_con_lo_vivido(tmp_path):
+    class EventClient(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompt, self.schema = messages[0].content, schema
+            return {"localizaciones": [], "momento": "Brenn, a quien Aria salvó en el faro, la traiciona en el puerto."}
+
+    client = EventClient([])
+    controller, _ = make(tmp_path, client)
+    story = Story(tmp_path / "p")
+    story.add_chronicle("(Turno 3) Aria salva a Brenn en el faro.")
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    story.save_setup(setup)
+    kinds = controller._kinds(setup)
+    climax = kinds.index("climax")
+    state = {"paso": climax}
+    controller._prepare_missions(story, setup, climax, state)
+    assert "Aria salva a Brenn" in client.prompt and "momento" in client.schema["properties"]
+    assert controller._steps(setup)[climax][0] in client.prompt  # la plantilla del clímax, como intención
+    assert state["momentos"][str(climax)].startswith("Brenn")
+    assert "En esta historia, ocurre así: Brenn" in controller._step_line(setup, state)
