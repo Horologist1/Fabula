@@ -368,7 +368,10 @@
       <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
       <div class="genres" id="duration"></div>
     </fieldset>
-    <div class="row">
+    <label class="check"><input type="checkbox" id="noRomance">
+      <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
+    </label>
+    <div class="row" id="interestRow">
       <label><span>Interés romántico</span>
         <input type="text" id="interest" maxlength="200" placeholder="Si hay romance: quién te atrae y qué dinámica (enemigos a amantes, guardián protector…)">
       </label>
@@ -618,6 +621,12 @@
     $("narratorHelp").textContent = NARRATORS[storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico"];
   };
   $("narrator").addEventListener("change", showNarrator);
+  const showRomance = () => {  // «Sin romance» apaga el interés romántico
+    const off = $("noRomance").checked;
+    $("interest").disabled = $("interestPron").disabled = off;
+    $("interestRow").style.opacity = off ? 0.5 : "";
+  };
+  $("noRomance").addEventListener("change", showRomance);
   chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   // elementos de la historia (elements.py): la clave va al servidor; el nombre, en la casilla
@@ -662,6 +671,7 @@
     showRegister();
     showElements();
     showNarrator();
+    showRomance();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();
@@ -681,7 +691,10 @@
       elementos_modo: pickedElementsMode(),
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
-      evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
+      evitar: $("avoid").value.trim(),
+      interes: $("noRomance").checked ? "" : $("interest").value.trim(),
+      interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
+      romance: $("noRomance").checked ? "no" : "sí",
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(), mecanicas: $("mechanics").checked ? "sí" : "no",

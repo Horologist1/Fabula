@@ -673,6 +673,9 @@ class ChatController:
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
         if style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
             lines.append(style_rule(setup["narrador"]))
+        if setup.get("romance") == "no":
+            lines.append("Sin romance: nadie se enamora del protagonista ni coquetea; las relaciones son de "
+                         "amistad, rivalidad, lealtad, deuda o familia.")
         if prose_rule(setup.get("prosa", "")):  # directa o elaborada; la equilibrada no añade nada
             lines.append(prose_rule(setup["prosa"]))
         if setup["mundo"]:

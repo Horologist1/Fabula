@@ -209,7 +209,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
+        "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
@@ -1116,7 +1116,20 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert "Estilo del narrador (noir" in setup_msg and "doble filo" in setup_msg
-    assert "Prosa directa" in setup_msg
+    assert "Prosa directa" in setup_msg and "Sin romance" not in setup_msg
+
+
+def test_sin_romance_no_hay_interes_romantico(tmp_path):
+    from fabula.models.world import wants_romance
+    assert wants_romance(ARIA)  # «Dark romance» en las tramas
+    assert not wants_romance(ARIA | {"romance": "no"})
+    client = StoryClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.start_story(conv.id, ARIA | {"romance": "no"})
+    play(controller, conv.id, "Empieza la historia")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Sin romance" in setup_msg
 
 
 def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():

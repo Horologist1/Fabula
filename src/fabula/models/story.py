@@ -43,7 +43,7 @@ SETUP_FIELDS = {
     "trama": (STORY, "Trama"),  # la decide Python al crear el mundo (ver plots.py); sin ella, Aventura
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
-    "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"),
+    "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"), "romance": (STORY, "Romance"),
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),

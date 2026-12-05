@@ -252,6 +252,8 @@ def story_text(setup: dict) -> str:
 
 
 def wants_romance(setup: dict) -> bool:
+    if setup.get("romance") == "no":  # «Sin romance» en el formulario: manda sobre todo lo demás
+        return False
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return ("romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
             or bool(setup.get("interes_pronombres")))
