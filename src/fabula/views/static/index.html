@@ -389,7 +389,7 @@
     </div>
     <div id="conceptOptions" class="concept-options"></div>
     <section class="step-box">
-      <h3 class="step">1 · Narrador <small>(cómo se cuenta)</small></h3>
+      <h3 class="step">Narrador <small>(cómo se cuenta)</small></h3>
       <fieldset>
         <legend>Narrador</legend>
         <div class="genres" id="narrator"></div>
@@ -414,7 +414,7 @@
       </label>
     </section>
     <section class="step-box">
-      <h3 class="step">2 · Historia <small>(qué pasa)</small></h3>
+      <h3 class="step">Historia <small>(qué pasa)</small></h3>
       <fieldset>
         <legend>Trama <small>(obligatoria: qué mueve la historia; hasta 3, y la primera que marques es la que manda)</small></legend>
         <div class="genres" id="genres"></div>
@@ -465,7 +465,7 @@
       </label>
     </section>
     <section class="step-box">
-      <h3 class="step">3 · Romance y relaciones <small>(quién te atrae, y si alguien se obsesiona contigo)</small></h3>
+      <h3 class="step">Romance y relaciones <small>(quién te atrae, y si alguien se obsesiona contigo)</small></h3>
       <label class="check"><input type="checkbox" id="noRomance">
         <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
       </label>
@@ -481,7 +481,7 @@
       </fieldset>
     </section>
     <section class="step-box">
-      <h3 class="step">4 · Imágenes <small>(retratos de los personajes)</small></h3>
+      <h3 class="step">Imágenes <small>(retratos de los personajes)</small></h3>
       <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
         <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
       </label>
@@ -511,7 +511,7 @@
       <div id="worldFaces" class="spread" hidden></div>
     </div>
     <section class="step-box" id="pcStep" hidden>
-      <h3 class="step">6 · Tu personaje <small>(quién eres en este mundo)</small></h3>
+      <h3 class="step">Tu personaje <small>(quién eres en este mundo)</small></h3>
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
@@ -539,12 +539,12 @@
       </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">7 · Resumen <small>(revísalo antes de empezar)</small></h3>
+      <h3 class="step">Resumen <small>(revísalo antes de empezar)</small></h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
-      <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
-      <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
+      <button type="button" class="ghost" id="worldBack">Cambiar mundo</button>
+      <button type="button" class="ghost" id="worldAgain">Regenerar mundo</button>
       <button type="button" id="worldGo">Aceptar mundo</button>
     </div>
   </div>
@@ -716,7 +716,7 @@
   });
   // Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
   // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
-  const CREATE_STEPS = ["Narrador", "Historia", "Romance", "Imágenes", "Mundo", "Tu personaje", "Resumen"];
+  const CREATE_STEPS = ["Tu historia", "Mundo", "Tu personaje", "Resumen"];
   function showSteps(nav, current, go) {
     const ol = el("ol");
     CREATE_STEPS.forEach((name, n) => {
@@ -737,7 +737,7 @@
     storySteps.forEach((box, n) => { if (box.getBoundingClientRect().top <= top) current = n; });
     if (current === formStep) return;
     formStep = current;
-    showSteps($("storyNav"), current, (n) => storySteps[n] && (() => storySteps[n].scrollIntoView({ behavior: "smooth", block: "start" })));
+    showSteps($("storyNav"), 0, () => null);
   }
   $("log").addEventListener("scroll", markStep, { passive: true });
   window.addEventListener("scroll", markStep, { passive: true });
@@ -948,7 +948,7 @@
     await createWorld();
   });
 
-  // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Otro mundo» lo repite
+  // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
   // Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir
   const WORLD_PHRASES = ["Imaginando cómo está el mundo…", "Dando forma a la amenaza vigente…",
     "Algo se mueve al acecho…", "Despertando a los rostros…", "Trazando la misión…", "Escondiendo un secreto…"];
@@ -1015,7 +1015,7 @@
     return table;
   }
 
-  // La tirada que inspiró el mundo; «Otro mundo» vuelve a tirar todas las cartas
+  // La tirada que inspiró el mundo; «Regenerar mundo» vuelve a tirar todas las cartas
   function showSpread(result) {
     const box = inWorld("worldSpread");
     box.hidden = !result.tirada?.length;
@@ -1118,7 +1118,7 @@
     describe.type = "button";
     describe.onclick = () => proposeLooks(describe);
     box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
-                                    + "Si pulsas «Otro mundo», lo que hayas cambiado se conserva."),
+                                    + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
       grid, left, ...defs, describe);
     count();
   }
@@ -1173,13 +1173,14 @@
     inWorld("pcStep").hidden = next !== "personaje";
     inWorld("recapStep").hidden = next !== "resumen";
     inWorld("worldAgain").hidden = next !== "mundo";
-    inWorld("worldBack").textContent = { mundo: "Cambiar datos", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
+    inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
     inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
                                        resumen: "Empezar historia" }[next];
     inWorld("worldGo").disabled = false;
-    const at = { mundo: 4, personaje: 5, resumen: 6 }[next];
-    showSteps(inWorld("worldNav"), at, (n) => n === 4 && at > 4 ? () => showPhase("mundo")
-                                        : n === 5 && at > 5 ? () => showPhase("personaje") : null);
+    const at = { mundo: 1, personaje: 2, resumen: 3 }[next];
+    showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
+                                        : n === 1 && at > 1 ? () => showPhase("mundo")
+                                        : n === 2 && at > 2 ? () => showPhase("personaje") : null);
     if (next === "personaje") inWorld("pcName").focus();
     worldCard.scrollIntoView({ block: "start" });
   }
