@@ -895,9 +895,9 @@
     try {
       const result = await (await api("POST", "/tirada", {})).json();
       formStory = result.cartas;
-      $("storyCards").replaceChildren(cardRow(result.tirada));
+      storyForm.querySelector("#storyCards").replaceChildren(cardRow(result.tirada));  // aunque el formulario ya no esté a la vista
     } catch (err) {
-      $("storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
+      storyForm.querySelector("#storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
     }
   }
   const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
@@ -1378,9 +1378,28 @@
     buttons.forEach((b) => { b.disabled = true; });
     inWorld("worldSpread").hidden = true;
     inWorld("playerSheet").hidden = inWorld("worldFaces").hidden = true;
-    const timer = showWorldProgress();
+    const timer = showWorldProgress(), id = currentId, setupNow = lastSetup;
     try {
-      const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
+      const request = api("POST", "/conversations/" + id + "/world").then((r) => r.json());
+      pending[id] = { kind: "mundo", promise: request };
+      const result = await request.finally(() => { delete pending[id]; });
+      creatorCache[id] = { setup: setupNow, result };  // si te vas a otra partida, al volver el mundo te espera
+      if (currentId !== id) return;
+      applyWorld(result);
+    } catch (err) {
+      if (currentId !== id) return;
+      lastWorld = "";
+      inWorld("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
+      inWorld("worldGo").textContent = "Seguir sin mundo";
+    } finally {
+      clearInterval(timer);
+      if (currentId === id) buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  // Lo que se genera sigue aunque cambies de partida: el servidor lo termina y lo guarda, y la página lo enseña al volver
+  const pending = {}, creatorCache = {};
+  function applyWorld(result) {
       lastWorld = result.world || "";
       if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo));
       else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
@@ -1393,14 +1412,17 @@
         if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
       }
       inWorld("worldGo").textContent = result.world ? "Aceptar mundo" : "Seguir sin mundo";
-    } catch (err) {
-      lastWorld = "";
-      inWorld("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
-      inWorld("worldGo").textContent = "Seguir sin mundo";
-    } finally {
-      clearInterval(timer);
-      buttons.forEach((b) => { b.disabled = false; });
-    }
+  }
+  function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mientras estabas en otra
+    const cached = creatorCache[id];
+    lastSetup = cached.setup;
+    storyForm.remove();
+    log.replaceChildren(worldCard);
+    worldCard.hidden = false;
+    document.body.classList.add("creating");
+    form.hidden = true;
+    showPhase("mundo");
+    applyWorld(cached.result);
   }
 
   inWorld("worldAgain").onclick = async () => {
@@ -1679,6 +1701,22 @@
     renderSheets();
     refreshList();
     document.body.classList.remove("menu");
+    const busy = pending[id];
+    if (!conv.messages.length && (busy?.kind === "mundo" || creatorCache[id]?.result?.world)) {
+      if (!busy) return showCreatedWorld(id);
+      storyForm.remove();
+      log.replaceChildren(worldCard);
+      worldCard.hidden = false;
+      document.body.classList.add("creating");
+      form.hidden = true;
+      showPhase("mundo");
+      const timer = showWorldProgress();
+      busy.promise.finally(() => { clearInterval(timer); if (currentId === id && creatorCache[id]) showCreatedWorld(id); });
+    } else if (busy?.kind === "turno") {
+      const note = bubble("note", "La narración de esta partida se sigue escribiendo…");
+      send.disabled = true;
+      busy.promise.finally(() => { if (currentId === id) openConversation(id); else note.remove(); });
+    }
   }
 
   async function removeConversation(id, title) {
@@ -2227,11 +2265,14 @@
     send.disabled = true;
     bubble("user", question);
     const out = bubble("assistant", "…");
+    let done = () => {};
     try {
       if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
         currentId = (await (await api("POST", "/conversations")).json()).id;
       }
-      const resp = await api("POST", "/conversations/" + currentId + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "" });
+      const id = currentId;
+      pending[id] = { kind: "turno", promise: new Promise((ok) => { done = () => { delete pending[id]; ok(); }; }) };
+      const resp = await api("POST", "/conversations/" + id + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "" });
       const reader = resp.body.getReader(), decoder = new TextDecoder();
       let md = "";
       for (;;) {
@@ -2244,11 +2285,16 @@
         if (following) log.scrollTop = log.scrollHeight;
       }
       refreshList();  // el título sale del primer mensaje y la partida sube arriba
+      if (currentId !== id) {  // te has ido a otra partida: el análisis se hace igual, sin tocar la que tienes abierta
+        await api("POST", "/conversations/" + id + "/analyze").catch(() => {});
+        return;
+      }
       if (extra.final) endStory();
       await updateCharacters();
     } catch (err) {
       out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
     } finally {
+      done();
       send.disabled = false;
       text.focus();
     }
@@ -2257,10 +2303,11 @@
   // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
   // No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
   async function updateCharacters() {
-    const wait = bubble("note", "Actualizando personajes…");
+    const wait = bubble("note", "Actualizando personajes…"), id = currentId;
     try {
-      const result = await (await api("POST", "/conversations/" + currentId + "/analyze")).json();
+      const result = await (await api("POST", "/conversations/" + id + "/analyze")).json();
       wait.remove();
+      if (currentId !== id) return;  // te has ido a otra partida: lo de esta ya está guardado
       result.messages.forEach((m) => bubble(m.role, m.content));
       if (portraitsPending || result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
       if (result.error) bubble("note", result.error);

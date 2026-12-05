@@ -94,24 +94,34 @@ STYLE_EXAMPLES = {
 }
 
 
-# La FORMA del turno según el estilo: sin esto, todos los turnos tenían la misma estructura (tres o cuatro párrafos,
-# una descripción, reacciones, gancho) aunque cambiara la voz
+# La FORMA del turno: cómo empieza y cómo se reparte. Antes cada estilo tenía una sola y el clásico ninguna, y los
+# turnos de una partida salían todos con la misma estructura aunque cambiara la voz. Ahora cada turno sortea una de
+# las de su estilo (el clásico, de las generales), y el tono elegido le pone el ritmo (ver turn_shape)
 STYLE_SHAPES = {
-    "noir": "muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio o una "
-            "idea amarga, no por el lugar.",
-    "bardo": "empieza dirigiéndote al oyente o con una frase de leyenda; dos o tres párrafos amplios, con ritmo de "
-             "relato contado en voz alta.",
-    "cronista": "empieza situando la hora, el lugar o el dato; párrafos ordenados, de los hechos a las personas, "
-                "y cierra con una línea sobria.",
-    "acogedor": "empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
-                "réplicas cortas.",
-    "romántico": "céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
-                 "párrafos cortos que se alargan cuando sube la tensión.",
+    "noir": ["muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio, no por "
+             "el lugar",
+             "empieza con una réplica seca de alguien y deja que la escena se explique después; párrafos cortos",
+             "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo"],
+    "bardo": ["empieza dirigiéndote al oyente; dos o tres párrafos amplios, con ritmo de relato contado en voz alta",
+              "empieza con una frase de leyenda sobre lo que va a pasar (sin desvelarlo) y entra en la escena",
+              "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno"],
+    "cronista": ["empieza situando la hora, el lugar o el dato; párrafos ordenados, de los hechos a las personas, y "
+                 "cierra con una línea sobria",
+                 "empieza por lo que dice alguien, citado tal cual, y luego los hechos que lo rodean",
+                 "empieza por una costumbre o una regla del lugar y muestra cómo la escena la pone a prueba"],
+    "acogedor": ["empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
+                 "réplicas cortas",
+                 "empieza en mitad de una conversación ligera que se tuerce un poco",
+                 "empieza por lo que hace alguien con las manos (cocinar, arreglar, coser) mientras habla contigo"],
+    "romántico": ["céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
+                  "párrafos cortos que se alargan cuando sube la tensión",
+                  "empieza por la distancia entre dos personas (cuánta hay, quién la acorta) y deja el diálogo para "
+                  "después",
+                  "alterna réplicas breves con un único párrafo largo en el momento de más tensión"],
 }
 
 
-# El narrador clásico no tiene forma propia, y sus turnos salían todos iguales (lugar, descripción, reacción,
-# gancho). Cada turno se sortea cómo empieza y cómo se reparte
+# Las del narrador clásico (o sin estilo)
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
@@ -123,11 +133,22 @@ CLASSIC_SHAPES = [
     "muchos párrafos cortos, casi todo diálogo, con réplicas rápidas",
 ]
 
+# El ritmo según el tono elegido (world.REGISTERS): lo mismo contado con otra cadencia
+TONE_RHYTHMS = {
+    "amable": "réplicas ágiles y algún respiro de humor; nada se alarga demasiado",
+    "drama": "alterna la tensión con una pausa breve antes del golpe",
+    "melancolico": "frases que se demoran, silencios y una imagen que se queda",
+    "oscuro": "frases que cortan; lo que no se ve inquieta más que lo que se ve",
+}
 
-def classic_shape(style: str, rng) -> str:
-    """Con el narrador clásico (o sin estilo), una forma al azar para este turno; "" con los demás estilos, que ya
-    tienen la suya (STYLE_SHAPES)."""
-    return "" if NARRATOR_STYLES.get(style) else f" Forma de este turno: {CLASSIC_SHAPES[rng.randrange(len(CLASSIC_SHAPES))]}."
+
+def turn_shape(style: str, register: str, rng) -> str:
+    """La forma de este turno, sorteada entre las de su estilo, y el ritmo de su tono: « Forma de este turno: …»."""
+    shapes = STYLE_SHAPES.get(style) or CLASSIC_SHAPES
+    text = f" Forma de este turno: {shapes[rng.randrange(len(shapes))]}."
+    if register in TONE_RHYTHMS:
+        text += f" Ritmo del tono: {TONE_RHYTHMS[register]}."
+    return text
 
 
 def voice_reminder(style: str, level: str) -> str:
@@ -143,9 +164,8 @@ def voice_reminder(style: str, level: str) -> str:
     if not parts:
         return ""
     example = f" Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
-    shape = f" Forma: {STYLE_SHAPES[style]}" if style in STYLE_SHAPES else ""
     return (f"Voz de este turno: {' y '.join(parts)}. Mantenla aunque tus turnos anteriores suenen distinto: que se "
-            f"note en cada frase.{shape}{example} Y no empieces ni acabes como el turno anterior.")
+            f"note en cada frase.{example} Y no empieces ni acabes como el turno anterior.")
 
 
 def prose_rule(level: str) -> str:
@@ -159,8 +179,8 @@ def style_rule(style: str) -> str:
     if not rule:
         return ""
     example = f" Ejemplo de cómo suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
-    shape = f" Forma del turno: {STYLE_SHAPES[style]}" if style in STYLE_SHAPES else ""
-    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}{shape}{example}"
+    return (f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule} La forma de "
+            f"cada turno te llega al final, y cambia de uno a otro.{example}")
 
 
 # Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80

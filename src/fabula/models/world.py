@@ -1091,19 +1091,32 @@ OPENINGS = [
 ]
 
 
-def opening(world: dict) -> str:
+# las del estilo de narrador elegido se suman a las generales: un noir no abre como un bardo
+STYLE_OPENINGS = {
+    "noir": ["con un detalle sucio o cansado del lugar, antes que nada", "con una réplica seca de alguien que no se fía"],
+    "bardo": ["dirigiéndote al oyente, como quien empieza un cuento en una taberna",
+              "con una frase de leyenda que promete más de lo que cuenta"],
+    "cronista": ["con la fecha, la hora o un dato preciso", "con una costumbre del lugar que hoy se rompe"],
+    "acogedor": ["con un pequeño ritual cotidiano (el desayuno, abrir la tienda, una visita de siempre)",
+                 "con alguien que te pide un favor pequeño"],
+    "romántico": ["con alguien que está más cerca de lo normal", "con una mirada que se sostiene un segundo de más"],
+}
+
+
+def opening(world: dict, style: str = "") -> str:
     """La forma de abrir el prólogo de este mundo: al azar entre mundos, siempre la misma para el mismo."""
-    return OPENINGS[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(OPENINGS)]
+    pool = STYLE_OPENINGS.get(style, []) * 2 + OPENINGS  # las del estilo, con más peso
+    return pool[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(pool)]
 
 
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
-                    cards: list[dict] = (), duration: str = "") -> list[tuple[str, str]]:
+                    cards: list[dict] = (), duration: str = "", style: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
     Con duración, las 9Qs (ver DURATIONS); sin ella (partidas de antes), la aventura clásica:
     Prólogo → rostro y misión → una escena por lugar → el giro → clímax → después.
     La trama principal pone los títulos y los giros; la segunda, un hilo en cada escena; la tercera, en el giro y el
     clímax (ver plots.py). `cards`: las cartas de los pasos; la de cada lugar decide qué pasa por el camino."""
-    return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration)]
+    return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration, style)]
 
 
 def adventure_kinds(world: dict, duration: str = "") -> list[str]:
@@ -1116,7 +1129,7 @@ def mission_index(kinds: list[str], step: int) -> int:
     return kinds[:step].count("mision")
 
 
-def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tuple[str, str, str]]:
+def _steps(world, player, romance_name, plot_keys, cards, duration, style="") -> list[tuple[str, str, str]]:
     # las tramas llegan como plantillas (plots.resolve) o, en las comprobaciones, como claves de plots.PLOTS
     chosen = [p if isinstance(p, dict) else plots.PLOTS.get(p) for p in plot_keys]
     main, *threads = [p for p in chosen if p] or [plots.PLOTS[plots.DEFAULT]]
@@ -1130,7 +1143,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tupl
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", f"Este turno, 120-160 palabras. Abre {opening(world)}. Que se vea la vida de "
+    steps = [("Prólogo", f"Este turno, 120-160 palabras. Abre {opening(world, style)}. Que se vea la vida de "
                          f"{player or 'el protagonista'} en {world['ubicacion']} y cómo le toca esto: "
                          f"{world['amenaza_vigente']} Termina con el arranque: {world['objetivo']} ({world['motivo']}).",
               "prologo")]

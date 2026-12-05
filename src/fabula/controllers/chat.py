@@ -18,7 +18,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
-from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
+from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, turn_shape, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
@@ -562,7 +562,7 @@ class ChatController:
             strength = setup_now.get("intensidad")
             tail.append(Message("system", LENGTH_REMINDER + (f" Intensidad {strength}: {INTENSITY[strength]}."
                                                              if strength in ("suave", "intensa") else "")
-                                + classic_shape(setup_now.get("narrador", ""), self.rng)))
+                                + turn_shape(setup_now.get("narrador", ""), setup_now.get("registro", ""), self.rng)))
         else:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
@@ -978,7 +978,8 @@ class ChatController:
         if not world:
             return []
         return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
-                               (state or {}).get("cartas_pasos", []), setup.get("duracion", ""))
+                               (state or {}).get("cartas_pasos", []), setup.get("duracion", ""),
+                               setup.get("narrador", ""))
 
     @staticmethod
     def _kinds(setup: dict) -> list[str]:

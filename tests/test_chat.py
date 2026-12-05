@@ -1373,11 +1373,12 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     noir = voice_reminder("noir", "directa")
     assert "narrador noir" in noir and "prosa directa" in noir and "Media cara de Marta" in noir
     assert "frases cortas" in noir  # la prosa entera, no solo su nombre
-    from fabula.models.narrator_prompt import classic_shape, CLASSIC_SHAPES
+    from fabula.models.narrator_prompt import turn_shape
     import random as r
-    assert classic_shape("noir", r.Random(1)) == ""  # los demás estilos tienen su forma
-    shapes = {classic_shape("clásico", r.Random(i)) for i in range(30)}
+    shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
+    noir = {turn_shape("noir", "melancolico", r.Random(i)) for i in range(30)}
+    assert len(noir) == 3 and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # su estilo y su tono
     assert "Media cara de Marta" in style_rule("noir")
 
 
@@ -1503,6 +1504,8 @@ def test_cada_mundo_abre_el_prologo_de_una_forma():
     from fabula.models.world import opening
     forms = {opening({"nombre": f"Mundo {i}", "ubicacion": "un puerto"}) for i in range(40)}
     assert len(forms) > 5 and opening({"nombre": "Grisal"}) == opening({"nombre": "Grisal"})
+    bard = [opening({"nombre": f"Mundo {i}"}, "bardo") for i in range(40)]
+    assert any("taberna" in o or "leyenda" in o for o in bard)  # el estilo del narrador pesa en cómo se abre
 
 
 def test_el_mundo_tiene_margen_para_no_cortarse(tmp_path):
