@@ -129,14 +129,15 @@ class ChatController:
         kinds = " / ".join(setup.get("generos", []) + setup.get("ambientacion", []))
         return f"{setup['nombre']} · {kinds}" if setup.get("nombre") else kinds or "Nueva historia"
 
-    def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str) -> bool:
+    def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str, age: str = "") -> bool:
         """El paso «Tu personaje», con el mundo ya aceptado: guarda nombre, pronombres y cómo es sin tocar el mundo.
         False si la partida no existe o aún no tiene mundo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split())}
+        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
+                  "edad": " ".join(age.split())}
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         return True

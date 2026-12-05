@@ -187,6 +187,7 @@
   .story label { display: grid; gap: 2px; }
   .story input[type="text"], .story select, .story textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); min-height: auto; }
   .story .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .story .row:has(#pcAge) { grid-template-columns: 1fr auto auto; }
   .story small { color: var(--muted); font-size: 0.75rem; }
   #storyGo { padding: 10px 18px; justify-self: end; }
   .genres { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -211,9 +212,16 @@
   /* índice del creador: fijo arriba mientras bajas, marca el apartado en el que estás */
   .story-nav { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 -4px;
                padding: 8px 4px; background: var(--bot); border-bottom: 1px solid var(--line); }
-  .story-nav a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: inherit;
-                 text-decoration: none; font-size: 0.85rem; }
-  .story-nav a.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn-fg); font-weight: 600; }
+  .story-nav ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
+  .story-nav li { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); }
+  .story-nav li + li::before { content: ""; width: 14px; height: 1px; background: var(--line); margin: 0 6px; }
+  .story-nav .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+                    border: 1px solid var(--line); font-weight: 600; font-size: 0.75rem; }
+  .story-nav li.done .num { background: var(--bot); border-color: var(--btn-fg); color: var(--btn-fg); }
+  .story-nav li.on { color: inherit; font-weight: 600; }
+  .story-nav li.on .num { background: var(--btn); border-color: var(--btn-fg); color: var(--btn-fg); }
+  .story-nav li.go { cursor: pointer; }
+  .story-nav li.go:hover span:last-child { text-decoration: underline; }
   .story .step-box { scroll-margin-top: 56px; }
   /* las explicaciones, en un «?»: se leen al pasar el ratón o al tocarlo */
   .help { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px;
@@ -414,9 +422,6 @@
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
-      <label><span>Edad de tu personaje</span>
-        <select id="age"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
-      </label>
       <fieldset>
         <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
         <div class="genres" id="fantasy"></div>
@@ -493,16 +498,18 @@
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
+    <nav class="story-nav" id="worldNav" aria-label="Pasos para crear la partida"></nav>
     <div id="worldStep">
       <div id="worldText"></div>
       <div id="worldSpread" class="spread" hidden></div>
       <div id="worldFaces" class="spread" hidden></div>
     </div>
     <section class="step-box" id="pcStep" hidden>
-      <h3 class="step">5 · Tu personaje <small>(quién eres en este mundo)</small></h3>
+      <h3 class="step">6 · Tu personaje <small>(quién eres en este mundo)</small></h3>
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
+        <label><span>Edad</span><select id="pcAge"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select></label>
       </div>
       <div class="name-roll">
         <button type="button" class="ghost" id="nameRoll">Sugerir nombres</button>
@@ -526,7 +533,7 @@
       </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">6 · Resumen <small>(revísalo antes de empezar)</small></h3>
+      <h3 class="step">7 · Resumen <small>(revísalo antes de empezar)</small></h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
@@ -692,19 +699,30 @@
     }
     small.remove();
   });
-  // Índice del creador: un botón por apartado, y se marca el que estás viendo
+  // Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
+  // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
+  const CREATE_STEPS = ["Narrador", "Historia", "Romance", "Imágenes", "Mundo", "Tu personaje", "Resumen"];
+  function showSteps(nav, current, go) {
+    const ol = el("ol");
+    CREATE_STEPS.forEach((name, n) => {
+      const li = el("li", n < current ? "done" : n === current ? "on" : "");
+      li.append(el("span", "num", n < current ? "✓" : String(n + 1)), el("span", null, name));
+      if (n === current) li.setAttribute("aria-current", "step");
+      if (go(n)) { li.classList.add("go"); li.onclick = go(n); }
+      ol.append(li);
+    });
+    nav.replaceChildren(ol);
+  }
   const storySteps = [...storyForm.querySelectorAll(".step-box")];
-  storySteps.forEach((box, n) => {
-    const link = el("a", null, box.querySelector("h3").firstChild.textContent.replace(/^\d+\s*·\s*/, "").trim());
-    link.href = "#";
-    link.onclick = (e) => { e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); };
-    $("storyNav").append(link);
-  });
+  let formStep = -1;
   function markStep() {
+    if (!storyForm.isConnected) return;  // el formulario no está en la página (ya se creó el mundo)
     const top = $("storyNav").getBoundingClientRect().bottom + 20;
     let current = 0;
     storySteps.forEach((box, n) => { if (box.getBoundingClientRect().top <= top) current = n; });
-    [...$("storyNav").children].forEach((a, n) => a.classList.toggle("on", n === current));
+    if (current === formStep) return;
+    formStep = current;
+    showSteps($("storyNav"), current, (n) => storySteps[n] && (() => storySteps[n].scrollIntoView({ behavior: "smooth", block: "start" })));
   }
   $("log").addEventListener("scroll", markStep, { passive: true });
   window.addEventListener("scroll", markStep, { passive: true });
@@ -859,6 +877,7 @@
     }
     limitGenres();
     limitSettings();
+    formStep = -1;
     markStep();
     showRegister();
     showElements();
@@ -883,7 +902,6 @@
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
       concepto: $("concept").value.trim(),
-      edad: $("age").value,
       evitar: $("avoid").value.trim(),
       interes: $("noRomance").checked ? "" : $("interest").value.trim(),
       interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
@@ -1158,6 +1176,9 @@
     inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
                                        resumen: "Empezar historia" }[next];
     inWorld("worldGo").disabled = false;
+    const at = { mundo: 4, personaje: 5, resumen: 6 }[next];
+    showSteps(inWorld("worldNav"), at, (n) => n === 4 && at > 4 ? () => showPhase("mundo")
+                                        : n === 5 && at > 5 ? () => showPhase("personaje") : null);
     if (next === "personaje") inWorld("pcName").focus();
     worldCard.scrollIntoView({ block: "start" });
   }
@@ -1181,7 +1202,7 @@
       "", "#### Mundo",
       lastWorld ? (worldTitle || "").replace(/^#+\s*/, "**") + "**" + (worldSummary ? " " + worldSummary : "") : "*Sin mundo.*",
       "", "#### Tu personaje",
-      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", s.edad), line("Cómo es", inWorld("pcWho").value.trim()),
+      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", inWorld("pcAge").value), line("Cómo es", inWorld("pcWho").value.trim()),
       line(DEFINERS.eres, val("eres")), line(DEFINERS.pesa, val("pesa")), line(DEFINERS.buscas, val("buscas")),
       line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
     ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");
@@ -1255,14 +1276,15 @@
   // Lo que ya has escrito de tu personaje (nombre, ficha, descripción), para no perderlo al volver a un paso anterior
   function playerSoFar() {
     const pc = {}, name = inWorld("pcName").value.trim();
-    if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });
+    if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value, edad: inWorld("pcAge").value });
     if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
     inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
     return pc;
   }
 
   async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
-    const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim() };
+    const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
+                 edad: inWorld("pcAge").value };
     if (lastWorld) {
       await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
       await savePlayerSheet();
@@ -1300,6 +1322,7 @@
     $("stage").hidden = true;
     $("stageCards").replaceChildren();
     inWorld("pcName").value = inWorld("pcWho").value = "";
+    inWorld("pcAge").value = "25 a 35 años";
     showPcPortrait("");
     inWorld("pcPaint").textContent = "Pintar mi retrato";
     inWorld("nameOptions").replaceChildren();

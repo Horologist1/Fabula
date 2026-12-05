@@ -1258,9 +1258,9 @@ def test_el_personaje_se_crea_despues_del_mundo(tmp_path):
     world, _ = parse(WORLD_JSON)
     story = controller.story(conv.id)
     story.save_setup(story.load_setup() | {"mundo": world})
-    assert controller.save_protagonist(conv.id, " Aria ", "ella", "ladrona que huye")
+    assert controller.save_protagonist(conv.id, " Aria ", "ella", "ladrona que huye", "35 a 50 años")
     setup = story.load_setup()
-    assert (setup["nombre"], setup["quien"]) == ("Aria", "ladrona que huye") and setup["mundo"]  # el mundo sigue
+    assert (setup["nombre"], setup["quien"], setup["edad"]) == ("Aria", "ladrona que huye", "35 a 50 años") and setup["mundo"]  # el mundo sigue
     assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"
     assert controller.suggest_names({"pronombres": "él"}, conv.id) == ["Tadeo", "Brisa"]
     assert world["estilo_nombres"] in client.prompts[0]  # los nombres suenan como los del mundo

@@ -160,11 +160,12 @@ class Protagonist(BaseModel):
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]
     quien: str = Field(default="", max_length=200)
+    edad: str = Field(default="", max_length=40)
 
 
 @app.put("/conversations/{conversation_id}/protagonist")
 def save_protagonist(conversation_id: int, pc: Protagonist):
-    if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien):
+    if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien, pc.edad):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
