@@ -212,7 +212,7 @@ ARIA = {"concepto": "", "edad": "", "personalidad": "", "carta_acto1": "", "cart
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
-        "aspecto": "pelo rapado", "quien": ""}
+        "aspecto": "pelo rapado", "quien": "", "estilo_retratos": ""}
 
 
 def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):

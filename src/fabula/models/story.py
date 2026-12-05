@@ -40,7 +40,7 @@ SETUP_FIELDS = {
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
-    "imagenes": (STORY, "Retratos"),
+    "imagenes": (STORY, "Retratos"), "estilo_retratos": (STORY, "Estilo de los retratos"),
     # la tirada de la historia (omens.py): una carta por acto, «La Luna, invertida»
     "carta_acto1": (STORY, "Carta del acto I"), "carta_acto2": (STORY, "Carta del acto II"),
     "carta_acto3": (STORY, "Carta del acto III"),
