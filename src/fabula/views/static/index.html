@@ -240,6 +240,12 @@
     font-size: 0.9rem; }
   .slow-warning p { margin: 0 0 8px; }
   .own-portrait { justify-self: center; display: flex; gap: 6px; }
+  /* «Poner yo las imágenes»: los personajes del mundo nuevo, cada uno con su botón */
+  .world-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+  .world-faces .face { display: grid; gap: 6px; justify-items: center; }
+  .world-faces .stage-card { width: 100%; }
+  .world-faces .repaint { padding: 2px 10px; font-size: 0.75rem; }
+  .stage-card.pick { cursor: pointer; }
   .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
@@ -350,6 +356,9 @@
     <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
       <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
     </label>
+    <label class="check"><input type="checkbox" id="ownPortraits">
+      <span>Poner yo las imágenes <small>(sin IA de imágenes: al crear el mundo te pido una para cada personaje; luego, pulsa la carta de quien aún no tenga)</small></span>
+    </label>
     <div id="imagesSetup">
       <label id="imagesEngineRow" hidden>Pintar los retratos
         <select id="imagesEngine">
@@ -395,6 +404,7 @@
     <div id="worldText"></div>
     <div id="worldSpread" class="spread" hidden></div>
     <div id="playerSheet" class="spread" hidden></div>
+    <div id="worldFaces" class="spread" hidden></div>
     <div class="world-actions">
       <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
       <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
@@ -548,6 +558,9 @@
     }));
   }
   chips($("genres"), "checkbox", "genre", GENRES, []);
+  // retratos de la IA o imágenes propias: una cosa u otra (las propias se pueden poner siempre desde las fichas)
+  $("portraits").addEventListener("change", () => { if ($("portraits").checked) $("ownPortraits").checked = false; });
+  $("ownPortraits").addEventListener("change", () => { if ($("ownPortraits").checked) $("portraits").checked = false; });
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
   chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
   chips($("settings"), "checkbox", "setting", SETTINGS, []);
@@ -619,7 +632,7 @@
       nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
       muerte: $("death").checked ? "sí" : "no",
-      imagenes: imagesReady && $("portraits").checked ? "sí" : "no",
+      imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
     };
     if (!setup.generos.length && !setup.ambientacion.length)
       return alert("Elige al menos una trama o una ambientación (o escribe la tuya).");
@@ -802,7 +815,7 @@
     const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
     inWorld("worldSpread").hidden = true;
-    inWorld("playerSheet").hidden = true;
+    inWorld("playerSheet").hidden = inWorld("worldFaces").hidden = true;
     const timer = showWorldProgress();
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
@@ -812,6 +825,7 @@
         showPlayerSheet(result.ficha);
         portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;
         paintPortraits();
+        if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
       }
       inWorld("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
     } catch (err) {
@@ -956,6 +970,27 @@
     $("pullStatus").hidden = true;
     $("setupCancel").hidden = !cancellable;
     $("setup").hidden = false;
+    if (!s.ollama) waitForOllama(cancellable);
+  }
+
+  // Ollama no respondía (cerrado, arrancando o actualizándose): mientras la ventana siga abierta, se vuelve a
+  // preguntar cada 3 s y, en cuanto responde, se pone al día sin cambiar la pestaña elegida (antes había que cerrarla
+  // y volver a abrirla)
+  function waitForOllama(cancellable) {
+    setTimeout(async () => {
+      if ($("setup").hidden) return;
+      try {
+        const fresh = await (await api("GET", "/model")).json();
+        if (fresh.ollama) {
+          const mode = document.querySelector('input[name="aiMode"]:checked')?.value;
+          modelState = fresh;
+          openSetup(cancellable);
+          if (mode) setMode(mode);
+          return;
+        }
+      } catch {}
+      waitForOllama(cancellable);
+    }, 3000);
   }
 
   function aiMode() { return document.querySelector('input[name="aiMode"]:checked').value; }
@@ -1511,7 +1546,7 @@
   }
 
   // «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla
-  function pickPortrait(name, button) {
+  function pickPortrait(name, button, after = null) {
     const input = el("input");
     input.type = "file";
     input.accept = "image/png,image/jpeg,image/webp,image/gif";
@@ -1536,6 +1571,7 @@
           bubble("note", "No se pudo poner la imagen (" + err.message + ").");
         }
         renderSheets();
+        if (after) after();
       };
       img.onerror = () => { URL.revokeObjectURL(url); bubble("note", "Esa imagen no se puede abrir."); };
       img.src = url;
@@ -1600,6 +1636,37 @@
       field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
+  }
+
+  // «Poner yo las imágenes»: al crear el mundo, los personajes con su botón para poner una imagen propia
+  async function showWorldFaces() {
+    const box = inWorld("worldFaces");
+    let data;
+    try {
+      data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=false")).json();
+    } catch {
+      return;
+    }
+    box.hidden = !data.personajes.length;
+    const grid = el("div", "world-faces");
+    grid.append(...data.personajes.map((c) => {
+      const face = el("div", "face"), cardBox = el("div", "stage-card");
+      if (c.retrato) {
+        const img = el("img");
+        img.src = c.retrato;
+        img.alt = "Retrato de " + c.nombre;
+        cardBox.append(img);
+      } else {
+        cardBox.append(el("div", "initial", (c.nombre || "?")[0]));
+      }
+      cardBox.append(el("div", "card-name", c.nombre));
+      const button = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+      button.type = "button";
+      button.onclick = () => pickPortrait(c.nombre, button, showWorldFaces);
+      face.append(cardBox, button);
+      return face;
+    }));
+    box.replaceChildren(el("h4", null, "Imágenes de los personajes"), grid);
   }
 
   // El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
@@ -1692,8 +1759,11 @@
         img.src = c.retrato;
         img.alt = "Retrato de " + c.nombre;
         box.append(img);
-      } else {
+      } else {  // sin retrato: pulsar la carta para poner una imagen propia
         box.append(el("div", "initial", (c.nombre || "?")[0]));
+        box.classList.add("pick");
+        box.title += " · pulsa para poner su imagen";
+        box.onclick = () => pickPortrait(c.nombre, el("button"));
       }
       box.append(el("div", "card-name", c.nombre), el("div", "bubbles"));
       return box;

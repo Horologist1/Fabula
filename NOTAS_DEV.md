@@ -635,3 +635,9 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 - La prueba destapó que el **aspecto** de los rostros no era obligatorio: el 26B lo dejaba vacío (sin aspecto no hay
   retrato) y escribía los pronombres al principio de «quien». Ahora el aspecto es obligatorio, los pronombres van al
   final del esquema y del prompt, y si se cuelan en «quien» se quitan.
+
+## Imágenes propias sin IA y la ventana de modelo que se pone al día (2026-12-05)
+
+- **«Poner yo las imágenes»** (formulario, excluyente con «Con retratos»): `imagenes: "propias"`. No pinta nada; al crear el mundo, la tarjeta enseña las cartas de los rostros con «Poner imagen» (`showWorldFaces`). Ya se podía desde las fichas, pero no se veía.
+- En cualquier partida, la carta de un personaje en escena **sin retrato** se puede pulsar para poner su imagen.
+- **Ventana de modelo con Ollama caído**: el botón se quedaba desactivado aunque Ollama volviera (p. ej., tras actualizarse solo). Ahora, mientras está abierta, pregunta cada 3 s (`waitForOllama`) y se pone al día sin cambiar la pestaña elegida.

@@ -119,7 +119,7 @@ class StorySetup(BaseModel):
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
     muerte: Literal["sí", "no"] = "no"  # «sí»: llenar la sexta consecuencia es el final
-    imagenes: Literal["sí", "no"] = "no"  # retratos de los personajes (si el motor de imágenes está instalado)
+    imagenes: Literal["sí", "no", "propias"] = "no"  # retratos: «sí», los pinta la IA; «propias», los pone el jugador
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
     situacion: str = Field(default="", max_length=300)
     amenaza_vigente: str = Field(default="", max_length=300)
