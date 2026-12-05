@@ -19,6 +19,7 @@ En los textos, {romance} es el nombre del interés romántico y {acecho}, la ame
 """
 import json
 
+from fabula.models import elements
 from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
@@ -309,27 +310,15 @@ ROLE_DECK = {
         "intenta cambiar las cosas y lo arriesga todo en ello",
     ],
 }
-# los elementos de la historia (elements.py) que piden un rostro concreto: si salen, su papel entra en la baraja
-# con más peso
-ELEMENT_ROLES = {
-    "mentor": ("rostro_cambia", "te enseña y aconseja, aunque calla parte de lo que sabe"),
-    "traicion": ("rostro_cambia", "parece tu mejor aliado, pero tiene un precio"),
-    "rival": ("rostro_acecho", "quiere lo mismo que tú y no piensa ceder"),
-    "aliado": ("rostro_acecho", "nadie lo diría, pero acabará ayudándote por su propio interés"),
-    "pasado": ("rostro_aprovecha", "conoce tu pasado y lo usa en tu contra"),
-    "objeto": ("rostro_acecho", "busca lo que todos quieren y sabe lo que vale de verdad"),
-}
-
-
 def deal_roles(setup: dict, chosen_elements: list[str], rng) -> dict[str, str]:
-    """El papel de cada rostro para este mundo, al azar: el de la trama, uno de ROLE_DECK o, si sale el elemento,
-    el suyo (que pesa el triple)."""
+    """El papel de cada rostro para este mundo: el de un elemento de personaje que haya salido (mentor, rival…,
+    elements.cast_roles) o, si no, al azar entre el de la trama y los de ROLE_DECK."""
     plot = resolve({k: v for k, v in setup.items() if k != "papeles"})[0]
+    cast = elements.cast_roles(chosen_elements)
     roles = {}
     for key, own in plot["roles"].items():
         deck = [own, *ROLE_DECK.get(key, [])]
-        deck += [text for element, (slot, text) in ELEMENT_ROLES.items() if slot == key and element in chosen_elements] * 3
-        roles[key] = deck[rng.randrange(len(deck))]
+        roles[key] = cast[key][1] if key in cast else deck[rng.randrange(len(deck))]
     return roles
 
 

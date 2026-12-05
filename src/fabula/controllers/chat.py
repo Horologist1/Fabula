@@ -254,7 +254,7 @@ class ChatController(TurnPrompt):
             self.inventing.pop(conversation_id, None)
             setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
-                world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
+                world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
         except TimeoutError:
             return {"error": SLOW_WORLD}

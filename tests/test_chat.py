@@ -1606,12 +1606,15 @@ def test_los_papeles_de_los_rostros_se_sortean_y_los_elementos_pesan():
     setup = {"trama": ["aventura"]}
     seen = {plots.deal_roles(setup, [], r.Random(i))["rostro_aprovecha"] for i in range(60)}
     assert len(seen) >= 5 and plots.PLOTS["aventura"]["roles"]["rostro_aprovecha"] in seen  # el de la trama, uno más
-    mentor = plots.ELEMENT_ROLES["mentor"][1]
-    hits = sum(plots.deal_roles(setup, ["mentor"], r.Random(i))["rostro_cambia"] == mentor for i in range(100))
-    assert hits > 20  # con el elemento, su papel sale mucho más
+    from fabula.models import elements
+    mentor = elements.CHARACTER_ROLES["mentor"][0][1]
+    assert all(plots.deal_roles(setup, ["mentor"], r.Random(i))["rostro_cambia"] == mentor for i in range(10))
+    # dos que quieren el mismo rostro: el segundo pasa a su siguiente preferencia
+    both = elements.cast_roles(["mentor", "traicion"])
+    assert both["rostro_cambia"][0] == "mentor" and both["rostro_acecho"][0] == "traicion"
     dealt = plots.deal_roles(setup, [], r.Random(3))
     assert plots.main(setup | {"papeles": dealt})["roles"] == dealt  # la partida usa los suyos
-    for roles in [dealt, *(plots.deal_roles(setup, list(plots.ELEMENT_ROLES), r.Random(i)) for i in range(30))]:
+    for roles in [dealt, *(plots.deal_roles(setup, r.Random(i).sample(list(elements.CHARACTERS), 3), r.Random(i)) for i in range(30))]:
         texts = list(roles.values())  # se reconocen por el final del texto: ninguno puede acabar como otro
         assert not any(a != b and a.endswith(b) for a in texts for b in texts)
         assert not any(t.endswith("interés romántico") for t in texts)
@@ -1625,3 +1628,24 @@ def test_crear_el_mundo_guarda_los_papeles_sorteados(tmp_path):
     controller.create_world(conv.id)
     setup = controller.story(conv.id).load_setup()
     assert set(setup["papeles"]) == {"rostro_aprovecha", "rostro_acecho", "rostro_cambia"}
+
+
+def test_elementos_de_giro_sembrados_en_el_mundo_y_personajes_como_rostros(tmp_path):
+    import random as r
+    from fabula.models import elements
+    assert "fiesta" not in {k for i in range(200) for k in elements.choose({"elementos_modo": "sorpresa"}, r.Random(i))}
+    line = elements.seed_line(["mentor", "objeto", "cuenta_atras"])
+    assert "objeto misterioso" in line and "cuenta atrás" in line and "mentor" not in line
+    assert elements.seed_line(["mentor"]) == ""
+    decks = {"visiones": [f"c{i}" for i in range(50)], "descarte_visiones": []}
+    dealt = elements.deal(["mentor", "objeto"], ["mision", "mision", "suceso"], decks, r.Random(1))
+    assert {e["clave"]: e.get("rostro", False) for e in dealt} == {"mentor": True, "objeto": False}
+    step = next(e["paso"] for e in dealt if e["clave"] == "mentor")
+    assert "es uno de los rostros" in " ".join(elements.narrator_lines(dealt, step))
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"elementos_modo": "elegir", "elementos": ["mentor", "objeto"]})
+    controller.create_world(conv.id)
+    assert "objeto misterioso" in client.world_prompt  # el giro, sembrado desde el principio
+    assert controller.story(conv.id).load_setup()["papeles"]["rostro_cambia"] == elements.CHARACTER_ROLES["mentor"][0][1]

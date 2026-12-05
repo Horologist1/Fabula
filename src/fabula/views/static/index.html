@@ -100,9 +100,12 @@
       <div class="feature">
         <h4>Elementos y reglas del juego</h4>
         <fieldset>
-          <legend>Elementos de la historia <small>(piezas que aparecen en la aventura, cada una con su carta · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
+          <legend>Elementos de la historia <small>(piezas que dan forma a la aventura, cada una con su carta · los de personaje son uno de los rostros desde el principio; los giros se siembran en el mundo y estallan más adelante · sorpresa: Fábula elige unos pocos y no sabrás cuáles hasta que lleguen · elegir: marcas tú los que quieras)</small></legend>
           <div class="genres" id="elementsMode"></div>
-          <div class="genres" id="elements" hidden></div>
+          <div id="elements" class="elements-groups" hidden>
+            <small>Personajes</small><div class="genres" id="elementsPeople"></div>
+            <small>Giros</small><div class="genres" id="elementsTwists"></div>
+          </div>
         </fieldset>
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
@@ -301,7 +304,7 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/];
-  const ELEMENTS = {/*elementos*/};
+  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/];
 </script>
 <script src="/static/fabula.js"></script>
 </body>

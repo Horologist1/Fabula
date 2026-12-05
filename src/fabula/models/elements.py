@@ -38,10 +38,55 @@ ELEMENTS = {
                "ayuda de corazón", "ayuda por su propio interés", "medio"),
     "persecucion": ("Una persecución o huida", "alguien persigue al protagonista o hay que escapar a toda prisa",
                     "se escapa con algo ganado", "se escapa, pero dejando algo atrás", "cualquiera"),
+    "protegido": ("Alguien a quien proteger", "una persona frágil o perseguida que depende del protagonista",
+                  "te da una razón para luchar y algo de ayuda", "te frena o te pone en peligro", "pronto"),
     "fiesta": ("Una fiesta o celebración", "un rato de respiro (un banquete, un baile, una feria) que se complica",
                "trae un vínculo nuevo o un rumor útil", "se convierte en trampa o en escándalo", "cualquiera"),
 }
 NAMES = {key: value[0] for key, value in ELEMENTS.items()}  # para el formulario
+
+# Dos clases de elementos (idea de Miguel, para que pesen): los de PERSONAJE son uno de los tres rostros desde el
+# principio (le dan su papel, ver cast_roles) y llegan a su momento en su paso; los de GIRO se siembran en el mundo
+# desde el principio (seed_line) y estallan en su paso. Papel de cada uno según el hueco, por orden de preferencia
+CHARACTER_ROLES = {
+    "mentor": [("rostro_cambia", "te enseña y aconseja, aunque calla parte de lo que sabe"),
+               ("rostro_acecho", "te enseña lo que sabe, pero espera algo a cambio de lo que se avecina")],
+    "traicion": [("rostro_cambia", "parece tu mejor aliado, pero tiene un precio"),
+                 ("rostro_acecho", "te ayuda mientras le conviene; lo que se avecina le conviene más")],
+    "rival": [("rostro_acecho", "quiere lo mismo que tú y no piensa ceder"),
+              ("rostro_aprovecha", "compite contigo por lo mismo y usa lo que pasa para ganarte")],
+    "aliado": [("rostro_acecho", "nadie lo diría, pero acabará ayudándote por su propio interés"),
+               ("rostro_cambia", "no se fía de ti, pero quiere lo mismo que tú")],
+    "pasado": [("rostro_aprovecha", "conoce tu pasado y lo usa en tu contra"),
+               ("rostro_acecho", "viene de tu pasado y lo que se avecina le dará su ocasión"),
+               ("rostro_cambia", "viene de tu pasado y quiere arreglar algo contigo")],
+    "protegido": [("rostro_cambia", "depende de ti y quiere hacer algo por cambiar las cosas"),
+                  ("rostro_acecho", "depende de ti, y lo que se avecina va a por él")],
+}
+CHARACTERS = tuple(CHARACTER_ROLES)
+TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES)
+NOT_IN_SURPRISE = ("fiesta",)  # salía demasiado (Miguel): en «sorpresa», nunca; se puede marcar con «elegir»
+
+
+def cast_roles(keys: list[str]) -> dict[str, tuple[str, str]]:
+    """Los elementos de personaje que han salido, cada uno en un rostro libre: {clave del rostro: (elemento, papel)}.
+    Si dos quieren el mismo, el segundo va a su siguiente preferencia; si no cabe, queda solo como elemento de su paso."""
+    cast = {}
+    for key in keys:
+        slot = next(((s, text) for s, text in CHARACTER_ROLES.get(key, []) if s not in cast), None)
+        if slot:
+            cast[slot[0]] = (key, slot[1])
+    return cast
+
+
+def seed_line(keys: list[str]) -> str:
+    """Para el creador del mundo: los giros que tienen que estar sembrados desde el principio."""
+    twists = [k for k in keys if k in TWISTS]
+    if not twists:
+        return ""
+    return ("Elementos de la historia que estallarán más adelante: siembra cada uno desde ya en el mundo (en la "
+            "situación, una amenaza, un lugar o lo que oculta un rostro), sin resolverlo ni anunciarlo: "
+            + "; ".join(f"{ELEMENTS[k][0].lower()} ({ELEMENTS[k][1]})" for k in twists) + ".")
 MODES = ("sorpresa", "elegir")
 SURPRISE_COUNT = {"corta": 2}  # cuántos sortea «sorpresa» según la duración; el resto, 3
 SURPRISE_DEFAULT = 3
@@ -61,7 +106,7 @@ def choose(setup: dict, rng: random.Random) -> list[str]:
     mode = setup.get("elementos_modo", "")
     if mode == "sorpresa":
         count = SURPRISE_COUNT.get(setup.get("duracion", ""), SURPRISE_DEFAULT)
-        return rng.sample(list(ELEMENTS), count)
+        return rng.sample([k for k in ELEMENTS if k not in NOT_IN_SURPRISE], count)
     if mode == "elegir":
         return keys_from(setup.get("elementos", []))
     return []  # partidas de antes de los elementos
@@ -78,12 +123,15 @@ def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random) -> 
     zones = {"pronto": slots[:third], "medio": slots[third:len(slots) - third] or slots,
              "tarde": slots[len(slots) - third:], "cualquiera": slots}
     used, dealt = set(), []
+    cast_keys = {element for element, _ in cast_roles(keys).values()}
     for key in keys:
         zone = zones[ELEMENTS[key][4]]
         free = [s for s in zone if s not in used] or [s for s in slots if s not in used] or zone
         step = rng.choice(free)
         used.add(step)
         dealt.append({"clave": key, "paso": step} | draw_vision(decks, rng))
+        if key in cast_keys:  # es uno de los rostros: en su paso llega su momento, no aparece de la nada
+            dealt[-1]["rostro"] = True
     return sorted(dealt, key=lambda e: e["paso"])
 
 
@@ -99,9 +147,14 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
         if e["paso"] == step and e["clave"] in ELEMENTS:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
             # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
-            lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}); "
-                         f"{reversed_ if e['invertida'] else upright}. "
-                         "Introdúcelo con naturalidad, ligado a lo que ya pasa.")
+            if e.get("rostro"):  # ya está en la historia: es uno de los rostros
+                lines.append(f"Elemento de la historia que llega a su momento en este paso: {name.lower()} ({what}), "
+                             f"que es uno de los rostros (el de ese papel); {reversed_ if e['invertida'] else upright}. "
+                             "Que se note ahora, ligado a lo que ya pasa.")
+            else:
+                lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}); "
+                             f"{reversed_ if e['invertida'] else upright}. "
+                             "Introdúcelo con naturalidad, ligado a lo que ya pasa (si ya estaba sembrado, que estalle).")
     past = [NAMES[e["clave"]].lower() for e in elements if e["paso"] < step and e["clave"] in ELEMENTS]
     if past:
         lines.append("Elementos que ya han entrado en la historia (que sigan pesando cuando encaje): "

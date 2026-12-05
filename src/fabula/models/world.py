@@ -16,7 +16,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import persona, omens, plots
+from fabula.models import elements, persona, omens, plots
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 
@@ -761,7 +761,7 @@ def _progress(client, on_progress) -> dict:
 
 
 def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
-             on_progress=None) -> tuple[dict, list[dict]]:
+             on_progress=None, seeded: list[str] = ()) -> tuple[dict, list[dict]]:
     """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -785,7 +785,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
-        cliches=cliches(setup), voice=world_voice(setup),
+        cliches=(cliches(setup) + "\n" + elements.seed_line(list(seeded))).strip(), voice=world_voice(setup),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)

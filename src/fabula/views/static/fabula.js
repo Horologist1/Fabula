@@ -290,7 +290,8 @@ chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]
 // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
 // servir la página (elements.NAMES), así solo se escribe en un sitio
 chips($("elementsMode"), "radio", "elementsMode", ["sorpresa", "elegir"], ["sorpresa"]);
-chips($("elements"), "checkbox", "element", Object.keys(ELEMENTS), []);
+chips($("elementsPeople"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => ELEMENT_PEOPLE.includes(k)), []);
+chips($("elementsTwists"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => !ELEMENT_PEOPLE.includes(k)), []);
 $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
 const pickedElementsMode = () => picked("elementsMode", "sorpresa");
 const showElements = () => { $("elements").hidden = pickedElementsMode() !== "elegir"; };

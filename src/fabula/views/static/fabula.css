@@ -151,6 +151,8 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-secret { color: var(--muted); font-size: 0.85rem; }
 @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
 .story-draw { display: grid; gap: 8px; }
+.elements-groups { display: grid; gap: 6px; }
+.elements-groups > small { color: var(--muted); font-weight: 600; }
 .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
 .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
 .persona-pick { margin: 10px 0 14px; }
