@@ -183,6 +183,11 @@
   .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
   .machine summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
   .machine[open] summary { margin-bottom: 4px; }
+  .story .feature, .story .subgroup { display: grid; gap: 14px; padding: 14px 16px; border-radius: 12px; }
+  .story .feature { border: 1.5px solid var(--accent); background: var(--bot); }
+  .story .subgroup { border: 1px solid var(--line); }
+  .story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
+  .story .feature h4 { color: var(--accent); }
   .story .concept span { font: 600 1.1rem "Fraunces", Georgia, serif; }
   #worldText > :first-child { margin-top: 0; }
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
@@ -369,11 +374,6 @@
         <div class="genres" id="fantasy"></div>
       </fieldset>
       <fieldset>
-        <legend>Elementos de la historia <small>(piezas que aparecen en la aventura, cada una con su carta · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
-        <div class="genres" id="elementsMode"></div>
-        <div class="genres" id="elements" hidden></div>
-      </fieldset>
-      <fieldset>
         <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
         <div class="genres" id="rhythm"></div>
       </fieldset>
@@ -381,31 +381,48 @@
         <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
         <div class="genres" id="duration"></div>
       </fieldset>
-      <label class="check"><input type="checkbox" id="noRomance">
-        <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
-      </label>
-      <div class="row" id="interestRow">
-        <label><span>Interés romántico</span>
-          <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
-        </label>
-        <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
-      </div>
-      <fieldset>
-        <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
-        <div class="genres" id="obsession"></div>
-      </fieldset>
-      <label><span>Evitar</span>
-        <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
-      </label>
       <details class="machine">
         <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
         <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
         <label><span>Amenaza vigente</span><input type="text" id="wThreat" maxlength="300" placeholder="El peligro que ya está aquí"></label>
         <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
       </details>
-      <label class="check"><input type="checkbox" id="mechanics" checked>
-        <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
-      </label>
+      <div class="feature">
+        <h4>Elementos y reglas del juego</h4>
+        <fieldset>
+          <legend>Elementos de la historia <small>(piezas que aparecen en la aventura, cada una con su carta · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
+          <div class="genres" id="elementsMode"></div>
+          <div class="genres" id="elements" hidden></div>
+        </fieldset>
+        <fieldset>
+          <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
+          <div class="genres" id="obsession"></div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="mechanics" checked>
+          <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
+        </label>
+        <label class="check"><input type="checkbox" id="death">
+          <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
+        </label>
+      </div>
+      <div class="subgroup">
+        <h4>Romance y límites</h4>
+        <label class="check"><input type="checkbox" id="noRomance">
+          <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
+        </label>
+        <div class="row" id="interestRow">
+          <label><span>Interés romántico</span>
+            <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
+          </label>
+          <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
+        </div>
+        <label><span>Evitar</span>
+          <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
+        </label>
+      </div>
+    </section>
+    <section class="step-box">
+      <h3 class="step">3 · Imágenes <small>(retratos de los personajes)</small></h3>
       <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
         <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
       </label>
@@ -424,9 +441,6 @@
         <button type="button" class="ghost" id="imagesGet" hidden>Descargar el motor de imágenes</button>
         <button type="button" class="link" id="imagesRemove" hidden>Borrar el motor de imágenes</button>
       </div>
-      <label class="check"><input type="checkbox" id="death">
-        <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
-      </label>
     </section>
     <button id="storyGo">Crear mundo</button>
   </form>
@@ -437,7 +451,7 @@
       <div id="worldFaces" class="spread" hidden></div>
     </div>
     <section class="step-box" id="pcStep" hidden>
-      <h3 class="step">3 · Tu personaje <small>(quién eres en este mundo)</small></h3>
+      <h3 class="step">4 · Tu personaje <small>(quién eres en este mundo)</small></h3>
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
@@ -453,7 +467,7 @@
       <div id="playerSheet" class="spread" hidden></div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">4 · Resumen <small>(revísalo antes de empezar)</small></h3>
+      <h3 class="step">5 · Resumen <small>(revísalo antes de empezar)</small></h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
