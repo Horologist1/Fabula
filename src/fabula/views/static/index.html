@@ -431,28 +431,28 @@
           <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
         </label>
       </div>
-      <div class="subgroup">
-        <h4>Romance y límites</h4>
-        <fieldset>
-          <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
-          <div class="genres" id="obsession"></div>
-        </fieldset>
-        <label class="check"><input type="checkbox" id="noRomance">
-          <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
-        </label>
-        <div class="row" id="interestRow">
-          <label><span>Interés romántico</span>
-            <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
-          </label>
-          <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
-        </div>
-        <label><span>Evitar</span>
-          <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
-        </label>
-      </div>
+      <label><span>Evitar</span>
+        <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
+      </label>
     </section>
     <section class="step-box">
-      <h3 class="step">3 · Imágenes <small>(retratos de los personajes)</small></h3>
+      <h3 class="step">3 · Romance y relaciones <small>(quién te atrae, y si alguien se obsesiona contigo)</small></h3>
+      <label class="check"><input type="checkbox" id="noRomance">
+        <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
+      </label>
+      <div class="row" id="interestRow">
+        <label><span>Interés romántico</span>
+          <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
+        </label>
+        <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
+      </div>
+      <fieldset>
+        <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
+        <div class="genres" id="obsession"></div>
+      </fieldset>
+    </section>
+    <section class="step-box">
+      <h3 class="step">4 · Imágenes <small>(retratos de los personajes)</small></h3>
       <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
         <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
       </label>
@@ -481,7 +481,7 @@
       <div id="worldFaces" class="spread" hidden></div>
     </div>
     <section class="step-box" id="pcStep" hidden>
-      <h3 class="step">4 · Tu personaje <small>(quién eres en este mundo)</small></h3>
+      <h3 class="step">5 · Tu personaje <small>(quién eres en este mundo)</small></h3>
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
@@ -508,7 +508,7 @@
       </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">5 · Resumen <small>(revísalo antes de empezar)</small></h3>
+      <h3 class="step">6 · Resumen <small>(revísalo antes de empezar)</small></h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
