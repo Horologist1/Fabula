@@ -293,6 +293,7 @@
   .recap-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
   .recap-box dt { color: var(--muted); }
   .recap-box dd { margin: 0; }
+  .recap-painting { float: right; margin: 0; font-style: italic; color: var(--muted); }
   .recap-world-name { margin: 0; font-weight: 600; font-size: 1.1em; }
   .recap-world-sum { margin: 4px 0 0; font-style: italic; color: var(--muted); }
   @media (max-width: 700px) { .recap-grid { grid-template-columns: 1fr; } }
@@ -1424,6 +1425,7 @@
                                         : n === 1 && at > 1 ? () => showPhase("mundo")
                                         : n === 2 && at > 2 ? () => showPhase("personaje") : null);
     if (next === "personaje") inWorld("pcName").focus();
+    if (next === "resumen") paintBeforeStart();
     worldCard.scrollIntoView({ block: "start" });
   }
 
@@ -1473,6 +1475,7 @@
     if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
     if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
     if (cards.children.length) inWorld("recap").append(cards);
+    if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
     if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
       const img = el("img", "recap-portrait");
       img.src = inWorld("pcPortrait").src;
@@ -1516,6 +1519,24 @@
       button.disabled = false;
       button.textContent = "Otra descripción";
     }
+  }
+
+  // En el resumen, con retratos activados, se pintan tu retrato y los que falten: al empezar ya están. Si no acaban a
+  // tiempo, la partida empieza igual (el servidor espera a que termine la tanda antes de narrar)
+  let pcPainting = false;
+  async function paintBeforeStart() {
+    if (!portraitsOn || currentId === null) return;
+    if (inWorld("pcPortrait").hidden && !pcPainting && inWorld("pcName").value.trim()) {
+      pcPainting = true;
+      if (phase === "resumen") showRecap();
+      try {
+        const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: inWorld("pcName").value.trim() })).json();
+        if (!r.error) showPcPortrait(r.retrato);
+      } catch { /* sin retrato: se puede pintar luego desde tu ficha */ }
+      pcPainting = false;
+      if (phase === "resumen") showRecap();
+    }
+    paintPortraits();
   }
 
   function showPcPortrait(url) {
@@ -2480,7 +2501,8 @@
     const box = inWorld("worldFaces");
     let data;
     try {
-      data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=false")).json();
+      // al crear la partida se ven todos los rostros (aún no hay nada que descubrir jugando)
+      data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=true")).json();
     } catch {
       return;
     }
@@ -2633,8 +2655,10 @@
       renderStage(data);
       if (!open) return;
       const body = sheetsTab === "personajes"
-        ? (data.personajes.length ? data.personajes.map(characterCard)
-                                  : [el("p", "empty-sheet", "Aún no hay personajes: irán apareciendo en la historia.")])
+        ? [...(data.personajes.length ? data.personajes.map(characterCard)
+                                      : [el("p", "empty-sheet", "Aún no hay personajes: irán apareciendo en la historia.")]),
+           ...(data.por_conocer ? [el("p", "empty-sheet", "Aún no conoces a " + (data.por_conocer === 1 ? "una persona importante"
+               : data.por_conocer + " personas importantes") + " de esta historia: irán apareciendo al jugar.")] : [])]
         : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
                                                          : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
         : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data) : historyCards(data);

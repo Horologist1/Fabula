@@ -512,12 +512,14 @@ def test_fichas_para_el_panel_sin_spoilers_salvo_que_se_pidan(tmp_path):
     assert "secreto" not in sheets["mundo"] and sheets["paso"] == ""  # sin spoilers
     nela = sheets["personajes"][0]  # los que están en escena van primero
     assert nela["nombre"] == "Nela" and nela["en_escena"] and "oculta" not in nela
-    assert nela["papel"] == "interés romántico" and nela["choque"].startswith("cree que")
+    assert nela["papel"] == "interés romántico" and nela["choque"] == ""  # se descubre tras unas escenas juntos
+    assert [c["nombre"] for c in sheets["personajes"]] == ["Nela"] and sheets["por_conocer"] == 3  # aún no conoces al resto
     assert nela["pensamientos"] == ["(+) «No esperaba esto.»"] and sheets["cronica"] == ["(Turno 1) Le salvaste la vida a Nela."]
 
     secret = controller.sheets(conv.id, spoilers=True)
     assert secret["mundo"]["secreto"] == "La protagonista ya murió una vez."
     assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "El encuentro"
+    assert secret["personajes"][0]["choque"].startswith("cree que") and secret["por_conocer"] == 0
     assert controller.sheets(999) is None
 
 
@@ -837,7 +839,7 @@ def test_pronombres_del_interes_romantico(tmp_path):
     assert "sus pronombres son «elle»" in client.world_prompt
     nela = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
     assert "Pronombres: elle" in nela.card("") and "; elle)" in nela.line()  # el narrador los recibe siempre
-    assert next(p for p in controller.sheets(conv.id)["personajes"] if p["nombre"] == "Nela")["pronombres"] == "elle"
+    assert next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")["pronombres"] == "elle"
 
 
 def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tmp_path):
@@ -1056,7 +1058,7 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
     assert sorted(controller.paint_portraits(conv.id)["pintados"]) == ["Bram", "Nela", "Orsk", "Tieva"]
     assert sorted(painted) == ["bram.png", "nela.png", "orsk.png", "tieva.png"]
     assert controller.paint_portraits(conv.id) == {"pintados": []}  # ya están: no se repintan
-    sheet = next(p for p in controller.sheets(conv.id)["personajes"] if p["nombre"] == "Nela")
+    sheet = next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")
     assert sheet["retrato"].startswith(f"/conversations/{conv.id}/retratos/nela.png?v=")
     assert controller.portrait_file(conv.id, "nela.png") is not None
 

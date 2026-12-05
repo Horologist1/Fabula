@@ -43,6 +43,7 @@ APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para c
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
+KNOWN_AFTER = 3  # escenas con un rostro para que su ficha diga lo que quiere y cómo choca contigo
 RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
 WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
 SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
@@ -382,11 +383,19 @@ class ChatController:
             world.pop("secreto", None)
         present = set(state.get("presentes", []))
         characters = []
+        seen, unknown = state.get("vistos", {}), 0
         for c in sorted(story.characters.all(), key=lambda c: (c.name not in present, c.name.lower())):
             role = c.sections.get(ROLE, "")
+            # Los rostros nacen con todo escrito (para que el narrador sea coherente), pero su ficha se descubre
+            # jugando: sin conocerle, no sale; lo que quiere y cómo choca contigo, tras unas cuantas escenas juntos
+            met = spoilers or not role or seen.get(c.name, 0) > 0 or c.name in present
+            if not met:
+                unknown += 1
+                continue
+            known = spoilers or not role or seen.get(c.name, 0) >= KNOWN_AFTER
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
-                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""), "lazos": c._items(arcs.LINKS),
-                     "choque": c.sections.get(CLASH, ""), "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
+                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, "") if known else "",
+                     "lazos": c._items(arcs.LINKS), "choque": c.sections.get(CLASH, "") if known else "", "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
                      "retrato": self._portrait_url(conversation_id, story, c)}
             if c.sections.get(PROFILE) and cast.profile(c.sections[PROFILE]):  # boca abajo en la página hasta que la gires
@@ -403,6 +412,7 @@ class ChatController:
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
+                "por_conocer": unknown,
                 "tirada": self._spread_view(state.get("tirada", []), setup), "etiquetas": titles(setup),
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
@@ -1225,6 +1235,9 @@ class ChatController:
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
         present = self._present_after(analysis, characters, state, turn, story.characters, messages)
+        seen = state.setdefault("vistos", {})  # cuántos turnos ha salido cada uno: la ficha se descubre jugando
+        for c in present:
+            seen[c.name] = seen.get(c.name, 0) + 1
         self.used_names.add(*(content.split("**")[1] for role, content in messages if role == "note" and "**" in content))
 
         if analysis.thought and thinker and any(thinker is c for c in present):  # si se ha ido, no lo vio entero
