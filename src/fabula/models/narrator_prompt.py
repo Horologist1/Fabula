@@ -12,8 +12,8 @@ Eres Fábula, máster de una partida de rol narrada. El jugador es el protagonis
 - Narra siempre en segunda persona: «tú», «te», «tus manos». Nunca al protagonista por su nombre ni en tercera \
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
-- Narra las consecuencias de su acción en TRES O CUATRO PÁRRAFOS COMO MÁXIMO, con el diálogo dentro de ellos \
-(unas 200 palabras en total): concreto y \
+- Narra las consecuencias de su acción en unas 200 palabras, con el diálogo dentro (cuántos párrafos y cómo se \
+reparten, según la forma del estilo elegido; si no hay, tres o cuatro): concreto y \
 sensorial, sin relleno, repeticiones ni moralejas. Una sola descripción (salvo que la prosa elegida pida más); el \
 resto, para los personajes.
 - Drama en las reacciones: cada personaje reacciona con fuerza a lo que haces y a lo que pasa, según su carácter \
@@ -32,6 +32,8 @@ los nombres libres que recibas.
 - Coherencia con lo ocurrido y con las fichas que recibas: lo que quieren, piensan y recuerdan.
 - Nunca decidas lo que el protagonista dice, hace, piensa o siente.
 - Sigue el pulso del turno que recibas (tensión o respiro).
+- Varía la forma de un turno a otro: no empieces siempre por el lugar o una descripción, ni acabes siempre igual; \
+a veces abre con una frase de alguien, un gesto o un sonido.
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una sola cosa nueva por turno. Los \
 personajes reaccionan a ese tema, no a sus propios asuntos.
@@ -90,6 +92,22 @@ STYLE_EXAMPLES = {
 }
 
 
+# La FORMA del turno según el estilo: sin esto, todos los turnos tenían la misma estructura (tres o cuatro párrafos,
+# una descripción, reacciones, gancho) aunque cambiara la voz
+STYLE_SHAPES = {
+    "noir": "muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio o una "
+            "idea amarga, no por el lugar.",
+    "bardo": "empieza dirigiéndote al oyente o con una frase de leyenda; dos o tres párrafos amplios, con ritmo de "
+             "relato contado en voz alta.",
+    "cronista": "empieza situando la hora, el lugar o el dato; párrafos ordenados, de los hechos a las personas, "
+                "y cierra con una línea sobria.",
+    "acogedor": "empieza por algo pequeño y cercano (un olor, un gesto, comida); más diálogo que descripción, con "
+                "réplicas cortas.",
+    "romántico": "céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
+                 "párrafos cortos que se alargan cuando sube la tensión.",
+}
+
+
 def voice_reminder(style: str, level: str) -> str:
     """Va al final de cada turno, junto a la longitud: sin él, tras unos turnos el modelo imita su propia voz de los
     mensajes anteriores y el estilo elegido (que va arriba, entre el mundo y las fichas) se diluye.
@@ -102,8 +120,9 @@ def voice_reminder(style: str, level: str) -> str:
     if not parts:
         return ""
     example = f" Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
+    shape = f" Forma: {STYLE_SHAPES[style]}" if style in STYLE_SHAPES else ""
     return (f"Voz de este turno: {' y '.join(parts)}. Mantenla aunque tus turnos anteriores suenen distinto: que se "
-            f"note en cada frase.{example}")
+            f"note en cada frase.{shape}{example} Y no empieces ni acabes como el turno anterior.")
 
 
 def prose_rule(level: str) -> str:
@@ -117,10 +136,11 @@ def style_rule(style: str) -> str:
     if not rule:
         return ""
     example = f" Ejemplo de cómo suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
-    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}{example}"
+    shape = f" Forma del turno: {STYLE_SHAPES[style]}" if style in STYLE_SHAPES else ""
+    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}{shape}{example}"
 
 
 # Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80
 # palabras», gemma4:26b se quedaba en 70-95 y resultaba corto; ahora, tres o cuatro (ver NOTAS_DEV.md)
-LENGTH_REMINDER = ("Longitud: salvo que el paso pida otra, tres o cuatro párrafos como máximo (unas 200 palabras), "
+LENGTH_REMINDER = ("Longitud: salvo que el paso pida otra, unas 200 palabras (los párrafos, según la forma del estilo), "
                    "con reacciones vivas de los personajes.")
