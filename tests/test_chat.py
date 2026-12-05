@@ -1540,3 +1540,11 @@ def test_el_narrador_corta_la_tanda_de_retratos(tmp_path):
         assert not controller._text_wants_gpu()  # ya la tiene: nadie espera
     assert controller._gpu_lock.acquire(blocking=False)
     controller._gpu_lock.release()
+
+
+def test_con_la_ia_en_internet_el_texto_no_espera_a_los_retratos(tmp_path):
+    controller, _ = make(tmp_path, WorldClient([]))
+    controller.client.remote = object()  # DeepSeek o cualquier API: no usa la tarjeta gráfica
+    with controller._gpu_lock:  # una tanda de retratos pintando
+        with controller._text_turn():  # el narrador no se queda esperando
+            assert not controller._text_wants_gpu()

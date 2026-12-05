@@ -692,7 +692,12 @@ class ChatController:
     @contextlib.contextmanager
     def _text_turn(self):
         """La tarjeta para la IA de texto: avisa a la tanda de retratos para que se corte tras el que está pintando
-        (antes se esperaba la tanda entera, y con el motor atascado la partida parecía colgada) y la coge."""
+        (antes se esperaba la tanda entera, y con el motor atascado la partida parecía colgada) y la coge.
+        Con la IA de texto en internet (DeepSeek, Infomaniak…) no hace falta la tarjeta: no espera a nadie (antes
+        esperaba a la tanda de retratos y DeepSeek se quedaba «pillado»)."""
+        if getattr(self.client, "remote", None):
+            yield
+            return
         with self._waiters_lock:
             self._text_waiters += 1
         acquired = False
