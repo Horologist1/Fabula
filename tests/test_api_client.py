@@ -156,3 +156,42 @@ def test_entiende_los_errores_de_infomaniak():
                                          "errors": [{"description": "The prompt must not be greater than 400 characters."}]}}
     e = urllib.error.HTTPError("u", 422, "Unprocessable", {}, io.BytesIO(json.dumps(body).encode()))
     assert "400 characters" in _api_error(e)
+
+
+def test_deepseek_no_se_pone_a_pensar(monkeypatch):
+    """DeepSeek piensa por defecto: se gastaba el tope y la prueba de conexión se cortaba a medias."""
+    import io
+    import json
+    from fabula.models.api_client import ApiClient, PROVIDERS
+    from fabula.models.conversation import Message
+
+    sent = []
+
+    def request(path, body=None, timeout=120):
+        sent.append(body)
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": '{"ok": true}'}}]}).encode())
+
+    api = ApiClient(PROVIDERS["deepseek"][1], "k", "deepseek-flash")
+    monkeypatch.setattr(api, "_request", request)
+    assert api.chat_json([Message("user", "hola")], {"type": "object"}) == {"ok": True}
+    assert sent[-1]["thinking"] == {"type": "disabled"}
+    other = ApiClient(PROVIDERS["groq"][1], "k", "m")  # a las demás no se les manda: podrían no entenderlo
+    monkeypatch.setattr(other, "_request", request)
+    other.chat_json([Message("user", "hola")], {"type": "object"})
+    assert "thinking" not in sent[-1]
+
+
+def test_si_se_queda_pensando_lo_dice(monkeypatch):
+    import io
+    import json
+    from fabula.models.api_client import ApiClient
+    from fabula.models.conversation import Message
+
+    def request(path, body=None, timeout=120):
+        return io.BytesIO(json.dumps({"choices": [{"finish_reason": "length", "message": {
+            "content": "", "reasoning_content": "Veamos..."}}]}).encode())
+
+    api = ApiClient("u", "k", "m")
+    monkeypatch.setattr(api, "_request", request)
+    with pytest.raises(ValueError, match="pensando"):
+        api.chat_json([Message("user", "hola")], {"type": "object"})

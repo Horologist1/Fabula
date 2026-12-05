@@ -162,7 +162,9 @@ class AIModelController:
         if not api.model:
             return {"error": "Elige un modelo."}
         try:
-            api.chat_json([Message("user", "Responde {\"ok\": true}")], TEST_SCHEMA, max_tokens=50)
+            # margen amplio: los modelos que piensan (Gemini 2.5, algunos de OpenRouter) gastan parte pensando, y con
+            # poco se cortaban a medias aunque la clave y el modelo estuvieran bien
+            api.chat_json([Message("user", "Responde {\"ok\": true}")], TEST_SCHEMA, max_tokens=300)
         except (OSError, ValueError, KeyError, IndexError) as e:
             return {"error": f"La API no respondió bien: {e}"}
         self.settings.set("api", {"provider": provider, "url": api.base_url, "key": api.key, "model": api.model})

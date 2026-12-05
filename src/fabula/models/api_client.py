@@ -31,6 +31,10 @@ PROVIDERS = {
 NOT_CHAT = re.compile(r"whisper|tts|embed|bge|mini_?lm|guard|moderation|image|dall-e|audio|transcribe|vision-only|rerank", re.I)
 JSON_MODES = ("json_schema", "json_object", None)  # cómo pedir la respuesta en JSON, del más estricto al más suelto
 THINK = re.compile(r"<think>.*?</think>", re.S)  # modelos que "piensan" en voz alta antes de responder
+# APIs cuyos modelos piensan antes de responder si no se les dice lo contrario, y cómo apagarlo. DeepSeek (desde
+# deepseek-flash y deepseek-v4-pro) piensa por defecto: se gastaba el tope pensando y la prueba de «Probar y usar»
+# fallaba con «la respuesta se cortó a medias». Como el «think: False» de Ollama
+NO_THINKING = {"api.deepseek.com": {"thinking": {"type": "disabled"}}}
 
 
 class ApiClient:
@@ -43,6 +47,8 @@ class ApiClient:
         self.context_tokens = context_tokens  # no se envía: lo usa el controlador para recortar el historial
         self.last_usage = None
         self.json_mode = 0  # el primero de JSON_MODES que acepta esta API (se aprende al primer error 400)
+        # lo que se añade a cada petición para que el modelo no se ponga a pensar (solo en las APIs que lo necesitan)
+        self.extra = next((v for host, v in NO_THINKING.items() if host in self.base_url), {})
 
     def _request(self, path: str, body: dict | None = None, timeout: int = 120):
         """Abre la petición. Lanza OSError con el mensaje de la API si falla."""
@@ -74,7 +80,7 @@ class ApiClient:
             messages.insert(0, {"role": "system", "content": rule})
         body = {"model": self.model, "messages": messages, "temperature": temperature,
                 # más margen que en Ollama: algunos modelos (Gemini 2.5) gastan parte del tope pensando
-                "max_tokens": max_tokens * 3}
+                "max_tokens": max_tokens * 3} | self.extra
         # se prueba del modo más estricto al más suelto: hay APIs que ya no admiten json_object (Infomaniak) y otras
         # que no admiten ninguno (o Groq rechaza la respuesta al validarla): entonces se pide solo con palabras
         for i in range(self.json_mode, len(JSON_MODES)):
@@ -94,12 +100,14 @@ class ApiClient:
             data = json.load(resp)
         choice = data["choices"][0]
         if choice.get("finish_reason") == "length":
+            if not choice["message"].get("content") and choice["message"].get("reasoning_content"):
+                raise ValueError("el modelo se quedó pensando y no llegó a responder; prueba con otro modelo")
             raise ValueError("la respuesta se cortó a medias")
         return parse_json(choice["message"].get("content") or "")
 
     def stream_chat(self, messages: list[Message]) -> Iterator[str]:
         """Devuelve la respuesta trozo a trozo (eventos «data: …» del servidor). Lanza OSError si la API falla."""
-        body = {"model": self.model, "messages": _plain(messages), "stream": True}
+        body = {"model": self.model, "messages": _plain(messages), "stream": True} | self.extra
         self.last_usage = None
         with self._request("/chat/completions", body) as resp:
             for raw in resp:
