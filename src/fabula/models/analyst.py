@@ -3,7 +3,7 @@
 No narra. Python usa su respuesta para crear fichas, guardar pensamientos y recuerdos.
 Así el narrador solo tiene que contar la historia, sin acordarse de poner etiquetas.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
@@ -12,6 +12,7 @@ from fabula.models.narrator_prompt import LANGUAGE
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
 GOAL_WORDS = 18
+THEME_WORDS = 14
 NOT_CHARACTERS = {"tu", "tú", "yo", "jugador", "protagonista", "narrador"}
 # oficios y palabras genéricas: «el guardia» no es un nombre propio y no merece ficha
 GENERIC = {"guardia", "guardias", "soldado", "soldados", "hombre", "mujer", "niño", "niña", "anciano", "anciana",
@@ -41,8 +42,12 @@ SCHEMA = {
         "paso_cumplido": {"type": "boolean"},
         "objetivo": {"type": "string"},
         "consecuencia": {"type": "string"},
+        "tema": {"type": "string"},
+        "hilos_nuevos": {"type": "array", "items": {"type": "string"}},
+        "hilos_cerrados": {"type": "array", "items": {"type": "integer"}},
     },
-    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia"],
+    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
+                 "hilos_nuevos", "hilos_cerrados"],
 }
 
 PROMPT = """\
@@ -56,14 +61,22 @@ la narración) y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
 «=» si no cambia. Juzga por cómo le ha tratado el jugador y por lo que ha pasado, aunque el personaje lo disimule. Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
 - pensamiento: {thought_rule}
-- cronica: si ha pasado algo que cambia la relación entre el jugador y algún personaje \
-(una promesa, un regalo, una mentira, una pelea, un secreto...), cuéntalo en una frase en segunda persona \
-de menos de 15 palabras, nombrando al personaje. Si no, "".
+- cronica: si ha pasado algo importante para la historia (un hallazgo, una decisión, un giro, alguien que llega o \
+se va) o que cambia la relación entre el jugador y algún personaje (una promesa, un regalo, una mentira, una pelea, \
+un secreto...), cuéntalo en una frase en segunda persona de menos de 15 palabras, nombrando a quien toque. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
 - paso_cumplido: {step}
 - objetivo: lo que el jugador intenta conseguir ahora mismo, según lo que él sabe (nada que no haya descubierto), \
 en menos de 15 palabras y empezando por un verbo en infinitivo. Si sigue siendo el mismo, cópialo: «{goal}».
 - consecuencia: {consequence}
+- tema: de qué va la escena ahora mismo, en menos de 12 palabras: la conversación, la pregunta o el problema que \
+tiene el jugador entre manos al acabar el turno («Nela explica por qué huyó del puerto»).
+- hilos_nuevos: lo que este turno deja pendiente para más adelante y conviene no olvidar: una promesa, una pregunta \
+sin respuesta, una pista, una deuda, un objeto que importa. Una frase corta cada uno, nombrando a quien toque. Como \
+mucho dos; casi siempre ninguno ([]). No repitas los que ya están abiertos.
+- hilos_cerrados: los números de los hilos abiertos que este turno ha resuelto o cumplido del todo. Si ninguno, [].
+Hilos abiertos:
+{threads}
 {language}
 """
 
@@ -99,6 +112,9 @@ class Analysis:
     step_done: bool = False
     goal: str = ""                       # lo que el jugador intenta conseguir ahora
     consequence: str = ""                # el nombre de la consecuencia que ha sufrido el jugador («costilla rota»)
+    theme: str = ""                      # de qué va la escena ahora: el narrador sigue con ello y no salta de tema
+    new_threads: list[str] = field(default_factory=list)       # hilos que se abren (ver threads.py)
+    closed_threads: list[int] = field(default_factory=list)    # números de los hilos abiertos que se cierran
 
 
 def _clean_name(value) -> str:
@@ -132,12 +148,17 @@ def parse(data: dict, thinker: str | None) -> Analysis:
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
     return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
                     data.get("paso_cumplido") is True, _cut(data.get("objetivo") or "", GOAL_WORDS).rstrip("."),
-                    _cut(data.get("consecuencia") or "", 6).rstrip("."))
+                    _cut(data.get("consecuencia") or "", 6).rstrip("."),
+                    _cut(data.get("tema") or "", THEME_WORDS).rstrip("."),
+                    [str(t) for t in (data.get("hilos_nuevos") or []) if isinstance(t, str) and t.strip()][:5]
+                    if isinstance(data.get("hilos_nuevos"), list) else [],
+                    [n for n in (data.get("hilos_cerrados") or []) if isinstance(n, int) and not isinstance(n, bool)]
+                    if isinstance(data.get("hilos_cerrados"), list) else [])
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
-            feelings: list[str] = (), goal: str = "", consequence: str = "") -> Analysis:
+            feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -148,14 +169,14 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
                            step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
-                           goal=goal or "ninguno todavía",
+                           goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
                                         "desconfía de ti»)." if consequence else '""'))
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
-    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=700)
+    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=850)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data, thinker)

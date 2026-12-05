@@ -652,3 +652,17 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 
 - Con «dos párrafos, unas 80 palabras», gemma4:26b daba 70-95 palabras y se quedaba corto. Ahora la regla pide **tres o cuatro párrafos como máximo (unas 200 palabras)**, con una sola descripción y el resto para los personajes, y añade una regla de **drama en las reacciones** (se ofenden, se tensan, contraatacan…; réplicas con carga, gestos que delatan, silencios).
 - Medido con gemma4:26b en 4 acciones: 245-312 palabras en 4-5 párrafos, 10-13 s por turno. Sin «como máximo» ni la cifra se iba a 6-7 párrafos.
+
+---
+
+## Sistema narrativo, fase 1 — Hilos, tema de la escena y objetivo de cada parte (2026-12-05)
+
+### Qué se hizo
+- **Hilos de la historia** (`models/threads.py`, `hilos.md`): lo que queda pendiente (una promesa, una pregunta, una pista, una deuda, un objeto). El analista dice qué hilos abre un turno (como mucho dos) y cuáles cierra, por su número; Python los apunta. El narrador recibe cuatro abiertos, primero los de quien está en escena. Se ven en el panel, pestaña de la historia, y se pueden editar a mano.
+- **Tema de la escena**: el analista resume de qué va la escena al acabar el turno («Mira explica por qué huyó del puerto»). El narrador lo recibe con la pauta de seguir con él hasta que se resuelva o el jugador cambie, con una sola cosa nueva por turno. El pulso de tensión y el gancho final salen de ese tema.
+- **Objetivo de cada parte**: cada gran momento que mueve el mundo (enlace, revelación, giro) abre una parte nueva. Al llegar, en la misma llamada que ya escribía el momento, la IA escribe el cierre de la parte anterior (va a `aventura.md`) y el objetivo de la nueva, con lo vivido y los hilos abiertos. El de la parte 1 es la misión. Se ve en el panel junto al objetivo final.
+- **Rumbo oculto**: en los turnos de tensión de una mini-misión, el narrador ve la guía del siguiente gran momento para sembrar alguna señal, sin revelarlo.
+- **Crónica**: apunta también hechos de la trama, no solo cambios de relación. Así el registro de cada paso ya no se queda en «pasó sin nada destacado».
+
+### Por qué
+Los personajes saltaban de tema: cada turno el narrador recibía a la vez un pulso de tensión al azar, la orden de cerrar con un gancho, el paso, su carta y los elementos, y un modelo pequeño intentaba cumplirlo todo. Y lo que quedaba abierto en una parte no llegaba a la siguiente.

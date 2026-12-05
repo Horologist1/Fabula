@@ -995,6 +995,15 @@ EVENT_PROMPT = """El gran momento al que llega ahora la historia: {title}. Lo qu
 decisiones que ya han salido, y que sea consecuencia de lo que el protagonista ha hecho. Respeta la intención de lo \
 que debe ocurrir; no lo resuelvas ni cierres la historia.
 """
+# al empezar una parte nueva de la aventura (tras el enlace, la revelación o el giro): cómo acabó la anterior y qué
+# persigue el protagonista en esta. Así la parte nueva tira de lo vivido en la anterior sin estar escrita de antemano
+PART_PROMPT = """Empieza una parte nueva de la aventura. Escribe también:
+- cierre: cómo terminó la parte anterior (máximo 50 palabras): lo que el protagonista consiguió y decidió, y lo que \
+quedó abierto.
+- objetivo_parte: lo que el protagonista persigue ahora, en esta parte (máximo 15 palabras, empezando por un verbo \
+en infinitivo): concreto, consecuencia de lo que hizo y de lo que quedó abierto, y que le acerque al objetivo final. \
+Si lo que ha hecho el protagonista no encaja con lo previsto, manda lo que ha hecho.
+"""
 MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están unidos; ahora toca llevar la lucha al "
                      "adversario y ganar terreno.",
            "revelacion": "se acaba de descubrir la verdadera cara del adversario y lo ganado se tambalea; toca "
@@ -1010,10 +1019,12 @@ def generate_missions(client, setup: dict, story: str, start: int, count: int, m
 
 
 def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
-                  event: tuple[str, str] = ()) -> tuple[list[str], str]:
+                  event: tuple[str, str] = (), part: dict | None = None) -> tuple[list[str], str]:
     """Al llegar a un gran momento: (lugares de las mini-misiones que vienen detrás, como generate_missions; cómo
     ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
-    Con count 0 solo se escribe el momento. Lanza OSError si la IA falla y ValueError si no responde JSON."""
+    Con count 0 solo se escribe el momento. `part`: si llega (un dict), se pide además el cierre de la parte anterior y
+    el objetivo de la nueva, y se guardan en él («cierre», «objetivo»).
+    Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
@@ -1023,12 +1034,15 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         "una lista vacía (no hacen falta lugares).",
         event=EVENT_PROMPT.format(title=event[0], guide=event[1], final=(
             f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "
-            "complique el camino hacia él.\n") if world.get("objetivo_final") else "") if event else "",
+            "complique el camino hacia él.\n") if world.get("objetivo_final") else "")
+        + (PART_PROMPT if part is not None else "") if event else "",
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE)
     place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo")},
              "required": ["nombre", "descripcion", "objetivo"]}
     properties = {"localizaciones": {"type": "array", "items": place}} | ({"momento": _TEXT} if event else {})
+    if event and part is not None:
+        properties |= {"cierre": _TEXT, "objetivo_parte": _TEXT}
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": properties,
                                                         "required": list(properties)},
                             temperature=0.8, max_tokens=900)
@@ -1036,6 +1050,9 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         raise ValueError("la respuesta no es un objeto JSON")
     known = {n.lower() for n in _place_names(world)}
     happens = _text(data.get("momento"), 60) if event else ""
+    if event and part is not None:
+        part["cierre"] = _text(data.get("cierre") or "", 60)
+        part["objetivo"] = _text(data.get("objetivo_parte") or "", 18).rstrip(".")
     return [p for p in _places(data.get("localizaciones"), count) if p.partition(":")[0].strip().lower() not in known
             and not any(_clashes(word, [*BANNED_NAMES, *used]) for word in p.partition(":")[0].split()
                         if word[:1].isupper())][:count], happens  # «Torre Vark»: cuenta cada nombre propio

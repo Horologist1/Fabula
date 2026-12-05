@@ -8,6 +8,7 @@
         aventura.md       registro por actos y misiones: qué pasó en cada paso de cada aventura
         estado.json       lo que Python necesita recordar entre turnos (no hace falta tocarlo)
         trama.json        las tramas libres que inventó la IA (ver plots.py), si las hay
+        hilos.md          lo que ha quedado pendiente en la historia (ver threads.py)
 
 historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista y en el mundo:
 
@@ -90,6 +91,7 @@ class Story:
         self.summary_path = folder / "resumen.md"
         self.log_path = folder / "aventura.md"
         self.plots_path = folder / "trama.json"
+        self.threads_path = folder / "hilos.md"
 
     # --- historia.md ---
 

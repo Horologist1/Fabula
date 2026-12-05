@@ -1,0 +1,87 @@
+"""Los hilos de la historia, el tema de la escena y el objetivo de cada parte de la aventura."""
+from fabula.models import threads
+from fabula.models.story import Story
+from fabula.models.world import parse
+from tests.test_chat import ARIA, WORLD_JSON, StoryClient, analysis, make, play
+
+
+def world():
+    w, _ = parse(WORLD_JSON)
+    return w
+
+
+def test_comprobaciones_de_los_hilos():
+    t = {threads.OPEN: [], threads.CLOSED: []}
+    threads.update(t, ["Prometiste a Nela volver antes del alba", "¿Quién robó el mapa?", "Uno de más"], [], 3)
+    assert t[threads.OPEN] == ["(Turno 3) Prometiste a Nela volver antes del alba.", "(Turno 3) ¿Quién robó el mapa?"]
+    threads.update(t, ["prometiste a nela volver antes del alba."], [], 4)  # repetido: no se abre otra vez
+    assert len(t[threads.OPEN]) == 2
+    assert threads.update(t, [], [1, 9, True], 5) == ["Prometiste a Nela volver antes del alba."]
+    assert t[threads.CLOSED] == ["(Turno 5) Prometiste a Nela volver antes del alba."]
+    for i in range(threads.MAX_OPEN + 3):  # demasiados: los más antiguos se dan por cerrados
+        threads.update(t, [f"Hilo {i}"], [], 6)
+    assert len(t[threads.OPEN]) == threads.MAX_OPEN and "Hilo 0" not in threads.for_analyst(t)
+
+
+def test_el_analista_abre_y_cierra_hilos_y_el_narrador_sigue_el_tema(tmp_path):
+    client = StoryClient([
+        analysis() | {"hilos_nuevos": ["Prometiste a Mira volver con el mapa."], "hilos_cerrados": [],
+                      "tema": "Mira explica por qué huyó del puerto"},
+        analysis() | {"hilos_nuevos": [], "hilos_cerrados": [1], "tema": ""},
+    ])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+
+    play(controller, conv.id, "Le prometo volver")
+    assert "Prometiste a Mira volver con el mapa." in story.threads_path.read_text(encoding="utf-8")
+    assert controller.sheets(conv.id)["hilos"] == ["Prometiste a Mira volver con el mapa."]
+
+    "".join(controller.send(conv.id, "¿Por qué huiste?"))
+    scene = next(m.content for m in client.received if "Tema de la escena" in m.content)
+    assert "Mira explica por qué huyó del puerto" in scene and "una sola cosa nueva por turno" in scene
+    assert "Hilos abiertos de la historia" in scene and "volver con el mapa" in scene
+    controller.analyze_last(conv.id)
+    assert "1. Prometiste a Mira volver con el mapa." in client.analyst_calls[-1]  # numerados para cerrarlos
+    assert controller.sheets(conv.id)["hilos"] == []  # cerrado
+    assert story.load_state()["tema"] == "Mira explica por qué huyó del puerto"  # sin tema nuevo, sigue el de antes
+
+
+def test_cada_parte_tiene_su_objetivo_escrito_al_llegar_con_el_cierre_de_la_anterior(tmp_path):
+    class EventClient(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompt, self.schema = messages[0].content, schema
+            return {"localizaciones": [], "momento": "Brenn traiciona a Aria en el puerto.",
+                    "cierre": "Aria salvó a Brenn y se quedó con la llave; la deuda con Mira sigue abierta.",
+                    "objetivo_parte": "Averiguar quién paga a Brenn."}
+
+    client = EventClient([])
+    controller, _ = make(tmp_path, client)
+    story = Story(tmp_path / "p")
+    threads.save(story.threads_path, {threads.OPEN: ["(Turno 2) Le debes un favor a Mira."], threads.CLOSED: []})
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    story.save_setup(setup)
+    kinds = controller._kinds(setup)
+    first = kinds.index("mision")
+    assert controller._part(setup, {"paso": first}) == (1, world()["mision"].rstrip("."))  # la parte 1: la misión
+    link = kinds.index("suceso")
+    state = {"paso": link}
+    controller._prepare_missions(story, setup, link, state)
+    assert "Le debes un favor a Mira" in client.prompt and "objetivo_parte" in client.schema["properties"]
+    assert state["partes"] == {"2": "Averiguar quién paga a Brenn"}
+    assert story.load_log()[-1].startswith("- Cierre de la parte 1: Aria salvó a Brenn")
+    assert "Objetivo de esta parte de la aventura (parte 2): Averiguar quién paga a Brenn." in \
+        controller._scene_message(story, state, "").content
+    # el clímax no abre una parte nueva: no pide objetivo
+    controller._prepare_missions(story, setup, kinds.index("climax"), {"paso": kinds.index("climax")})
+    assert "objetivo_parte" not in client.schema["properties"]
+
+
+def test_en_la_tension_de_una_mision_el_narrador_ve_lo_que_se_avecina(tmp_path):
+    controller, _ = make(tmp_path, StoryClient([]))
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    kinds, steps = controller._kinds(setup), controller._steps(setup)
+    mission = kinds.index("mision")
+    ahead = controller._ahead_line(setup, {"paso": mission})
+    assert "no lo reveles" in ahead and steps[kinds.index("suceso")][1] in ahead
+    assert controller._ahead_line(setup, {"paso": 0}) == ""  # en el prólogo, no

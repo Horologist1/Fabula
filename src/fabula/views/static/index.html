@@ -2036,7 +2036,7 @@
       field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
       field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho),
       field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final),
-      field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+      field("Objetivo de esta parte", data.objetivo_parte), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
   }
@@ -2105,9 +2105,10 @@
   }
 
   function historyCards(data) {
-    if (!data.resumen.length && !data.cronica.length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
+    if (!data.resumen.length && !data.cronica.length && !(data.hilos || []).length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
     return [
       data.resumen.length && card(el("h3", null, "Lo que ha pasado"), bulletList(data.resumen)),
+      (data.hilos || []).length && card(el("h3", null, "Hilos abiertos"), bulletList(data.hilos)),
       data.cronica.length && card(el("h3", null, "Momentos clave"), bulletList(data.cronica)),
     ].filter(Boolean);
   }

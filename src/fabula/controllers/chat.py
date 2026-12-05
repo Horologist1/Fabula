@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import elements, plots, portraits
+from fabula.models import elements, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (age_of, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -50,7 +50,8 @@ IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, 
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 PULSE = {
     # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
-    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño.",
+    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, que nazca del tema de la escena "
+               "en vez de abrir otro.",
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
@@ -336,6 +337,8 @@ class ChatController:
                 "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state),
                 "fin_aventura": bool(state.get("fin_aventura")),
+                "objetivo_parte": self._part_line(setup, state).partition(": ")[2].rstrip("."),
+                "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     @staticmethod
@@ -785,6 +788,36 @@ class ChatController:
                          "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
 
+    def _part(self, setup: dict, state: dict) -> tuple[int, str]:
+        """(número de la parte de la aventura en que estamos, su objetivo). Cada gran momento que mueve el mundo
+        (enlace, revelación, giro) abre una parte nueva, cuyo objetivo se escribe al llegar, con lo vivido
+        (_prepare_missions); el de la primera es la misión. (0, "") si la partida no tiene pasos."""
+        kinds = self._kinds(setup)
+        if not kinds:
+            return 0, ""
+        n = kinds[:state.get("paso", 0) + 1].count("suceso") + 1
+        goal = state.get("partes", {}).get(str(n), "")
+        if not goal and n == 1:
+            goal = (setup.get("mundo") or {}).get("mision", "").rstrip(".")
+        return n, goal
+
+    def _part_line(self, setup: dict, state: dict) -> str:
+        n, goal = self._part(setup, state)
+        return f"Objetivo de esta parte de la aventura (parte {n}): {goal}." if goal else ""
+
+    def _ahead_line(self, setup: dict, state: dict) -> str:
+        """En los turnos de tensión de una mini-misión, el rumbo de lo que viene (el siguiente gran momento), para
+        sembrar alguna señal y que no llegue de la nada. Oculto para el jugador."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if i >= len(kinds) or kinds[i] != "mision":
+            return ""
+        nxt = next((j for j in range(i + 1, len(kinds)) if kinds[j] in ("suceso", "climax")), None)
+        steps = self._steps(setup, state)
+        if nxt is None or nxt >= len(steps):
+            return ""
+        return (f"Lo que se avecina más adelante (no lo reveles ni lo adelantes; como mucho, una señal pequeña que "
+                f"encaje con el tema de la escena): {steps[nxt][1]}")
+
     @staticmethod
     def _summary_message(story: Story) -> Message | None:
         """Lo que pasó en los turnos que ya no se envían enteros."""
@@ -819,7 +852,8 @@ class ChatController:
         en escena, una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
-        parts = [line for line in [self._step_line(setup, state), pulse_line,
+        parts = [line for line in [self._step_line(setup, state), self._part_line(setup, state),
+                                   self._ahead_line(setup, state) if pulse == "tension" else "", pulse_line,
                                    place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._consequences_line(state)] if line]
         characters = story.characters.all()
@@ -827,6 +861,13 @@ class ChatController:
         seen = state.get("visto", {})
         absent = sorted((c for c in characters if all(c is not p for p in present)),
                         key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
+        open_threads = threads.narrator_line(threads.load(story.threads_path), [c.name for c in present])
+        if open_threads:
+            parts.append(open_threads)
+        if state.get("tema"):  # lo último: que no salte de un tema a otro
+            parts.append(f"Tema de la escena: {state['tema']}. Sigue con él hasta que se resuelva o el jugador "
+                         "cambie de tema; como mucho, una sola cosa nueva por turno. Los personajes reaccionan a "
+                         "esto, no a sus propios asuntos, y el gancho final sale de aquí.")
         if present:
             parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
@@ -889,12 +930,14 @@ class ChatController:
         places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("localizaciones", [])]
         steps = self._steps(setup, state)
         step = state.get("paso", 0)
+        open_threads = threads.load(story.threads_path)
         try:
             analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
                                setup.get("nombre", ""), setup.get("pronombres", ""), places,
                                steps[step][1] if step < len(steps) - 1 else "",
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
-                               self._goal(setup, state), self._pending_consequence(state))
+                               self._goal(setup, state), self._pending_consequence(state),
+                               threads.for_analyst(open_threads))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -916,6 +959,11 @@ class ChatController:
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
         emotions = self._move_feelings(analysis, present, state, setup, changed)
+
+        if analysis.new_threads or analysis.closed_threads:
+            threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
+            threads.save(story.threads_path, open_threads)
+        state["tema"] = analysis.theme or state.get("tema", "")
 
         if analysis.chronicle:
             story.add_chronicle(f"(Turno {turn}) {analysis.chronicle}")
@@ -1023,13 +1071,23 @@ class ChatController:
             return setup
         moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
         told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        pending = threads.load(story.threads_path)[threads.OPEN]
+        if pending:
+            told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
+        part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
             new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                         self.used_names.recent(), event)
+                                         self.used_names.recent(), event, part)
         except (OSError, ValueError):
             return setup
         if happens:
             state.setdefault("momentos", {})[str(step)] = happens
+        if part:
+            n = kinds[:step + 1].count("suceso") + 1
+            if part.get("cierre"):
+                story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
+            if part.get("objetivo"):
+                state.setdefault("partes", {})[str(n)] = part["objetivo"]
         if not new:
             return setup
         # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
@@ -1088,7 +1146,7 @@ class ChatController:
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos"):
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
