@@ -352,7 +352,7 @@
         <input type="text" id="genreOther" maxlength="40" placeholder="¿Otra? Escríbela: un exilio, una herencia, una apuesta…" aria-label="Otra trama">
       </fieldset>
       <fieldset>
-        <legend>Ambientación <small>(dónde y cuándo; hasta 2)</small></legend>
+        <legend>Ambientación <small>(obligatoria: dónde y cuándo; hasta 2)</small></legend>
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
@@ -743,8 +743,10 @@
       muerte: $("death").checked ? "sí" : "no",
       imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
     };
-    if (!setup.generos.length && !setup.ambientacion.length)
-      return alert("Elige al menos una trama o una ambientación (o escribe la tuya).");
+    if (!setup.ambientacion.length) {  // sin ambientación el mundo sale genérico: es obligatoria
+      $("settings").scrollIntoView({ block: "center" });
+      return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
+    }
     if (!setup.nombre) return $("pcName").focus();
     $("storyGo").disabled = true;
     try {
