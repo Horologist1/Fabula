@@ -706,6 +706,22 @@ Respeta lo que ya diga de su aspecto y complétalo. Nada de metáforas ni adjeti
 {language}"""
 
 
+def _ask(client, prompt: str, key: str, value: dict, temperature: float, max_tokens: int):
+    """Una petición corta a la IA que responde {key: valor}: el valor, o None si no responde JSON (los botones de
+    sugerir se quedan vacíos en vez de fallar). Lanza OSError si la IA falla."""
+    schema = {"type": "object", "properties": {key: value}, "required": [key]}
+    try:
+        data = client.chat_json([Message("user", prompt)], schema, temperature=temperature, max_tokens=max_tokens)
+    except ValueError:
+        return None
+    return data.get(key) if isinstance(data, dict) else None
+
+
+def _list_of(n: int) -> dict:
+    """Esquema de una lista de exactamente `n` textos."""
+    return {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n}
+
+
 def describe_protagonist(client, setup: dict) -> str:
     """Una descripción del aspecto del protagonista que encaja con el mundo (el botón «Proponer descripción»):
     queda en historia.md como su aspecto, la referencia del narrador y de su retrato. Lanza OSError si la IA falla."""
@@ -713,12 +729,7 @@ def describe_protagonist(client, setup: dict) -> str:
     prompt = LOOKS_PROMPT.format(kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
                                  player=player_line(setup) or "aún sin describir", pron=setup.get("pronombres") or "ella",
                                  language=LANGUAGE)
-    schema = {"type": "object", "properties": {"descripcion": {"type": "string"}}, "required": ["descripcion"]}
-    try:
-        data = client.chat_json([Message("user", prompt)], schema, temperature=0.9, max_tokens=300)
-    except ValueError:
-        return ""
-    return _text(data.get("descripcion", "") if isinstance(data, dict) else "", 60)
+    return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.9, 300) or "", 60)
 
 
 CONCEPTS_PROMPT = """\
@@ -736,13 +747,8 @@ def suggest_concepts(client, setup: dict, n: int = 3) -> list[str]:
     tone = "".join([f" Tono: {setup['registro']}." if setup.get("registro") else "",
                     f" Detalles: {setup['tono']}." if setup.get("tono") else ""])
     prompt = CONCEPTS_PROMPT.format(n=n, kinds=kinds(setup), tone=tone, language=LANGUAGE)
-    schema = {"type": "object", "properties": {"ideas": {"type": "array", "items": {"type": "string"},
-                                                         "minItems": n, "maxItems": n}}, "required": ["ideas"]}
-    try:
-        data = client.chat_json([Message("user", prompt)], schema, temperature=1.0, max_tokens=400)
-    except ValueError:
-        return []
-    ideas = [" ".join(str(i).split()) for i in (data.get("ideas") if isinstance(data, dict) else None) or []]
+    ideas = _ask(client, prompt, "ideas", _list_of(n), 1.0, 400)
+    ideas = [" ".join(str(i).split()) for i in ideas] if isinstance(ideas, list) else []
     return [i[:300] for i in ideas if i][:n]
 
 
@@ -758,14 +764,9 @@ def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list
                                  tone=(f" Idea: {setup['concepto']}." if setup.get("concepto") else "")
                                  + (f" Detalles: {setup['tono']}." if setup.get("tono") else ""),
                                  banned=", ".join([*BANNED_NAMES, *used]))
-    schema = {"type": "object", "properties": {"nombres": {"type": "array", "items": {"type": "string"},
-                                                           "minItems": n, "maxItems": n}}, "required": ["nombres"]}
-    try:
-        data = client.chat_json([Message("user", prompt)], schema, temperature=1.0, max_tokens=200)
-    except ValueError:
-        return []
+    names = _ask(client, prompt, "nombres", _list_of(n), 1.0, 200)
     out = []
-    for name in (data.get("nombres") if isinstance(data, dict) else None) or []:
+    for name in names if isinstance(names, list) else []:
         name = " ".join(str(name).split()).strip(" .,;")
         if 0 < len(name) <= 30 and len(name.split()) <= 2 and not _clashes(name, [*BANNED_NAMES, *out]):
             out.append(name)
@@ -1011,16 +1012,9 @@ MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están un
            "crisis": "acaba de estallar lo que acechaba y todo está en juego; toca preparar el golpe final."}
 
 
-def generate_missions(client, setup: dict, story: str, start: int, count: int, moment: str,
-                      used: list[str] = ()) -> list[str]:
-    """Los lugares de las mini-misiones `start`..`start+count-1` («Nombre: descripción | Objetivo: …»).
-    Lanza OSError si la IA falla y ValueError si no responde JSON."""
-    return prepare_event(client, setup, story, start, count, moment, used)[0]
-
-
 def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
                   event: tuple[str, str] = (), part: dict | None = None) -> tuple[list[str], str]:
-    """Al llegar a un gran momento: (lugares de las mini-misiones que vienen detrás, como generate_missions; cómo
+    """Al llegar a un gran momento: (lugares de las mini-misiones `start`..`start+count-1`, «Nombre: descripción | Objetivo: …»; cómo
     ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
     Con count 0 solo se escribe el momento. `part`: si llega (un dict), se pide además el cierre de la parte anterior y
     el objetivo de la nueva, y se guardan en él («cierre», «objetivo»).

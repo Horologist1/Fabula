@@ -141,27 +141,29 @@ class ChatController:
         self.store.rename(conversation_id, self._title(setup))
         return True
 
+    def _need_model(self) -> None:
+        """Para los botones que piden algo a la IA: OSError si aún no hay modelo elegido."""
+        if not self.client.model:
+            raise OSError("no hay modelo de IA elegido")
+
     def describe_protagonist(self, conversation_id: int) -> str | None:
         """Propone el aspecto del protagonista según el mundo y su ficha. None si la partida no tiene mundo.
         Lanza OSError si la IA falla."""
         setup = self.story(conversation_id).load_setup()
         if not setup or not setup.get("mundo"):
             return None
-        if not self.client.model:
-            raise OSError("no hay modelo de IA elegido")
+        self._need_model()
         return describe_protagonist(self.client, setup)
 
     def suggest_concepts(self, setup: dict) -> list[str]:
         """Ideas de partida para «¿De qué va tu historia?». Lanza OSError si la IA falla."""
-        if not self.client.model:
-            raise OSError("no hay modelo de IA elegido")
+        self._need_model()
         return suggest_concepts(self.client, setup)
 
     def suggest_names(self, setup: dict, conversation_id: int | None = None) -> list[str]:
         """Nombres para el protagonista según la historia elegida en el formulario; si la partida ya tiene mundo,
         con su estilo de nombres y sin los de sus personajes. Lanza OSError si la IA falla."""
-        if not self.client.model:
-            raise OSError("no hay modelo de IA elegido")
+        self._need_model()
         taken = []
         saved = self.story(conversation_id).load_setup() if conversation_id is not None else None
         if saved and saved.get("mundo"):
@@ -722,15 +724,15 @@ class ChatController:
         if setup["evitar"]:
             lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
-        if style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
-            lines.append(style_rule(setup["narrador"]))
-        if romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
-            lines.append("Interés romántico: " + romance_wish(setup))
+        if style := style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
+            lines.append(style)
+        if wish := romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
+            lines.append("Interés romántico: " + wish)
         if setup.get("romance") == "no":
             lines.append("Sin romance: nadie se enamora del protagonista ni coquetea; las relaciones son de "
                          "amistad, rivalidad, lealtad, deuda o familia.")
-        if prose_rule(setup.get("prosa", "")):  # directa o elaborada; la equilibrada no añade nada
-            lines.append(prose_rule(setup["prosa"]))
+        if prose := prose_rule(setup.get("prosa", "")):  # directa o elaborada; la equilibrada no añade nada
+            lines.append(prose)
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
