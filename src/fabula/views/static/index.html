@@ -157,6 +157,10 @@
   .wv-places span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; }
   .wv-secret { color: var(--muted); font-size: 0.85rem; }
   @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
+  .story-slot { display: grid; justify-items: center; gap: 8px; }
+  #storyStep { display: grid; gap: 8px; }
+  #storyStep[hidden] { display: none; }
+  #formCast:empty { display: none; }
   .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
   .recap-cards { display: grid; gap: 8px; margin-top: 10px; }
   .recap-cards h4 { margin: 6px 0 0; }
@@ -413,6 +417,11 @@
       <small>Según lo que marques abajo (trama, ambientación, tono…).</small>
     </div>
     <div id="conceptOptions" class="concept-options"></div>
+    <div class="name-roll">
+      <button type="button" id="formCastGo">Echar las cartas</button>
+      <small>Las opciones que no hayas tocado (trama, ambientación, tono y fantasía) las deciden las cartas.</small>
+    </div>
+    <div id="formCast"></div>
     <section class="step-box">
       <h3 class="step">Narrador <small>(cómo se cuenta)</small></h3>
       <fieldset>
@@ -534,6 +543,11 @@
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
     <nav class="story-nav" id="worldNav" aria-label="Pasos para crear la partida"></nav>
+    <section id="storyStep" hidden>
+      <h3 class="step">La tirada de tu historia</h3>
+      <small>Tres cartas dan forma a tu historia: de qué trata en el fondo, qué la cambiará todo y hacia dónde va. El mundo saldrá de ellas. Puedes volver a tirar cualquiera.</small>
+      <div id="storyCards"></div>
+    </section>
     <div id="worldStep">
       <div id="worldText"></div>
       <div id="worldSpread" class="spread" hidden></div>
@@ -745,7 +759,7 @@
   });
   // Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
   // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
-  const CREATE_STEPS = ["Tu historia", "Mundo", "Tu personaje", "Resumen"];
+  const CREATE_STEPS = ["Tu historia", "Tirada", "Mundo", "Tu personaje", "Resumen"];
   function showSteps(nav, current, go) {
     const ol = el("ol");
     CREATE_STEPS.forEach((name, n) => {
@@ -820,6 +834,25 @@
     [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
   }
   $("age").addEventListener("change", showAges);
+  // «Echar las cartas»: lo que no has tocado lo deciden las cartas (models/omens.py); lo que tocaste, se respeta
+  const CAST_INPUTS = { trama: "genre", ambientacion: "setting", registro: "register", fantasia: "fantasy" };
+  let touched = new Set();
+  storyForm.addEventListener("change", (e) => {
+    const field = Object.keys(CAST_INPUTS).find((k) => CAST_INPUTS[k] === e.target.name);
+    if (field && e.isTrusted) touched.add(field);
+  });
+  $("formCastGo").onclick = async () => {
+    const campos = Object.keys(CAST_INPUTS).filter((k) => !touched.has(k)
+      && !(k === "trama" && pickedGenres().length) && !(k === "ambientacion" && pickedSettings().length));
+    if (!campos.length) return alert("Ya lo has elegido todo: desmarca lo que quieras dejar en manos de las cartas.");
+    const { cartas } = await (await api("POST", "/cartas", { campos, menor: isMinor($("age").value) })).json();
+    for (const c of cartas) {
+      const input = storyForm.querySelector('input[name="' + CAST_INPUTS[c.campo] + '"][value="' + c.valor + '"]');
+      if (input && !input.disabled) input.checked = true;
+    }
+    limitGenres(); limitSettings(); showRegister();
+    $("formCast").replaceChildren(cardRow(cartas.map((c) => ({ ...c, titulo: c.titulo + ": " + c.valor }))));
+  };
   const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
   $("register").addEventListener("change", showRegister);
   const pickedSettings = () => {
@@ -925,6 +958,8 @@
     if (!keepAnswers) {
       storyForm.reset();
       genreOrder = [];
+      touched = new Set();
+      $("formCast").replaceChildren();
       storyForm.querySelectorAll("details").forEach((d) => { d.open = false; });
       $("conceptOptions").replaceChildren();
       $("conceptRoll").textContent = "Sugerir ideas";
@@ -981,7 +1016,7 @@
     if (lastWorld && currentId !== null && JSON.stringify(setup) === JSON.stringify(lastSetup)) {
       storyForm.remove();
       log.replaceChildren(worldCard);
-      return showPhase("mundo");
+      return showPhase("tirada");
     }
     $("storyGo").disabled = true;
     try {
@@ -1000,8 +1035,8 @@
     storyForm.remove();
     log.replaceChildren(worldCard);
     worldCard.hidden = false;
-    showPhase("mundo");
-    await createWorld();
+    showPhase("tirada");
+    await drawStory();
   });
 
   // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
@@ -1047,6 +1082,7 @@
   // Al pasar el ratón (o tocar) una carta, sale su posición, la carta y cómo se ha leído en esta historia.
   const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
                          rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
+  const STORY_POSITIONS = ["tema", "giro", "destino"];
   function tcard(c, extra = "") {  // una carta sobre la mesa, con su mensaje al pasar el ratón
     const [name, reversed] = cardOf(c.carta);
     const box = el("div", "tcard" + extra), tip = el("div", "ttip");
@@ -1081,7 +1117,9 @@
     const box = inWorld("worldSpread");
     box.hidden = !result.tirada?.length;
     if (box.hidden) return;
+    const story = result.tirada.filter((c) => STORY_POSITIONS.includes(c.posicion));
     box.replaceChildren(el("h4", null, "La tirada"), el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
+                        ...(story.length ? [el("h4", null, "Tu historia"), cardRow(story), el("h4", null, "El mundo")] : []),
                         tarotTable(result.tirada));
     if (result.prologo) {
       const line = el("span");
@@ -1264,25 +1302,49 @@
   }
 
   inWorld("worldAgain").onclick = async () => {
+    if (phase === "tirada") return drawStory();
     try { await savePlayerSheet(); } catch { /* sin guardar, el mundo nuevo propone tu personaje de cero */ }
     createWorld();
   };
+  // La tirada de la historia: tema, giro y destino. Cada carta se puede volver a tirar
+  async function drawStory(posicion = "") {
+    try {
+      const { tirada } = await (await api("POST", "/conversations/" + currentId + "/tirada", { posicion })).json();
+      lastStory = tirada;
+      const row = el("div", "tarot-table tarot-row");
+      for (const c of tirada) {
+        const slot = el("div", "story-slot"), again = el("button", "ghost", "Otra carta");
+        again.type = "button";
+        again.onclick = () => drawStory(c.posicion);
+        slot.append(tcard(c), again);
+        row.append(slot);
+      }
+      inWorld("storyCards").replaceChildren(row);
+    } catch (err) {
+      inWorld("storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
+    }
+  }
+  let lastStory = [], worldStory = "";
   // Crear partida en cuatro pasos: el formulario (narrador e historia) → el mundo → tu personaje → el resumen
   let phase = "mundo", lastSetup = {}, lastWorld = "";
   function showPhase(next) {
     phase = next;
+    inWorld("storyStep").hidden = next !== "tirada";
     inWorld("worldStep").hidden = next !== "mundo";
     inWorld("pcStep").hidden = next !== "personaje";
     inWorld("recapStep").hidden = next !== "resumen";
-    inWorld("worldAgain").hidden = next !== "mundo";
-    inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
-    inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
-                                       resumen: "Empezar historia" }[next];
+    inWorld("worldAgain").hidden = next !== "mundo" && next !== "tirada";
+    inWorld("worldAgain").textContent = next === "tirada" ? "Otra tirada" : "Regenerar mundo";
+    inWorld("worldBack").textContent = { tirada: "Cambiar historia", mundo: "Volver a la tirada", personaje: "Volver al mundo",
+                                         resumen: "Cambiar personaje" }[next];
+    inWorld("worldGo").textContent = { tirada: "Crear mundo", mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo",
+                                       personaje: "Ver resumen", resumen: "Empezar historia" }[next];
     inWorld("worldGo").disabled = false;
-    const at = { mundo: 1, personaje: 2, resumen: 3 }[next];
+    const at = { tirada: 1, mundo: 2, personaje: 3, resumen: 4 }[next];
     showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
-                                        : n === 1 && at > 1 ? () => showPhase("mundo")
-                                        : n === 2 && at > 2 ? () => showPhase("personaje") : null);
+                                        : n === 1 && at > 1 ? () => showPhase("tirada")
+                                        : n === 2 && at > 2 ? () => showPhase("mundo")
+                                        : n === 3 && at > 3 ? () => showPhase("personaje") : null);
     if (next === "personaje") inWorld("pcName").focus();
     worldCard.scrollIntoView({ block: "start" });
   }
@@ -1314,6 +1376,8 @@
     // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
     const cards = el("div", "recap-cards");
     if (lastPcSpread.length) cards.append(el("h4", null, "Tu tirada"), cardRow(lastPcSpread));
+    const story = lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
+    if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
     if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
     if (cards.children.length) inWorld("recap").append(cards);
     if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
@@ -1426,10 +1490,16 @@
   }
 
   inWorld("worldBack").onclick = () => {
-    if (phase === "mundo") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
-    else showPhase(phase === "resumen" ? "personaje" : "mundo");
+    if (phase === "tirada") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
+    else showPhase({ mundo: "tirada", personaje: "mundo", resumen: "personaje" }[phase]);
   };
   inWorld("worldGo").onclick = async () => {
+    if (phase === "tirada") {  // el mundo se crea de la tirada; si ya está hecho con esta misma tirada, se reutiliza
+      const same = lastWorld && JSON.stringify(lastStory) === worldStory;
+      showPhase("mundo");
+      if (!same) { worldStory = JSON.stringify(lastStory); await createWorld(); }
+      return;
+    }
     if (phase === "mundo") return showPhase("personaje");
     if (phase === "personaje") {
       if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
@@ -1449,7 +1519,8 @@
 
   // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
   function resetCreator() {
-    lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
+    lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = []; lastStory = []; worldStory = "";
+    inWorld("storyCards").replaceChildren();
     // nada del mundo, la ficha ni el resumen de la creación anterior
     for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
     for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
