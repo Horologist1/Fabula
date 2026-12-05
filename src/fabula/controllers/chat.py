@@ -16,7 +16,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import elements, omens, plots, portraits, threads
-from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, voice_reminder
+from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
@@ -223,7 +223,7 @@ class ChatController:
         # la trama se decide una vez, aquí, y se guarda: así la partida no cambia de estructura a mitad
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
-        # primero la tirada de la historia (tema, giro y destino), que el jugador ya ha visto; luego la del mundo
+        # primero la tirada de la historia (una carta por acto), que el jugador ya ha visto; luego la del mundo
         story_cards = omens.stored(setup)
         decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in story_cards}]
         spread = story_cards + [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
@@ -438,7 +438,8 @@ class ChatController:
             # la intensidad suave o intensa, también abajo: arriba se diluía y todas sonaban a la media
             strength = setup_now.get("intensidad")
             tail.append(Message("system", LENGTH_REMINDER + (f" Intensidad {strength}: {INTENSITY[strength]}."
-                                                             if strength in ("suave", "intensa") else "")))
+                                                             if strength in ("suave", "intensa") else "")
+                                + classic_shape(setup_now.get("narrador", ""), self.rng)))
         else:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
@@ -1175,8 +1176,12 @@ class ChatController:
             return None
         decks = state.get("mazos") or new_decks(self.rng)
         change = draw_vision(decks, self.rng)
-        spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
-                  if key not in (ROMANCE_ROLE[0], "situacion")]
+        # una tirada de actos nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
+        acts = {omens.SETUP_KEY.format(key): c["carta"] + (", invertida" if c["invertida"] else "")
+                for key, c in ((key, draw_vision(decks, self.rng)) for key in omens.STORY_CARDS)}
+        setup = setup | acts
+        spread = omens.stored(setup) + [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
+                                        if key not in (ROMANCE_ROLE[0], "situacion")]
         characters = story.characters.all()
         people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
         told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
@@ -1201,6 +1206,8 @@ class ChatController:
         self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
         messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
                     *(f"Se te cura: {conseq.label(h)}" for h in healed),
+                    "**La tirada de esta aventura** · " + " · ".join(f"{c['titulo']}: {c['carta']}"
+                                                                    for c in omens.story_view(setup)),
                     f"**Nueva aventura** · {world['resumen']}" if world.get("resumen") else "**Nueva aventura**"]
         for m in messages:
             self.store.add_message(conversation_id, "tarot", m)

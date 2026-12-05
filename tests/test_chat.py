@@ -49,7 +49,7 @@ def test_el_modelo_recibe_prompt_e_historial(tmp_path):
     "".join(controller.send(conv.id, "primera"))
     "".join(controller.send(conv.id, "segunda"))
     assert [m.role for m in client.received] == ["system", "user", "assistant", "system", "user"]
-    assert client.received[-2].content == LENGTH_REMINDER  # la longitud, recordada justo antes de la acción
+    assert client.received[-2].content.startswith(LENGTH_REMINDER)  # la longitud, recordada justo antes de la acción
     assert client.received[0].content == "eres un narrador"
 
 
@@ -1006,6 +1006,8 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     assert setup["mundo"]["nombre"] == world_name and setup["mundo"]["mision"] == "Negociar el fin del peaje"
     assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state
     assert state["objetivo"] == "hablar con los pantaneros"
+    assert all(setup[f"carta_acto{i}"] for i in (1, 2, 3))  # una tirada de actos nueva para esta aventura
+    assert "- acto1 (el primer acto" in client.next_prompt and any("La tirada de esta aventura" in m for m in result["mensajes"])
     marks = [c for c in state["consecuencias"] if c]
     assert [m["texto"] for m in marks] == ["marcada"]  # la moderada se cura; la grave sigue
     book = {c.name: c for c in story.characters.all()}
@@ -1367,6 +1369,11 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     noir = voice_reminder("noir", "directa")
     assert "narrador noir" in noir and "prosa directa" in noir and "Media cara de Marta" in noir
     assert "frases cortas" in noir  # la prosa entera, no solo su nombre
+    from fabula.models.narrator_prompt import classic_shape, CLASSIC_SHAPES
+    import random as r
+    assert classic_shape("noir", r.Random(1)) == ""  # los demás estilos tienen su forma
+    shapes = {classic_shape("clásico", r.Random(i)) for i in range(30)}
+    assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
     assert "Media cara de Marta" in style_rule("noir")
 
 

@@ -109,6 +109,26 @@ STYLE_SHAPES = {
 }
 
 
+# El narrador clásico no tiene forma propia, y sus turnos salían todos iguales (lugar, descripción, reacción,
+# gancho). Cada turno se sortea cómo empieza y cómo se reparte
+CLASSIC_SHAPES = [
+    "empieza con una frase de diálogo de alguien, sin presentarla antes",
+    "empieza en mitad de un gesto o de una acción ya en marcha",
+    "empieza por un sonido, un olor o algo que se nota antes de verse",
+    "empieza por la reacción de otro personaje a lo que has hecho",
+    "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
+    "empieza por un detalle pequeño y concreto que nadie más ve",
+    "pocos párrafos largos, con el diálogo dentro, como un relato seguido",
+    "muchos párrafos cortos, casi todo diálogo, con réplicas rápidas",
+]
+
+
+def classic_shape(style: str, rng) -> str:
+    """Con el narrador clásico (o sin estilo), una forma al azar para este turno; "" con los demás estilos, que ya
+    tienen la suya (STYLE_SHAPES)."""
+    return "" if NARRATOR_STYLES.get(style) else f" Forma de este turno: {CLASSIC_SHAPES[rng.randrange(len(CLASSIC_SHAPES))]}."
+
+
 def voice_reminder(style: str, level: str) -> str:
     """Va al final de cada turno, junto a la longitud: sin él, tras unos turnos el modelo imita su propia voz de los
     mensajes anteriores y el estilo elegido (que va arriba, entre el mundo y las fichas) se diluye.
