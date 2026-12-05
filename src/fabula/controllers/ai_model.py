@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from dataclasses import asdict
 
@@ -6,6 +7,13 @@ from fabula.models.conversation import Message
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import DEFAULT_OPTIONS, ModelOption, find_option, recommended_option
 from fabula.models.settings import Settings
+
+
+# un nombre de modelo de Ollama («qwen3:8b», «usuario/modelo:etiqueta», «hf.co/usuario/repo:Q4_K_M»): solo se
+# descarga uno que no es de la lista si el jugador lo escribe en «Otro modelo» y tiene esta forma
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*(:[A-Za-z0-9][A-Za-z0-9._-]*)?")
+# los de Ollama que no sirven para narrar (solo convierten texto en vectores)
+NOT_FOR_CHAT = ("embed", "bge-", "minilm")
 
 
 TEST_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
@@ -56,10 +64,20 @@ class AIModelController:
             "recommended": recommended_option(self.gpu_memory_gb, self.options).id,
             "options": [asdict(o) | {"installed": installed is not None and o.id in installed}
                         for o in self.options],
+            # los demás modelos que ya hay en Ollama: se pueden usar, pero no se han probado con Fábula
+            "others": self.others(installed or ()),
         }
 
-    def choose(self, model_id: str, remove_previous: bool = False) -> Iterator[dict]:
+    def others(self, installed) -> list[str]:
+        """Los modelos descargados en Ollama que no son de la lista, sin los que no sirven para chatear."""
+        ours = {o.id for o in self.options}
+        return sorted(m for m in installed if m not in ours and not any(w in m.lower() for w in NOT_FOR_CHAT))
+
+    def choose(self, model_id: str, remove_previous: bool = False, custom: bool = False) -> Iterator[dict]:
         """Descarga el modelo si hace falta y lo deja como elegido. Va informando del progreso.
+
+        Vale uno de la lista, uno que ya esté en Ollama o, con custom (el campo «Otro modelo»), cualquier nombre
+        de Ollama bien escrito: así nadie más que el jugador puede pedir que se descargue algo fuera de la lista.
 
         Con remove_previous, borra el modelo anterior DESPUÉS de que el nuevo esté listo:
         si la descarga fallara, el usuario no se queda sin ninguno."""
@@ -67,11 +85,23 @@ class AIModelController:
         if self.override:
             yield {"error": "El modelo está fijado con la variable FABULA_MODEL."}
             return
-        if find_option(model_id, self.options) is None:  # solo modelos de la lista: nadie puede pedir descargar cualquier cosa
-            yield {"error": f"Modelo desconocido: {model_id}"}
-            return
+        model_id = model_id.strip()
         try:
-            if model_id not in self.client.installed_models():
+            installed = self.client.installed_models()
+        except OSError as e:
+            yield {"error": f"Ollama no responde: {e}"}
+            return
+        if find_option(model_id, self.options) is None and model_id not in installed:
+            if not custom:  # fuera de la lista, solo lo que el jugador escribe en «Otro modelo»
+                yield {"error": f"Modelo desconocido: {model_id}"}
+                return
+            if not MODEL_NAME.fullmatch(model_id):
+                yield {"error": f"«{model_id}» no parece un nombre de modelo de Ollama (por ejemplo, qwen3:8b)."}
+                return
+            if ":" not in model_id:  # Ollama lo guarda como «qwen3:latest»: así se reconoce luego como descargado
+                model_id += ":latest"
+        try:
+            if model_id not in installed:
                 for status, percent in self.client.pull(model_id):
                     yield {"status": status, "percent": percent}
         except OSError as e:

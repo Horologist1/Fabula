@@ -75,6 +75,7 @@ controller.painter = pick_painter()
 class ModelChoice(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     remove_previous: bool = False
+    custom: bool = False  # escrito por el jugador en «Otro modelo»: puede no estar en la lista
 
 
 class ApiChoice(BaseModel):
@@ -350,7 +351,7 @@ def model_status():
 @app.post("/model")
 def choose_model(choice: ModelChoice):
     def lines():
-        for event in ai_model_controller.choose(choice.id, choice.remove_previous):
+        for event in ai_model_controller.choose(choice.id, choice.remove_previous, choice.custom):
             yield json.dumps(event, ensure_ascii=False) + "\n"
         controller.painter = pick_painter()  # con un modelo local, los retratos ya no van a Infomaniak
     return StreamingResponse(lines(), media_type="application/x-ndjson")  # un JSON por línea: el progreso

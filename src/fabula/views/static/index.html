@@ -56,6 +56,7 @@
   .option input { grid-row: span 2; margin-top: 4px; }
   .option strong { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .option small { color: var(--muted); }
+  .option small input { display: block; width: 100%; margin-top: 6px; }
   .badge { font: 600 0.6875rem system-ui; padding: 1px 8px; border-radius: 99px; background: var(--btn); color: var(--btn-fg); }
   #pullStatus { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--muted); }
   #pullStatus[hidden] { display: none; }
@@ -1628,8 +1629,12 @@
       + ". La IA irá con el procesador: crear el mundo puede tardar varios minutos y cada turno, uno o dos, "
       + (lowRam ? "y el ordenador puede quedarse congelado. " : "y con el modelo Potente el ordenador puede ir muy justo. ")
       + "Te recomendamos una IA de internet (con Infomaniak, céntimos por partida).";
-    const chosen = s.model && s.options.some((o) => o.id === s.model) ? s.model : s.recommended;
-    $("options").replaceChildren(...s.options.map((o) => {
+    // además de los de la lista, los que ya hay en Ollama y uno escrito a mano («Otro modelo»)
+    const others = (s.others || []).map((id) => ({ id, name: id, installed: true, size_gb: null,
+      description: "Ya estaba en Ollama. No se ha probado con Fábula: puede narrar peor o fallar al crear el mundo." }));
+    const listed = [...s.options, ...others];
+    const chosen = s.model && listed.some((o) => o.id === s.model) ? s.model : s.recommended;
+    $("options").replaceChildren(...listed.map((o) => {
       const label = document.createElement("label"), radio = document.createElement("input");
       const title = document.createElement("strong"), info = document.createElement("small");
       label.className = "option";
@@ -1646,10 +1651,10 @@
       for (const [show, text] of [[o.id === s.recommended, "Recomendado para tu ordenador"], [o.installed, "Ya descargado"]]) {
         if (show) { const b = document.createElement("span"); b.className = "badge"; b.textContent = text; title.append(b); }
       }
-      info.textContent = [o.description, o.size_gb && o.size_gb + " GB", o.id].filter(Boolean).join(" · ");
+      info.textContent = [o.description, o.size_gb && o.size_gb + " GB", o.id !== o.name && o.id].filter(Boolean).join(" · ");
       label.append(radio, title, info);
       return label;
-    }));
+    }), customModelOption());
     // IA en internet: lo guardado (la clave no vuelve: se deja vacía y el servidor usa la guardada)
     $("apiProvider").replaceChildren(...s.providers.map((p) => new Option(p.name, p.id)));
     $("apiProvider").value = s.api?.provider || "infomaniak";
@@ -1755,10 +1760,35 @@
     }
   }
 
+  const CUSTOM_MODEL = "__otro__";
+  // «Otro modelo»: cualquiera de ollama.com escrito a mano, con aviso de que no está probado
+  function customModelOption() {
+    const label = document.createElement("label"), radio = document.createElement("input");
+    const title = document.createElement("strong"), info = document.createElement("small");
+    const input = document.createElement("input");
+    label.className = "option";
+    radio.type = "radio"; radio.name = "model"; radio.value = CUSTOM_MODEL;
+    radio.onchange = () => {
+      $("setupGo").textContent = "Descargar y usar";
+      $("removeOld").hidden = true;  // un modelo sin probar: mejor conservar el anterior por si no va bien
+      input.focus();
+    };
+    title.textContent = "Otro modelo de Ollama";
+    input.id = "customModel"; input.type = "text"; input.maxLength = 100; input.spellcheck = false;
+    input.autocomplete = "off"; input.placeholder = "Su nombre en ollama.com, por ejemplo qwen3:8b";
+    input.onfocus = () => { if (!radio.checked) { radio.checked = true; radio.onchange(); } };
+    info.append("No se ha probado con Fábula: puede narrar peor, mezclar idiomas o fallar al crear el mundo. "
+      + "Mira cuánto ocupa antes de descargarlo. ", input);
+    label.append(radio, title, info);
+    return label;
+  }
+
   async function chooseModel() {
     if (aiMode() === "api") return useApi();
     $("pullBar").hidden = false;
-    const id = document.querySelector('input[name="model"]:checked')?.value;
+    let id = document.querySelector('input[name="model"]:checked')?.value;
+    const custom = id === CUSTOM_MODEL;
+    if (custom) id = $("customModel").value.trim();
     if (!id) return;
     $("setupGo").disabled = $("setupCancel").disabled = true;
     $("pullStatus").hidden = false;
@@ -1766,7 +1796,7 @@
     $("pullText").textContent = "Preparando…";
     try {
       const removePrevious = !$("removeOld").hidden && $("removeOldBox").checked;
-      const resp = await api("POST", "/model", { id, remove_previous: removePrevious });
+      const resp = await api("POST", "/model", { id, remove_previous: removePrevious, custom });
       const reader = resp.body.getReader(), decoder = new TextDecoder();
       let buffer = "";
       for (;;) {

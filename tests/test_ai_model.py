@@ -129,3 +129,22 @@ def test_la_pagina_recibe_las_tres_opciones():
     # la página usa build_options (con las variables de entorno), no DEFAULT_OPTIONS: ahí se perdía la tercera
     assert [o.name for o in build_options()] == ["Ligero", "Potente", "Muy potente"]
     assert [o.name for o in build_options("otro:1b")][2] == "Muy potente"
+
+
+def test_los_otros_modelos_de_ollama_se_ven_y_se_pueden_usar(tmp_path):
+    client = FakeOllama(installed=[LIGHT, "qwen3:8b", "nomic-embed-text:latest"])
+    controller = make(tmp_path, client)
+    assert controller.status()["others"] == ["qwen3:8b"]  # sin los de la lista ni los que no sirven para chatear
+    assert list(controller.choose("qwen3:8b"))[-1] == {"done": True, "model": "qwen3:8b"}
+    assert client.pulled == [] and client.model == "qwen3:8b"
+
+
+def test_otro_modelo_escrito_por_el_jugador(tmp_path):
+    client = FakeOllama()
+    controller = make(tmp_path, client)
+    assert "desconocido" in list(controller.choose("mistral-nemo"))[0]["error"]  # sin marcarlo como «Otro modelo»
+    assert "no parece" in list(controller.choose("rm -rf /", custom=True))[0]["error"]
+    assert client.pulled == []
+    assert list(controller.choose(" mistral-nemo ", custom=True))[-1] == {"done": True, "model": "mistral-nemo:latest"}
+    assert client.pulled == ["mistral-nemo:latest"] and controller.status()["ready"]
+    assert list(controller.choose("hf.co/usuario/repo:Q4_K_M", custom=True))[-1]["done"]
