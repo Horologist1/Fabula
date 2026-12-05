@@ -655,7 +655,6 @@
       <button class="tab" data-tab="lugares" role="tab">Lugares</button>
       <button class="tab" data-tab="mundo" role="tab">Mundo</button>
       <button class="tab" data-tab="historia" role="tab">Diario</button>
-      <button class="tab" data-tab="tirada" role="tab">Tirada</button>
     </div>
     <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
   </div>
@@ -2527,7 +2526,14 @@
           el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
       }
       const defs = p.definidores || {};
-      cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+      const mine = p.personalidad ? el("div", "profile-flip") : null;  // tu carta de personalidad y cómo has cambiado
+      if (mine) {
+        const text = el("div");
+        text.append(el("b", null, "Tu carta: " + p.personalidad.carta), el("p", null, p.personalidad.lectura));
+        if ((p.personalidad.cambios || []).length) text.append(el("p", null, "Has cambiado: " + p.personalidad.cambios.join("; ") + "."));
+        mine.append(tarotImg(...cardOf(p.personalidad.carta)), text);
+      }
+      cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), mine, p.quien && el("p", null, p.quien),
         field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
         field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
@@ -2539,10 +2545,10 @@
     }
     cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
       field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
-      field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho),
-      field("Lo que acecha", data.amenaza),
-      field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final),
-      field("Objetivo de esta parte", data.objetivo_parte), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+      field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho, "secret"),
+      field("Lo que acecha", data.amenaza, "secret"),
+      field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final, "secret"),
+      field("Objetivo de esta parte", data.objetivo_parte, "secret"), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
   }

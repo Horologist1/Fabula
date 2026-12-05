@@ -388,8 +388,9 @@ class ChatController:
         setup = story.load_setup() or {}
         state = story.load_state()
         world = dict(setup.get("mundo") or {})
-        if world and not spoilers:
-            world.pop("secreto", None)
+        if world and not spoilers:  # lo que se descubre jugando: el secreto, lo que acecha y a dónde lleva todo
+            for key in ("secreto", "amenaza_acecho", "objetivo_final"):
+                world.pop(key, None)
         present = set(state.get("presentes", []))
         characters = []
         seen, unknown = state.get("vistos", {}), 0
@@ -413,6 +414,10 @@ class ChatController:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "ambientacion", "registro", "tono", "intensidad")}
+        if setup.get("personalidad") and persona.meaning(setup["personalidad"]):  # tu carta, en tu perfil
+            player["personalidad"] = {"carta": persona.clean(setup["personalidad"]),
+                                      "lectura": persona.meaning(setup["personalidad"]),
+                                      "cambios": state.get("caracter", [])}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
                                                 "consecuencias": self._consequences_view(state),
                                                 "retrato": self._portrait_url(conversation_id, story, None,
@@ -431,12 +436,12 @@ class ChatController:
                 "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state),
                 "fin_aventura": bool(state.get("fin_aventura")),
-                "objetivo_parte": self._part(setup, state)[1],
+                "objetivo_parte": self._part(setup, state)[1] if spoilers else "",
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
                 "decisiones": decisions.panel(state.get("decisiones", [])),
                 "diario": self._diary_view(story, state),
                 "amenaza": (f"{offscreen.THREAT_WORDS[state['amenaza']]} ({state['amenaza']}/{offscreen.THREAT_SLOTS})"
-                            if state.get("amenaza") else ""),
+                            if state.get("amenaza") and spoilers else ""),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     # --- el Diario: lo que recuerda la partida, por prioridades (ver models/memory.py) ---

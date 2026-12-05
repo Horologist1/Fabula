@@ -1551,3 +1551,17 @@ def test_con_la_ia_en_internet_el_texto_no_espera_a_los_retratos(tmp_path):
     with controller._gpu_lock:  # una tanda de retratos pintando
         with controller._text_turn():  # el narrador no se queda esperando
             assert not controller._text_wants_gpu()
+
+
+def test_el_panel_guarda_los_secretos_y_muestra_tu_carta(tmp_path):
+    controller, _ = make(tmp_path, WorldClient([analysis()] * 3))
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"personalidad": "El Ermitaño, invertida"})
+    controller.create_world(conv.id)
+    hidden = controller.sheets(conv.id)
+    assert not {"secreto", "amenaza_acecho", "objetivo_final"} & set(hidden["mundo"])
+    assert hidden["objetivo_parte"] == "" and hidden["amenaza"] == ""
+    assert hidden["protagonista"]["personalidad"]["carta"].startswith("El Ermitaño")
+    assert hidden["protagonista"]["personalidad"]["lectura"]
+    shown = controller.sheets(conv.id, spoilers=True)
+    assert "objetivo_final" in shown["mundo"]
