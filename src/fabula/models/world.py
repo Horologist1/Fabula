@@ -194,9 +194,11 @@ DARK_WORDS = ("oscur", "terror", "dark", "thriller", "postapocal", "gótic", "ho
               "cruel", "violent", "sangr", "tortur")
 # qué significa cada intensidad (la reciben el creador del mundo y el narrador)
 INTENSITY = {
-    "suave": "insinúa lo oscuro y lo íntimo sin detalles explícitos",
-    "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
-    "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
+    "suave": ("lo violento y lo íntimo pasan fuera de plano o se insinúan; el miedo se sugiere, sin heridas ni "
+              "detalles crudos, y los conflictos se resuelven antes con palabras que con golpes"),
+    "media": "muestra la tensión, el peligro y la oscuridad, con detalles cuando aportan y sin recrearte",
+    "intensa": ("no suavices la oscuridad, el miedo ni la tensión: heridas, crueldad y deseo se ven con detalles "
+                "vívidos y dejan huella; los personajes pueden ser despiadados; siempre con calidad literaria"),
 }
 # Semillas: ideas que se sortean en cada mundo, solo como inspiración. Antes iban fijas en las instrucciones y el
 # modelo cogía casi siempre la primera (salían festivales en todas las partidas amables, «poder» en todos los dramas)
@@ -297,6 +299,14 @@ def romance_wish(setup: dict) -> str:
     wish = setup.get("interes", "").strip()
     return (f"El jugador lo ha pedido así, y manda sobre todo lo demás, también sobre su relación con el protagonista: "
             f"«{wish}».") if wish and wants_romance(setup) else ""
+
+
+def premise(setup: dict) -> str:
+    """Lo que el jugador escribió y debe seguir pesando después de crear el mundo (momentos, partes, otra aventura):
+    su concepto y su interés romántico. "" si no escribió nada."""
+    lines = [f"Concepto de la historia (la idea del jugador; todo sigue girando en torno a ella): {setup['concepto']}"
+             if setup.get("concepto") else "", "Interés romántico: " + romance_wish(setup) if romance_wish(setup) else ""]
+    return "".join(line + "\n" for line in lines if line)
 
 
 ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, rostro_acecho o rostro_cambia) que además es "
@@ -741,7 +751,7 @@ Tipo de historia: {genres}. {tone}
 EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
 {plot}
 {fantasy}
-El mundo hasta ahora:
+{premise}El mundo hasta ahora:
 {world}
 Lo que ha pasado en la historia:
 {story}
@@ -787,6 +797,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     prompt = NEXT_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
+        premise=premise(setup),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
@@ -1154,6 +1165,8 @@ MISSIONS_PROMPT = """Continúas una historia interactiva. Prepara las siguientes
 Tipo de historia: {genres}. {tone}
 EL TIPO DE HISTORIA MARCA EL TONO Y LA ESCALA, por encima de todo lo demás. {scale}
 {plot}
+{premise}Protagonista: {player}. Lo que busca y lo que le pesa tienen que notarse en los momentos y en el objetivo de \
+cada parte.
 El mundo:
 {world}
 Lugares que ya han salido: {old_places}.
@@ -1201,7 +1214,8 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
-        plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)),
+        plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)), premise=premise(setup),
+        player=player_line(setup),
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
         moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start) if count else
         "una lista vacía (no hacen falta lugares).",

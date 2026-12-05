@@ -226,6 +226,7 @@ def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
         play(controller, conv.id, text)
         setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
         assert all(w in setup_msg for w in ("Fantasía oscura", "Aria", "ladrona", "arañas", "no suavices"))
+        assert any(m.content.startswith("Longitud") and "Intensidad intensa" in m.content for m in client.received)
     assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"  # el primer mensaje ya no cambia el título
     assert not controller.start_story(999, ARIA)
 
@@ -1365,6 +1366,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     assert voice_reminder("clásico", "equilibrada") == voice_reminder("", "") == ""
     noir = voice_reminder("noir", "directa")
     assert "narrador noir" in noir and "prosa directa" in noir and "Media cara de Marta" in noir
+    assert "frases cortas" in noir  # la prosa entera, no solo su nombre
     assert "Media cara de Marta" in style_rule("noir")
 
 
@@ -1441,3 +1443,8 @@ def test_la_carta_del_acto_llega_al_empezar_su_parte():
     prepare_event(client, ARIA | {"mundo": world}, "", 0, 0, "enlace", (), ("Enlace", "todo se une"), part,
                   "Acto II · Nudo: La Torre — un derrumbe")
     assert "Acto II · Nudo: La Torre" in client.prompt and part["objetivo"] == "seguir"
+    # lo que escribió el jugador sigue pesando en los momentos y las partes: concepto, protagonista e interés
+    setup = ARIA | {"mundo": world, "concepto": "una ladrona roba su propio recuerdo", "buscas": "volver a casa",
+                    "interes": "un guardia que la persigue"}
+    prepare_event(client, setup, "", 0, 0, "enlace", (), ("Enlace", "todo se une"), {}, "")
+    assert all(w in client.prompt for w in ("roba su propio recuerdo", "volver a casa", "un guardia que la persigue"))

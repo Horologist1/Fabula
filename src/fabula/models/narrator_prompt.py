@@ -117,7 +117,8 @@ def voice_reminder(style: str, level: str) -> str:
     if NARRATOR_STYLES.get(style):
         parts.append(f"narrador {style} ({NARRATOR_STYLES[style].split('.')[0]})")
     if PROSE_LEVELS.get(level):
-        parts.append(PROSE_LEVELS[level].split(":")[0].lower())
+        # entera: con solo «prosa directa» el modelo no sabía qué cambiar
+        parts.append(PROSE_LEVELS[level][0].lower() + PROSE_LEVELS[level][1:].rstrip("."))
     if not parts:
         return ""
     example = f" Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""

@@ -435,7 +435,10 @@ class ChatController:
         if voice := voice_reminder(setup_now.get("narrador", ""), setup_now.get("prosa", "")):
             tail.append(Message("system", voice))  # el estilo elegido, cerca del final: es lo que más pesa
         if state.get("final") != "epilogo":
-            tail.append(Message("system", LENGTH_REMINDER))
+            # la intensidad suave o intensa, también abajo: arriba se diluía y todas sonaban a la media
+            strength = setup_now.get("intensidad")
+            tail.append(Message("system", LENGTH_REMINDER + (f" Intensidad {strength}: {INTENSITY[strength]}."
+                                                             if strength in ("suave", "intensa") else "")))
         else:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
