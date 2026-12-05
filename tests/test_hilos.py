@@ -112,3 +112,24 @@ def test_una_decision_vuelve_unos_turnos_despues_con_su_carta(tmp_path):
     assert story.load_state()["decisiones"][0]["vuelto"]
     "".join(controller.send(conv.id, "Sigo"))
     assert not any("vuelve una decisión" in m.content for m in client.received)
+
+
+def test_el_pulso_sigue_lo_que_pide_la_escena(tmp_path):
+    from fabula.controllers.chat import MAX_STEP_TURNS, PUSH_TURNS
+    controller, _ = make(tmp_path, StoryClient([]))
+    story = Story(tmp_path / "p")
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    mission = controller._kinds(setup).index("mision")
+    controller.rng.random = lambda: 0.99  # a suertes saldría respiro
+    # el paso lleva demasiado sin avanzar: empuja hacia él antes de cortarlo
+    assert controller._pulse(setup, {"paso": mission, "turnos_en_paso": MAX_STEP_TURNS - PUSH_TURNS}) == "empuje"
+    # un hilo olvidado vuelve, y no otra vez hasta pasados unos turnos
+    threads.save(story.threads_path, {threads.OPEN: ["(Turno 1) Le debes un favor a Mira."], threads.CLOSED: []})
+    state = {"paso": mission, "turno": 9}
+    assert controller._pulse(setup, state, story) == "retomar"
+    assert "Le debes un favor a Mira." in controller._scene_message(story, state, "", "retomar").content
+    assert controller._pulse(setup, state | {"retomado": 8}, story) == "respiro"
+    assert controller._pulse(setup, {"paso": mission, "turno": 3}, story) == "respiro"  # aún es reciente
+    # una decisión que vuelve ya es el suceso del turno
+    echo = {"texto": "Mentiste a Brenn", "turno": 1, "vuelve": 10, "vuelto": False, "carta": "El Sol", "invertida": False}
+    assert controller._pulse(setup, state | {"decisiones": [echo]}, story) == ""

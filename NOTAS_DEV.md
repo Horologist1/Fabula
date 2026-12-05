@@ -673,3 +673,11 @@ Los personajes saltaban de tema: cada turno el narrador recibía a la vez un pul
 - **Cómo vuelve:** ese turno el narrador recibe la decisión y la carta: del derecho, vuelve a favor; invertida, se cobra un precio. En el chat sale «Vuelve tu decisión · …». Como mucho una por turno, solo en las mini-misiones o después de la aventura, y no cuando hay una prueba que narrar.
 - **Dónde más pesa:** los grandes momentos, el objetivo de cada parte y «Otra aventura» reciben las últimas decisiones. En el panel, pestaña de la historia, «Tus decisiones».
 - **Por qué con carta:** Python decide cuándo y hacia dónde vuelve; la IA solo lo cuenta (principio 1 del PLAN). Así una decisión no vuelve siempre para mal ni siempre para bien.
+
+## Sistema narrativo, fase 5 — Ritmo con intención (2026-12-05)
+
+El pulso de cada turno ya no se echa a suertes sin más: primero mira lo que pide la escena.
+- **Sin pulso** si el turno ya trae lo suyo: el prólogo, un gran momento, el clímax, una prueba o una decisión que vuelve. Así no se juntan dos cosas nuevas.
+- **«Empuje»** en los 3 últimos turnos antes del tope de un paso (10): algo o alguien acerca al protagonista a lo que pide el paso desde el tema de la escena, en lugar de cortarlo de golpe al llegar al tope.
+- **«Retomar»**, como mucho cada 5 turnos y nunca justo tras la tensión: vuelve el hilo abierto más antiguo, si lleva 6 turnos o más, o el rostro que más tiempo lleva sin salir.
+- Solo si nada de eso decide, tensión o respiro como antes (con topes de racha y según el ritmo elegido).

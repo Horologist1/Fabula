@@ -32,6 +32,9 @@ LOG_SENT = 12            # líneas del registro de la aventura que recibe el nar
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
+PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
+COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
+COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -56,6 +59,12 @@ PULSE = {
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
                "descubrimiento o un momento entre personajes. Cierra con un gancho suave (una pregunta, una mirada, "
                "una invitación).",
+    "empuje": "Pulso de este turno: la escena lleva tiempo sin avanzar. Desde el tema de la escena, que algo o alguien "
+              "acerque al protagonista a lo que pide este paso, de forma natural (una noticia, una visita, una pista, "
+              "una prisa). No lo resuelvas por él.",
+    # «retomar» se completa con lo que vuelve (_comeback): un hilo antiguo o un rostro que lleva tiempo sin salir
+    "retomar": "Pulso de este turno: vuelve algo que se había quedado atrás: {retomar} Tráelo desde el tema de la "
+               "escena, sin forzarlo y sin peligros nuevos.",
 }
 
 
@@ -428,7 +437,7 @@ class ChatController:
             return
         # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
         extra = [m for m in [self._setup_message(story), self._summary_message(story), self._log_message(story)] if m]
-        pulse = self._pulse(story.load_setup() or {}, state)
+        pulse = self._pulse(story.load_setup() or {}, state, story)
         tail = [m for m in [self._scene_message(story, state, text, pulse),
                             self._trial_message(state.get("prueba"), choice, own_telling,
                                                 story.load_setup() or {})] if m]
@@ -463,6 +472,8 @@ class ChatController:
         kind = "tension" if pulse == "prueba_suave" else pulse or ("tension" if "resultado" in state.get("prueba", {}) else "")
         last, streak = state.get("pulso") or ["", 0]
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
+        if pulse == "retomar":
+            state["retomado"] = state.get("turno", 0) + 1
         if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
@@ -888,9 +899,11 @@ class ChatController:
         marks = [conseq.label(e) for e in conseq.active(state.get("consecuencias"))]
         return ("Consecuencias del protagonista (que se noten en lo que hace): " + "; ".join(marks) + ".") if marks else ""
 
-    def _pulse(self, setup: dict, state: dict) -> str:
-        """«tension» o «respiro» para este turno, echado a suertes según el ritmo y con topes de racha; "" si el
-        turno ya trae su propio pulso: el prólogo, el giro, el clímax, el final o una prueba que narrar."""
+    def _pulse(self, setup: dict, state: dict, story: Story | None = None) -> str:
+        """El pulso de este turno, según lo que pide la escena: "" si el turno ya trae lo suyo (el prólogo, el giro,
+        el clímax, el final, una prueba que narrar o una decisión que vuelve); «empuje» si el paso lleva demasiado sin
+        avanzar; «retomar» si un hilo o un rostro lleva tiempo olvidado (con `story`); si no, «tension» o «respiro»,
+        con topes de racha y, cuando nada lo decide, a suertes según el ritmo."""
         kinds = self._kinds(setup)
         i = state.get("paso", 0)
         chance, max_tension, max_calm = RHYTHM.get(setup.get("ritmo"), RHYTHM["equilibrado"])
@@ -899,17 +912,45 @@ class ChatController:
             return ""
         if "resultado" in state.get("prueba", {}):  # la prueba ya trae tensión; si ya hubo de sobra, sin más
             return "prueba_suave" if last == "tension" and streak >= max_tension else ""
+        if self._echo(setup, state):  # la decisión que vuelve ya es el suceso del turno
+            return ""
+        if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= MAX_STEP_TURNS - PUSH_TURNS:
+            return "empuje"
         if last == "tension" and streak >= max_tension:
             return "respiro"
         if last == "respiro" and streak >= max_calm:
             return "tension"
+        turn = state.get("turno", 0) + 1
+        if story and last != "tension" and turn - state.get("retomado", -COMEBACK_EVERY) >= COMEBACK_EVERY \
+                and self._comeback(story, state):
+            return "retomar"
         return "tension" if self.rng.random() < chance else "respiro"
+
+    @staticmethod
+    def _comeback(story: Story, state: dict) -> str:
+        """Lo que el pulso «retomar» trae de vuelta: el hilo abierto más antiguo, si lleva COMEBACK_GAP turnos o más,
+        o el rostro que más tiempo lleva sin salir. "" si no hay nada olvidado."""
+        turn = state.get("turno", 0) + 1
+        for t in threads.load(story.threads_path)[threads.OPEN]:
+            opened = t[7:].partition(")")[0] if t.startswith("(Turno ") else ""
+            if opened.isdigit() and turn - int(opened) >= COMEBACK_GAP:
+                return threads.text_of(t)
+            break  # solo el más antiguo: los demás son más recientes
+        seen = state.get("visto", {})
+        faces = [c for c in story.characters.all() if c.sections.get(ROLE) and c.name in seen
+                 and turn - seen[c.name] >= COMEBACK_GAP and c.name not in state.get("presentes", [])]
+        if faces:
+            face = min(faces, key=lambda c: seen[c.name])
+            return f"{face.name}, que lleva tiempo sin aparecer, vuelve a cruzarse en tu camino o da señales."
+        return ""
 
     def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "") -> Message | None:
         """Lo que cambia cada turno: el paso, el pulso, el lugar actual y las fichas (completas para los que están
         en escena, una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
+        if pulse == "retomar":
+            pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         parts = [line for line in [self._step_line(setup, state), self._part_line(setup, state),
                                    self._ahead_line(setup, state) if pulse == "tension" else "", pulse_line,
                                    place_line(setup.get("mundo"), state.get("lugar", "")),
