@@ -242,6 +242,13 @@ ROMANCE_SIDE = ("Puede ser alguien nuevo o uno de los rostros, cualquiera de ell
                 "Si es un rostro, ")
 
 
+def romance_wish(setup: dict) -> str:
+    """Lo que el jugador escribió del interés romántico (quién y qué relación), como orden; "" si nada o sin romance."""
+    wish = setup.get("interes", "").strip()
+    return (f"El jugador lo ha pedido así, y manda sobre todo lo demás, también sobre su relación con el protagonista: "
+            f"«{wish}».") if wish and wants_romance(setup) else ""
+
+
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
                 "no perfecto. {wish}Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
                 "no se sabe). {side}usa exactamente su mismo nombre y diséñalo como una sola persona con los dos "
