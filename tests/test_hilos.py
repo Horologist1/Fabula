@@ -39,7 +39,7 @@ def test_el_analista_abre_y_cierra_hilos_y_el_narrador_sigue_el_tema(tmp_path):
 
     "".join(controller.send(conv.id, "¿Por qué huiste?"))
     scene = next(m.content for m in client.received if "Tema de la escena" in m.content)
-    assert "Mira explica por qué huyó del puerto" in scene and "una sola cosa nueva por turno" in scene
+    assert "Mira explica por qué huyó del puerto" in scene and "sigue con él" in scene
     assert "Hilos abiertos de la historia" in scene and "volver con el mapa" in scene
     controller.analyze_last(conv.id)
     assert "1. Prometiste a Mira volver con el mapa." in client.analyst_calls[-1]  # numerados para cerrarlos

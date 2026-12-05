@@ -90,8 +90,8 @@ def narrator_line(threads: dict[str, list[str]], names: list[str] = ()) -> str:
     picked = (here + rest)[:SENT]
     if not picked:
         return ""
-    return ("Hilos abiertos de la historia (no los olvides; retoma uno cuando encaje con lo que pasa, sin forzarlo "
-            "ni abrir otros temas): " + " ".join(text_of(t) for t in picked))
+    return ("Hilos abiertos de la historia (no los olvides; retoma uno cuando encaje con lo que pasa, sin forzarlo): "
+            + " ".join(text_of(t) for t in picked))
 
 
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.threads

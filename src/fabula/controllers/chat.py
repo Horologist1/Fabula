@@ -50,8 +50,7 @@ IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, 
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 PULSE = {
     # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
-    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, que nazca del tema de la escena "
-               "en vez de abrir otro.",
+    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena.",
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
@@ -865,10 +864,8 @@ class ChatController:
         open_threads = threads.narrator_line(threads.load(story.threads_path), [c.name for c in present])
         if open_threads:
             parts.append(open_threads)
-        if state.get("tema"):  # lo último: que no salte de un tema a otro
-            parts.append(f"Tema de la escena: {state['tema']}. Sigue con él hasta que se resuelva o el jugador "
-                         "cambie de tema; como mucho, una sola cosa nueva por turno. Los personajes reaccionan a "
-                         "esto, no a sus propios asuntos, y el gancho final sale de aquí.")
+        if state.get("tema"):  # lo último: que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
+            parts.append(f"Tema de la escena (sigue con él; el gancho final sale de aquí): {state['tema']}.")
         if present:
             parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
