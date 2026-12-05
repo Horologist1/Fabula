@@ -1194,7 +1194,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
             steps.append((title, guide, "mision"))
             count += 1
 
-    missions(act1, f"Además, ocurre {fill(main['extraño'])}, sin explicarlo todavía.")
+    missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
     steps.append((main["enlace"][0], fill(main["enlace"][1]), "suceso"))
     missions((act2 + 1) // 2)
     steps.append((main["revelacion"][0], fill(main["revelacion"][1]), "suceso"))

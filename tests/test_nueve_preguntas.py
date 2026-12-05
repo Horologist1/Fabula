@@ -37,7 +37,7 @@ def test_las_misiones_sin_preparar_se_improvisan_y_la_primera_propone_la_mision(
     titles = [t for t, _ in steps]
     assert titles[2] == plots.PLOTS["aventura"]["enlace"][0]
     first = steps[1][1]
-    assert "proponga o provoque la misión" in first and "ocurre algo extraño" in first
+    assert "proponga o provoque la misión" in first and "extraño" not in first  # lo añade el narrador al llegar
     assert "Misión 2" in titles  # el acto II aún no tiene lugar: se prepara al llegar
 
 

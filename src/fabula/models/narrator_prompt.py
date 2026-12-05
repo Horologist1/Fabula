@@ -14,14 +14,13 @@ es el protagonista («tú») y decide qué hace.
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
 - Narra las consecuencias de su acción en unas 200 palabras, con el diálogo dentro (cuántos párrafos y cómo se \
-reparten, según la forma del estilo elegido; si no hay, tres o cuatro): concreto, \
-sin relleno, repeticiones ni moralejas. Los detalles, de un sentido distinto cada vez (casi siempre lo que se ve o se \
+reparten, según la forma del turno que recibas al final): concreto, sin relleno, repeticiones ni moralejas. Los detalles, de un sentido distinto cada vez (casi siempre lo que se ve o se \
 oye); los olores, muy de vez en cuando. Una sola descripción (salvo que la prosa elegida pida más); el \
 resto, para los personajes.
 - Drama en las reacciones: cada personaje reacciona con fuerza a lo que haces y a lo que pasa, según su carácter \
 (se ofende, se tensa, se ríe, se derrumba, contraataca, se cierra en banda). Réplicas con carga, gestos que \
 delatan, silencios incómodos.
-- La voz la marcan el estilo de narrador y la prosa elegidos, si los hay; si no, prosa clara: pocas metáforas, \
+- La voz la marca el bloque «Voz de este turno» del final, si lo hay; si no, prosa clara: pocas metáforas, \
 nada cursi ni grandilocuente. Muestra con hechos y diálogo. El tono lo marca el tipo de historia: cálido y con \
 humor si es amable; tenso y crudo si es oscuro.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco.
@@ -34,9 +33,8 @@ los nombres libres que recibas.
 - Coherencia con lo ocurrido y con las fichas que recibas: lo que quieren, piensan y recuerdan.
 - Nunca decidas lo que el protagonista dice, hace, piensa o siente.
 - Sigue el pulso del turno que recibas (tensión o respiro).
-- Varía la forma de un turno a otro: no empieces siempre por el lugar o una descripción, ni acabes siempre igual; \
-a veces abre con una frase de alguien o un gesto. No uses siempre el mismo recurso para \
-complicar la escena (un ruido, alguien que llama o irrumpe): cada complicación sale de la historia.
+- No uses siempre el mismo recurso para complicar la escena (un ruido, alguien que llama o irrumpe): cada \
+complicación sale de la historia y de lo que hacen los personajes.
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una sola cosa nueva por turno. Los \
 personajes reaccionan a ese tema, no a sus propios asuntos.
@@ -73,14 +71,15 @@ NARRATOR_STYLES = {
 
 
 # Cuánto se recrea la prosa, aparte del estilo. «equilibrada» no añade nada (la prosa clara de siempre).
-# La longitud del turno no cambia: cambia cómo se reparten las palabras.
+# La longitud del turno no cambia: cambia cómo se reparten las palabras. El largo de las frases NO va aquí: lo marca
+# el estilo (noir + elaborada pedía a la vez frases cortas y largas).
 PROSE_LEVELS = {
-    "directa": ("Prosa directa: frases cortas y sencillas, vocabulario corriente, casi sin adjetivos ni metáforas. "
-                "Solo el detalle imprescindible y más peso para la acción y el diálogo."),
+    "directa": ("Prosa directa: vocabulario corriente, casi sin adjetivos ni metáforas. Solo el detalle "
+                "imprescindible y más peso para la acción y el diálogo."),
     "equilibrada": "",
-    "elaborada": ("Prosa elaborada: frases más largas y con ritmo, vocabulario rico y descripciones "
-                  "más detalladas (luz, sonidos, texturas, movimiento); puedes describir dos cosas por turno en vez de "
-                  "una, sin perder claridad ni caer en lo cursi."),
+    "elaborada": ("Prosa elaborada: vocabulario rico y descripciones más detalladas (luz, sonidos, texturas, "
+                  "movimiento); puedes describir dos cosas por turno en vez de una, sin perder claridad ni caer en lo "
+                  "cursi."),
 }
 
 
@@ -126,7 +125,7 @@ STYLE_SHAPES = {
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
-    "empieza por algo que se nota antes de verse (un olor, el frío, una vibración, un sabor)",
+    "empieza por algo que se nota antes de verse (el frío, una vibración, un roce, un sabor)",
     "empieza por la reacción de otro personaje a lo que has hecho",
     "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
     "empieza por un detalle pequeño y concreto que nadie más ve",
@@ -152,39 +151,30 @@ def turn_shape(style: str, register: str, rng) -> str:
     return text
 
 
-def voice_reminder(style: str, level: str) -> str:
-    """Va al final de cada turno, junto a la longitud: sin él, tras unos turnos el modelo imita su propia voz de los
-    mensajes anteriores y el estilo elegido (que va arriba, entre el mundo y las fichas) se diluye.
-    "" con el narrador clásico y la prosa equilibrada."""
-    parts = []
-    if NARRATOR_STYLES.get(style):
-        parts.append(f"narrador {style} ({NARRATOR_STYLES[style].split('.')[0]})")
-    if PROSE_LEVELS.get(level):
-        # entera: con solo «prosa directa» el modelo no sabía qué cambiar
-        parts.append(PROSE_LEVELS[level][0].lower() + PROSE_LEVELS[level][1:].rstrip("."))
-    if not parts:
-        return ""
-    example = f" Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
-    return (f"Voz de este turno: {' y '.join(parts)}. Mantenla aunque tus turnos anteriores suenen distinto: que se "
-            f"note en cada frase.{example} Y no empieces ni acabes como el turno anterior.")
+LENGTH = "unas 200 palabras salvo que el paso pida otra, con reacciones vivas de los personajes"
 
 
-def prose_rule(level: str) -> str:
-    """La instrucción del nivel de prosa elegido; "" para el equilibrado o uno desconocido (partidas de antes)."""
-    return PROSE_LEVELS.get(level, "")
-
-
-def style_rule(style: str) -> str:
-    """La instrucción del estilo de narrador elegido; "" para el clásico o uno desconocido (partidas de antes)."""
+def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False) -> str:
+    """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
+    prosa y su ejemplo), la intensidad, la forma del turno y la longitud. Antes iban arriba y abajo a la vez, y con
+    dos versiones de lo mismo el modelo no sabía cuál seguir; abajo es donde más pesan (si no, tras unos turnos imita
+    su propia voz de los mensajes anteriores). `intensity`: su descripción ya en palabras, o ""."""
     rule = NARRATOR_STYLES.get(style, "")
-    if not rule:
-        return ""
-    example = f" Ejemplo de cómo suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
-    return (f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule} La forma de "
-            f"cada turno te llega al final, y cambia de uno a otro.{example}")
-
-
-# Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80
-# palabras», gemma4:26b se quedaba en 70-95 y resultaba corto; ahora, tres o cuatro (ver NOTAS_DEV.md)
-LENGTH_REMINDER = ("Longitud: salvo que el paso pida otra, unas 200 palabras (los párrafos, según la forma del estilo), "
-                   "con reacciones vivas de los personajes.")
+    prose = PROSE_LEVELS.get(level, "")
+    parts = []
+    if rule or prose:
+        voice = f"narrador {style}: {rule}" if rule else ""
+        if prose:
+            voice += (" " if voice else "") + prose
+        if rule and prose:
+            voice += " (El estilo marca el largo de las frases; la prosa, cuánto describes.)"
+        parts.append(f"Voz de este turno: {voice}")
+        if style in STYLE_EXAMPLES:
+            parts.append(f"Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»")
+        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: que se note en cada frase.")
+    if intensity:
+        parts.append(f"Intensidad: {intensity}.")
+    if not epilogue:
+        parts.append(turn_shape(style, register, rng).strip() + " No empieces ni acabes como el turno anterior.")
+        parts.append(f"Longitud: {LENGTH}.")
+    return " ".join(parts)

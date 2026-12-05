@@ -19,7 +19,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
-from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, turn_shape, voice_reminder
+from fabula.models.narrator_prompt import voice_block
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
@@ -55,12 +55,10 @@ PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún pe
 PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
-ODD_START, ODD_END = "Además, ocurre ", ", sin explicarlo todavía."  # lo extraño del acto I (world._steps)
 PULSE = {
     # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
     "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena y "
-               "que estorbe o complique la misión. Que no sea otra vez un ruido o alguien que interrumpe: que salga de "
-               "lo que hacen los personajes o de la misión.",
+               "que estorbe o complique la misión.",
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
@@ -404,7 +402,7 @@ class ChatController:
                 world.pop(key, None)
         present = set(state.get("presentes", []))
         characters = []
-        seen, unknown = state.get("vistos", {}), 0
+        seen, unknown = state.get("veces_visto", {}), 0
         for c in sorted(story.characters.all(), key=lambda c: (c.name not in present, c.name.lower())):
             role = c.sections.get(ROLE, "")
             # Los rostros nacen con todo escrito (para que el narrador sea coherente), pero su ficha se descubre
@@ -571,18 +569,15 @@ class ChatController:
                             self._trial_message(state.get("prueba"), choice, own_telling,
                                                 story.load_setup() or {})] if m]
         setup_now = story.load_setup() or {}
-        if voice := voice_reminder(setup_now.get("narrador", ""), setup_now.get("prosa", "")):
-            tail.append(Message("system", voice))  # el estilo elegido, cerca del final: es lo que más pesa
-        if state.get("final") != "epilogo":
-            # la intensidad suave o intensa, también abajo: arriba se diluía y todas sonaban a la media
-            strength = setup_now.get("intensidad")
-            tail.append(Message("system", LENGTH_REMINDER + (f" Intensidad {strength}: {INTENSITY[strength]}."
-                                                             if strength in ("suave", "intensa") else "")
-                                + turn_shape(setup_now.get("narrador", ""), setup_now.get("registro", ""), self.rng)))
-        else:
+        epilogue = state.get("final") == "epilogo"
+        if epilogue:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
                                           "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
+        # voz, intensidad, forma y longitud: todo junto y solo aquí, lo último antes de la acción (es lo que más pesa)
+        if voice := voice_block(setup_now.get("narrador", ""), setup_now.get("prosa", ""), setup_now.get("registro", ""),
+                                INTENSITY.get(setup_now.get("intensidad"), ""), self.rng, epilogue):
+            tail.append(Message("system", voice))
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
@@ -952,20 +947,14 @@ class ChatController:
             lines.append(scale_rule(setup))
         if setup["tono"]:
             lines.append(f"Tono: {setup['tono']}")
-        if setup["intensidad"] in INTENSITY:
-            lines.append(f"Intensidad {setup['intensidad']}: {INTENSITY[setup['intensidad']]}.")
         if setup["evitar"]:
             lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
-        if style := style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
-            lines.append(style)
         if wish := romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
             lines.append("Interés romántico: " + wish)
         if setup.get("romance") == "no":
             lines.append("Sin romance: nadie se enamora del protagonista ni coquetea; las relaciones son de "
                          "amistad, rivalidad, lealtad, deuda o familia.")
-        if prose := prose_rule(setup.get("prosa", "")):  # directa o elaborada; la equilibrada no añade nada
-            lines.append(prose)
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
@@ -1002,15 +991,17 @@ class ChatController:
         """El tipo de cada paso (ver world.adventure_kinds); vacío si no hay mundo."""
         return adventure_kinds(setup["mundo"], setup.get("duracion", "")) if setup.get("mundo") else []
 
-    def _step_line(self, setup: dict, state: dict) -> str:
+    def _step_line(self, setup: dict, state: dict, pulse: str = "") -> str:
         steps = self._steps(setup, state)
         if not steps:
             return ""
         i = min(state.get("paso", 0), len(steps) - 1)
         title, guide = steps[i]
         cards = state.get("cartas_pasos", [])
-        card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña el tono "
-                "y lo que ocurre, sin nombrarla.") if i < len(cards) else ""
+        # en un respiro, la carta solo tiñe el tono: una Torre («derrumbe, caos») no puede traer peligro ese turno
+        tint = "solo el tono (este turno es de respiro)" if pulse == "respiro" else "el tono y lo que ocurre"
+        card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña {tint}, "
+                "sin nombrarla.") if i < len(cards) else ""
         clock = self._climax_clock(setup, state)
         if clock is not None:
             progress = "sin avances" if clock == 0 else "a punto" if clock >= CLIMAX_CLOCK - 1 else "a medias"
@@ -1021,30 +1012,30 @@ class ChatController:
         happens = state.get("momentos", {}).get(str(i), "")  # escrito al llegar, con lo vivido
         if happens:
             guide += f" En esta historia, ocurre así: {happens}"
-        guide = self._odd_event(guide, setup, state)
+        if odd := self._odd_event(setup, state, i):
+            guide += " " + odd
         return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
 
-    @staticmethod
-    def _odd_event(guide: str, setup: dict, state: dict) -> str:
-        """«Lo extraño» del acto I (plots.py) salía siempre igual y en el mismo turno (casi siempre como un ruido que
-        interrumpe, hacia el turno 3). Ahora cada partida elige una sola de sus formas y el turno del paso en que
-        llega (el primero o el segundo), con una semilla fija por partida y aventura: así no cambia de un turno a
-        otro, pero no es predecible."""
-        start, end = guide.find(ODD_START), guide.find(ODD_END)
-        if start < 0 or end < start:
-            return guide
-        head, _, options = guide[start + len(ODD_START):end].partition(": ")
+    def _odd_event(self, setup: dict, state: dict, i: int) -> str:
+        """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
+        igual y en el mismo turno; ahora cada partida elige una sola de sus formas y el turno del paso en que llega
+        (el primero o el segundo), con una semilla fija por partida y aventura: no cambia de un turno a otro, pero
+        no es predecible. "" si no toca. (Antes world lo metía en el texto del paso y aquí se recortaba buscando
+        frases exactas: cambiar una coma en world.py lo rompía sin avisar.)"""
+        kinds = self._kinds(setup)
+        if setup.get("duracion") not in DURATIONS or "suceso" not in kinds or i != kinds.index("suceso") - 1:
+            return ""
         world = setup.get("mundo") or {}
         seed = zlib.crc32(f"{world.get('nombre', '')}|{state.get('aventura', 1)}".encode())
         if state.get("turnos_en_paso", 0) < seed // 7 % 2:  # aún no: que no llegue siempre en el mismo turno
-            return (guide[:start] + guide[end + len(ODD_END):]).strip()
+            return ""
+        text = plots.fill(plots.main(setup)["extraño"], self._romance_name(setup), world.get("amenaza_acecho", ""))
+        head, _, options = text.partition(": ")
         items = [o.strip() for o in options.split(",") if o.strip()]
         odd = f"{head} ({items[seed % len(items)]})" if items else head
-        return (guide[:start] + f"Además, una sola vez en esta escena, ocurre {odd}, sin explicarlo todavía; que nazca "
-                "de lo que pasa, no un ruido o una llamada a la puerta que corte la conversación."
-                + guide[end + len(ODD_END):])
+        return f"Además, una sola vez en esta escena, ocurre {odd}, sin explicarlo todavía; que nazca de lo que pasa."
 
     def _part(self, setup: dict, state: dict) -> tuple[int, str]:
         """(número de la parte de la aventura en que estamos, su objetivo). Cada gran momento que mueve el mundo
@@ -1210,7 +1201,7 @@ class ChatController:
             if opened.isdigit() and turn - int(opened) >= COMEBACK_GAP:
                 return threads.text_of(t)
             break  # solo el más antiguo: los demás son más recientes
-        seen = state.get("visto", {})
+        seen = state.get("ultimo_turno_visto", {})
         faces = [c for c in story.characters.all() if c.sections.get(ROLE) and c.name in seen
                  and turn - seen[c.name] >= COMEBACK_GAP and c.name not in state.get("presentes", [])]
         if faces:
@@ -1225,7 +1216,7 @@ class ChatController:
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
-        parts = [line for line in [self._step_line(setup, state), self._part_line(setup, state),
+        parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state),
                                    self._ahead_line(setup, state) if pulse == "tension" else "", pulse_line,
                                    place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._consequences_line(state)] if line]
@@ -1236,7 +1227,7 @@ class ChatController:
             parts.append(test)
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
-        seen = state.get("visto", {})
+        seen = state.get("ultimo_turno_visto", {})
         absent = sorted((c for c in characters if all(c is not p for p in present)),
                         key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
         scene = " ".join([state.get("tema", ""), state.get("lugar", ""), text])
@@ -1245,8 +1236,8 @@ class ChatController:
             parts.append(open_threads)
         if recalled := self._recall(story, state, scene, [c.name for c in present]):
             parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
-        if state.get("tema"):  # lo último: que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
-            parts.append(f"Tema de la escena (sigue con él; el gancho final sale de aquí): {state['tema']}.")
+        if state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
+            parts.append(f"Tema de la escena (sigue con él): {state['tema']}.")
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")
@@ -1334,7 +1325,7 @@ class ChatController:
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
         present = self._present_after(analysis, characters, state, turn, story.characters, messages)
-        seen = state.setdefault("vistos", {})  # cuántos turnos ha salido cada uno: la ficha se descubre jugando
+        seen = state.setdefault("veces_visto", {})  # cuántos turnos ha salido cada uno: la ficha se descubre jugando
         for c in present:
             seen[c.name] = seen.get(c.name, 0) + 1
         self.used_names.add(*(content.split("**")[1] for role, content in messages if role == "note" and "**" in content))
@@ -1379,7 +1370,7 @@ class ChatController:
             if c.name in changed:
                 story.characters.save(c)
         state["presentes"] = [c.name for c in present]
-        state.setdefault("visto", {}).update({c.name: turn for c in present})
+        state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
         state["lugar"] = analysis.place or state.get("lugar", "")
         visited = state.setdefault("visitados", [])  # para el panel de lugares
         if analysis.place and analysis.place.lower() not in map(str.lower, visited):

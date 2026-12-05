@@ -150,11 +150,18 @@ class Story:
 
     # --- estado y crónica ---
 
+    # claves de estado.json con otro nombre en las partidas de antes: antigua → nueva
+    RENAMED = {"visto": "ultimo_turno_visto", "vistos": "veces_visto"}
+
     def load_state(self) -> dict:
         try:
-            return json.loads(self.state_path.read_text(encoding="utf-8"))
+            state = json.loads(self.state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):  # partida nueva o archivo dañado: empezar de cero
             return {}
+        for old, new in self.RENAMED.items():
+            if old in state and new not in state:
+                state[new] = state.pop(old)
+        return state
 
     def save_state(self, state: dict) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

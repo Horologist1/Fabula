@@ -2,7 +2,6 @@ from fabula.controllers.chat import PULSE, ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label
-from fabula.models.narrator_prompt import LENGTH_REMINDER
 from fabula.models.plots import PLOTS
 
 
@@ -49,7 +48,7 @@ def test_el_modelo_recibe_prompt_e_historial(tmp_path):
     "".join(controller.send(conv.id, "primera"))
     "".join(controller.send(conv.id, "segunda"))
     assert [m.role for m in client.received] == ["system", "user", "assistant", "system", "user"]
-    assert client.received[-2].content.startswith(LENGTH_REMINDER)  # la longitud, recordada justo antes de la acción
+    assert "Longitud: unas 200 palabras" in client.received[-2].content  # la longitud, recordada justo antes de la acción
     assert client.received[0].content == "eres un narrador"
 
 
@@ -225,8 +224,9 @@ def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
     for text in ["Empieza la historia", "Miro alrededor"]:
         play(controller, conv.id, text)
         setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-        assert all(w in setup_msg for w in ("Fantasía oscura", "Aria", "ladrona", "arañas", "no suavices"))
-        assert any(m.content.startswith("Longitud") and "Intensidad intensa" in m.content for m in client.received)
+        assert all(w in setup_msg for w in ("Fantasía oscura", "Aria", "ladrona", "arañas"))
+        voice = client.received[-2].content  # voz, intensidad, forma y longitud: juntas y solo al final
+        assert "Intensidad: no suavices" in voice and "Longitud" in voice and "no suavices" not in setup_msg
     assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"  # el primer mensaje ya no cambia el título
     assert not controller.start_story(999, ARIA)
 
@@ -978,7 +978,7 @@ def test_el_climax_se_resuelve_llenando_el_reloj_y_luego_eliges(tmp_path):
 
     assert controller.end_story(conv.id) and not controller.end_story(conv.id)
     "".join(controller.send(conv.id, "Termina la historia."))
-    assert "epílogo" in client.received[-1].content or "epílogo" in client.received[-2].content
+    assert any("epílogo" in m.content for m in client.received[-3:])
     assert story.load_state()["terminada"] is True
 
 
@@ -1137,8 +1137,10 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     assert (setup["narrador"], setup["prosa"]) == ("noir", "directa")  # se guarda en historia.md
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Estilo del narrador (noir" in setup_msg and "doble filo" in setup_msg
-    assert "Prosa directa" in setup_msg and "Sin romance" not in setup_msg
+    voice = client.received[-2].content
+    assert "Voz de este turno: narrador noir" in voice and "doble filo" in voice and "Prosa directa" in voice
+    assert "doble filo" not in setup_msg and "Prosa directa" not in setup_msg  # una sola vez por turno
+    assert "Sin romance" not in setup_msg
 
 
 def test_lo_que_pide_el_jugador_del_interes_romantico_manda(tmp_path):
@@ -1170,12 +1172,10 @@ def test_sin_romance_no_hay_interes_romantico(tmp_path):
 
 
 def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():
-    from fabula.models.narrator_prompt import NARRATOR_STYLES, style_rule
-    assert style_rule("clásico") == style_rule("") == style_rule("inventado") == ""
-    assert all(style_rule(s) for s in NARRATOR_STYLES if s != "clásico")
-    from fabula.models.narrator_prompt import prose_rule
-    assert prose_rule("equilibrada") == prose_rule("") == ""
-    assert prose_rule("directa") and prose_rule("elaborada")
+    from fabula.models.narrator_prompt import voice_block
+    import random as r
+    for style, level in [("clásico", "equilibrada"), ("", ""), ("inventado", "")]:
+        assert "Voz de este turno" not in voice_block(style, level, "", "", r.Random(0))
 
 
 def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
@@ -1368,18 +1368,17 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
 
 
 def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
-    from fabula.models.narrator_prompt import voice_reminder, style_rule
-    assert voice_reminder("clásico", "equilibrada") == voice_reminder("", "") == ""
-    noir = voice_reminder("noir", "directa")
-    assert "narrador noir" in noir and "prosa directa" in noir and "Media cara de Marta" in noir
-    assert "frases cortas" in noir  # la prosa entera, no solo su nombre
-    from fabula.models.narrator_prompt import turn_shape
+    from fabula.models.narrator_prompt import voice_block, turn_shape
     import random as r
+    noir = voice_block("noir", "elaborada", "", "", r.Random(0))
+    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Media cara de Marta" in noir
+    assert "frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
+    assert "El estilo marca el largo de las frases" in noir
+    assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
     shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
     noir = {turn_shape("noir", "melancolico", r.Random(i)) for i in range(30)}
     assert len(noir) == 3 and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # su estilo y su tono
-    assert "Media cara de Marta" in style_rule("noir")
 
 
 def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():
