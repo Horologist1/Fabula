@@ -288,10 +288,11 @@ def start_story(conversation_id: int, setup: StorySetup):
 
 @app.put("/conversations/{conversation_id}/ajustes")
 def update_settings(conversation_id: int, setup: StorySetup):
-    """Cambios del formulario que no tocan el mundo (narrador, prosa, retratos…): sin crear otro mundo."""
-    if not controller.update_settings(conversation_id, setup.model_dump()):
+    """Cambios que no tocan el mundo (narrador, prosa, retratos…), desde el formulario o en mitad de la partida
+    (pestaña «Narrador» de las fichas): solo cambia lo que se manda; lo demás se queda como estaba."""
+    if not controller.update_settings(conversation_id, setup.model_dump(exclude_unset=True)):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
-    return {"ok": True}
+    return {"ok": True, "ajustes": controller.voice_settings(conversation_id)}
 
 
 @app.put("/conversations/{conversation_id}/player")
@@ -607,7 +608,7 @@ def get_sheets(conversation_id: int, spoilers: bool = False):
     result = controller.sheets(conversation_id, spoilers)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
-    return result
+    return result | {"ajustes": controller.voice_settings(conversation_id)}
 
 
 @app.post("/conversations/{conversation_id}/folder")

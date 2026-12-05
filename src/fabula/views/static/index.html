@@ -655,6 +655,7 @@
       <button class="tab" data-tab="lugares" role="tab">Lugares</button>
       <button class="tab" data-tab="mundo" role="tab">Mundo</button>
       <button class="tab" data-tab="historia" role="tab">Diario</button>
+      <button class="tab" data-tab="narrador" role="tab" title="Cambiar cómo se cuenta la historia, en mitad de la partida">Narrador</button>
     </div>
     <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
   </div>
@@ -2720,7 +2721,8 @@
                : data.por_conocer + " personas importantes") + " de esta historia: irán apareciendo al jugar.")] : [])]
         : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
                                                          : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
-        : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data) : historyCards(data);
+        : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data)
+        : sheetsTab === "narrador" ? voiceCards(data.ajustes || {}) : historyCards(data);
       $("sheetsBody").replaceChildren(...body);
     } catch (err) {
       if (open) $("sheetsBody").replaceChildren(el("p", "empty-sheet", "No se pudieron cargar las fichas (" + err.message + ")."));
@@ -2731,6 +2733,40 @@
   // ni las fichas dejan hueco para el retrato
   let sheetImages = false;
   const hasImages = (data) => (data.personajes || []).some((c) => c.retrato) || !!data.protagonista?.retrato;
+  // Pestaña «Narrador»: cambiar cómo se cuenta en mitad de la partida (narrador, prosa, intensidad, ritmo).
+  // Se guarda al pulsar (PUT /ajustes, solo lo que cambia) y vale desde el siguiente turno; el mundo no se toca.
+  const VOICE_OPTIONS = {
+    narrador: ["Narrador", Object.keys(NARRATORS)],
+    prosa: ["Prosa", ["directa", "equilibrada", "elaborada"]],
+    intensidad: ["Intensidad", ["suave", "media", "intensa"]],
+    ritmo: ["Ritmo", ["tranquilo", "equilibrado", "trepidante"]],
+  };
+  function voiceCards(now) {
+    const status = el("p", "empty-sheet", "Los cambios valen desde el próximo turno. El mundo, el tono y los personajes no cambian.");
+    const example = el("p", "quote", NARRATORS[now.narrador] || "");
+    const groups = Object.entries(VOICE_OPTIONS).map(([key, [title, values]]) => {
+      const box = el("div", "genres");
+      chips(box, "radio", "voz-" + key, values, [now[key]]);
+      box.querySelectorAll("input").forEach((input) => {
+        input.checked = input.value === now[key];
+        if (key === "intensidad" && now.menor && input.value === "intensa") input.disabled = true;  // menor: hasta media
+        input.onchange = async () => {
+          status.textContent = "Guardando…";
+          try {
+            const r = await (await api("PUT", "/conversations/" + currentId + "/ajustes", { [key]: input.value })).json();
+            Object.assign(now, r.ajustes || {});
+            if (key === "narrador") example.textContent = NARRATORS[now.narrador] || "";
+            status.textContent = title + ": " + input.value + ". Se nota desde el próximo turno.";
+          } catch (err) {
+            status.textContent = "No se pudo guardar (" + err.message + ").";
+          }
+        };
+      });
+      return [el("span", "label", title), box, key === "narrador" && example];
+    });
+    return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status)];
+  }
+
   // Los personajes en escena, a la derecha (junto a las fichas): sus cartas (retrato o inicial) con el nombre bien claro.
   // Se esconde con × o con el botón «En escena»; si no lo has tocado, se abre solo cuando hay imágenes
   let stageChoice = null;  // null: decide la partida; true/false: lo que elegiste

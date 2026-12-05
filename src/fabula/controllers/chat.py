@@ -151,6 +151,14 @@ class ChatController:
         story.save_setup(minor_safe(current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}))
         return True
 
+    VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
+
+    def voice_settings(self, conversation_id: int) -> dict:
+        """Cómo se cuenta la partida ahora (narrador, prosa, intensidad, ritmo), para cambiarlo en mitad de la partida.
+        «menor»: con protagonista menor, la intensidad no pasa de media."""
+        setup = self.story(conversation_id).load_setup() or {}
+        return {k: setup.get(k) or v for k, v in self.VOICE_DEFAULTS.items()} | {"menor": is_minor(setup)}
+
     @staticmethod
     def _title(setup: dict) -> str:
         """«Aria · Misterio / Años 20»; sin protagonista todavía, solo el tipo de historia."""

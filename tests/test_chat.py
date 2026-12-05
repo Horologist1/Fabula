@@ -1565,3 +1565,23 @@ def test_el_panel_guarda_los_secretos_y_muestra_tu_carta(tmp_path):
     assert hidden["protagonista"]["personalidad"]["lectura"]
     shown = controller.sheets(conv.id, spoilers=True)
     assert "objetivo_final" in shown["mundo"]
+
+
+def test_cambiar_el_narrador_en_mitad_de_la_partida(tmp_path):
+    from fabula.views import web
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"prosa": "elaborada", "mecanicas": "no"})
+    controller.create_world(conv.id)
+    web.controller, before = controller, web.controller
+    try:
+        r = web.update_settings(conv.id, web.StorySetup(narrador="noir"))  # la pestaña «Narrador» manda solo eso
+    finally:
+        web.controller = before
+    assert r["ajustes"]["narrador"] == "noir"
+    setup = controller.story(conv.id).load_setup()
+    # solo cambia lo que se manda: la prosa y las mecánicas elegidas siguen igual (no vuelven a lo de por defecto)
+    assert setup["narrador"] == "noir" and setup["prosa"] == "elaborada" and setup["mecanicas"] == "no"
+    assert controller.voice_settings(conv.id) == {"narrador": "noir", "prosa": "elaborada", "intensidad": ARIA["intensidad"],
+                                                 "ritmo": "equilibrado", "menor": False}
