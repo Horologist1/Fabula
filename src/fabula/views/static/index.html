@@ -208,6 +208,23 @@
   .story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .story .feature h4 { color: var(--accent); }
   .concept-options { display: grid; gap: 6px; }
+  /* índice del creador: fijo arriba mientras bajas, marca el apartado en el que estás */
+  .story-nav { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 -4px;
+               padding: 8px 4px; background: var(--bot); border-bottom: 1px solid var(--line); }
+  .story-nav a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: inherit;
+                 text-decoration: none; font-size: 0.85rem; }
+  .story-nav a.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn-fg); font-weight: 600; }
+  .story .step-box { scroll-margin-top: 56px; }
+  /* las explicaciones, en un «?»: se leen al pasar el ratón o al tocarlo */
+  .help { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px;
+          border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font: 600 0.7rem/1 system-ui, sans-serif;
+          cursor: help; vertical-align: 1px; }
+  .help .tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content;
+               max-width: 280px; padding: 8px 10px; border-radius: 8px; background: var(--bot); color: var(--fg, inherit);
+               border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); font: 400 0.8rem/1.35 system-ui, sans-serif;
+               text-align: left; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 6; }
+  .help:hover .tip, .help:focus .tip { opacity: 1; }
+  .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }
   .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }
   .pc-portrait h4 { margin: 0 0 4px; }
   .pc-portrait img, .recap-portrait { width: 120px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
@@ -349,6 +366,7 @@
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden>
     <h2>Nueva historia</h2>
+    <nav class="story-nav" id="storyNav" aria-label="Apartados del creador"></nav>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir: con eso crearé un mundo nuevo, y después crearás tu personaje en él.</p>
     <label class="concept"><span>¿De qué va tu historia? <small>(opcional: si lo dejas vacío, es sorpresa)</small></span>
       <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
@@ -659,6 +677,37 @@
     "romántico": "«Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.»",
   };
   const storyForm = $("story"), worldCard = $("worldCard");
+  // Las explicaciones entre paréntesis del creador pasan a un «?»; «obligatoria» y «opcional» se quedan a la vista
+  storyForm.querySelectorAll("legend > small, label.check span > small").forEach((small) => {
+    let text = small.textContent.trim().replace(/^\(|\)$/g, "");
+    const tag = text.match(/^(obligatoria|opcional)(: |$)/);
+    const parent = small.parentNode;
+    if (tag) { parent.insertBefore(el("span", "tag", tag[1]), small); text = text.slice(tag[0].length); }
+    if (text) {
+      const help = el("span", "help", "?");
+      help.tabIndex = 0;
+      help.setAttribute("aria-label", text);
+      help.append(el("span", "tip", text.charAt(0).toUpperCase() + text.slice(1)));
+      parent.insertBefore(help, small);
+    }
+    small.remove();
+  });
+  // Índice del creador: un botón por apartado, y se marca el que estás viendo
+  const storySteps = [...storyForm.querySelectorAll(".step-box")];
+  storySteps.forEach((box, n) => {
+    const link = el("a", null, box.querySelector("h3").firstChild.textContent.replace(/^\d+\s*·\s*/, "").trim());
+    link.href = "#";
+    link.onclick = (e) => { e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    $("storyNav").append(link);
+  });
+  function markStep() {
+    const top = $("storyNav").getBoundingClientRect().bottom + 20;
+    let current = 0;
+    storySteps.forEach((box, n) => { if (box.getBoundingClientRect().top <= top) current = n; });
+    [...$("storyNav").children].forEach((a, n) => a.classList.toggle("on", n === current));
+  }
+  $("log").addEventListener("scroll", markStep, { passive: true });
+  window.addEventListener("scroll", markStep, { passive: true });
   // lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
   const inWorld = (id) => worldCard.querySelector("#" + id);
 
@@ -810,6 +859,7 @@
     }
     limitGenres();
     limitSettings();
+    markStep();
     showRegister();
     showElements();
     showNarrator();
