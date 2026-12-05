@@ -102,3 +102,16 @@ def test_los_grandes_momentos_se_escriben_al_llegar_con_lo_vivido(tmp_path):
     assert controller._steps(setup)[climax][0] in client.prompt  # la plantilla del clímax, como intención
     assert state["momentos"][str(climax)].startswith("Brenn")
     assert "En esta historia, ocurre así: Brenn" in controller._step_line(setup, state)
+
+
+def test_el_objetivo_final_se_fija_con_el_mundo_y_guia_el_climax():
+    from fabula.models.world import narrator_view, schema
+    from tests.test_chat import WORLD_JSON
+    assert "objetivo_final" in schema(False)["required"]
+    w, _ = parse(WORLD_JSON | {"objetivo_final": "Recuperar el sello antes de la boda del regente."})
+    assert w["objetivo_final"].startswith("Recuperar el sello")
+    assert "Recuperar el sello" in narrator_view(w)
+    kinds = adventure_kinds(w, "corta")
+    climax = adventure_steps(w, "Aria", "", ["aventura"], [], "corta")[kinds.index("climax")][1]
+    assert "Lo que está en juego: Recuperar el sello" in climax
+    assert "objetivo final" not in narrator_view(world()).lower()  # partidas de antes: sin objetivo final, como siempre

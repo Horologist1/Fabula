@@ -54,7 +54,7 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
                 "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
-                "secreto": "Secreto (solo lo sabe el narrador)", "resumen": "Resumen",
+                "secreto": "Secreto (solo lo sabe el narrador)", "objetivo_final": "Objetivo final", "resumen": "Resumen",
                 "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
                 "def_buscas": "Lo que buscas (propuesto)"}
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",

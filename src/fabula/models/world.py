@@ -124,6 +124,7 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
         "localizaciones": {"type": "array", "items": {"type": "object", "properties": {
             k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
         "secreto": _TEXT,
+        "objetivo_final": _TEXT,
         "resumen": _TEXT,
         "aptitudes": {"type": "object", "properties": {n.lower(): {"type": "integer"} for n in APTITUDES.values()},
                       "required": [n.lower() for n in APTITUDES.values()]},
@@ -168,6 +169,7 @@ quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (s
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase).
+- objetivo_final: {final}
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
 - definidores: tres frases cortas en primera persona, cada una con dos caras (lo que le ayuda también le complica), sin describir su aspecto: eres (su oficio o su don), pesa (su pasado o su herida), buscas (su deseo). Si el protagonista ya los tiene, cópialos.
@@ -269,6 +271,12 @@ def wants_romance(setup: dict) -> bool:
             or bool(setup.get("interes_pronombres")))
 
 
+# el objetivo final de la aventura: se fija al crear el mundo y no cambia; el camino hacia él sí (prepare_event)
+FINAL_GOAL = ("lo que el protagonista tiene que conseguir al final de la aventura para que acabe bien: una meta "
+              "concreta y alcanzable, ligada a lo que acecha y a quien se aprovecha, a la escala de la historia "
+              "(1 frase). Es la meta del clímax: el camino puede cambiar, ella no.")
+
+
 def plot_fields(setup: dict) -> dict[str, str]:
     """Los huecos del prompt del mundo que rellena la trama (ver plots.py): la línea de la trama y sus hilos,
     qué son las dos tensiones, los papeles de los rostros, la misión, los objetivos de los lugares y el resumen."""
@@ -279,7 +287,7 @@ def plot_fields(setup: dict) -> dict[str, str]:
         line += " Con un hilo de " + " y otro de ".join(f"{k} ({p['motor']})" for k, p in zip(keys[1:], threads)) + "."
         line += (f" La misión es de {keys[0]}: los hilos solo dan ambientación y algún obstáculo, no la convierten en "
                  "otra cosa.")
-    return {"plot": line.strip(), **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
+    return {"plot": line.strip(), "final": FINAL_GOAL, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
             **main["roles"]}
 
 
@@ -495,6 +503,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "mision": _text(mission.get("descripcion", ""), 35),
         "rostro_mision": _text(mission.get("rostro", ""), 4),
         "secreto": _text(data.get("secreto", ""), 30),
+        "objetivo_final": _text(data.get("objetivo_final", ""), 35),
         "resumen": _text(data.get("resumen", ""), 50),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
         "localizaciones": _places(data.get("localizaciones")),
@@ -606,13 +615,14 @@ y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos).
 - localizaciones: {places}
 - secreto: el mismo secreto si el protagonista aún no lo ha descubierto (cópialo); si ya se reveló, una verdad \
 oculta nueva que descubrirá poco a poco (1 frase).
+- objetivo_final: {final}
 - resumen: {resumen}
 Nombres nuevos inventados y con personalidad; nunca uses: {banned}.
 {language}
 """
 # lo que se renueva en cada aventura; el nombre del mundo, su estilo, las aptitudes y demás se conservan
 NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "motivo", "ubicacion", "mision",
-               "rostro_mision", "secreto", "resumen", "localizaciones"]
+               "rostro_mision", "secreto", "objetivo_final", "resumen", "localizaciones"]
 
 
 def generate_next(client, setup: dict, story: str, people: list[str], change: dict, spread: list[dict] = (),
@@ -622,7 +632,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     old = setup["mundo"]
     props = schema(False, [c["posicion"] for c in spread])["properties"]
-    keep = [*ROLES, "arranque", "mision", "localizaciones", "secreto", "resumen", "situacion", "amenaza_vigente",
+    keep = [*ROLES, "arranque", "mision", "localizaciones", "secreto", "objetivo_final", "resumen", "situacion", "amenaza_vigente",
             "amenaza_acecho", *(["lecturas"] if spread else [])]
     props = {k: props[k] for k in keep} | {"cambio": _TEXT}
     prompt = NEXT_PROMPT.format(
@@ -751,6 +761,7 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
         lines.append(f"- **{p['nombre']}**, {p['papel']}: {p.get('quien', '')}{extra}")
     lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
+              *([f"**Objetivo final:** {world['objetivo_final']}", ""] if world.get("objetivo_final") else []),
               "**Lugares de la misión:** " + ", ".join(_place_names(world)), "",
               "*El narrador guarda un secreto sobre este mundo.*"]
     return "\n".join(lines)
@@ -765,6 +776,8 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
         f"{names['amenaza_acecho']} (aún no ha estallado; anúncialo con señales): {world['amenaza_acecho']}",
         f"Estilo de nombres (úsalo para cualquier personaje nuevo): {world['estilo_nombres']}",
         f"Misión: {world['mision']}",
+        *([f"Objetivo final de la aventura (fijo: todo el camino lleva hacia él): {world['objetivo_final']}"]
+          if world.get("objetivo_final") else []),
         "Lugares de la misión: " + ", ".join(_place_names(world)),
         f"Secreto (solo lo sabes tú; desvélalo con pistas, poco a poco): {world['secreto']}",
     ])
@@ -826,8 +839,9 @@ def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tupl
                          f"arranque: {world['objetivo']} ({world['motivo']}).", "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
                f"{world['mision']}.{meet}")
-    climax = (main["pasos"][2], fill(main["climax"]) + end_thread + " Cuando se resuelva, cierra la historia con sus "
-                                                                    "consecuencias.", "climax")
+    final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
+    climax = (main["pasos"][2], fill(main["climax"]) + final + end_thread + " Cuando se resuelva, cierra la historia "
+                                                                            "con sus consecuencias.", "climax")
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
@@ -901,7 +915,7 @@ ha pasado. Nombres de lugar inventados, sin repetir ninguno ya usado ni estos: {
 # el gran momento al que se acaba de llegar (enlace, revelación, giro o clímax): su plantilla es la intención; la IA
 # la concreta con lo que ha pasado de verdad, para que no parezca escrito antes de empezar
 EVENT_PROMPT = """El gran momento al que llega ahora la historia: {title}. Lo que debe ocurrir, en general: {guide}
-Escribe en «momento» cómo ocurre en ESTA historia (máximo 50 palabras): concreto, con los personajes, lugares y \
+{final}Escribe en «momento» cómo ocurre en ESTA historia (máximo 50 palabras): concreto, con los personajes, lugares y \
 decisiones que ya han salido, y que sea consecuencia de lo que el protagonista ha hecho. Respeta la intención de lo \
 que debe ocurrir; no lo resuelvas ni cierres la historia.
 """
@@ -931,7 +945,9 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
         moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start) if count else
         "una lista vacía (no hacen falta lugares).",
-        event=EVENT_PROMPT.format(title=event[0], guide=event[1]) if event else "",
+        event=EVENT_PROMPT.format(title=event[0], guide=event[1], final=(
+            f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "
+            "complique el camino hacia él.\n") if world.get("objetivo_final") else "") if event else "",
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE)
     place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo")},
