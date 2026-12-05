@@ -1055,8 +1055,10 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
 
     controller.start_story(conv.id, ARIA | {"imagenes": "sí"})
     controller.create_world(conv.id)
-    assert sorted(controller.paint_portraits(conv.id)["pintados"]) == ["Bram", "Nela", "Orsk", "Tieva"]
-    assert sorted(painted) == ["bram.png", "nela.png", "orsk.png", "tieva.png"]
+    result = controller.paint_portraits(conv.id)  # el tuyo va en la misma tanda que los rostros
+    assert sorted(result["pintados"]) == ["Aria", "Bram", "Nela", "Orsk", "Tieva"] and result["faltan"] == 0
+    assert sorted(painted) == ["bram.png", "nela.png", "orsk.png", "protagonista.png", "tieva.png"]
+    assert result["protagonista"].startswith(f"/conversations/{conv.id}/retratos/protagonista.png")
     assert controller.paint_portraits(conv.id) == {"pintados": []}  # ya están: no se repintan
     sheet = next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")
     assert sheet["retrato"].startswith(f"/conversations/{conv.id}/retratos/nela.png?v=")
@@ -1525,3 +1527,16 @@ def test_cambiar_el_narrador_o_los_retratos_no_borra_el_mundo(tmp_path):
     assert setup["mundo"] == world and len(controller.story(conv.id).characters.all()) == faces
     assert setup["narrador"] == "noir" and setup["imagenes"] == "sí"
     assert setup["generos"] == ARIA["generos"]  # lo que da forma al mundo no se cambia por aquí
+
+
+def test_el_narrador_corta_la_tanda_de_retratos(tmp_path):
+    from fabula.models.portraits import paint_each
+    calls = []
+    jobs = [(tmp_path / f"{n}.png", "x", 1) for n in "abc"]
+    done = paint_each(lambda text, seed: calls.append(1) or b"png", jobs, stop=lambda: len(calls) >= 1)
+    assert [p.name for p in done] == ["a.png"]  # el narrador quería la tarjeta: los demás, en la siguiente tanda
+    controller, _ = make(tmp_path, WorldClient([]))
+    with controller._text_turn():
+        assert not controller._text_wants_gpu()  # ya la tiene: nadie espera
+    assert controller._gpu_lock.acquire(blocking=False)
+    controller._gpu_lock.release()

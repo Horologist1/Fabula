@@ -185,8 +185,8 @@ class ImageEngine:
         raise OSError("el motor de imágenes no responde")
 
 
-def paint(jobs: list[tuple[Path, str, int]]) -> list[Path]:
+def paint(jobs: list[tuple[Path, str, int]], stop=None) -> list[Path]:
     """Pinta una tanda de retratos: [(dónde guardarlo, prompt, semilla)]. Devuelve los que ha pintado."""
     from fabula.models.portraits import ImageClient, paint_each  # aquí: así importar este módulo no carga nada más
     with ImageEngine() as url:
-        return paint_each(ImageClient(url).generate, jobs)
+        return paint_each(ImageClient(url).generate, jobs, stop)

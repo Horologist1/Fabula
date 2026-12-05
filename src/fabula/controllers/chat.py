@@ -1,3 +1,5 @@
+import contextlib
+import inspect
 import random
 import shutil
 import threading
@@ -89,6 +91,8 @@ class ChatController:
         self._analysis_lock = threading.Lock()  # dos análisis a la vez escribirían las mismas fichas
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
         self._gpu_lock = threading.Lock()
+        # la IA de texto quiere la tarjeta: la tanda de retratos se corta antes del siguiente (ver _paint y _text_turn)
+        self._text_waiters, self._waiters_lock = 0, threading.Lock()
         self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes
         self.world_progress: dict[int, int] = {}  # partida → caracteres que lleva escritos el mundo que se crea
         self.inventing: dict[int, str] = {}  # partida → trama libre que la IA está inventando (antes del mundo)
@@ -181,7 +185,8 @@ class ChatController:
         if not setup or not setup.get("mundo"):
             return None
         self._need_model()
-        return describe_protagonist(self.client, setup)
+        with self._text_turn():  # tras el retrato que se esté pintando
+            return describe_protagonist(self.client, setup)
 
     def draw_story(self, current: dict, only: str = "") -> dict:
         """La tirada de la historia (una carta por acto) del formulario, o una de sus cartas otra vez.
@@ -211,7 +216,8 @@ class ChatController:
         if not cards:
             return {"tirada": [], "definidores": keep}
         try:
-            new, readings = roll_definers(self.client, setup, cards, keep)
+            with self._text_turn():
+                new, readings = roll_definers(self.client, setup, cards, keep)
         except ValueError:
             new, readings = {}, {}
         for c in cards:
@@ -237,7 +243,8 @@ class ChatController:
         if saved and saved.get("mundo"):
             setup = saved | {"pronombres": setup.get("pronombres", saved.get("pronombres", ""))}
             taken = [c.name for c in self.story(conversation_id).characters.all()]
-        return suggest_names(self.client, setup, [*taken, *self.used_names.recent()])
+        with self._text_turn():
+            return suggest_names(self.client, setup, [*taken, *self.used_names.recent()])
 
     def create_world(self, conversation_id: int) -> dict | None:
         """Genera (o vuelve a generar, con «Otro mundo») el mundo de la historia a partir de una tirada de cartas nueva.
@@ -263,8 +270,9 @@ class ChatController:
                 self.inventing[conversation_id] = setup["trama"][0]
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
-            world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
-                                          on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
+            with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
+                world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
+                                              on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
         except TimeoutError:
             return {"error": SLOW_WORLD}
         except (OSError, ValueError) as e:
@@ -562,7 +570,7 @@ class ChatController:
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
         reply = []
         try:
-            with self._gpu_lock:  # si se están pintando retratos, espera a que acaben
+            with self._text_turn():  # si se están pintando retratos, espera al que está a medias
                 for chunk in self.client.stream_chat(window):
                     reply.append(chunk)
                     yield chunk
@@ -624,11 +632,20 @@ class ChatController:
             return None
         if not self.wants_portraits(conversation_id):
             return {"pintados": []}
-        missing = [c for c in story.characters.all() if not self._portrait_path(story, c).exists()]
+        targets = [(c, self._portrait_path(story, c)) for c in story.characters.all()]
+        if setup.get("nombre"):  # también el tuyo, en la misma tanda (cada tanda arranca y para el motor)
+            targets.insert(0, (self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE))
+        missing = [(c, path) for c, path in targets if not path.exists()]
         if not missing:
             return {"pintados": []}
-        error = self._paint(story, setup, missing)
-        return {"pintados": [], "error": error} if error else {"pintados": [c.name for c in missing]}
+        error = self._paint(story, setup, [c for c, _ in missing], [path for _, path in missing])
+        # si el narrador cortó la tanda, solo cuentan los que se pintaron; el resto, en la siguiente
+        done = [(c, path) for c, path in missing if path.exists()]
+        result = {"pintados": [c.name for c, _ in done], "faltan": len(missing) - len(done)}
+        mine = next((path for c, path in done if path.name == PROTAGONIST_FILE), None)
+        if mine:
+            result["protagonista"] = self._portrait_url(conversation_id, story, None, mine)
+        return result | ({"error": error} if error else {})
 
     def repaint_portrait(self, conversation_id: int, name: str) -> dict | None:
         """«Repintar»: otra semilla al azar (otra cara y otra composición), con lo que diga ahora su ficha
@@ -672,6 +689,28 @@ class ChatController:
         path.write_bytes(image)  # se llama .png aunque sea JPG, como los de Infomaniak: el navegador lo reconoce igual
         return {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
+    @contextlib.contextmanager
+    def _text_turn(self):
+        """La tarjeta para la IA de texto: avisa a la tanda de retratos para que se corte tras el que está pintando
+        (antes se esperaba la tanda entera, y con el motor atascado la partida parecía colgada) y la coge."""
+        with self._waiters_lock:
+            self._text_waiters += 1
+        acquired = False
+        try:
+            self._gpu_lock.acquire()
+            acquired = True
+        finally:
+            with self._waiters_lock:
+                self._text_waiters -= 1
+        try:
+            yield
+        finally:
+            if acquired:
+                self._gpu_lock.release()
+
+    def _text_wants_gpu(self) -> bool:
+        return self._text_waiters > 0
+
     def _paint(self, story: Story, setup: dict, characters: list[Character], paths: list[Path] | None = None) -> str:
         """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
         build = getattr(self.painter, "prompt", portraits.prompt)  # los retratos en internet llevan su prompt corto
@@ -679,10 +718,15 @@ class ChatController:
         seeds = [portraits.new_seed(self.rng) for _ in characters]  # cada pintada, otra: más variedad
         jobs = [(path, build(c, setup, n), n) for c, path, n in zip(characters, paths, seeds)]
         with self._gpu_lock:
+            if self._text_wants_gpu():  # el narrador va primero: esta tanda, después
+                return ""
             try:
                 if hasattr(self.client, "unload") and self.client.model:
                     self.client.unload()
-                self.painter(jobs)
+                if "stop" in inspect.signature(self.painter).parameters:
+                    self.painter(jobs, stop=self._text_wants_gpu)
+                else:
+                    self.painter(jobs)
             except (OSError, ValueError) as e:
                 return f"No se pudieron pintar los retratos: {e}"
         return ""
@@ -702,8 +746,9 @@ class ChatController:
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
         try:
-            return trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(setup, self.story(
-                conversation_id).load_state()) is not None)
+            with self._text_turn():
+                return trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(setup, self.story(
+                    conversation_id).load_state()) is not None)
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
 
@@ -1175,7 +1220,7 @@ class ChatController:
             return None
         turns = conversation.turns()
         story = self.story(conversation_id)
-        with self._analysis_lock, self._gpu_lock:
+        with self._analysis_lock, self._text_turn():
             # si la narración falló no se guardó nada: no hay turno nuevo y no se vuelve a analizar el anterior
             if len(turns) < 2 or turns[-1].role != "assistant" or story.load_state().get("analizados") == len(turns):
                 return {"messages": []}

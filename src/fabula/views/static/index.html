@@ -1389,8 +1389,7 @@
         lastPcSpread = [];
         showSpread(result);
         showPlayerSheet(result.ficha);
-        portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;
-        paintPortraits();
+        portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
         if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
       }
       inWorld("worldGo").textContent = result.world ? "Aceptar mundo" : "Seguir sin mundo";
@@ -1524,19 +1523,13 @@
   // En el resumen, con retratos activados, se pintan tu retrato y los que falten: al empezar ya están. Si no acaban a
   // tiempo, la partida empieza igual (el servidor espera a que termine la tanda antes de narrar)
   let pcPainting = false;
-  async function paintBeforeStart() {
-    if (!portraitsOn || currentId === null) return;
-    if (inWorld("pcPortrait").hidden && !pcPainting && inWorld("pcName").value.trim()) {
-      pcPainting = true;
-      if (phase === "resumen") showRecap();
-      try {
-        const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: inWorld("pcName").value.trim() })).json();
-        if (!r.error) showPcPortrait(r.retrato);
-      } catch { /* sin retrato: se puede pintar luego desde tu ficha */ }
-      pcPainting = false;
-      if (phase === "resumen") showRecap();
-    }
-    paintPortraits();
+  async function paintBeforeStart() {  // una sola tanda: tu retrato y los de los rostros
+    if (!portraitsOn || currentId === null || painting) return;
+    pcPainting = inWorld("pcPortrait").hidden;
+    if (phase === "resumen") showRecap();
+    await paintPortraits();
+    pcPainting = false;
+    if (phase === "resumen") showRecap();
   }
 
   function showPcPortrait(url) {
@@ -2162,7 +2155,7 @@
 
   // Retratos: se pintan en una tanda los que falten. No bloquea la página: si se manda un turno mientras tanto,
   // el servidor espera a que acaben (la tarjeta gráfica no da para las dos cosas a la vez)
-  let portraitsOn = false, painting = false;
+  let portraitsOn = false, painting = false, portraitsPending = false;
   async function paintPortraits() {
     if (!portraitsOn || painting || currentId === null) return;
     painting = true;
@@ -2173,6 +2166,8 @@
     }, 1000);
     try {
       const r = await (await api("POST", "/conversations/" + currentId + "/retratos")).json();
+      if (r.protagonista) showPcPortrait(r.protagonista);
+      portraitsPending = (r.faltan || 0) > 0;  // el narrador cortó la tanda: el resto, tras el próximo turno
       if (r.error) note.textContent = r.error;
       else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
       else note.remove();
@@ -2267,7 +2262,7 @@
       const result = await (await api("POST", "/conversations/" + currentId + "/analyze")).json();
       wait.remove();
       result.messages.forEach((m) => bubble(m.role, m.content));
-      if (result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
+      if (portraitsPending || result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
       if (result.error) bubble("note", result.error);
       if (result.consecuencias) hurts = result.consecuencias;  // ya con su nombre, o curadas
       clock = result.reloj || null;

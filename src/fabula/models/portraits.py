@@ -189,6 +189,9 @@ def new_seed(rng=random) -> int:
     return rng.randrange(2 ** 31)
 
 
+IMAGE_TIMEOUT = 180  # segundos por retrato: con 600, un motor atascado dejaba la partida esperando diez minutos
+
+
 class ImageClient:
     """Habla con sd-server por HTTP (su API compatible con la de Stable Diffusion WebUI)."""
 
@@ -201,7 +204,7 @@ class ImageClient:
                 "seed": seed_value}
         req = urllib.request.Request(self.base_url + "/sdapi/v1/txt2img", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=600) as r:
+        with urllib.request.urlopen(req, timeout=IMAGE_TIMEOUT) as r:
             images = json.loads(r.read()).get("images") or []
         if not images:
             raise ValueError("el motor de imágenes no ha devuelto ninguna imagen")
@@ -315,17 +318,21 @@ class CloudPainter:
             raise ValueError("Infomaniak no ha devuelto ninguna imagen")
         return base64.b64decode(images[0]["b64_json"])
 
-    def __call__(self, jobs: list) -> list:
+    def __call__(self, jobs: list, stop=None) -> list:
         """Como image_setup.paint: [(dónde guardarlo, prompt, semilla)] → los que ha pintado."""
-        return paint_each(self.generate, jobs)
+        return paint_each(self.generate, jobs, stop)
 
 
-def paint_each(generate, jobs: list) -> list:
+def paint_each(generate, jobs: list, stop=None) -> list:
     """Pinta los retratos de una tanda uno a uno, con un reintento cada uno. Si alguno falla, sigue con los demás
     (antes, un fallo dejaba sin retrato a todos los que venían detrás) y al final avisa de cuáles no se pintaron.
-    El error queda en fabula.log: sin él no había forma de saber qué había pasado."""
+    El error queda en fabula.log: sin él no había forma de saber qué había pasado.
+    `stop()`: si devuelve True, la tanda se corta antes del siguiente retrato (la IA de texto lo necesita: el narrador
+    va primero, y los que falten se pintan en la tanda siguiente)."""
     done, failed = [], []
     for path, text, seed_value in jobs:
+        if stop and stop():
+            break
         path.parent.mkdir(parents=True, exist_ok=True)
         for attempt in (1, 2):
             try:
