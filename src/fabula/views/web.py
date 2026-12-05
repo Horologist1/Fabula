@@ -168,6 +168,24 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
     return {"ok": True}
 
 
+class ConceptRequest(BaseModel):
+    """Lo marcado en el formulario, para sugerir ideas de partida que encajen."""
+    generos: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=4)
+    ambientacion: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=3)
+    registro: str = Field(default="", max_length=20)
+    narrador: str = Field(default="", max_length=20)
+    tono: str = Field(default="", max_length=300)
+
+
+@app.post("/conceptos")
+def suggest_concepts(request: ConceptRequest):
+    """El botón «Sugerir ideas»: cada vez, otras ideas de partida."""
+    try:
+        return {"ideas": controller.suggest_concepts(request.model_dump())}
+    except OSError as e:
+        raise HTTPException(503, f"La IA no responde: {e}")
+
+
 class NameRequest(BaseModel):
     """Lo elegido en el formulario hasta ahora, para sugerir nombres que encajen."""
     generos: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=4)

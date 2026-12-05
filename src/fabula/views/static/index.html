@@ -188,7 +188,8 @@
   .story .subgroup { border: 1px solid var(--line); }
   .story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .story .feature h4 { color: var(--accent); }
-  .story .concept span { font: 600 1.1rem "Fraunces", Georgia, serif; }
+  .concept-options { display: grid; gap: 6px; }
+  .concept-options button { text-align: left; }
   #worldText > :first-child { margin-top: 0; }
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
   #worldText ul { margin: .3em 0 .8em; padding-left: 1.2em; }
@@ -325,10 +326,15 @@
   <form id="story" class="msg assistant story" hidden>
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir: con eso crearé un mundo nuevo, y después crearás tu personaje en él.</p>
-    <label class="concept"><span>¿De qué va tu historia?</span>
+    <label class="concept"><span>¿De qué va tu historia? <small>(opcional: si lo dejas vacío, es sorpresa)</small></span>
       <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
-      <small>Opcional. Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
+      <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
     </label>
+    <div class="name-roll">
+      <button type="button" class="ghost" id="conceptRoll">Sugerir ideas</button>
+      <small>Según lo que marques abajo (trama, ambientación, tono…).</small>
+    </div>
+    <div id="conceptOptions" class="concept-options"></div>
     <section class="step-box">
       <h3 class="step">1 · Narrador <small>(cómo se cuenta)</small></h3>
       <fieldset>
@@ -341,21 +347,18 @@
         <div class="genres" id="register"></div>
         <small id="registerHelp"></small>
       </fieldset>
-      <details class="machine" id="narratorMore">
-        <summary>Más opciones <small>(prosa, intensidad y detalles; si no las tocas, valen las de por defecto)</small></summary>
-        <fieldset>
-          <legend>Prosa <small>(cómo escribe: frases cortas y sencillas o largas y descriptivas)</small></legend>
-          <div class="genres" id="prose"></div>
-        </fieldset>
-        <fieldset>
-          <legend>Intensidad <small>(cuánto se muestra de lo duro y lo íntimo: suave lo insinúa, intensa no suaviza nada)</small></legend>
-          <div class="genres" id="intensity"></div>
-        </fieldset>
-        <label><span>Detalles y estilo</span>
-          <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
-          <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
-        </label>
-      </details>
+      <fieldset>
+        <legend>Prosa <small>(cómo escribe: frases cortas y sencillas o largas y descriptivas)</small></legend>
+        <div class="genres" id="prose"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Intensidad <small>(cuánto se muestra de lo duro y lo íntimo: suave lo insinúa, intensa no suaviza nada)</small></legend>
+        <div class="genres" id="intensity"></div>
+      </fieldset>
+      <label><span>Detalles y estilo</span>
+        <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
+        <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
+      </label>
     </section>
     <section class="step-box">
       <h3 class="step">2 · Historia <small>(qué pasa)</small></h3>
@@ -394,10 +397,6 @@
           <div class="genres" id="elementsMode"></div>
           <div class="genres" id="elements" hidden></div>
         </fieldset>
-        <fieldset>
-          <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
-          <div class="genres" id="obsession"></div>
-        </fieldset>
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
         </label>
@@ -407,6 +406,10 @@
       </div>
       <div class="subgroup">
         <h4>Romance y límites</h4>
+        <fieldset>
+          <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
+          <div class="genres" id="obsession"></div>
+        </fieldset>
         <label class="check"><input type="checkbox" id="noRomance">
           <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
         </label>
@@ -661,6 +664,35 @@
     $("narratorHelp").textContent = NARRATORS[storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico"];
   };
   $("narrator").addEventListener("change", showNarrator);
+  // «Sugerir ideas»: la IA propone conceptos de historia con lo marcado en el formulario; pinchar uno lo pone en el campo
+  $("conceptRoll").addEventListener("click", async () => {
+    const button = $("conceptRoll"), box = $("conceptOptions");
+    button.disabled = true;
+    button.textContent = "Pensando…";
+    try {
+      const resp = await api("POST", "/conceptos", {
+        generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+        registro: pickedRegister(), narrador: storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico",
+        tono: $("tone").value.trim(),
+      });
+      const { ideas } = await resp.json();
+      box.replaceChildren(...ideas.map((idea) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ghost";
+        b.textContent = idea;
+        b.addEventListener("click", () => { $("concept").value = idea; box.replaceChildren(); });
+        return b;
+      }));
+      if (!ideas.length) box.textContent = "No han salido ideas; prueba otra vez.";
+    } catch (err) {
+      box.textContent = "No se pudieron pedir ideas a la IA (" + err.message + ").";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Otras ideas";
+    }
+  });
+
   // «Sugerir nombres»: la IA propone nombres que encajan con lo elegido; cada pulsación, otros
   inWorld("nameRoll").addEventListener("click", async () => {
     const button = inWorld("nameRoll"), box = inWorld("nameOptions");
@@ -732,7 +764,11 @@
   function showStorySetup(keepAnswers = false) {
     // primero vuelve a la página: fuera de ella, $("…") no encuentra sus campos y todo lo demás fallaría
     log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
-    if (!keepAnswers) storyForm.reset();
+    if (!keepAnswers) {
+      storyForm.reset();
+      $("conceptOptions").replaceChildren();
+      $("conceptRoll").textContent = "Sugerir ideas";
+    }
     limitGenres();
     limitSettings();
     showRegister();

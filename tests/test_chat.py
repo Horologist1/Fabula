@@ -1261,3 +1261,21 @@ def test_el_concepto_de_la_partida_llega_al_narrador(tmp_path):
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert "Concepto de la historia: " + idea in setup_msg
+
+
+class IdeasClient(FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.prompts = []
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        self.prompts.append(messages[0].content)
+        return {"ideas": ["Una  farera   esconde a un fugitivo", "", "Un cartero lee cartas ajenas"]}
+
+
+def test_sugerir_ideas_de_partida(tmp_path):
+    client = IdeasClient()
+    controller, _ = make(tmp_path, client)
+    ideas = controller.suggest_concepts({"generos": ["Misterio"], "ambientacion": ["Pueblo o vida rural"], "registro": "amable"})
+    assert ideas == ["Una farera esconde a un fugitivo", "Un cartero lee cartas ajenas"]
+    assert "Misterio, Pueblo o vida rural" in client.prompts[0] and "Tono: amable" in client.prompts[0]

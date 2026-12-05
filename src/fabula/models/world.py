@@ -680,6 +680,31 @@ Tipo de historia: {kinds}.{tone} Pronombres del protagonista: {pron}.
 Solo el nombre de pila, sin apellidos ni títulos."""
 
 
+CONCEPTS_PROMPT = """\
+Propón {n} ideas de partida para una historia de rol interactiva, una frase cada una (máximo 25 palabras).
+Tipo de historia: {kinds}.{tone}
+- Cada idea: quién es el protagonista (sin nombre), qué quiere o qué le pasa y qué lo complica.
+- Muy distintas entre sí, concretas y con gancho; nada de profecías, elegidos ni salvar el mundo.
+- Sin nombres propios de personas ni lugares.
+{language}"""
+
+
+def suggest_concepts(client, setup: dict, n: int = 3) -> list[str]:
+    """Ideas de partida en una frase para «¿De qué va tu historia?», con lo marcado en el formulario.
+    Lanza OSError si la IA falla."""
+    tone = "".join([f" Tono: {setup['registro']}." if setup.get("registro") else "",
+                    f" Detalles: {setup['tono']}." if setup.get("tono") else ""])
+    prompt = CONCEPTS_PROMPT.format(n=n, kinds=kinds(setup), tone=tone, language=LANGUAGE)
+    schema = {"type": "object", "properties": {"ideas": {"type": "array", "items": {"type": "string"},
+                                                         "minItems": n, "maxItems": n}}, "required": ["ideas"]}
+    try:
+        data = client.chat_json([Message("user", prompt)], schema, temperature=1.0, max_tokens=400)
+    except ValueError:
+        return []
+    ideas = [" ".join(str(i).split()) for i in (data.get("ideas") if isinstance(data, dict) else None) or []]
+    return [i[:300] for i in ideas if i][:n]
+
+
 def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list[str]:
     """Nombres para el protagonista que encajan con la historia elegida (el botón «Sugerir nombres» del creador).
     Cada llamada da otros: temperatura alta y los ya usados, prohibidos. Lanza OSError si la IA falla."""
