@@ -1093,8 +1093,8 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
              world["situacion"], "",
              f"**{names['amenaza_vigente']}:** {world['amenaza_vigente']}", "",
              f"**{names['amenaza_acecho']}:** {world['amenaza_acecho']}", "", "**Rostros**"]
-    for p in faces:  # solo lo que aparentan: sus motivos, su papel y lo que ocultan se descubren jugando
-        lines.append(f"- **{p['nombre']}**" + (f": {p['aparenta']}" if p.get("aparenta") else ""))
+    for p in faces:  # quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
+        lines.append(f"- **{p['nombre']}**" + (f": {p['quien']}" if p.get("quien") else ""))
     lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
               *([f"**Objetivo final:** {world['objetivo_final']}", ""] if world.get("objetivo_final") else []),
@@ -1108,8 +1108,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
     return {"nombre": world["nombre"], "resumen": world.get("resumen", ""), "situacion": world["situacion"],
             "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]},
                          {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
-            # de los rostros, solo lo que aparentan: su papel, sus motivos y lo que ocultan se descubren jugando
-            "rostros": [{"nombre": p["nombre"], "aparenta": p.get("aparenta", ""),
+            # de los rostros, quién es (lo mismo que su ficha): su papel, sus motivos y lo que oculta se descubren jugando
+            "rostros": [{"nombre": p["nombre"], "quien": p.get("quien", ""),
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}

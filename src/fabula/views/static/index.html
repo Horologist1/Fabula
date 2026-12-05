@@ -1372,8 +1372,8 @@
     const faces = el("div", "wv-faces");
     for (const f of m.rostros) {
       const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
-      // solo lo que aparenta: su papel, sus motivos y lo que oculta se descubren jugando
-      card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.aparenta ? el("span", null, f.aparenta) : "");
+      // quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
+      card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "");
       faces.append(card);
     }
     box.append(section("Rostros", faces));
