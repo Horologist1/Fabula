@@ -198,7 +198,10 @@
   .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .genres input { position: absolute; opacity: 0; }  /* sigue siendo accesible con teclado; se ve la etiqueta */
   .genres label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
-  .genres label[data-n]::after { content: attr(data-n); margin-left: 6px; }  /* orden en que se marcó */
+  /* orden en que se marcó: un número en un círculo dibujado con CSS (los «①②③» se veían mal en algunas fuentes) */
+  .genres label[data-n]::after { content: attr(data-n); display: inline-grid; place-items: center; width: 1.35em;
+    height: 1.35em; margin-left: 6px; border-radius: 50%; background: var(--btn-fg); color: var(--btn);
+    font: 700 0.72rem/1 system-ui, sans-serif; vertical-align: 1px; }
   .story legend small, .machine summary small { font-weight: 400; color: var(--muted); }
   .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
   .machine summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
@@ -226,10 +229,11 @@
   .help { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px;
           border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font: 600 0.7rem/1 system-ui, sans-serif;
           cursor: help; vertical-align: 1px; }
-  .help .tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content;
+  /* fija a la ventana y colocada por placeTip(): así ni se corta por los lados ni queda tapada por el índice */
+  .help .tip { position: fixed; left: 0; top: 0; width: max-content;
                max-width: 280px; padding: 8px 10px; border-radius: 8px; background: var(--bot); color: var(--fg, inherit);
                border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); font: 400 0.8rem/1.35 system-ui, sans-serif;
-               text-align: left; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 6; }
+               text-align: left; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 50; }
   .help:hover .tip, .help:focus .tip { opacity: 1; }
   .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }
   .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -686,6 +690,13 @@
     "romántico": "«Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.»",
   };
   const storyForm = $("story"), worldCard = $("worldCard");
+  // Coloca la explicación de un «?» encima (o debajo, si arriba no cabe por el índice fijo), siempre dentro de la ventana
+  function placeTip(help) {
+    const tip = help.querySelector(".tip"), r = help.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight, top = ($("storyNav")?.getBoundingClientRect().bottom || 0) + 8;
+    tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+    tip.style.top = (r.top - h - 8 >= top ? r.top - h - 8 : r.bottom + 8) + "px";
+  }
   // Las explicaciones entre paréntesis del creador pasan a un «?»; «obligatoria» y «opcional» se quedan a la vista
   storyForm.querySelectorAll("legend > small, label.check span > small").forEach((small) => {
     let text = small.textContent.trim().replace(/^\(|\)$/g, "");
@@ -697,6 +708,8 @@
       help.tabIndex = 0;
       help.setAttribute("aria-label", text);
       help.append(el("span", "tip", text.charAt(0).toUpperCase() + text.slice(1)));
+      help.addEventListener("mouseenter", () => placeTip(help));
+      help.addEventListener("focus", () => placeTip(help));
       parent.insertBefore(help, small);
     }
     small.remove();
@@ -846,7 +859,7 @@
       i.disabled = full && !i.checked;
       const n = genreOrder.indexOf(i.value);
       if (n < 0) delete i.parentElement.dataset.n;
-      else i.parentElement.dataset.n = "①②③"[n];
+      else i.parentElement.dataset.n = n + 1;
     });
   }
   $("genres").addEventListener("change", limitGenres);
