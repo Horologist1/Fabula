@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import elements, omens, plots, portraits, threads
+from fabula.models import decisions, elements, omens, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -384,6 +384,7 @@ class ChatController:
                 "fin_aventura": bool(state.get("fin_aventura")),
                 "objetivo_parte": self._part_line(setup, state).partition(": ")[2].rstrip("."),
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
+                "decisiones": decisions.panel(state.get("decisiones", [])),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
 
     @staticmethod
@@ -466,6 +467,9 @@ class ChatController:
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
             state["terminada"] = True
+        if echo := self._echo(setup_now, state):  # la decisión que volvía ya está narrada
+            echo["vuelto"] = True
+            state["eco_aviso"] = decisions.reveal_line(echo)
         if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
             state["tokens_ultimo_turno"] = self.client.last_usage
         story.save_state(state)
@@ -846,6 +850,15 @@ class ChatController:
             goal = (setup.get("mundo") or {}).get("mision", "").rstrip(".")
         return n, goal
 
+    def _echo(self, setup: dict, state: dict) -> dict | None:
+        """La decisión que vuelve en el turno que se va a narrar: en las mini-misiones o después de la aventura,
+        y no cuando hay una prueba que narrar o un final (ya traen lo suyo). None si no toca ninguna."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if (kinds and (i >= len(kinds) or kinds[i] not in ("mision", "despues"))) or state.get("final") \
+                or "resultado" in state.get("prueba", {}):
+            return None
+        return decisions.due(state.get("decisiones", []), state.get("turno", 0) + 1)
+
     def _part_line(self, setup: dict, state: dict) -> str:
         n, goal = self._part(setup, state)
         return f"Objetivo de esta parte de la aventura (parte {n}): {goal}." if goal else ""
@@ -901,6 +914,8 @@ class ChatController:
                                    self._ahead_line(setup, state) if pulse == "tension" else "", pulse_line,
                                    place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._consequences_line(state)] if line]
+        if echo := self._echo(setup, state):
+            parts.append(decisions.narrator_line(echo))
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("visto", {})
@@ -1007,6 +1022,12 @@ class ChatController:
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
             threads.save(story.threads_path, open_threads)
         state["tema"] = analysis.theme or state.get("tema", "")
+        if aviso := state.pop("eco_aviso", ""):
+            messages.append(("tarot", aviso))
+        if analysis.decision:
+            if not state.get("mazos"):
+                state["mazos"] = new_decks(self.rng)
+            decisions.add(state.setdefault("decisiones", []), analysis.decision, turn, state["mazos"], self.rng)
 
         if analysis.chronicle:
             story.add_chronicle(f"(Turno {turn}) {analysis.chronicle}")
@@ -1117,6 +1138,8 @@ class ChatController:
         pending = threads.load(story.threads_path)[threads.OPEN]
         if pending:
             told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
+        if state is not None and (chosen := decisions.story_line(state.get("decisiones", []))):
+            told.append(chosen)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
@@ -1185,6 +1208,8 @@ class ChatController:
         characters = story.characters.all()
         people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
         told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        if chosen := decisions.story_line(state.get("decisiones", [])):
+            told.append(chosen)
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent())

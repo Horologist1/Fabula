@@ -2329,10 +2329,11 @@
   }
 
   function historyCards(data) {
-    if (!data.resumen.length && !data.cronica.length && !(data.hilos || []).length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
+    if (!data.resumen.length && !data.cronica.length && !(data.hilos || []).length && !(data.decisiones || []).length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
     return [
       data.resumen.length && card(el("h3", null, "Lo que ha pasado"), bulletList(data.resumen)),
       (data.hilos || []).length && card(el("h3", null, "Hilos abiertos"), bulletList(data.hilos)),
+      (data.decisiones || []).length && card(el("h3", null, "Tus decisiones"), bulletList(data.decisiones)),
       data.cronica.length && card(el("h3", null, "Momentos clave"), bulletList(data.cronica)),
     ].filter(Boolean);
   }

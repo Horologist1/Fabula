@@ -666,3 +666,10 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 
 ### Por qué
 Los personajes saltaban de tema: cada turno el narrador recibía a la vez un pulso de tensión al azar, la orden de cerrar con un gancho, el paso, su carta y los elementos, y un modelo pequeño intentaba cumplirlo todo. Y lo que quedaba abierto en una parte no llegaba a la siguiente.
+
+## Sistema narrativo, fase 2 — Las decisiones pesan (2026-12-05)
+
+- **Qué hace:** cuando el jugador elige algo con coste (perdonar, traicionar, prometer, mentir, elegir bando, sacrificar algo), el analista lo dice en una frase y Python lo guarda en `estado.json` («decisiones») con una carta de Visión y el turno en que volverá, entre 3 y 6 turnos después (`models/decisions.py`).
+- **Cómo vuelve:** ese turno el narrador recibe la decisión y la carta: del derecho, vuelve a favor; invertida, se cobra un precio. En el chat sale «Vuelve tu decisión · …». Como mucho una por turno, solo en las mini-misiones o después de la aventura, y no cuando hay una prueba que narrar.
+- **Dónde más pesa:** los grandes momentos, el objetivo de cada parte y «Otra aventura» reciben las últimas decisiones. En el panel, pestaña de la historia, «Tus decisiones».
+- **Por qué con carta:** Python decide cuándo y hacia dónde vuelve; la IA solo lo cuenta (principio 1 del PLAN). Así una decisión no vuelve siempre para mal ni siempre para bien.

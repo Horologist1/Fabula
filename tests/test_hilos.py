@@ -85,3 +85,30 @@ def test_en_la_tension_de_una_mision_el_narrador_ve_lo_que_se_avecina(tmp_path):
     ahead = controller._ahead_line(setup, {"paso": mission})
     assert "no lo reveles" in ahead and steps[kinds.index("suceso")][1] in ahead
     assert controller._ahead_line(setup, {"paso": 0}) == ""  # en el prólogo, no
+
+
+def test_una_decision_vuelve_unos_turnos_despues_con_su_carta(tmp_path):
+    from fabula.models import decisions
+    client = StoryClient([analysis() | {"decision": "Perdonaste a Brenn aunque te había robado."}]
+                         + [analysis() for _ in range(decisions.ECHO_MAX + 1)])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+    play(controller, conv.id, "Le perdono")
+    entry = story.load_state()["decisiones"][0]
+    assert entry["texto"] == "Perdonaste a Brenn aunque te había robado" and "carta" in entry
+    assert controller.sheets(conv.id)["decisiones"] == ["Perdonaste a Brenn aunque te había robado"]
+    seen = None
+    for turn in range(2, decisions.ECHO_MAX + 3):
+        "".join(controller.send(conv.id, "Sigo"))
+        if any("vuelve una decisión" in m.content for m in client.received):
+            seen = turn
+            assert "Perdonaste a Brenn" in next(m.content for m in client.received if "vuelve una decisión" in m.content)
+            result = controller.analyze_last(conv.id)
+            assert any("Vuelve tu decisión" in m["content"] for m in result["messages"])
+            break
+        controller.analyze_last(conv.id)
+    assert seen == entry["vuelve"]  # justo en el turno que le tocaba, y solo una vez
+    assert story.load_state()["decisiones"][0]["vuelto"]
+    "".join(controller.send(conv.id, "Sigo"))
+    assert not any("vuelve una decisión" in m.content for m in client.received)

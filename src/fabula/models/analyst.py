@@ -45,9 +45,10 @@ SCHEMA = {
         "tema": {"type": "string"},
         "hilos_nuevos": {"type": "array", "items": {"type": "string"}},
         "hilos_cerrados": {"type": "array", "items": {"type": "integer"}},
+        "decision": {"type": "string"},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados"],
+                 "hilos_nuevos", "hilos_cerrados", "decision"],
 }
 
 PROMPT = """\
@@ -77,6 +78,10 @@ mucho dos; casi siempre ninguno ([]). No repitas los que ya están abiertos.
 - hilos_cerrados: los números de los hilos abiertos que este turno ha resuelto o cumplido del todo. Si ninguno, [].
 Hilos abiertos:
 {threads}
+- decision: si en este turno el jugador ha tomado una decisión con coste o con peso (perdonar o castigar a alguien, \
+traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y no a otro), cuéntala en una frase en \
+segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \
+una decisión: "".
 {language}
 """
 
@@ -115,6 +120,7 @@ class Analysis:
     theme: str = ""                      # de qué va la escena ahora: el narrador sigue con ello y no salta de tema
     new_threads: list[str] = field(default_factory=list)       # hilos que se abren (ver threads.py)
     closed_threads: list[int] = field(default_factory=list)    # números de los hilos abiertos que se cierran
+    decision: str = ""                   # una decisión con coste del jugador (ver decisions.py)
 
 
 def _clean_name(value) -> str:
@@ -153,7 +159,8 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     [str(t) for t in (data.get("hilos_nuevos") or []) if isinstance(t, str) and t.strip()][:5]
                     if isinstance(data.get("hilos_nuevos"), list) else [],
                     [n for n in (data.get("hilos_cerrados") or []) if isinstance(n, int) and not isinstance(n, bool)]
-                    if isinstance(data.get("hilos_cerrados"), list) else [])
+                    if isinstance(data.get("hilos_cerrados"), list) else [],
+                    _cut(data.get("decision") or "", CHRONICLE_WORDS) if isinstance(data.get("decision"), str) else "")
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
