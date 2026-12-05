@@ -14,8 +14,9 @@ es el protagonista («tú») y decide qué hace.
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
 - Narra las consecuencias de su acción en unas 200 palabras, con el diálogo dentro (cuántos párrafos y cómo se \
-reparten, según la forma del estilo elegido; si no hay, tres o cuatro): concreto y \
-sensorial, sin relleno, repeticiones ni moralejas. Una sola descripción (salvo que la prosa elegida pida más); el \
+reparten, según la forma del estilo elegido; si no hay, tres o cuatro): concreto, \
+sin relleno, repeticiones ni moralejas. Los detalles, de un sentido distinto cada vez (casi siempre lo que se ve o se \
+oye); los olores, muy de vez en cuando. Una sola descripción (salvo que la prosa elegida pida más); el \
 resto, para los personajes.
 - Drama en las reacciones: cada personaje reacciona con fuerza a lo que haces y a lo que pasa, según su carácter \
 (se ofende, se tensa, se ríe, se derrumba, contraataca, se cierra en banda). Réplicas con carga, gestos que \
@@ -61,7 +62,7 @@ NARRATOR_STYLES = {
     "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (horas, distancias, "
                  "nombres de lugares, costumbres, precios). Poca emoción en la voz: la emoción está en lo que hacen y "
                  "dicen los personajes. Algún apunte de cómo esto pesará después, sin desvelar el futuro."),
-    "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, olores, refugio, compañía), "
+    "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, refugio, compañía, manías), "
                  "humor amable y personajes entrañables con manías. Los problemas importan, pero hay hueco para "
                  "respirar y nadie es cruel sin motivo."),
     "romántico": ("el foco en las relaciones y la química: cercanía, roces, miradas que se sostienen o se apartan, "
@@ -76,8 +77,8 @@ PROSE_LEVELS = {
     "directa": ("Prosa directa: frases cortas y sencillas, vocabulario corriente, casi sin adjetivos ni metáforas. "
                 "Solo el detalle imprescindible y más peso para la acción y el diálogo."),
     "equilibrada": "",
-    "elaborada": ("Prosa elaborada: frases más largas y con ritmo, vocabulario rico y descripciones sensoriales "
-                  "más detalladas (luz, sonidos, olores, texturas); puedes describir dos cosas por turno en vez de "
+    "elaborada": ("Prosa elaborada: frases más largas y con ritmo, vocabulario rico y descripciones "
+                  "más detalladas (luz, sonidos, texturas, movimiento); puedes describir dos cosas por turno en vez de "
                   "una, sin perder claridad ni caer en lo cursi."),
 }
 
@@ -102,7 +103,7 @@ STYLE_SHAPES = {
              "relato contado en voz alta.",
     "cronista": "empieza situando la hora, el lugar o el dato; párrafos ordenados, de los hechos a las personas, "
                 "y cierra con una línea sobria.",
-    "acogedor": "empieza por algo pequeño y cercano (un olor, un gesto, comida); más diálogo que descripción, con "
+    "acogedor": "empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
                 "réplicas cortas.",
     "romántico": "céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
                  "párrafos cortos que se alargan cuando sube la tensión.",
@@ -114,7 +115,7 @@ STYLE_SHAPES = {
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
-    "empieza por un sonido, un olor o algo que se nota antes de verse",
+    "empieza por un sonido o algo que se nota antes de verse",
     "empieza por la reacción de otro personaje a lo que has hecho",
     "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
     "empieza por un detalle pequeño y concreto que nadie más ve",

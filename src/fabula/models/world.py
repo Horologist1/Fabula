@@ -90,7 +90,7 @@ def face_name(world: dict, roles: dict[str, str], key: str) -> str:
 def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     goals = f"objetivo (qué hay que conseguir allí: {plots.main(setup)['objetivos']})"
-    text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion sensorial (menos de 15 palabras) "
+    text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion (lo que se ve, menos de 15 palabras) "
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
             "aparta un obstáculo): nada de encargos sueltos.")
     duration = setup.get("duracion")
@@ -1086,7 +1086,7 @@ OPENINGS = [
     "con lo que hace siempre a esa hora, y lo que hoy no encaja",
     "con una visita que no esperaba",
     "con una frase de un recuerdo que la escena desmiente enseguida",
-    "con un sonido o un olor que lo cambia todo, y luego el lugar",
+    "con un sonido que lo cambia todo, y luego el lugar",
     "con una pequeña victoria o una buena noticia que la amenaza estropea",
 ]
 
