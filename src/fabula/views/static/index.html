@@ -347,6 +347,10 @@
       <div class="genres" id="narrator"></div>
     </fieldset>
     <fieldset>
+      <legend>Prosa <small>(directa: frases cortas y sencillas · elaborada: frases largas y más descripciones)</small></legend>
+      <div class="genres" id="prose"></div>
+    </fieldset>
+    <fieldset>
       <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
       <div class="genres" id="duration"></div>
     </fieldset>
@@ -590,6 +594,7 @@
   $("settingOther").addEventListener("input", limitSettings);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
   chips($("narrator"), "radio", "narrator", ["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"], ["clásico"]);
+  chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
@@ -634,6 +639,7 @@
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
       ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
       narrador: storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico",
+      prosa: storyForm.querySelector('input[name="prose"]:checked')?.value || "equilibrada",
       duracion: storyForm.querySelector('input[name="duration"]:checked')?.value || "media",
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),

@@ -62,6 +62,23 @@ NARRATOR_STYLES = {
 }
 
 
+# Cuánto se recrea la prosa, aparte del estilo. «equilibrada» no añade nada (la prosa clara de siempre).
+# La longitud del turno no cambia: cambia cómo se reparten las palabras.
+PROSE_LEVELS = {
+    "directa": ("Prosa directa: frases cortas y sencillas, vocabulario corriente, casi sin adjetivos ni metáforas. "
+                "Solo el detalle imprescindible y más peso para la acción y el diálogo."),
+    "equilibrada": "",
+    "elaborada": ("Prosa elaborada: frases más largas y con ritmo, vocabulario rico y descripciones sensoriales "
+                  "más detalladas (luz, sonidos, olores, texturas); puedes describir dos cosas por turno en vez de "
+                  "una, sin perder claridad ni caer en lo cursi."),
+}
+
+
+def prose_rule(level: str) -> str:
+    """La instrucción del nivel de prosa elegido; "" para el equilibrado o uno desconocido (partidas de antes)."""
+    return PROSE_LEVELS.get(level, "")
+
+
 def style_rule(style: str) -> str:
     """La instrucción del estilo de narrador elegido; "" para el clásico o uno desconocido (partidas de antes)."""
     rule = NARRATOR_STYLES.get(style, "")

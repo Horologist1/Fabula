@@ -115,6 +115,7 @@ class StorySetup(BaseModel):
     fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     narrador: Literal["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
+    prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas

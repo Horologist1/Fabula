@@ -35,7 +35,7 @@ STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
-    "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "duracion": (STORY, "Duración de la aventura"),
+    "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"),

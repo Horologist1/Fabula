@@ -16,7 +16,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import plots, portraits
-from fabula.models.narrator_prompt import LENGTH_REMINDER, style_rule
+from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
@@ -668,6 +668,8 @@ class ChatController:
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
         if style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
             lines.append(style_rule(setup["narrador"]))
+        if prose_rule(setup.get("prosa", "")):  # directa o elaborada; la equilibrada no añade nada
+            lines.append(prose_rule(setup["prosa"]))
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
