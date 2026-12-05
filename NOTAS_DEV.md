@@ -717,3 +717,28 @@ Idea de Miguel: que los problemas y las misiones tengan que ver con la misión p
 Lo vio Miguel. La causa: la última mini-misión del acto I lleva «lo extraño» de la trama («algo extraño… una desaparición, una señal, alguien que no debería estar ahí»; en terror, «un sonido»). En una aventura corta esa mini-misión es la primera después del prólogo, así que llegaba siempre en los turnos 2-3, y el modelo lo contaba casi siempre como un ruido que corta la escena. Ayudaban la pauta del narrador («a veces abre con… un sonido»), una forma de turno («empieza por un sonido») y los ganchos de cierre fijos («una puerta», «un ruido»).
 - Ahora cada partida elige una sola forma de lo extraño y el turno del paso en que llega (el primero o el segundo), con una semilla fija por partida y aventura (`ChatController._odd_event`): no cambia de un turno a otro, pero no es predecible. Y llega una sola vez, saliendo de lo que pasa, no como ruido o llamada a la puerta.
 - La tensión y la pauta del narrador piden no repetir el mismo recurso para complicar la escena; los ganchos de cierre son ejemplos que hay que variar.
+
+## Auditoría: menos órdenes y ninguna contradicha (2026-12-05)
+
+Miguel notó repeticiones e incoherencias tras un día de cambios rápidos. La causa de fondo: cuando algo salía mal se añadía «no hagas X» al prompt en vez de quitar X de donde salía, y la orden y la contraorden convivían (las plantillas de terror pedían «un ruido» y el narrador tenía prohibido el ruido). Un modelo pequeño, ante dos órdenes opuestas, elige al azar.
+
+**Cómo se arma ahora un turno del narrador** (todo en `controllers/turn_prompt.py`, `TurnPrompt._narrator_messages`):
+
+1. Arriba, lo que casi no cambia: `NARRATOR_PROMPT`, el mundo y el protagonista, lo fijado en el Diario, el resumen y el registro de la aventura.
+2. Los turnos anteriores que quepan enteros.
+3. La escena: el paso (con su carta), el rumbo (objetivo final → objetivo de esta parte), el pulso, **un solo suceso nuevo**, el lugar, hilos, fichas y nombres libres.
+4. Lo último, la voz: estilo, prosa, ejemplo, intensidad, forma del turno y longitud (`narrator_prompt.voice_block`). Solo aquí.
+
+**El director** (`TurnPrompt._event`): de todo lo que quiere entrar en la escena entra uno por turno, por prioridad (prueba de cartas y lo extraño del acto I → decisión que vuelve → rostro que mueve ficha → lo que te pesa o buscas → pista, amenaza o lo que se avecina, solo en tensión). Lo demás espera, no se pierde. Antes llegaban hasta 9 encargos juntos.
+
+**Memoria:** el resumen empieza en cuanto un turno deja de caber entero (`state["cabian"]`). Antes esperaba a tener 10 sin resumir, y con un mundo grande algunos turnos no llegaban ni enteros ni resumidos.
+
+**Cartas:** solo la carta del paso tiñe la escena con su significado; la decisión que vuelve, el rostro que mueve ficha y los elementos solo dicen si van a favor o en contra. El jugador sigue viendo todas.
+
+**Reglas para lo que se añada después** (las vigila `tests/test_coherencia.py`):
+- Si el narrador hace algo que no quieres, busca de dónde lo saca (plantillas de `plots.py`, formas del turno, cartas) y arréglalo ahí. No añadas un «no hagas X».
+- Cada regla, en un solo sitio. La voz, solo en `voice_block`.
+- Algo nuevo que pase en la escena entra por `_event`, con su prioridad, no como una línea más.
+- Lo fijo de cada turno tiene un límite de tamaño en los tests: si lo superas, mira qué sobra antes de subirlo.
+
+Otros cambios: `index.html` se queda con el esqueleto de la página; los estilos están en `static/fabula.css` y el código en `static/fabula.js` (el servidor les pone la fecha para que la ventana no use una copia vieja). En `estado.json`, `visto` pasa a llamarse `ultimo_turno_visto` y `vistos`, `veces_visto` (las partidas de antes se convierten solas al abrirlas).

@@ -338,6 +338,8 @@ def index():
         attrs += ' data-side="hidden"'
     html = html.replace("{/*elementos*/}", json.dumps(elements.NAMES, ensure_ascii=False), 1)  # una sola lista
     html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
+    for name in ("fabula.css", "fabula.js"):  # con su fecha: tras actualizar, la ventana no se queda con el viejo
+        html = html.replace(f"/static/{name}", f"/static/{name}?v={int((STATIC / name).stat().st_mtime)}", 1)
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))
 
 

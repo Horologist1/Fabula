@@ -1,0 +1,2285 @@
+// Markdown → HTML con marked; DOMPurify quita cualquier <script> u HTML peligroso que pudiera escribir el modelo
+const render = (md) => DOMPurify.sanitize(marked.parse(md));
+const $ = (id) => document.getElementById(id);
+const log = $("log"), list = $("list"), form = $("form"), text = $("text"), send = $("send");
+
+// Si algo falla en la página, se avisa en el chat en vez de quedarse en blanco
+function showPageError(message) {
+  const div = document.createElement("div");
+  div.className = "msg note";
+  div.textContent = "Algo ha fallado en la página (" + message + "). Pulsa «+ Nueva partida» o vuelve a abrir la partida.";
+  log.append(div);
+}
+window.addEventListener("error", (e) => showPageError(e.message));
+window.addEventListener("unhandledrejection", (e) => showPageError(e.reason?.message || String(e.reason)));
+let currentId = null;  // null = partida nueva que aún no existe en el servidor
+
+async function api(method, url, body) {
+  const resp = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body) });
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  return resp;
+}
+
+function bubble(role, content) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  if (role === "user") div.textContent = content;  // textContent, nunca innerHTML: evita inyectar HTML
+  else div.innerHTML = render(content);
+  log.append(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+async function refreshList() {
+  const items = await (await api("GET", "/conversations")).json();
+  list.replaceChildren(...items.map((c) => {
+    const li = document.createElement("li");
+    li.classList.toggle("active", c.id === currentId);
+    const open = document.createElement("button");
+    open.className = "open"; open.textContent = c.title; open.title = c.title;
+    open.onclick = () => openConversation(c.id);
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", "Borrar «" + c.title + "»");
+    del.onclick = () => removeConversation(c.id, c.title);
+    li.append(open, del);
+    return li;
+  }));
+  if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
+  $("deleteAll").hidden = !items.length;
+  $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
+}
+
+// --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
+// tramas: las seis primeras tienen plantilla (plots.py); las demás, y la que se escriba, las inventa la IA
+const GENRES = ["Aventura", "Romance", "Misterio", "Terror", "Thriller", "Cozy / slice of life",
+                "Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"];
+const MAX_GENRES = 3;
+const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Cyberpunk", "Histórica",
+                  "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"];
+const MAX_SETTINGS = 2;
+// el tono (world.REGISTERS): marca la escala de los conflictos
+const REGISTERS = {
+  amable: "Calidez, humor y asombro. Problemas pequeños y cercanos; nadie muere y nadie es del todo malo.",
+  drama: "Tensión y peligro reales, con motivos como poder, amor, culpa o venganza.",
+  melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
+  oscuro: "Peligro y crueldad reales, con consecuencias. Decisiones con un precio terrible.",
+};
+// un ejemplo de cómo suena cada narrador (models/narrator_prompt.py: NARRATOR_STYLES)
+const NARRATORS = {
+  "clásico": "«Marta deja de secar la jarra a medio gesto. Luego sigue, más despacio.»",
+  noir: "«Media cara de Marta queda en sombra; la otra media miente igual de bien.»",
+  bardo: "«Ah, amigo, aquí empieza lo bueno: la primera puerta de tu leyenda, abierta de par en par.»",
+  cronista: "«Pasada la medianoche, con la marea alta, preguntas por tu hermano, visto por última vez el día 3.»",
+  acogedor: "«—Primero comes. Con el estómago vacío no se busca a nadie.»",
+  "romántico": "«Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.»",
+};
+const storyForm = $("story"), worldCard = $("worldCard");
+// Coloca la explicación de un «?» encima (o debajo, si arriba no cabe por el índice fijo), siempre dentro de la ventana
+function placeTip(help) {
+  const tip = help.querySelector(".tip"), r = help.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight, top = ($("storyNav")?.getBoundingClientRect().bottom || 0) + 8;
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+  tip.style.top = (r.top - h - 8 >= top ? r.top - h - 8 : r.bottom + 8) + "px";
+}
+// Las explicaciones entre paréntesis del creador pasan a un «?»; «obligatoria» y «opcional» se quedan a la vista
+storyForm.querySelectorAll("legend > small, label.check span > small").forEach((small) => {
+  let text = small.textContent.trim().replace(/^\(|\)$/g, "");
+  const tag = text.match(/^(obligatoria|opcional)(: |$)/);
+  const parent = small.parentNode;
+  if (tag) { parent.insertBefore(el("span", "tag", tag[1]), small); text = text.slice(tag[0].length); }
+  if (text) {
+    const help = el("span", "help", "?");
+    help.tabIndex = 0;
+    help.setAttribute("aria-label", text);
+    help.append(el("span", "tip", text.charAt(0).toUpperCase() + text.slice(1)));
+    help.addEventListener("mouseenter", () => placeTip(help));
+    help.addEventListener("focus", () => placeTip(help));
+    parent.insertBefore(help, small);
+  }
+  small.remove();
+});
+// Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
+// `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
+const CREATE_STEPS = ["Tu historia", "Mundo", "Tu personaje", "Resumen"];
+function showSteps(nav, current, go) {
+  const ol = el("ol");
+  CREATE_STEPS.forEach((name, n) => {
+    const li = el("li", n < current ? "done" : n === current ? "on" : "");
+    li.append(el("span", "num", n < current ? "✓" : String(n + 1)), el("span", null, name));
+    if (n === current) li.setAttribute("aria-current", "step");
+    if (go(n)) { li.classList.add("go"); li.onclick = go(n); }
+    ol.append(li);
+  });
+  nav.replaceChildren(ol);
+}
+const storySteps = [...storyForm.querySelectorAll(".step-box")];
+let formStep = -1;
+function markStep() {
+  if (!storyForm.isConnected) return;  // el formulario no está en la página (ya se creó el mundo)
+  const top = $("storyNav").getBoundingClientRect().bottom + 20;
+  let current = 0;
+  storySteps.forEach((box, n) => { if (box.getBoundingClientRect().top <= top) current = n; });
+  if (current === formStep) return;
+  formStep = current;
+  showSteps($("storyNav"), 0, () => null);
+}
+$("log").addEventListener("scroll", markStep, { passive: true });
+window.addEventListener("scroll", markStep, { passive: true });
+// lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
+const inWorld = (id) => worldCard.querySelector("#" + id);
+
+// chips: casillas (varias) para géneros, radios (una) para la intensidad
+function chips(container, type, name, values, checked) {
+  container.replaceChildren(...values.map((v) => {
+    const label = document.createElement("label"), input = document.createElement("input");
+    input.type = type; input.name = name; input.value = v;
+    input.defaultChecked = checked.includes(v);  // "default": así reset() vuelve a marcarlo
+    label.append(input, v);
+    return label;
+  }));
+}
+chips($("genres"), "checkbox", "genre", GENRES, []);
+// retratos de la IA o imágenes propias: una cosa u otra (las propias se pueden poner siempre desde las fichas)
+$("portraits").addEventListener("change", () => { if ($("portraits").checked) $("ownPortraits").checked = false; });
+$("ownPortraits").addEventListener("change", () => { if ($("ownPortraits").checked) $("portraits").checked = false; });
+// el estilo de los retratos, solo si los pinta la IA; «Otro…» abre un campo para escribirlo
+const showPortraitStyle = () => {
+  $("portraitStyleRow").hidden = !$("portraits").checked;
+  $("portraitStyleOtherBox").hidden = $("portraitStyle").value !== "otro";
+};
+for (const id of ["portraits", "ownPortraits", "portraitStyle"]) $(id).addEventListener("change", showPortraitStyle);
+const pickedPortraitStyle = () => $("portraitStyle").value === "otro" ? $("portraitStyleOther").value.trim()
+                                                                       : $("portraitStyle").value;
+chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
+chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
+chips($("settings"), "checkbox", "setting", SETTINGS, []);
+chips($("register"), "radio", "register", Object.keys(REGISTERS), ["drama"]);
+$("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es la clave; se lee con tilde
+  if (l.lastChild.textContent === "melancolico") l.lastChild.textContent = "melancólico";
+});
+// el valor marcado de un grupo de opciones del formulario (radio), o el de por defecto
+const picked = (name, fallback) => storyForm.querySelector('input[name="' + name + '"]:checked')?.value || fallback;
+const pickedRegister = () => picked("register", "drama");
+// Protagonista de 14 a 17 años (como world.is_minor): fuera el romance, la obsesión, lo oscuro y lo intenso
+const isMinor = (age) => /^1[0-7]\b/.test(age || "");
+function showAges() {
+  const minor = isMinor($("age").value);
+  $("minorNote").hidden = !minor;
+  $("minorRomance").hidden = !minor;
+  $("romanceBox").hidden = minor;
+  const block = (name, values) => storyForm.querySelectorAll('input[name="' + name + '"]').forEach((i) => {
+    const off = minor && values.includes(i.value);
+    if (off && i.checked) {
+      i.checked = false;
+      if (i.type === "radio") storyForm.querySelector('input[name="' + name + '"][value="' + (name === "register" ? "drama" : "media") + '"]').checked = true;
+    }
+    i.disabled = off;
+  });
+  block("register", ["oscuro"]);
+  block("intensity", ["intensa"]);
+  block("genre", ["Romance"]);
+  limitGenres();
+  // en «Tu personaje», la edad sigue en el mismo lado: el mundo ya está hecho para un menor o para un adulto
+  [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
+}
+$("age").addEventListener("change", showAges);
+// La tirada de tu historia (tres actos), al final del formulario, justo antes de «Crear mundo». Cada carta se puede volver a tirar;
+// las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
+let formStory = {};
+$("storyAgain").onclick = () => drawStory();
+async function drawStory() {  // las tres a la vez
+  try {
+    const result = await (await api("POST", "/tirada", {})).json();
+    formStory = result.cartas;
+    storyForm.querySelector("#storyCards").replaceChildren(cardRow(result.tirada));  // aunque el formulario ya no esté a la vista
+  } catch (err) {
+    storyForm.querySelector("#storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
+  }
+}
+const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
+$("register").addEventListener("change", showRegister);
+const pickedSettings = () => {
+  const other = $("settingOther").value.trim();
+  return [...storyForm.querySelectorAll('input[name="setting"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+};
+function limitSettings() {  // como los géneros, pero sin orden: al llegar a MAX_SETTINGS, bloquea los demás
+  const full = pickedSettings().length >= MAX_SETTINGS;
+  storyForm.querySelectorAll('input[name="setting"]').forEach((i) => { i.disabled = full && !i.checked; });
+}
+$("settings").addEventListener("change", limitSettings);
+$("settingOther").addEventListener("input", limitSettings);
+chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
+chips($("narrator"), "radio", "narrator", Object.keys(NARRATORS), ["clásico"]);
+const showNarrator = () => {
+  $("narratorHelp").textContent = NARRATORS[picked("narrator", "clásico")];
+};
+$("narrator").addEventListener("change", showNarrator);
+// Los botones «Sugerir…»: piden a la IA una lista (ideas, nombres) y la muestran como botones; pinchar uno lo usa
+function suggestButton(button, box, { what, again, ask, pick }) {
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Pensando…";
+    try {
+      const options = await ask();
+      box.replaceChildren(...options.map((text) => {
+        const b = el("button", "ghost", text);
+        b.type = "button";
+        b.addEventListener("click", () => pick(text));
+        return b;
+      }));
+      if (!options.length) box.textContent = "No han salido " + what + "; prueba otra vez.";
+    } catch (err) {
+      box.textContent = "No se pudieron pedir " + what + " a la IA (" + err.message + ").";
+    } finally {
+      button.disabled = false;
+      button.textContent = again;
+    }
+  });
+}
+// «Sugerir nombres»: nombres que encajan con lo elegido; cada pulsación, otros
+suggestButton(inWorld("nameRoll"), inWorld("nameOptions"), {
+  what: "nombres", again: "Otros nombres",
+  ask: async () => (await (await api("POST", "/nombres", {
+    generos: lastSetup.generos || [], ambientacion: lastSetup.ambientacion || [],  // el formulario ya no está en la página
+    tono: lastSetup.tono || "", pronombres: inWorld("pcPron").value, partida: currentId,
+  })).json()).nombres,
+  pick: (name) => { inWorld("pcName").value = name; },
+});
+// «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Obligatoria; el carrusel empieza
+// en una al azar (del derecho, idea de Miguel), y se pasan con las flechas o se saca otra al azar (que puede salir invertida)
+const PERSONA_TEXT = Object.fromEntries(PERSONAS.map((p) => [p.carta, p]));
+let pcPersona = "", personaPicked = false;
+const personaMeaning = (v) => { const [name, rev] = cardOf(v); return PERSONA_TEXT[name] ? PERSONA_TEXT[name][rev ? "invertida" : "derecho"] : ""; };
+function showPersona(v) {
+  pcPersona = v || "";
+  const [name, rev] = cardOf(pcPersona);
+  const box = inWorld("pcPersona"), text = el("div");
+  box.classList.remove("missing");
+  const at = PERSONAS.findIndex((p) => p.carta === name);
+  inWorld("personaCount").textContent = at >= 0 ? (at + 1) + " de " + PERSONAS.length : "";
+  if (!pcPersona) {
+    text.append(el("b", null, "Elige tu carta"), el("p", null, "Pasa las cartas con las flechas o sácala al azar."));
+    return box.replaceChildren(el("div", "card-back"), text);
+  }
+  text.append(el("b", null, pcPersona), el("p", null, personaMeaning(pcPersona)));
+  box.replaceChildren(tarotImg(name, rev), text);
+}
+const stepPersona = (d) => {
+  const at = PERSONAS.findIndex((p) => p.carta === cardOf(pcPersona)[0]);
+  const next = at < 0 ? (d > 0 ? 0 : PERSONAS.length - 1) : (at + d + PERSONAS.length) % PERSONAS.length;
+  showPersona(PERSONAS[next].carta);
+};
+inWorld("personaPrev").onclick = () => { personaPicked = true; stepPersona(-1); };
+inWorld("personaNext").onclick = () => { personaPicked = true; stepPersona(1); };
+inWorld("personaRoll").onclick = () => {
+  personaPicked = true;
+  const card = PERSONAS[Math.floor(Math.random() * PERSONAS.length)].carta;
+  showPersona(card + (Math.random() < 0.5 ? ", invertida" : ""));
+};
+const randomPersona = () => PERSONAS[Math.floor(Math.random() * PERSONAS.length)]?.carta || "";
+showPersona(randomPersona());
+
+const showRomance = () => {  // «Sin romance» apaga el interés romántico
+  const off = $("noRomance").checked;
+  $("interest").disabled = $("interestPron").disabled = off;
+  $("interestRow").style.opacity = off ? 0.5 : "";
+};
+$("noRomance").addEventListener("change", showRomance);
+chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
+chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
+// elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
+// servir la página (elements.NAMES), así solo se escribe en un sitio
+chips($("elementsMode"), "radio", "elementsMode", ["sorpresa", "elegir"], ["sorpresa"]);
+chips($("elements"), "checkbox", "element", Object.keys(ELEMENTS), []);
+$("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
+const pickedElementsMode = () => picked("elementsMode", "sorpresa");
+const showElements = () => { $("elements").hidden = pickedElementsMode() !== "elegir"; };
+$("elementsMode").addEventListener("change", showElements);
+chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
+
+// en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
+let genreOrder = [];
+const pickedGenres = () => {
+  const other = $("genreOther").value.trim();
+  return genreOrder.concat(other ? [other] : []);
+};
+function limitGenres() {  // pone al día el orden y, al llegar a MAX_GENRES, bloquea los demás
+  const checked = [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value);
+  genreOrder = genreOrder.filter((g) => checked.includes(g)).concat(checked.filter((g) => !genreOrder.includes(g)));
+  const full = pickedGenres().length >= MAX_GENRES;
+  const minor = isMinor($("age")?.value);
+  storyForm.querySelectorAll('input[name="genre"]').forEach((i) => {
+    i.disabled = (full && !i.checked) || (minor && i.value === "Romance");
+    const n = genreOrder.indexOf(i.value);
+    if (n < 0) delete i.parentElement.dataset.n;
+    else i.parentElement.dataset.n = n + 1;
+  });
+}
+$("genres").addEventListener("change", limitGenres);
+$("genreOther").addEventListener("input", limitGenres);
+
+function showStorySetup(keepAnswers = false) {
+  // primero vuelve a la página: fuera de ella, $("…") no encuentra sus campos y todo lo demás fallaría
+  log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
+  document.body.classList.add("creating");  // mientras se crea, nada de fichas ni retratos de otras partidas
+  if (!keepAnswers) {
+    storyForm.reset();
+    genreOrder = [];
+    formStory = {};
+    storyForm.querySelectorAll("details").forEach((d) => { d.open = false; });
+  }
+  limitGenres();
+  limitSettings();
+  showAges();
+  showPortraitStyle();
+  if (!formStory.carta_acto1) drawStory();
+  formStep = -1;
+  markStep();
+  showRegister();
+  showElements();
+  showNarrator();
+  showRomance();
+  storyForm.hidden = false;
+  form.hidden = true;  // no se escribe hasta que empieza la historia
+  if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
+}
+// Lo elegido en el formulario al volver del mundo, para deshacer los cambios si cancelas «se va a regenerar el mundo»
+let formSnapshot = null;
+function snapshotForm() {
+  formSnapshot = { fields: [...storyForm.elements].filter((e) => e.type !== "file").map((e) => [e, e.value, e.checked]),
+                   genreOrder: [...genreOrder], formStory: { ...formStory }, cards: [...$("storyCards").children] };
+}
+function restoreForm() {
+  if (!formSnapshot) return;
+  for (const [e, value, checked] of formSnapshot.fields) { e.value = value; e.checked = checked; }
+  genreOrder = [...formSnapshot.genreOrder];
+  formStory = { ...formSnapshot.formStory };
+  $("storyCards").replaceChildren(...formSnapshot.cards);
+  limitGenres(); limitSettings(); showAges(); showPortraitStyle(); showRegister(); showElements(); showNarrator(); showRomance();
+}
+
+storyForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const setup = {
+    generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+    registro: pickedRegister(), tono: $("tone").value.trim(),
+    intensidad: picked("intensity", "media"),
+    fantasia: picked("fantasy", "contenida"),
+    ritmo: picked("rhythm", "equilibrado"),
+    narrador: picked("narrator", "clásico"),
+    prosa: picked("prose", "equilibrada"),
+    duracion: picked("duration", "media"),
+    elementos_modo: pickedElementsMode(),
+    elementos: pickedElementsMode() === "elegir"
+      ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
+    concepto: $("concept").value.trim(),
+    ...formStory,
+    edad: $("age").value,
+    evitar: $("avoid").value.trim(),
+    interes: $("noRomance").checked ? "" : $("interest").value.trim(),
+    interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
+    romance: $("noRomance").checked ? "no" : "sí",
+    situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
+    amenaza_acecho: $("wLurking").value.trim(),
+    mecanicas: $("mechanics").checked ? "sí" : "no",
+    obsesion: picked("obsession", "a veces"),
+    muerte: $("death").checked ? "sí" : "no",
+    imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
+    estilo_retratos: pickedPortraitStyle(),
+  };
+  if (!setup.generos.length) {  // la trama, elegida a propósito: sin ella saldría siempre Aventura
+    $("genres").scrollIntoView({ block: "center" });
+    return alert("Elige al menos una trama (o escribe la tuya) antes de continuar.");
+  }
+  if (!setup.ambientacion.length) {  // sin ambientación el mundo sale genérico: es obligatoria
+    $("settings").scrollIntoView({ block: "center" });
+    return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
+  }
+  // Vuelves del mundo: lo que no le toca (narrador, prosa, retratos…) se guarda sin crear otro; lo que sí le toca
+  // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
+  if (lastWorld && currentId !== null) {
+    const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
+    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k));
+    if (!worldChanges.length) {
+      if (changed.length) {
+        try { await api("PUT", "/conversations/" + currentId + "/ajustes", setup); }
+        catch (err) { return alert("No se pudieron guardar los cambios (" + err.message + ")."); }
+        lastSetup = setup;
+        portraitsOn = $("portraits").checked && imagesReady;
+        if (changed.includes("imagenes")) {
+          paintPortraits();
+          if ($("ownPortraits").checked) showWorldFaces();
+        }
+      }
+      storyForm.remove();
+      log.replaceChildren(worldCard);
+      return showPhase("mundo");
+    }
+    if (!confirm("Has realizado cambios: se va a regenerar el mundo.")) return restoreForm();  // cancelar: como estaba
+  }
+  $("storyGo").disabled = true;
+  try {
+    if (currentId === null) currentId = (await (await api("POST", "/conversations")).json()).id;
+    // con cambios, el mundo se vuelve a crear, pero lo que ya escribiste de tu personaje se conserva
+    await api("PUT", "/conversations/" + currentId + "/story", { ...setup, ...playerSoFar() });
+    lastSetup = setup;
+    inWorld("pcAge").value = setup.edad;  // en «Tu personaje» ya sale rellena
+    refreshList();
+  } catch (err) {
+    alert("No se pudo guardar la historia (" + err.message + ").");
+    return;
+  } finally {
+    $("storyGo").disabled = false;
+  }
+  storyForm.remove();
+  log.replaceChildren(worldCard);
+  worldCard.hidden = false;
+  showPhase("mundo");
+  await createWorld();
+});
+
+// lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS)
+const SOFT_SETTINGS = ["narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
+
+// El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
+// Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir
+const WORLD_PHRASES = ["Imaginando cómo está el mundo…", "Dando forma a la amenaza vigente…",
+  "Algo se mueve al acecho…", "Despertando a los rostros…", "Trazando la misión…", "Escondiendo un secreto…"];
+
+function showWorldProgress() {  // barra animada + segundos: así se ve que no se ha bloqueado
+  const box = document.createElement("div"), text = document.createElement("p"), bar = document.createElement("progress");
+  const hint = document.createElement("small"), started = Date.now();
+  box.className = "world-progress";
+  hint.textContent = modelState?.usar_api ? "Suele tardar entre 20 segundos y un minuto."
+    : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.";
+  box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
+  inWorld("worldText").replaceChildren(box);
+  let percent = null, plot = null, plotHint = false;
+  const tick = () => {
+    const secs = Math.floor((Date.now() - started) / 1000);
+    text.textContent = (plot ? "Inventando la trama «" + plot + "»…"
+      : percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
+      : "Escribiendo el mundo… " + percent + " %") + " (" + secs + " s)";
+    if (secs % 2 === 0 && currentId !== null) {  // con la IA local, cuánto lleva escrito (la de internet va de golpe)
+      api("GET", "/conversations/" + currentId + "/world/progress").then((r) => r.json()).then((p) => {
+        plot = p.trama;
+        if (plot && !plotHint) {  // una trama sin plantilla: la IA la inventa antes del mundo, y eso alarga la espera
+          plotHint = true;
+          hint.textContent = "Tu trama no tiene plantilla: Fábula la inventa primero y después crea el mundo. "
+            + (modelState?.usar_api ? "Tardará unos segundos más." : "En este ordenador puede tardar un minuto más.");
+        }
+        if (!p.caracteres) return;
+        percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
+        bar.max = 100;
+        bar.value = percent;
+      }).catch(() => {});
+    }
+  };
+  tick();
+  return setInterval(tick, 1000);
+}
+
+// La tirada del mundo puesta sobre la mesa como una tirada de verdad: el mundo en el centro, cruzado por la amenaza
+// vigente; encima, lo que acecha; a los lados, los rostros; y a la derecha, en columna, la misión y el primer paso.
+// Al pasar el ratón (o tocar) una carta, sale su posición, la carta y cómo se ha leído en esta historia.
+const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
+                       rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
+const STORY_POSITIONS = ["acto1", "acto2", "acto3"];
+function tcard(c, extra = "") {  // una carta sobre la mesa, con su mensaje al pasar el ratón
+  const [name, reversed] = cardOf(c.carta);
+  const box = el("div", "tcard" + extra), tip = el("div", "ttip");
+  box.tabIndex = 0;
+  tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), c.lectura ? el("span", null, c.lectura) : "");
+  box.append(tarotImg(name, reversed), el("small", null, c.titulo), tip);
+  return box;
+}
+function cardRow(cards) {  // una tirada pequeña, en fila (la de tu personaje)
+  const row = el("div", "tarot-table tarot-row");
+  cards.forEach((c) => row.append(tcard(c)));
+  return row;
+}
+function tarotTable(cards) {
+  const table = el("div", "tarot-table");
+  const byPos = Object.fromEntries(cards.map((c) => [c.posicion, c]));
+  for (const [pos, area] of Object.entries(SPREAD_SLOTS)) {
+    let c = byPos[pos];
+    if (pos === "situacion" && !c && byPos.amenaza_vigente) c = byPos.amenaza_vigente;  // sin mundo dado, la vigente en el centro
+    if (!c) continue;
+    const slot = tcard(c);
+    slot.style.gridArea = area;
+    if (pos === "situacion" && c !== byPos.amenaza_vigente && byPos.amenaza_vigente)
+      slot.append(tcard(byPos.amenaza_vigente, " cross"));  // la que cruza: lo que se interpone
+    table.append(slot);
+  }
+  return table;
+}
+
+// La tirada que inspiró el mundo; «Regenerar mundo» vuelve a tirar todas las cartas
+function showSpread(result) {
+  const box = inWorld("worldSpread");
+  box.hidden = !result.tirada?.length;
+  if (box.hidden) return;
+  const story = result.tirada.filter((c) => STORY_POSITIONS.includes(c.posicion));
+  box.replaceChildren(el("h4", null, "La tirada"), el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
+                      ...(story.length ? [el("h4", null, "Tu historia"), cardRow(story), el("h4", null, "El mundo")] : []),
+                      tarotTable(result.tirada));
+  if (result.prologo) {
+    const line = el("span");
+    line.append(el("span", "label", "Carta del prólogo:"), result.prologo);
+    box.append(line);
+  }
+}
+
+// La ficha del protagonista: nombre y puntos de cada palo, y los tres Definidores, que se pueden cambiar antes de empezar
+// Los palos del tarot y la baraja española, dibujados para Fábula: de línea y del color del texto (así sirven en
+// los dos temas). Son SVG nuestros y fijos, por eso pueden ir como HTML.
+const SUIT_SVG = {
+  Espadas: '<path d="M12 2l2 3v11h-4V5z"/><path d="M7 16h10"/><path d="M12 16v5"/><circle cx="12" cy="22" r="1"/>',
+  Bastos: '<path d="M5.8 20.8l1.2.9L18.7 8.5a3.7 3.7 0 1 0-5.9-4.2z"/><path d="M10 14.6l-2.2-.3M14.4 10.2l2.2.6M13.6 4.6l-1-1.8"/>',
+  Copas: '<path d="M6 3h12v3a6 6 0 0 1-12 0z"/><path d="M12 12v6"/><path d="M8 21c0-2 1.8-3 4-3s4 1 4 3z"/>',
+  Oros: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.5"/><path d="M12 8.5v7M8.5 12h7"/><circle cx="12" cy="12" r="1.6"/>',
+};
+function lineIcon(paths) {  // un <span> con un icono de línea (SVG nuestro y fijo), del color del texto
+  const span = el("span", "suit");
+  span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+    + 'stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>";
+  return span;
+}
+function suitIcon(suit) {  // el icono del palo, para poner junto a un texto
+  const span = lineIcon(SUIT_SVG[suit] || "");
+  span.title = suit;
+  return span;
+}
+// los bocadillos de lo que sienten, en el mismo estilo: sentimiento → [sube, baja]; los demás, una flecha con su nombre
+const HEART = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>';
+const FACE = '<circle cx="12" cy="12" r="9"/>';
+const SHIELD = '<path d="M12 3l7 3v5c0 4.6-3 8.3-7 10-4-1.7-7-5.4-7-10V6z"/>';
+const ARROWS = ['<path d="M12 19V5M6 11l6-6 6 6"/>', '<path d="M12 5v14M6 13l6 6 6-6"/>'];
+const FEEL_SVG = {
+  "atracción": [HEART, HEART + '<path d="M12 7.4l-1.6 3.4 3 2.2-1.4 3.4"/>'],
+  "afinidad": [FACE + '<path d="M8.5 14c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2M9 9.5h.01M15 9.5h.01"/>',
+               FACE + '<path d="M8.5 16.5c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2M8 8.5l2.2 1.2M16 8.5l-2.2 1.2"/>'],
+  "confianza": [SHIELD + '<path d="M9 12l2 2 4-4"/>', SHIELD + '<path d="M12.5 3.2L11 8l2.2 3-1.6 4.5"/>'],
+};
+function withSuit(className, suit, text) {  // «[icono] texto»
+  const node = el("span", className);
+  node.append(suitIcon(suit), " " + text);
+  return node;
+}
+const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", buscas: "Lo que buscas" };
+const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
+  eres: "Tu oficio o tu don: contrabandista de los muelles, conozco cada escondite… y cada guardia me conoce a mí",
+  pesa: "Tu pasado o tu herida: delaté a mi hermano para salvarme",
+  buscas: "Tu deseo: comprar mi libertad antes del invierno",
+  aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
+};
+const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador
+  Ingenio: "Resolución, inteligencia… ¿tu especialidad? (opcional)",
+  Vigor: "Fuerza, agilidad, manos… ¿tu especialidad? (opcional)",
+  Empatía: "Carisma, persuasión… ¿tu especialidad? (opcional)",
+  Saber: "Conocimientos prácticos, oficio… ¿tu especialidad? (opcional)",
+};
+function showPlayerSheet(sheet) {
+  const box = inWorld("playerSheet");
+  box.hidden = !sheet?.aptitudes?.length;
+  if (box.hidden) return;
+  const grid = el("div", "aptitudes"), left = el("small", "points-left");
+  const points = [];
+  for (const a of sheet.aptitudes) {
+    const note = el("input"), pts = el("input");
+    note.type = "text"; note.maxLength = 100; note.value = a.descripcion || ""; note.dataset.note = a.nombre;
+    note.placeholder = APTITUDE_HINTS[a.nombre] || "Tu especialidad (opcional)";
+    note.setAttribute("aria-label", "Especialidad en " + a.nombre + " (opcional)");
+    pts.type = "number"; pts.min = 0; pts.max = 3; pts.value = a.puntos;
+    pts.setAttribute("aria-label", "Puntos de " + a.palo);
+    points.push(pts);
+    const title = withSuit("label", a.palo, a.nombre);
+    title.title = a.palo;
+    grid.append(title, note, pts);
+  }
+  const count = () => {
+    const total = points.reduce((sum, p) => sum + (Number(p.value) || 0), 0);
+    const ok = total === 4 && points.every((p) => p.value !== "" && p.value >= 0 && p.value <= 3);
+    left.textContent = ok ? "4 puntos repartidos (de 0 a 3 en cada palo)."
+                          : "Reparte 4 puntos, de 0 a 3 en cada palo (ahora suman " + total + ").";
+    left.classList.toggle("wrong", !ok);
+    inWorld("worldGo").disabled = !ok;
+  };
+  points.forEach((p) => { p.oninput = count; });
+  const values = { ...sheet.definidores, aspecto: sheet.aspecto };
+  const defs = Object.entries({ ...DEFINERS, aspecto: "Descripción (lo que Fábula recordará de tu aspecto)" }).map(([key, title]) => {
+    const label = el("label"), input = el(key === "aspecto" ? "textarea" : "input");
+    if (key === "aspecto") { input.rows = 3; input.maxLength = 400; } else { input.type = "text"; input.maxLength = 200; }
+    input.value = values[key] || ""; input.dataset.definer = key;
+    input.placeholder = PLAYER_HINTS[key];
+    if (key === "aspecto") { label.append(el("span", "label", title), input); return label; }
+    const die = el("button", "ghost die", "⚄");  // borra esta frase y la vuelve a sortear con una carta nueva
+    die.type = "button";
+    die.title = "Borrar y volver a sortear «" + title + "» con una carta nueva";
+    die.setAttribute("aria-label", die.title);
+    die.onclick = (e) => { e.preventDefault(); rollDefiner(key, die); };
+    const line = el("div", "die-row");
+    line.append(input, die);
+    label.append(el("span", "label", title), line);
+    return label;
+  });
+  const pcSpread = el("div");
+  pcSpread.id = "pcSpread";
+  if (lastPcSpread.length) pcSpread.append(cardRow(lastPcSpread));
+  const describe = el("button", "ghost", "Proponer descripción");
+  describe.type = "button";
+  describe.onclick = () => proposeLooks(describe);
+  box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
+                                  + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
+    grid, left, ...defs.slice(0, 3), pcSpread, ...defs.slice(3), describe);
+  count();
+}
+
+async function savePlayerSheet() {
+  const box = inWorld("playerSheet");
+  if (box.hidden) return;
+  const body = { puntos: [], descripciones: [] };
+  box.querySelectorAll("input[data-note]").forEach((i) => body.descripciones.push(i.value.trim()));
+  box.querySelectorAll('input[type="number"]').forEach((i) => body.puntos.push(Number(i.value)));
+  box.querySelectorAll("input[data-definer]").forEach((i) => { body[i.dataset.definer] = i.value.trim(); });
+  await api("PUT", "/conversations/" + currentId + "/player", body);
+}
+
+// El mundo, ordenado: el lugar, lo que pasa, quién importa y tu aventura (lo mismo que public_view, sin el secreto)
+function worldView(m) {
+  const box = el("div", "world-view");
+  const section = (title, ...children) => { const s = el("section", "wv-block"); s.append(el("h4", null, title), ...children); return s; };
+  box.append(el("h3", "wv-name", m.nombre));
+  if (m.resumen) box.append(el("p", "wv-lead", m.resumen));
+  box.append(el("p", null, m.situacion));
+  const threats = el("div", "wv-threats");
+  m.amenazas.forEach((a, n) => {
+    const t = el("div", "wv-threat" + (n ? " later" : ""));
+    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("span", null, a.texto));
+    threats.append(t);
+  });
+  box.append(threats);
+  const faces = el("div", "wv-faces");
+  for (const f of m.rostros) {
+    const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
+    // quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
+    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "");
+    faces.append(card);
+  }
+  box.append(section("Rostros", faces));
+  const list = el("dl", "wv-adventure");
+  for (const [k, v] of [["Empiezas en", m.inicio], ["Misión", m.mision], ["Objetivo final", m.objetivo_final]])
+    if (v) list.append(el("dt", null, k), el("dd", null, v));
+  const places = el("div", "wv-places");
+  m.lugares.forEach((p) => places.append(el("span", null, p)));
+  box.append(section("Tu aventura", list, el("small", null, "Lugares de la misión"), places));
+  box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo."));
+  return box;
+}
+
+async function createWorld() {
+  const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
+  buttons.forEach((b) => { b.disabled = true; });
+  inWorld("worldSpread").hidden = true;
+  inWorld("playerSheet").hidden = inWorld("worldFaces").hidden = true;
+  const timer = showWorldProgress(), id = currentId, setupNow = lastSetup;
+  try {
+    const request = api("POST", "/conversations/" + id + "/world").then((r) => r.json());
+    pending[id] = { kind: "mundo", promise: request };
+    const result = await request.finally(() => { delete pending[id]; });
+    creatorCache[id] = { setup: setupNow, result };  // si te vas a otra partida, al volver el mundo te espera
+    if (currentId !== id) return;
+    applyWorld(result);
+  } catch (err) {
+    if (currentId !== id) return;
+    lastWorld = "";
+    inWorld("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
+    inWorld("worldGo").textContent = "Seguir sin mundo";
+  } finally {
+    clearInterval(timer);
+    if (currentId === id) buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
+// Lo que se genera sigue aunque cambies de partida: el servidor lo termina y lo guarda, y la página lo enseña al volver
+const pending = {}, creatorCache = {};
+function applyWorld(result) {
+    lastWorld = result.world || "";
+    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo));
+    else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+    if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
+    if (result.world) {
+      lastSpread = result.tirada || [];
+      lastPcSpread = [];
+      showSpread(result);
+      showPlayerSheet(result.ficha);
+      portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
+      if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
+    }
+    inWorld("worldGo").textContent = result.world ? "Aceptar mundo" : "Seguir sin mundo";
+}
+function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mientras estabas en otra
+  const cached = creatorCache[id];
+  lastSetup = cached.setup;
+  storyForm.remove();
+  log.replaceChildren(worldCard);
+  worldCard.hidden = false;
+  document.body.classList.add("creating");
+  form.hidden = true;
+  showPhase("mundo");
+  applyWorld(cached.result);
+}
+
+inWorld("worldAgain").onclick = async () => {
+  try { await savePlayerSheet(); } catch { /* sin guardar, el mundo nuevo propone tu personaje de cero */ }
+  createWorld();
+};
+// Crear partida en cuatro pasos: el formulario (narrador e historia) → el mundo → tu personaje → el resumen
+let phase = "mundo", lastSetup = {}, lastWorld = "";
+function showPhase(next) {
+  phase = next;
+  inWorld("worldStep").hidden = next !== "mundo";
+  inWorld("pcStep").hidden = next !== "personaje";
+  inWorld("recapStep").hidden = next !== "resumen";
+  inWorld("worldAgain").hidden = next !== "mundo";
+  inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
+  inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
+                                     resumen: "Empezar historia" }[next];
+  inWorld("worldGo").disabled = false;
+  const at = { mundo: 1, personaje: 2, resumen: 3 }[next];
+  showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
+                                      : n === 1 && at > 1 ? () => showPhase("mundo")
+                                      : n === 2 && at > 2 ? () => showPhase("personaje") : null);
+  if (next === "personaje") inWorld("pcName").focus();
+  if (next === "resumen") paintBeforeStart();
+  worldCard.scrollIntoView({ block: "start" });
+}
+
+const pickedLabel = (name) => storyForm.querySelector('input[name="' + name + '"]:checked')?.parentElement.textContent.trim() || "";
+function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
+  const s = lastSetup, sheet = inWorld("playerSheet");
+  const val = (key) => sheet.querySelector('input[data-definer="' + key + '"]')?.value.trim() || "";
+  const points = [...sheet.querySelectorAll(".aptitudes > .label")].map((t, n) =>
+    t.textContent.trim() + " " + (sheet.querySelectorAll('input[type="number"]')[n]?.value || 0));
+  const [worldTitle, worldSummary] = lastWorld.split("\n").filter((l) => l.trim());
+  // cuatro paneles (Narrador, Historia, Mundo, Tu personaje) con etiqueta arriba y valor debajo; los vacíos no salen
+  const panel = (title, rows, wide = false) => {
+    const box = el("section", "recap-box" + (wide ? " wide" : "")), list = el("dl");
+    for (const [label, value] of rows) {
+      if (!value) continue;
+      list.append(el("dt", null, label), el("dd", null, value));
+    }
+    box.append(el("h4", null, title), list);
+    return box;
+  };
+  const cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
+  const grid = el("div", "recap-grid");
+  grid.append(
+    panel("Narrador", [["Estilo", cap(s.narrador)], ["Prosa", cap(s.prosa)], ["Tono", cap(pickedLabel("register"))],
+                       ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
+    panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
+                       ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
+                       ["Ritmo", cap(s.ritmo)], ["Duración", cap(s.duracion)],
+                       ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
+  const world = panel("Mundo", [], true);
+  if (lastWorld) {
+    world.append(el("p", "recap-world-name", (worldTitle || "").replace(/^#+\s*/, "")));
+    if (worldSummary) world.append(el("p", "recap-world-sum", worldSummary.replace(/^\*|\*$/g, "")));
+  } else world.append(el("p", null, "Sin mundo."));
+  const me = panel("Tu personaje", [
+    ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
+    ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
+    [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")], [DEFINERS.buscas, val("buscas")],
+    ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
+  grid.append(world, me);
+  inWorld("recap").replaceChildren(grid);
+  // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
+  const cards = el("div", "recap-cards");
+  const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
+  if (mine.length) cards.append(el("h4", null, "Tus cartas"), cardRow(mine));
+  const story = lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
+  if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
+  if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
+  if (cards.children.length) inWorld("recap").append(cards);
+  if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
+  if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
+    const img = el("img", "recap-portrait");
+    img.src = inWorld("pcPortrait").src;
+    img.alt = "Tu retrato";
+    me.querySelector("h4").after(img);
+  }
+}
+
+// El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)
+let lastPcSpread = [], lastSpread = [];
+async function rollDefiner(key, button) {
+  const box = inWorld("playerSheet");
+  const input = (k) => box.querySelector('input[data-definer="' + k + '"]');
+  const written = Object.fromEntries(Object.keys(DEFINERS).map((k) => [k, k === key ? "" : input(k).value.trim()]));
+  button.disabled = true;
+  button.classList.add("rolling");
+  try {
+    const result = await (await api("POST", "/conversations/" + currentId + "/definidores", written)).json();
+    input(key).value = result.definidores[key] || "";
+    lastPcSpread = result.tirada;
+    inWorld("pcSpread").replaceChildren(cardRow(lastPcSpread));
+  } catch (err) {
+    alert("No se pudo hacer la tirada (" + err.message + ").");
+  } finally {
+    button.disabled = false;
+    button.classList.remove("rolling");
+  }
+}
+
+async function proposeLooks(button) {  // la IA escribe tu aspecto según el mundo y tu ficha; queda como referencia
+  if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+  button.disabled = true;
+  button.textContent = "Escribiendo…";
+  try {
+    await savePlayer();
+    const { descripcion } = await (await api("POST", "/conversations/" + currentId + "/descripcion")).json();
+    if (descripcion) inWorld("playerSheet").querySelector('[data-definer="aspecto"]').value = descripcion;
+  } catch (err) {
+    alert("No se pudo proponer la descripción (" + err.message + ").");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Otra descripción";
+  }
+}
+
+// En el resumen, con retratos activados, se pintan tu retrato y los que falten: al empezar ya están. Si no acaban a
+// tiempo, la partida empieza igual (el servidor espera a que termine la tanda antes de narrar)
+let pcPainting = false;
+async function paintBeforeStart() {  // una sola tanda: tu retrato y los de los rostros
+  if (!portraitsOn || currentId === null || painting) return;
+  pcPainting = inWorld("pcPortrait").hidden;
+  if (phase === "resumen") showRecap();
+  await paintPortraits();
+  pcPainting = false;
+  if (phase === "resumen") showRecap();
+}
+
+function showPcPortrait(url) {
+  const img = inWorld("pcPortrait");
+  img.hidden = !url;
+  if (url) img.src = url;
+}
+inWorld("pcPaint").onclick = async () => {  // pinta tu retrato con lo que diga ahora tu ficha (sobre todo la descripción)
+  if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+  const button = inWorld("pcPaint"), started = Date.now();
+  button.disabled = true;
+  const timer = setInterval(() => { button.textContent = "Pintando… (" + Math.floor((Date.now() - started) / 1000) + " s)"; }, 1000);
+  try {
+    await savePlayer();
+    const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: inWorld("pcName").value.trim() })).json();
+    if (r.error) alert(r.error); else showPcPortrait(r.retrato);
+  } catch (err) {
+    alert("No se pudo pintar el retrato (" + err.message + "). Para pintarlo hace falta el motor de imágenes (apartado Imágenes).");
+  } finally {
+    clearInterval(timer);
+    button.disabled = false;
+    button.textContent = "Pintar otro retrato";
+  }
+};
+inWorld("pcOwn").onchange = async (e) => {  // o pones tú la imagen
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+  try {
+    await savePlayer();
+    const imagen = await new Promise((ok, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => ok(reader.result);
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const r = await (await api("POST", "/conversations/" + currentId + "/retratos/propio", { nombre: inWorld("pcName").value.trim(), imagen })).json();
+    if (r.error) alert(r.error); else showPcPortrait(r.retrato);
+  } catch (err) {
+    alert("No se pudo poner la imagen (" + err.message + ").");
+  }
+};
+
+// Lo que ya has escrito de tu personaje (nombre, ficha, descripción), para no perderlo al volver a un paso anterior
+function playerSoFar() {
+  const pc = {}, name = inWorld("pcName").value.trim();
+  if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
+  if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
+  if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
+  inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
+  return pc;
+}
+
+async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
+  const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
+               edad: inWorld("pcAge").value, personalidad: pcPersona };
+  if (lastWorld) {
+    await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
+    await savePlayerSheet();
+  } else {  // sin mundo no hay ficha: se guarda junto a lo elegido en el formulario
+    await api("PUT", "/conversations/" + currentId + "/story", { ...lastSetup, ...pc });
+  }
+  refreshList();
+}
+
+inWorld("worldBack").onclick = () => {
+  if (phase === "mundo") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
+  else showPhase({ personaje: "mundo", resumen: "personaje" }[phase]);
+};
+inWorld("worldGo").onclick = async () => {
+  if (phase === "mundo") return showPhase("personaje");
+  if (phase === "personaje") {
+    if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+    if (!pcPersona) {  // la carta de personalidad es obligatoria
+      inWorld("pcPersona").classList.add("missing");
+      return inWorld("pcPersona").scrollIntoView({ block: "center" });
+    }
+    try { await savePlayer(); }
+    catch (err) { return alert("No se pudo guardar tu personaje (" + err.message + ")."); }
+    showRecap();
+    return showPhase("resumen");
+  }
+  const withSheet = !inWorld("playerSheet").hidden;
+  worldCard.remove();
+  document.body.classList.remove("creating");
+  form.hidden = false;
+  setMechanics(storyForm.querySelector("#mechanics").checked && withSheet);
+  refreshInfluence();
+  await playTurn("Empieza la historia.");
+};
+
+// El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
+function resetCreator() {
+  lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
+  // nada del mundo, la ficha ni el resumen de la creación anterior
+  for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
+  for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
+  inWorld("pcAge").value = "25 a 35 años";
+  $("stage").hidden = $("stageToggle").hidden = true;
+  $("stageCards").replaceChildren();
+  stageChoice = null;  // otra partida: el panel de escena vuelve a decidir solo
+  inWorld("pcName").value = inWorld("pcWho").value = "";
+  inWorld("pcAge").value = "25 a 35 años";
+  showPersona(randomPersona());  // cada partida nueva empieza en una carta distinta
+  personaPicked = false;
+  showPcPortrait("");
+  inWorld("pcPaint").textContent = "Pintar mi retrato";
+  inWorld("nameOptions").replaceChildren();
+  inWorld("nameRoll").textContent = "Sugerir nombres";
+}
+
+function newConversation() {
+  currentId = null;
+  resetCreator();
+  hideTrial();
+  setMechanics(false);
+  goal = "";
+  hurts = [];
+  clock = null;
+  progress = null;
+  ended = false;
+  showInfluence([]);
+  $("sheets").hidden = true;
+  showStorySetup();
+  refreshList();
+  document.body.classList.remove("menu");
+}
+
+async function openConversation(id) {
+  const conv = await (await api("GET", "/conversations/" + id)).json();
+  currentId = id;
+  log.replaceChildren();
+  hideTrial();
+  document.body.classList.remove("creating");
+  resetCreator();
+  if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
+  setMechanics(conv.mecanicas);
+  goal = conv.objetivo || "";
+  hurts = (conv.consecuencias || []);
+  clock = conv.reloj || null;
+  progress = conv.progreso || null;
+  ended = false;
+  showInfluence(conv.influencia);
+  portraitsOn = !!conv.imagenes;
+  if (conv.terminada) endStory();
+  else if (conv.fin_aventura) showAdventureEnd();
+  conv.messages.forEach((m) => bubble(m.role, m.content));
+  renderSheets();
+  refreshList();
+  document.body.classList.remove("menu");
+  const busy = pending[id];
+  if (!conv.messages.length && (busy?.kind === "mundo" || creatorCache[id]?.result?.world)) {
+    if (!busy) return showCreatedWorld(id);
+    storyForm.remove();
+    log.replaceChildren(worldCard);
+    worldCard.hidden = false;
+    document.body.classList.add("creating");
+    form.hidden = true;
+    showPhase("mundo");
+    const timer = showWorldProgress();
+    busy.promise.finally(() => { clearInterval(timer); if (currentId === id && creatorCache[id]) showCreatedWorld(id); });
+  } else if (busy?.kind === "turno") {
+    const note = bubble("note", "La narración de esta partida se sigue escribiendo…");
+    send.disabled = true;
+    busy.promise.finally(() => { if (currentId === id) openConversation(id); else note.remove(); });
+  }
+}
+
+async function removeConversation(id, title) {
+  if (!confirm("¿Borrar la partida «" + title + "»? No se puede deshacer.")) return;
+  await api("DELETE", "/conversations/" + id);
+  if (id === currentId) newConversation(); else refreshList();
+}
+
+async function clearConversation() {
+  if (!confirm("¿Reiniciar esta partida? La historia empezará de cero y se borrarán sus personajes.")) return;
+  await api("DELETE", "/conversations/" + currentId + "/messages");
+  openConversation(currentId);
+}
+
+async function deleteAll() {
+  if (!confirm("¿Borrar TODAS las partidas? No se puede deshacer.")) return;
+  await api("DELETE", "/conversations");
+  newConversation();
+}
+
+// --- modelo de IA: se elige la primera vez y se puede cambiar ---
+let modelState = null;
+
+async function loadModel() {
+  modelState = await (await api("GET", "/model")).json();
+  const current = modelState.options.find((o) => o.id === modelState.model);
+  $("modelName").textContent = modelState.usar_api ? modelState.api.model + " (internet)"
+    : current ? current.name : (modelState.model || "sin elegir");
+  $("changeModel").hidden = modelState.fixed;
+  if (!modelState.ready && !modelState.fixed) openSetup(false);  // primera vez (o modelo borrado): hay que elegir
+  loadImages();  // con Infomaniak, los retratos se pintan allí: cambia con la IA elegida
+}
+
+function openSetup(cancellable) {
+  const s = modelState;
+  $("setupHint").textContent = !s.ollama ? "Ollama no responde. Ábrelo y vuelve a intentarlo."
+    : "Se descarga una sola vez y después funciona sin internet." +
+      (s.gpu_memory_gb ? " Tu tarjeta gráfica tiene " + s.gpu_memory_gb + " GB." : "");
+  // sin tarjeta gráfica suficiente (o con poca RAM), la IA local va con el procesador: avisar antes de descargar
+  const lowRam = s.ram_gb && s.ram_gb < 12;
+  $("slowWarning").hidden = !s.ollama || !(s.lento || lowRam);
+  $("slowText").textContent = (s.gpu_memory_gb ? "Tu tarjeta gráfica tiene poca memoria"
+    : "No hemos encontrado una tarjeta gráfica NVIDIA") + (s.ram_gb ? " y tu ordenador tiene " + s.ram_gb + " GB de RAM" : "")
+    + ". La IA irá con el procesador: crear el mundo puede tardar varios minutos y cada turno, uno o dos, "
+    + (lowRam ? "y el ordenador puede quedarse congelado. " : "y con el modelo Potente el ordenador puede ir muy justo. ")
+    + "Te recomendamos una IA de internet (con Infomaniak, céntimos por partida).";
+  // además de los de la lista, los que ya hay en Ollama y uno escrito a mano («Otro modelo»)
+  const others = (s.others || []).map((id) => ({ id, name: id, installed: true, size_gb: null,
+    description: "Ya estaba en Ollama. No se ha probado con Fábula: puede narrar peor o fallar al crear el mundo." }));
+  const listed = [...s.options, ...others];
+  const chosen = s.model && listed.some((o) => o.id === s.model) ? s.model : s.recommended;
+  $("options").replaceChildren(...listed.map((o) => {
+    const label = document.createElement("label"), radio = document.createElement("input");
+    const title = document.createElement("strong"), info = document.createElement("small");
+    label.className = "option";
+    radio.type = "radio"; radio.name = "model"; radio.value = o.id; radio.checked = o.id === chosen;
+    radio.onchange = () => {
+      $("setupGo").textContent = o.installed ? "Usar este modelo" : "Descargar y usar";
+      // al cambiar de modelo, ofrecer borrar el anterior (se borra después de que el nuevo esté listo)
+      const old = s.ready && s.model !== o.id && s.options.find((p) => p.id === s.model);
+      $("removeOld").hidden = !old;
+      if (old) $("removeOldText").textContent = "Borrar «" + old.name + "» al terminar" + (old.size_gb ? " (libera " + old.size_gb + " GB)" : "");
+    };
+    if (radio.checked) radio.onchange();
+    title.textContent = o.name + " ";
+    for (const [show, text] of [[o.id === s.recommended, "Recomendado para tu ordenador"], [o.installed, "Ya descargado"]]) {
+      if (show) { const b = document.createElement("span"); b.className = "badge"; b.textContent = text; title.append(b); }
+    }
+    info.textContent = [o.description, o.size_gb && o.size_gb + " GB", o.id !== o.name && o.id].filter(Boolean).join(" · ");
+    label.append(radio, title, info);
+    return label;
+  }), customModelOption());
+  // IA en internet: lo guardado (la clave no vuelve: se deja vacía y el servidor usa la guardada)
+  $("apiProvider").replaceChildren(...s.providers.map((p) => new Option(p.name, p.id)));
+  $("apiProvider").value = s.api?.provider || "infomaniak";
+  $("apiUrl").value = s.api?.provider === "otro" ? s.api.url : "";
+  $("apiKey").value = "";
+  $("apiKey").placeholder = s.api?.key_hint ? "Guardada (" + s.api.key_hint + "); escribe otra para cambiarla" : "";
+  $("apiModel").value = s.api?.model || "";
+  $("apiModels").replaceChildren();
+  showProvider();
+  setMode(s.usar_api || !s.ollama ? "api" : "local");
+  $("pullStatus").hidden = true;
+  $("setupCancel").hidden = !cancellable;
+  $("setup").hidden = false;
+  if (!s.ollama) waitForOllama(cancellable);
+}
+
+// Ollama no respondía (cerrado, arrancando o actualizándose): mientras la ventana siga abierta, se vuelve a
+// preguntar cada 3 s y, en cuanto responde, se pone al día sin cambiar la pestaña elegida (antes había que cerrarla
+// y volver a abrirla)
+function waitForOllama(cancellable) {
+  setTimeout(async () => {
+    if ($("setup").hidden) return;
+    try {
+      const fresh = await (await api("GET", "/model")).json();
+      if (fresh.ollama) {
+        const mode = document.querySelector('input[name="aiMode"]:checked')?.value;
+        modelState = fresh;
+        openSetup(cancellable);
+        if (mode) setMode(mode);
+        return;
+      }
+    } catch {}
+    waitForOllama(cancellable);
+  }, 3000);
+}
+
+function aiMode() { return document.querySelector('input[name="aiMode"]:checked').value; }
+
+function setMode(mode) {
+  document.querySelector('input[name="aiMode"][value="' + mode + '"]').checked = true;
+  $("localBox").hidden = mode !== "local";
+  $("apiBox").hidden = mode !== "api";
+  $("pullStatus").hidden = true;
+  $("setupGo").disabled = mode === "local" && !modelState.ollama;
+  if (mode === "api") $("setupGo").textContent = "Probar y usar";
+  else document.querySelector('input[name="model"]:checked')?.onchange();  // pone su texto al botón
+}
+document.querySelectorAll('input[name="aiMode"]').forEach((r) => { r.onchange = () => setMode(r.value); });
+$("slowToApi").onclick = () => setMode("api");
+
+function showProvider() {
+  const p = modelState.providers.find((x) => x.id === $("apiProvider").value);
+  $("apiUrlRow").hidden = p.id !== "otro";
+  $("apiKeysLink").hidden = !p.keys;
+  if (p.keys) $("apiKeysLink").href = p.keys;
+  $("apiModels").replaceChildren();
+}
+$("apiProvider").onchange = () => {
+  showProvider();
+  const same = $("apiProvider").value === modelState.api?.provider;
+  $("apiModel").value = same ? modelState.api.model : "";
+  $("apiKey").placeholder = same && modelState.api?.key_hint ? "Guardada (" + modelState.api.key_hint + ")" : "";
+};
+
+function apiChoice() {
+  return { provider: $("apiProvider").value, url: $("apiUrl").value, key: $("apiKey").value, model: $("apiModel").value };
+}
+
+function setupMessage(text) {
+  $("pullStatus").hidden = false;
+  $("pullBar").hidden = true;
+  $("pullText").textContent = text;
+}
+
+$("apiList").onclick = async () => {
+  $("apiList").disabled = true;
+  setupMessage("Consultando los modelos…");
+  try {
+    const result = await (await api("POST", "/model/api/models", apiChoice())).json();
+    if (result.error) return setupMessage(result.error);
+    $("apiModels").replaceChildren(...result.models.map((m) => new Option(m, m)));
+    setupMessage(result.models.length + " modelos disponibles: despliega la casilla «Modelo» para elegir uno.");
+    $("apiModel").focus();
+  } catch (err) {
+    setupMessage(err.message);
+  } finally {
+    $("apiList").disabled = false;
+  }
+};
+
+async function useApi() {
+  $("setupGo").disabled = $("setupCancel").disabled = true;
+  setupMessage("Probando la conexión…");
+  try {
+    const result = await (await api("POST", "/model/api", apiChoice())).json();
+    if (result.error) return setupMessage(result.error);
+    $("setup").hidden = true;
+    await loadModel();
+  } catch (err) {
+    setupMessage(err.message);
+  } finally {
+    $("setupGo").disabled = $("setupCancel").disabled = false;
+  }
+}
+
+const CUSTOM_MODEL = "__otro__";
+// «Otro modelo»: cualquiera de ollama.com escrito a mano, con aviso de que no está probado
+function customModelOption() {
+  const label = document.createElement("label"), radio = document.createElement("input");
+  const title = document.createElement("strong"), info = document.createElement("small");
+  const input = document.createElement("input");
+  label.className = "option";
+  radio.type = "radio"; radio.name = "model"; radio.value = CUSTOM_MODEL;
+  radio.onchange = () => {
+    $("setupGo").textContent = "Descargar y usar";
+    $("removeOld").hidden = true;  // un modelo sin probar: mejor conservar el anterior por si no va bien
+    input.focus();
+  };
+  title.textContent = "Otro modelo de Ollama";
+  input.id = "customModel"; input.type = "text"; input.maxLength = 100; input.spellcheck = false;
+  input.autocomplete = "off"; input.placeholder = "Su nombre en ollama.com, por ejemplo qwen3:8b";
+  input.onfocus = () => { if (!radio.checked) { radio.checked = true; radio.onchange(); } };
+  info.append("No se ha probado con Fábula: puede narrar peor, mezclar idiomas o fallar al crear el mundo. "
+    + "Mira cuánto ocupa antes de descargarlo. ", input);
+  label.append(radio, title, info);
+  return label;
+}
+
+async function chooseModel() {
+  if (aiMode() === "api") return useApi();
+  $("pullBar").hidden = false;
+  let id = document.querySelector('input[name="model"]:checked')?.value;
+  const custom = id === CUSTOM_MODEL;
+  if (custom) id = $("customModel").value.trim();
+  if (!id) return;
+  $("setupGo").disabled = $("setupCancel").disabled = true;
+  $("pullStatus").hidden = false;
+  $("pullBar").removeAttribute("value");  // barra "en espera" hasta que haya porcentaje
+  $("pullText").textContent = "Preparando…";
+  try {
+    const removePrevious = !$("removeOld").hidden && $("removeOldBox").checked;
+    const resp = await api("POST", "/model", { id, remove_previous: removePrevious, custom });
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();  // la última puede estar a medias
+      for (const line of lines.filter(Boolean)) {
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        if (event.percent != null) { $("pullBar").value = event.percent; $("pullText").textContent = "Descargando… " + event.percent + " %"; }
+        else if (event.status) $("pullText").textContent = event.status;
+        if (event.done) { $("setup").hidden = true; await loadModel(); }
+      }
+    }
+  } catch (err) {
+    $("pullText").textContent = err.message;
+  } finally {
+    $("setupGo").disabled = $("setupCancel").disabled = false;
+  }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const question = text.value.trim();
+  if (!question) return;
+  text.value = "";
+  if (mechanics && currentId !== null) judgeAndPlay(question, false); else playTurn(question);
+});
+$("risk").onclick = () => {
+  const question = text.value.trim();
+  if (!question) return text.focus();
+  text.value = "";
+  judgeAndPlay(question, true);
+};
+
+// --- pruebas: el árbitro, tu mano de cartas y el resultado (ver models/trial.py) ---
+const trialBox = $("trial");
+let mechanics = false;
+let influence = [];
+function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
+let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
+function showGoal(text) { goal = text || ""; showInfluence(influence); }
+// encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
+function showInfluence(cards) {
+  influence = cards || [];
+  const box = $("influence"), withCards = mechanics && influence.length;
+  // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
+  // (el formulario y la tarjeta del mundo están en la página desde el principio, ocultos: cuenta si se ven)
+  const creating = [storyForm, worldCard].some((n) => n.isConnected && !n.hidden);
+  box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || creating;
+  let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
+  if (goal) {
+    goalLine = el("span", "goal");
+    goalLine.append(el("b", null, "Objetivo actual: "), goal);
+  }
+  if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
+  const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
+    const [rank, , suit] = name.split(" ");
+    const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " ");
+    chip.append(suitIcon(suit));
+    chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
+    return chip;
+  })] : [];
+  // las consecuencias: seis círculos (amarillo leve, naranja moderada, rojo grave); el texto, al pasar por encima
+  let marks = [];
+  if (hurts.length && (mechanics || hurts.some(Boolean))) {
+    const dots = el("span", "dots");
+    const free = ["leve", "leve", "moderada", "moderada", "grave", "grave"];
+    hurts.forEach((h, i) => {
+      const dot = el("span", "dot" + (h ? " " + h.gravedad : ""));
+      dot.title = h ? h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
+        ? " · hasta acabar la aventura" : " · hasta 5 turnos o el siguiente paso de la aventura") : "Casilla " + free[i] + " libre";
+      dots.append(dot);
+    });
+    marks = [el("span", null, "Consecuencias:"), dots];
+  }
+  let stage = null;  // por dónde va la aventura; en el clímax, su reloj
+  if (clock) {
+    stage = el("span", "stage climax", "Clímax " + "●".repeat(clock.valor) + "○".repeat(clock.total - clock.valor));
+    stage.title = "Reloj del clímax: un éxito total llena 2 casillas y conseguirlo a un precio, 1. Al llenarse, lo has conseguido.";
+  } else if (progress) {
+    stage = el("span", "stage", "Aventura " + progress.aventura + " · "
+                                + (progress.terminada ? "terminada" : "paso " + progress.paso + " de " + progress.total));
+    stage.title = "Por dónde va la aventura";
+  }
+  box.replaceChildren(...[stage, goalLine, ...marks, ...chips].filter(Boolean));
+}
+async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
+  if (currentId === null) return;
+  try {
+    const data = await (await api("GET", "/conversations/" + currentId + "/sheets")).json();
+    const cards = data.protagonista?.influencia || [];
+    const gained = cards.filter((c) => !influence.includes(c));
+    if (announce && gained.length) bubble("tarot", "Recuperas una carta de Influencia: *" + gained[0] + "*");
+    showInfluence(cards);
+  } catch { /* la fila se queda como estaba */ }
+}
+function showTrial(...children) {  // la prueba ocupa el sitio de la caja de escribir (la fila de encima, no)
+  form.hidden = true;
+  trialBox.hidden = false;
+  trialBox.replaceChildren(...children.filter(Boolean));
+  log.scrollTop = log.scrollHeight;
+}
+function hideTrial() {
+  if (trialBox.hidden) return;
+  trialBox.hidden = true;
+  trialBox.replaceChildren();
+  form.hidden = false;
+  showInfluence(influence);
+  text.focus();
+}
+function actionButton(label, onclick, ghost) {
+  const b = el("button", ghost ? "ghost" : null, label);
+  b.type = "button";
+  b.onclick = onclick;
+  return b;
+}
+function actions(...buttons) {
+  const box = el("div", "choices");  // no «actions»: es la clase de los botones de la cabecera
+  box.append(...buttons);
+  return box;
+}
+const RANK_SHORT = { As: "A", Dos: "2", Tres: "3", Cuatro: "4", Cinco: "5", Seis: "6", Siete: "7", Ocho: "8", Nueve: "9", Diez: "10" };
+function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7» y el icono del palo; las de triunfo, resaltadas
+  const [rank, , suit] = name.split(" ");
+  const c = el("button", "playing-card" + (suit === trump ? " trump" : "") + (extraClass ? " " + extraClass : ""));
+  c.type = "button";
+  c.title = name + (suit === trump ? " (triunfo)" : "");
+  const pip = el("span", "pip", (RANK_SHORT[rank] || rank) + " ");
+  pip.append(suitIcon(suit));
+  c.append(tarotImg(name), pip, el("small", null, name));
+  return c;
+}
+
+// El árbitro mira si hay riesgo (forced: el jugador pulsó «Arriesgar» y la prueba va sí o sí)
+async function judgeAndPlay(question, forced) {
+  send.disabled = $("risk").disabled = true;
+  const wait = bubble("note", forced ? "El árbitro prepara la prueba…" : "El árbitro mira si hay riesgo…");
+  let verdict;
+  try {
+    verdict = await (await api("POST", "/conversations/" + currentId + "/judge", { text: question })).json();
+  } catch (err) {
+    verdict = { riesgo: false, error: "El árbitro no ha respondido (" + err.message + ")." };
+  } finally {
+    wait.remove();
+    send.disabled = $("risk").disabled = false;
+  }
+  if (verdict.error) bubble("note", verdict.error);
+  if (forced) {
+    if (verdict.palo) return startTrial(question, verdict);
+    text.value = question;  // no se pudo: lo escrito vuelve a la caja
+    return;
+  }
+  if (!verdict.riesgo) return playTurn(question);
+  showTrial(el("p", null, "Esto tiene riesgo: " + verdict.motivo + ". Sería una prueba de " + verdict.aptitud
+                           + " (" + verdict.dificultad + "). ¿Te arriesgas?"),
+    actions(actionButton("Cambiar lo que hago", () => { hideTrial(); text.value = question; }, true),
+            actionButton("Seguir sin prueba", () => { hideTrial(); playTurn(question); }, true),
+            actionButton("Arriesgarme", () => startTrial(question, verdict))));
+}
+
+async function startTrial(question, verdict) {
+  let t;
+  try {
+    t = await (await api("POST", "/conversations/" + currentId + "/trial",
+                         { palo: verdict.palo, dificultad: verdict.dificultad, estorba: !!verdict.estorba })).json();
+  } catch (err) {
+    bubble("note", "No se pudo repartir la prueba (" + err.message + ").");
+    hideTrial();
+    text.value = question;
+    return;
+  }
+  const world = playingCard(t.mundo, t.palo, "world");
+  world.disabled = true;
+  const row = el("div", "hand");
+  row.append(el("span", "label", "El mundo juega"), world, el("span", "label", "· Tu mano:"));
+  for (const name of t.mano) {
+    const c = playingCard(name, t.palo);
+    c.onclick = () => playCard(question, name);
+    row.append(c);
+  }
+  if (t.influencia?.length) row.append(el("span", "label", "· Influencia (se gasta):"));
+  for (const name of t.influencia || []) {
+    const c = playingCard(name, t.palo, "influence");
+    c.title += " · Influencia: si la juegas, la gastas";
+    c.onclick = () => playCard(question, name);
+    row.append(c);
+  }
+  const header = el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: ");
+  header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
+  showTrial(header,
+            t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null, row);
+}
+
+// «Conseguirlo a un precio» deja una consecuencia leve (y devuelve Influencia); después se narra
+async function chooseAndPlay(question, choice) {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  let r = { mensajes: [], final: false };
+  try {
+    r = await (await api("POST", "/conversations/" + currentId + "/trial/choice", { eleccion: choice })).json();
+    r.mensajes.forEach((m) => bubble("tarot", m));
+    influence = r.influencia;
+    hurts = (r.consecuencias || []);
+  } catch (err) {
+    bubble("note", "No se pudo guardar tu elección (" + err.message + ").");
+  }
+  hideTrial();
+  playTurn(question, { eleccion: choice, final: r.final });
+}
+
+// tras el clímax: terminar la historia aquí (epílogo) u otra aventura en el mismo mundo
+function showAdventureEnd() {
+  showTrial(el("p", null, "La aventura ha terminado. ¿Qué quieres hacer?"),
+    el("small", null, "Con «Otra aventura», el mundo cambia por lo que ha pasado y empieza una nueva, con los mismos "
+                      + "personajes (que lo recuerdan todo). Con «Terminar aquí», Fábula narra el final de tu historia."),
+    actions(actionButton("Terminar aquí", finishHere, true), actionButton("Otra aventura", nextAdventure)));
+}
+
+async function finishHere() {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  try { await api("POST", "/conversations/" + currentId + "/ending"); }
+  catch (err) { bubble("note", "No se pudo terminar la historia (" + err.message + ")."); hideTrial(); return; }
+  hideTrial();
+  playTurn("Termina la historia.", { final: true });
+}
+
+async function nextAdventure() {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  const wait = bubble("note", "Preparando la siguiente aventura… (suele tardar entre 20 segundos y un minuto)");
+  const started = Date.now();
+  const timer = setInterval(() => {
+    wait.textContent = "Preparando la siguiente aventura… (" + Math.floor((Date.now() - started) / 1000) + " s)";
+  }, 1000);
+  let r;
+  try {
+    r = await (await api("POST", "/conversations/" + currentId + "/next")).json();
+  } catch (err) {
+    r = { error: "No se pudo preparar la siguiente aventura (" + err.message + ")." };
+  } finally {
+    clearInterval(timer);
+    wait.remove();
+  }
+  if (r.error) {
+    bubble("note", r.error);
+    showAdventureEnd();  // se puede volver a intentar
+    return;
+  }
+  r.mensajes.forEach((m) => bubble("tarot", m));
+  goal = r.objetivo || "";
+  hurts = (r.consecuencias || []);
+  clock = null;
+  progress = r.progreso || null;
+  hideTrial();
+  renderSheets();
+  paintPortraits();
+  playTurn("Empieza la nueva aventura.");
+}
+
+// Retratos: se pintan en una tanda los que falten. No bloquea la página: si se manda un turno mientras tanto,
+// el servidor espera a que acaben (la tarjeta gráfica no da para las dos cosas a la vez)
+let portraitsOn = false, painting = false, portraitsPending = false;
+async function paintPortraits() {
+  if (!portraitsOn || painting || currentId === null) return;
+  painting = true;
+  const note = bubble("note", "Pintando retratos…");
+  const started = Date.now();
+  const timer = setInterval(() => {
+    note.textContent = "Pintando retratos… (" + Math.floor((Date.now() - started) / 1000) + " s)";
+  }, 1000);
+  try {
+    const r = await (await api("POST", "/conversations/" + currentId + "/retratos")).json();
+    if (r.protagonista) showPcPortrait(r.protagonista);
+    portraitsPending = (r.faltan || 0) > 0;  // el narrador cortó la tanda: el resto, tras el próximo turno
+    if (r.error) note.textContent = r.error;
+    else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
+    else note.remove();
+    renderSheets();
+  } catch (err) {
+    note.textContent = "No se pudieron pintar los retratos (" + err.message + ").";
+  } finally {
+    clearInterval(timer);
+    painting = false;
+  }
+}
+
+// la partida ha terminado (final dramático o epílogo): ya no se escribe
+function endStory() {
+  form.hidden = true;
+  ended = true;
+  $("influence").hidden = true;
+  trialBox.hidden = true;
+  bubble("note", "La historia ha terminado. Puedes releerla, consultar las fichas o empezar una nueva partida.");
+}
+
+async function playCard(question, name) {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  let r;
+  try {
+    r = await (await api("POST", "/conversations/" + currentId + "/trial/play", { carta: name })).json();
+  } catch (err) {
+    bubble("note", "No se pudo jugar la carta (" + err.message + ").");
+    hideTrial();
+    text.value = question;
+    return;
+  }
+  r.mensajes.forEach((m) => bubble("tarot", m));
+  influence = r.influencia;
+  hurts = (r.consecuencias || []);
+  if (r.resultado === "complicacion") {
+    showTrial(el("p", null, "Lo consigues, pero tiene un precio. ¿Qué haces?"),
+      actions(actionButton("Retirarme sin daño", () => chooseAndPlay(question, "retirarse"), true),
+              actionButton("Conseguirlo a un precio", () => chooseAndPlay(question, "precio"))));
+  } else if (r.resultado === "total") {
+    const tell = el("textarea");
+    tell.rows = 2;
+    tell.maxLength = 1000;
+    tell.placeholder = "Cuéntalo tú: cómo lo consigues (opcional; si lo dejas vacío, lo narra Fábula)";
+    tell.setAttribute("aria-label", "Cuéntalo tú");
+    showTrial(el("p", null, "¡Éxito total!"), tell,
+      actions(actionButton("Seguir", () => { const relato = tell.value.trim(); hideTrial(); playTurn(question, { relato }); })));
+    tell.focus();
+  } else {
+    hideTrial();
+    playTurn(question, { final: r.final });
+  }
+}
+
+// Un turno completo: el narrador cuenta (paso 1) y después se actualizan los personajes (paso 2)
+async function playTurn(question, extra = {}) {  // extra: lo elegido tras una prueba (eleccion, relato)
+  send.disabled = true;
+  bubble("user", question);
+  const out = bubble("assistant", "…");
+  let done = () => {};
+  try {
+    if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
+      currentId = (await (await api("POST", "/conversations")).json()).id;
+    }
+    const id = currentId;
+    pending[id] = { kind: "turno", promise: new Promise((ok) => { done = () => { delete pending[id]; ok(); }; }) };
+    const resp = await api("POST", "/conversations/" + id + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "" });
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let md = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      md += decoder.decode(value, { stream: true });
+      // solo se sigue el texto si estabas abajo del todo: si subes a leer, no te vuelve a bajar en cada trozo
+      const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
+      if (following) log.scrollTop = log.scrollHeight;
+    }
+    refreshList();  // el título sale del primer mensaje y la partida sube arriba
+    if (currentId !== id) {  // te has ido a otra partida: el análisis se hace igual, sin tocar la que tienes abierta
+      await api("POST", "/conversations/" + id + "/analyze").catch(() => {});
+      return;
+    }
+    if (extra.final) endStory();
+    await updateCharacters();
+  } catch (err) {
+    out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
+  } finally {
+    done();
+    send.disabled = false;
+    text.focus();
+  }
+}
+
+// Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
+// No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
+async function updateCharacters() {
+  const wait = bubble("note", "Actualizando personajes…"), id = currentId;
+  try {
+    const result = await (await api("POST", "/conversations/" + id + "/analyze")).json();
+    wait.remove();
+    if (currentId !== id) return;  // te has ido a otra partida: lo de esta ya está guardado
+    result.messages.forEach((m) => bubble(m.role, m.content));
+    if (portraitsPending || result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
+    if (result.error) bubble("note", result.error);
+    if (result.consecuencias) hurts = result.consecuencias;  // ya con su nombre, o curadas
+    clock = result.reloj || null;
+    progress = result.progreso || null;
+    if (result.fin_aventura) showAdventureEnd();
+    if (result.objetivo !== undefined) showGoal(result.objetivo);
+    await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
+    showEmotions(result.emociones);
+  } catch (err) {
+    wait.textContent = "No se pudieron actualizar los personajes (" + err.message + ").";
+  }
+}
+
+
+// --- panel de fichas: lo mismo que hay en la carpeta, pero bonito y sin salir de Fábula ---
+let sheetsTab = "personajes";
+const TONES = { "+": "le agradas", "-": "le desagradas", "=": "neutral" };
+
+// crea un elemento con texto (textContent: nunca HTML, así nada de lo que escriba el modelo se ejecuta)
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function field(label, value, extraClass) {  // «ETIQUETA» + texto, si hay texto
+  if (!value) return null;
+  const p = el("p", extraClass);
+  p.append(el("span", "label", label), value);
+  return p;
+}
+function bulletList(items) {
+  const ul = el("ul");
+  items.forEach((item) => ul.append(el("li", null, item)));
+  return ul;
+}
+function fold(title, items) {  // lista plegable
+  if (!items.length) return null;
+  const d = el("details");
+  d.append(el("summary", null, title + " (" + items.length + ")"), bulletList(items));
+  return d;
+}
+function card(...children) {
+  const c = el("div", "card");
+  c.append(...children.filter(Boolean));
+  return c;
+}
+function thoughtText(raw) {  // «(+) «texto»» → «texto» · le agradas
+  const m = /^\((.)\)\s*(.*)$/.exec(raw);
+  return m ? m[2] + (TONES[m[1]] ? " · " + TONES[m[1]] : "") : raw;
+}
+
+// una fila por sentimiento: nombre · barra (0-10) · palabra («recela de ti»). Los secretos, rayados
+function feelingBars(list) {
+  if (!list.length) return null;
+  const box = el("div", "feelings");
+  box.setAttribute("aria-label", "Lo que siente por ti");
+  for (const f of list) {
+    const bar = el("div", "bar" + (f.oculto ? " secret-bar" : "")), fill = el("span");
+    fill.style.width = Math.max(0, Math.min(100, f.valor * 10)) + "%";
+    bar.append(fill);
+    bar.title = f.nombre + ": " + f.valor + " de 10" + (f.oculto ? " (secreto)" : "");
+    box.append(el("span", "name", f.nombre), bar, el("span", "word", f.palabra));
+  }
+  return box;
+}
+
+function characterCard(c) {
+  const h = el("h3", null, c.nombre);
+  if (c.papel) h.append(el("span", "badge", c.papel));
+  if (c.pronombres) h.append(el("span", "badge", c.pronombres));
+  if (c.en_escena) h.append(el("span", "badge scene", "En escena"));
+  const [last, ...older] = c.pensamientos;
+  const own = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+  own.type = "button";
+  own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+  own.onclick = () => pickPortrait(c.nombre, own);
+  let portrait = el("div", "portrait");
+  if (!sheetImages) {  // ninguna imagen en la partida: sin hueco de retrato, solo el botón, abajo
+    portrait = null;
+    own.className = "link";
+  } else if (c.retrato) {
+    const img = el("img");
+    img.src = c.retrato;
+    img.alt = "Retrato de " + c.nombre;
+    img.loading = "lazy";
+    portrait.append(img, el("div", "card-name", c.nombre));
+    if (portraitsOn) {
+      const again = el("button", "ghost repaint", "Repintar");
+      again.type = "button";
+      again.title = "Pintar otro retrato (otra cara y otra composición) con lo que diga ahora su ficha";
+      again.onclick = () => repaint(c.nombre, again);
+      portrait.append(again);
+    }
+    portrait.append(own);
+  } else {
+    portrait = el("div", "own-portrait");
+    if (portraitsOn) {  // sin retrato (la tanda falló, o es nuevo): que se pueda pintar con la IA
+      const paint = el("button", "ghost repaint", "Pintar con IA");
+      paint.type = "button";
+      paint.title = "Pintar su retrato con la IA, con lo que diga su ficha";
+      paint.onclick = () => repaint(c.nombre, paint);
+      portrait.append(paint);
+    }
+    portrait.append(own);
+  }
+  return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
+    !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })(),
+    field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
+    field("Lazos", (c.lazos || []).join(" · ")),
+    field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"), profileFlip(c),
+    last && field("Piensa", thoughtText(last), "quote"),
+    fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+}
+
+// La figura del tarot de un secundario (cast.py): boca abajo hasta que la gires; se recuerda cuáles has girado
+const PROFILES_SEEN = "fabula-perfiles-vistos";
+function profileFlip(c) {
+  if (!c.perfil) return null;
+  const key = currentId + ":" + c.nombre;
+  const seen = () => JSON.parse(localStorage.getItem(PROFILES_SEEN) || "[]");
+  const box = el("div", "profile-flip");
+  const show = () => {
+    const text = el("div");
+    text.append(el("b", null, "Su carta: " + c.perfil.carta), el("p", null, c.perfil.lectura));
+    box.replaceChildren(tarotImg(...cardOf(c.perfil.carta)), text);
+  };
+  if (seen().includes(key)) { show(); return box; }
+  const turn = el("button", "ghost", "Ver su carta");
+  turn.type = "button";
+  turn.title = "Su perfil oculto: cómo es por dentro";
+  turn.onclick = () => { localStorage.setItem(PROFILES_SEEN, JSON.stringify([...seen(), key])); show(); };
+  const text = el("div");
+  text.append(el("b", null, "Su carta"), el("p", null, "Boca abajo: descubre cómo es por dentro."), turn);
+  box.replaceChildren(el("div", "card-back"), text);
+  return box;
+}
+
+// «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla
+function pickPortrait(name, button, after = null) {
+  const input = el("input");
+  input.type = "file";
+  input.accept = "image/png,image/jpeg,image/webp,image/gif";
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = async () => {
+      URL.revokeObjectURL(url);
+      const w = Math.min(img.naturalWidth, img.naturalHeight * 2 / 3), h = w * 3 / 2;
+      const canvas = el("canvas");
+      canvas.width = Math.min(640, Math.round(w));
+      canvas.height = Math.round(canvas.width * 3 / 2);
+      canvas.getContext("2d").drawImage(img, (img.naturalWidth - w) / 2, 0, w, h, 0, 0, canvas.width, canvas.height);
+      button.disabled = true;
+      button.textContent = "Poniendo…";
+      try {
+        const r = await (await api("POST", "/conversations/" + currentId + "/retratos/propio",
+          { nombre: name, imagen: canvas.toDataURL("image/jpeg", 0.88) })).json();
+        if (r.error || r.detail) bubble("note", r.error || "No se pudo poner la imagen.");
+      } catch (err) {
+        bubble("note", "No se pudo poner la imagen (" + err.message + ").");
+      }
+      renderSheets();
+      if (after) after();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bubble("note", "Esa imagen no se puede abrir."); };
+    img.src = url;
+  };
+  input.click();
+}
+
+async function repaint(name, button) {  // otro retrato para ese personaje (tarda unos segundos)
+  button.disabled = true;
+  button.textContent = "Repintando…";
+  try {
+    const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: name })).json();
+    if (r.error) bubble("note", r.error);
+  } catch (err) {
+    bubble("note", "No se pudo repintar el retrato (" + err.message + ").");
+  }
+  renderSheets();
+}
+
+function consequenceSlots(slots) {  // las seis casillas: 1-2 leves, 3-4 moderadas, 5-6 graves
+  if (!slots || !slots.length) return null;
+  const names = ["leve", "leve", "moderada", "moderada", "grave", "grave"];
+  const box = el("div", "slots");
+  slots.forEach((c, i) => {
+    const cell = el("span", c ? "on" : null, c ? c.etiqueta : names[i]);
+    box.append(cell);
+  });
+  const wrap = el("div");
+  wrap.append(el("span", "label", "Consecuencias"), box);
+  return wrap;
+}
+
+function worldCards(data) {
+  const p = data.protagonista, w = data.mundo, cards = [];
+  if (p) {
+    const h = el("h3", null, p.nombre);
+    if (p.pronombres) h.append(el("span", "badge", p.pronombres));
+    const apt = (p.aptitudes || []).length ? el("div", "feelings") : null;
+    for (const a of p.aptitudes || []) {
+      const bar = el("div", "bar"), fill = el("span");
+      fill.style.width = (a.puntos / 3 * 100) + "%";
+      bar.append(fill);
+      bar.title = a.puntos + " de 3";
+      apt.append(withSuit("name", a.palo, a.nombre), bar,
+        el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
+    }
+    const defs = p.definidores || {};
+    const mine = p.personalidad ? el("div", "profile-flip") : null;  // tu carta de personalidad y cómo has cambiado
+    if (mine) {
+      const text = el("div");
+      text.append(el("b", null, "Tu carta: " + p.personalidad.carta), el("p", null, p.personalidad.lectura));
+      if ((p.personalidad.cambios || []).length) text.append(el("p", null, "Has cambiado: " + p.personalidad.cambios.join("; ") + "."));
+      mine.append(tarotImg(...cardOf(p.personalidad.carta)), text);
+    }
+    cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), mine, p.quien && el("p", null, p.quien),
+      field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
+      ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
+      field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
+        p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
+  }
+  if (!w) {
+    cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
+    return cards;
+  }
+  cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
+    field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
+    field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho, "secret"),
+    field("Lo que acecha", data.amenaza, "secret"),
+    field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final, "secret"),
+    field("Objetivo de esta parte", data.objetivo_parte, "secret"), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+    field("Paso de la aventura", data.paso, "secret")));
+  return cards;
+}
+
+// «Poner yo las imágenes»: al crear el mundo, los personajes con su botón para poner una imagen propia
+async function showWorldFaces() {
+  const box = inWorld("worldFaces");
+  let data;
+  try {
+    // al crear la partida se ven todos los rostros (aún no hay nada que descubrir jugando)
+    data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=true")).json();
+  } catch {
+    return;
+  }
+  box.hidden = !data.personajes.length;
+  const grid = el("div", "world-faces");
+  grid.append(...data.personajes.map((c) => {
+    const face = el("div", "face"), cardBox = el("div", "stage-card");
+    if (c.retrato) {
+      const img = el("img");
+      img.src = c.retrato;
+      img.alt = "Retrato de " + c.nombre;
+      cardBox.append(img);
+    } else {
+      cardBox.append(el("div", "initial", (c.nombre || "?")[0]));
+    }
+    cardBox.append(el("div", "card-name", c.nombre));
+    const button = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+    button.type = "button";
+    button.onclick = () => pickPortrait(c.nombre, button, showWorldFaces);
+    face.append(cardBox, button);
+    return face;
+  }));
+  box.replaceChildren(el("h4", null, "Imágenes de los personajes"), grid);
+}
+
+// El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
+function playerPortrait(p) {
+  const box = el("div", p.retrato ? "portrait" : sheetImages ? "own-portrait" : "no-portrait");
+  if (p.retrato) {
+    const img = el("img");
+    img.src = p.retrato;
+    img.alt = "Retrato de " + p.nombre;
+    box.append(img, el("div", "card-name", p.nombre));
+  }
+  const plain = !sheetImages ? "link" : "ghost repaint";  // sin imágenes en la partida: botones discretos, sin hueco
+  const own = el("button", plain, p.retrato ? "Cambiar imagen" : "Poner imagen");
+  own.type = "button";
+  own.title = "Usar una imagen tuya como retrato: dibujada por ti o de internet (se queda solo en tu partida)";
+  own.onclick = () => pickPortrait(p.nombre, own);
+  box.append(own);
+  if (p.pintor) {
+    const paint = el("button", plain, p.retrato ? "Repintar con IA" : "Pintar con IA");
+    paint.type = "button";
+    paint.title = "La IA te pinta con el aspecto de tu ficha (tarda unos segundos)";
+    paint.onclick = () => repaint(p.nombre, paint);
+    box.append(paint);
+  }
+  return box;
+}
+
+function placeCard(p) {
+  const h = el("h3", null, p.nombre);
+  if (p.aqui) h.append(el("span", "badge scene", "Estás aquí"));
+  else if (p.visitado) h.append(el("span", "badge", "Visitado"));
+  if (!p.mision) h.append(el("span", "badge", "Descubierto"));
+  return card(h, p.descripcion && el("p", null, p.descripcion), field("Objetivo de la misión", p.objetivo));
+}
+
+// El Diario: lo que la partida recuerda, por prioridades (siempre presente / cuando venga al caso / archivo).
+// Cada entrada tiene sus botones: fijar, corregir, archivar o recuperar (POST /diario).
+const DIARY_LABELS = { "fijar": "Fijar", "corregir": "Corregir", "archivar": "Archivar", "quitar": "Quitar", "recuperar": "Recuperar" };
+async function diaryDo(section, index, action, text) {
+  try {
+    await api("POST", "/conversations/" + currentId + "/diario", { seccion: section, indice: index, accion: action, texto: text || "" });
+  } catch (err) {
+    console.warn("No se pudo cambiar el Diario", err);
+  }
+  renderSheets();
+}
+function diaryEditor(li, section, entry) {  // «Corregir»: el texto pasa a una caja editable
+  const input = el("input");
+  input.value = entry.texto;
+  const save = el("button", "link", "Guardar"), cancel = el("button", "link", "Cancelar");
+  save.onclick = () => diaryDo(section, entry.i, "corregir", input.value);
+  cancel.onclick = () => renderSheets();
+  input.onkeydown = (e) => { if (e.key === "Enter") save.onclick(); if (e.key === "Escape") cancel.onclick(); };
+  const acts = el("div", "acts");
+  acts.append(save, cancel);
+  li.replaceChildren(input, acts);
+  input.focus();
+}
+function diaryList(section, entries, actions) {
+  const ul = el("ul");
+  entries.forEach((entry) => {
+    const li = el("li"), acts = el("div", "acts");
+    actions.forEach((action) => {
+      const b = el("button", "link", DIARY_LABELS[action]);
+      b.onclick = () => action === "corregir" ? diaryEditor(li, section, entry) : diaryDo(section, entry.i, action);
+      acts.append(b);
+    });
+    li.append(el("span", null, entry.texto), acts);
+    ul.append(li);
+  });
+  return ul;
+}
+function diaryCard(title, hint, section, entries, actions, folded) {
+  if (!entries.length) return null;
+  const box = card(el("h3", null, title), hint && el("p", "hint", hint));
+  if (folded) {
+    const d = el("details");
+    d.append(el("summary", null, "Ver (" + entries.length + ")"), diaryList(section, entries, actions));
+    box.append(d);
+  } else box.append(diaryList(section, entries, actions));
+  return box;
+}
+function historyCards(data) {
+  const d = data.diario || {};
+  const pinned = card(el("h3", null, "Siempre presente"),
+    el("p", "hint", "El narrador lo tiene en cuenta en cada turno. Fija aquí lo que no debe olvidar nunca."));
+  if ((d.siempre || []).length) pinned.append(diaryList("siempre", d.siempre, ["corregir", "quitar"]));
+  const add = el("input");
+  add.placeholder = "Añadir algo que no debe olvidar…";
+  add.onkeydown = (e) => { if (e.key === "Enter" && add.value.trim()) diaryDo("siempre", -1, "añadir", add.value); };
+  pinned.append(add);
+  pinned.classList.add("diary");
+  const cards = [pinned,
+    diaryCard("Hilos abiertos", "Lo pendiente. Llega al narrador cuando viene al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
+    diaryCard("Tus decisiones", "Vuelven más adelante, a favor o en contra.", "decisiones", d.decisiones || [], ["corregir"]),
+    diaryCard("Momentos clave", "Lo que ha pasado. Vuelve cuando la escena lo toca.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),
+    diaryCard("Resumen por tramos", "Lo que el narrador sabe de los turnos antiguos.", "resumen", d.resumen || [], ["corregir"], true),
+    diaryCard("Archivo", "No se envía al narrador. Recupéralo si vuelve a importar.", "archivo", d.archivo || [], ["recuperar"], true),
+    diaryCard("Hilos resueltos", null, "resueltos", d.resueltos || [], ["recuperar"], true)].filter(Boolean);
+  cards.forEach((c) => c.classList.add("diary"));
+  return cards;
+}
+
+function spreadCards(data) {
+  if (!data.tirada.length) return [el("p", "empty-sheet", "Esta partida no tiene tirada: se creó antes de las cartas.")];
+  const row = (c) => {
+    const line = el("div", "spread-row");
+    line.append(c.carta ? tarotImg(...cardOf(c.carta)) : el("div", "card-back"),
+                field(c.titulo, c.carta ? c.carta + (c.lectura ? " — " + c.lectura : "")
+                                        : "Boca abajo: se revelará al llegar a este paso."));
+    return line;
+  };
+  return [card(el("h3", null, "El mundo"), tarotTable(data.tirada)),
+          data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row)),
+          data.elementos?.length && card(el("h3", null, "Elementos de la historia"), ...data.elementos.map(row))]
+    .filter(Boolean);
+}
+
+async function renderSheets() {
+  if (currentId === null) {
+    $("stage").hidden = $("stageToggle").hidden = true;
+    return;
+  }
+  const open = !$("sheets").hidden;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === sheetsTab));
+  try {
+    const data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=" + $("spoilers").checked)).json();
+    sheetImages = hasImages(data);
+    renderStage(data);
+    if (!open) return;
+    const body = sheetsTab === "personajes"
+      ? [...(data.personajes.length ? data.personajes.map(characterCard)
+                                    : [el("p", "empty-sheet", "Aún no hay personajes: irán apareciendo en la historia.")]),
+         ...(data.por_conocer ? [el("p", "empty-sheet", "Aún no conoces a " + (data.por_conocer === 1 ? "una persona importante"
+             : data.por_conocer + " personas importantes") + " de esta historia: irán apareciendo al jugar.")] : [])]
+      : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
+                                                       : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
+      : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data)
+      : sheetsTab === "narrador" ? voiceCards(data.ajustes || {}) : historyCards(data);
+    $("sheetsBody").replaceChildren(...body);
+  } catch (err) {
+    if (open) $("sheetsBody").replaceChildren(el("p", "empty-sheet", "No se pudieron cargar las fichas (" + err.message + ")."));
+  }
+}
+
+// ¿Hay alguna imagen en la partida (retrato pintado o puesto)? Si no, ni el panel de escena se abre solo
+// ni las fichas dejan hueco para el retrato
+let sheetImages = false;
+const hasImages = (data) => (data.personajes || []).some((c) => c.retrato) || !!data.protagonista?.retrato;
+// Pestaña «Narrador»: cambiar cómo se cuenta en mitad de la partida (narrador, prosa, intensidad, ritmo).
+// Se guarda al pulsar (PUT /ajustes, solo lo que cambia) y vale desde el siguiente turno; el mundo no se toca.
+const VOICE_OPTIONS = {
+  narrador: ["Narrador", Object.keys(NARRATORS)],
+  prosa: ["Prosa", ["directa", "equilibrada", "elaborada"]],
+  intensidad: ["Intensidad", ["suave", "media", "intensa"]],
+  ritmo: ["Ritmo", ["tranquilo", "equilibrado", "trepidante"]],
+};
+function voiceCards(now) {
+  const status = el("p", "empty-sheet", "Los cambios valen desde el próximo turno. El mundo, el tono y los personajes no cambian.");
+  const example = el("p", "quote", NARRATORS[now.narrador] || "");
+  const groups = Object.entries(VOICE_OPTIONS).map(([key, [title, values]]) => {
+    const box = el("div", "genres");
+    chips(box, "radio", "voz-" + key, values, [now[key]]);
+    box.querySelectorAll("input").forEach((input) => {
+      input.checked = input.value === now[key];
+      if (key === "intensidad" && now.menor && input.value === "intensa") input.disabled = true;  // menor: hasta media
+      input.onchange = async () => {
+        status.textContent = "Guardando…";
+        try {
+          const r = await (await api("PUT", "/conversations/" + currentId + "/ajustes", { [key]: input.value })).json();
+          Object.assign(now, r.ajustes || {});
+          if (key === "narrador") example.textContent = NARRATORS[now.narrador] || "";
+          status.textContent = title + ": " + input.value + ". Se nota desde el próximo turno.";
+        } catch (err) {
+          status.textContent = "No se pudo guardar (" + err.message + ").";
+        }
+      };
+    });
+    return [el("span", "label", title), box, key === "narrador" && example];
+  });
+  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status)];
+}
+
+// Los personajes en escena, a la derecha (junto a las fichas): sus cartas (retrato o inicial) con el nombre bien claro.
+// Se esconde con × o con el botón «En escena»; si no lo has tocado, se abre solo cuando hay imágenes
+let stageChoice = null;  // null: decide la partida; true/false: lo que elegiste
+function showStage(open) {
+  $("stage").hidden = !open || $("stageToggle").hidden;
+  $("stageToggle").setAttribute("aria-pressed", String(!$("stage").hidden));
+}
+$("stageToggle").onclick = () => showStage(stageChoice = $("stage").hidden);
+$("stageClose").onclick = () => showStage(stageChoice = false);
+function renderStage(data) {
+  const present = (data.personajes || []).filter((c) => c.en_escena);
+  $("stageToggle").hidden = !present.length;
+  $("stageToggle").textContent = "En escena (" + present.length + ")";
+  showStage(stageChoice ?? hasImages(data));
+  $("stageCards").replaceChildren(...present.map((c) => {
+    const box = el("div", "stage-card");
+    box.dataset.name = c.nombre;
+    box.title = c.papel ? c.nombre + ", " + c.papel : c.nombre;
+    if (c.retrato) {
+      const img = el("img");
+      img.src = c.retrato;
+      img.alt = "Retrato de " + c.nombre;
+      box.append(img);
+    } else {  // sin retrato: pulsar la carta para poner una imagen propia
+      box.append(el("div", "initial", (c.nombre || "?")[0]));
+      box.classList.add("pick");
+      box.title += " · pulsa para poner su imagen";
+      box.onclick = () => pickPortrait(c.nombre, el("button"));
+    }
+    box.append(el("div", "card-name", c.nombre), el("div", "bubbles"));
+    return box;
+  }));
+}
+// Un bocadillo junto a la carta de quien ha cambiado lo que siente por ti (de tramo: no por cada pasito).
+// Lo oculto (la obsesión, los sentimientos secretos de la historia), solo con «Ver secretos»
+function showEmotions(emotions) {
+  for (const [name, changes] of Object.entries(emotions || {})) {
+    const box = [...document.querySelectorAll(".stage-card")].find((c) => c.dataset.name === name);
+    if (!box) continue;
+    for (const e of changes) {
+      if (e.oculto && !$("spoilers").checked) continue;
+      const icons = FEEL_SVG[e.sentimiento];
+      const b = el("span", "feel-bubble " + (e.sube ? "up" : "down"));
+      b.append(lineIcon(icons ? icons[e.sube ? 0 : 1] : ARROWS[e.sube ? 0 : 1]));
+      if (!icons) b.append(e.sentimiento);
+      b.title = name + ": " + e.sentimiento + (e.sube ? ", a más" : ", a menos");
+      b.addEventListener("animationend", () => b.remove());
+      box.querySelector(".bubbles").append(b);
+    }
+  }
+}
+// Las cartas del tarot con su imagen: «La Torre, invertida — …» → ("La Torre", true)
+function cardOf(text) {
+  const name = (text || "").split(" — ")[0].trim();
+  return [name.replace(/, invertida$/, ""), name.endsWith(", invertida")];
+}
+function tarotImg(name, reversed = false) {
+  const img = el("img", "tarot-img" + (reversed ? " reversed" : ""));
+  const file = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(/\s+/).join("-");
+  img.src = "/static/cartas/" + file + ".jpg";
+  img.alt = name + (reversed ? ", invertida" : "");
+  img.loading = "lazy";
+  return img;
+}
+function toggleSheets(open = $("sheets").hidden) {
+  $("sheets").hidden = !open || currentId === null;
+  renderSheets();
+}
+document.querySelectorAll(".tab").forEach((t) => { t.onclick = () => { sheetsTab = t.dataset.tab; renderSheets(); }; });
+$("sheetsClose").onclick = () => toggleSheets(false);
+$("spoilers").onchange = renderSheets;
+
+async function openFolder() {
+  try { await api("POST", "/conversations/" + currentId + "/folder"); }
+  catch { alert("Solo se puede abrir la carpeta desde la aplicación de Windows."); }
+}
+
+text.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+$("new").onclick = newConversation;
+$("clear").onclick = clearConversation;
+$("folder").onclick = () => toggleSheets();
+$("openFolder").onclick = openFolder;
+$("deleteAll").onclick = deleteAll;
+$("menu").onclick = () => {
+  if (matchMedia("(max-width: 700px)").matches) return document.body.classList.toggle("menu");  // se abre encima
+  const hide = document.documentElement.dataset.side !== "hidden";
+  if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
+  api("PUT", "/preferences", { lateral: hide ? "oculta" : "visible" }).catch(() => {});  // si falla, solo no se recuerda
+};
+
+$("changeModel").onclick = () => openSetup(true);
+$("setupCancel").onclick = () => { $("setup").hidden = true; };
+$("setupGo").onclick = chooseModel;
+
+// --- tema claro (rosa) / oscuro (noche estrellada): un clic para cambiar, y Fábula lo recuerda ---
+const ICONS = {  // dibujos sencillos en SVG (sin emojis): luna para ir a oscuro, sol para ir a claro
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+};
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+function showThemeButton() {
+  const dark = isDark();
+  $("theme").innerHTML = dark ? ICONS.sun : ICONS.moon;  // SVG fijo escrito aquí, no texto de fuera
+  $("theme").title = $("theme").ariaLabel = dark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+}
+$("theme").onclick = () => {
+  const dark = !isDark();
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  showThemeButton();
+  api("PUT", "/preferences", { tema: dark ? "oscuro" : "claro" }).catch(() => {});  // si falla, solo no se recuerda
+};
+showThemeButton();
+
+// --- tamaño del texto: del 85 % al triple; Fábula lo recuerda como el tema ---
+const SIZES = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3];
+const textSize = () => parseFloat(document.documentElement.style.getPropertyValue("--fs")) || 1;
+function setTextSize(step) {
+  const now = SIZES.reduce((best, v) => Math.abs(v - textSize()) < Math.abs(best - textSize()) ? v : best);
+  const next = SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(now) + step))];
+  document.documentElement.style.setProperty("--fs", next);
+  showSizeButtons();
+  api("PUT", "/preferences", { texto: next }).catch(() => {});  // si falla, solo no se recuerda
+}
+function showSizeButtons() {
+  const percent = Math.round(textSize() * 100) + " %";
+  $("smaller").title = "Texto más pequeño (ahora " + percent + ")";
+  $("bigger").title = "Texto más grande (ahora " + percent + ")";
+  $("smaller").disabled = textSize() <= SIZES[0];
+  $("bigger").disabled = textSize() >= SIZES[SIZES.length - 1];
+}
+$("smaller").onclick = () => setTextSize(-1);
+$("bigger").onclick = () => setTextSize(+1);
+showSizeButtons();
+
+newConversation();
+// Los retratos necesitan el motor de imágenes, que va aparte (como Ollama): si no está, se ofrece descargarlo
+let imagesReady = false, imagesGb = 0;
+function showImages(ready, note = "", cloud = false) {
+  imagesReady = ready;
+  $("portraits").disabled = !ready;
+  if (!ready) $("portraits").checked = false;
+  showPortraitStyle();
+  $("imagesGet").hidden = ready;
+  $("imagesGet").textContent = "Descargar el motor de imágenes (" + imagesGb.toLocaleString("es-ES") + " GB)";
+  $("imagesRemove").hidden = !ready || cloud;
+  $("imagesRemove").textContent = "Borrar el motor de imágenes (libera " + imagesGb.toLocaleString("es-ES") + " GB)";
+  $("imagesText").textContent = note || (cloud ? "Los retratos se pintan con Infomaniak: cada uno gasta créditos "
+    + "y la descripción del personaje se envía a internet."
+    : ready ? "" : "Para los retratos hace falta el motor de imágenes. "
+    + "Se descarga una sola vez y funciona sin internet; mejor con una tarjeta gráfica de 8 GB o más.");
+}
+function imagesStatus(r) {
+  imagesGb = r.tamano_gb;
+  $("imagesEngineRow").hidden = !r.infomaniak;  // con una clave de Infomaniak guardada se puede elegir
+  $("imagesEngine").value = r.nube ? "infomaniak" : "local";
+  showImages(r.disponible, "", r.nube);
+}
+function loadImages() {
+  api("GET", "/imagenes").then((r) => r.json()).then(imagesStatus).catch(() => {});
+}
+$("imagesEngine").onchange = async () => {
+  $("imagesEngine").disabled = true;
+  try {
+    imagesStatus(await (await api("POST", "/imagenes/motor", { motor: $("imagesEngine").value })).json());
+  } catch (err) {
+    $("imagesText").textContent = err.message;
+  } finally {
+    $("imagesEngine").disabled = false;
+  }
+};
+async function getImages() {
+  $("imagesGet").disabled = true;
+  $("imagesBar").hidden = false;
+  $("imagesBar").removeAttribute("value");
+  $("imagesText").textContent = "Preparando…";
+  try {
+    const resp = await api("POST", "/imagenes");
+    const reader = resp.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines.filter(Boolean)) {
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        if (event.percent != null) $("imagesBar").value = event.percent;
+        if (event.status) $("imagesText").textContent = event.status + (event.percent != null ? " " + event.percent + " %" : "");
+        if (event.done) {
+          showImages(true, "Listo: ya puedes pedir retratos.");
+          $("portraits").checked = true;
+          showPortraitStyle();
+        }
+      }
+    }
+  } catch (err) {
+    $("imagesText").textContent = err.message;
+  } finally {
+    $("imagesGet").disabled = false;
+    $("imagesBar").hidden = true;
+  }
+}
+$("imagesGet").onclick = getImages;
+$("imagesRemove").onclick = async () => {
+  if (!confirm("¿Borrar el motor de imágenes? Los retratos ya pintados se quedan; para pintar más, habría que volver a descargarlo.")) return;
+  const resp = await fetch("/imagenes", { method: "DELETE" });  // no api(): si falla, se enseña el motivo
+  if (resp.ok) showImages(false, "Motor de imágenes borrado.");
+  else $("imagesText").textContent = (await resp.json().catch(() => ({}))).detail || "No se pudo borrar.";
+};
+loadModel().catch(() => {});  // también mira los retratos (loadImages)

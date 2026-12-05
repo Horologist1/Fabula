@@ -70,3 +70,27 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
         for j in range(1, i):  # cada turno anterior llega entero o ya está resumido
             assert f"acción {j}" in sent or any(f"acción {j}" in s for s in client.summarized), (i, j)
     assert client.summarized  # con 10 turnos de margen fijo, aquí aún no se habría resumido nada
+
+
+# Lo fijo de cada turno (prompt, mundo, escena, voz) con el mundo de prueba de los tests. Uno real es más grande, y
+# lo que ocupa esto se le quita a los turnos anteriores que el narrador recibe enteros. Si este test falla, no subas
+# el límite sin más: mira qué se ha añadido y si ya se dice en otro sitio.
+FIXED_CHARS_MAX = 9500  # unos 8.900 el 5 dic 2026, tras la auditoría
+
+
+def test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta(tmp_path):
+    from fabula.controllers.chat import ChatController
+    from fabula.models.conversation_store import ConversationStore
+    from tests.test_chat import WorldClient
+    client = WorldClient([analysis(presentes=[{"nombre": "Bram", "quien": "", "quiere": ""}])
+                          | {"lugar": "El Muelle Mudo", "tema": "buscar el badajo"}] * 20)
+    controller = ChatController(client, ConversationStore(tmp_path / "t.db", NARRATOR_PROMPT), max_context_tokens=8192,
+                                stories_dir=tmp_path / "p")
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"narrador": "noir", "prosa": "elaborada", "duracion": "larga"})
+    controller.create_world(conv.id)
+    biggest = 0
+    for i in range(10):
+        play(controller, conv.id, f"Hago algo {i}")
+        biggest = max(biggest, sum(len(m.content) for m in client.received if m.role == "system"))
+    assert biggest <= FIXED_CHARS_MAX, biggest

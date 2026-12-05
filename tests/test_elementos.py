@@ -72,3 +72,11 @@ def test_la_pagina_recibe_la_lista_de_elementos_del_servidor():
     from pathlib import Path
     html = (Path(__file__).parent.parent / "src/fabula/views/static/index.html").read_text(encoding="utf-8")
     assert html.count("{/*elementos*/}") == 1
+
+
+def test_la_pagina_carga_sus_estilos_y_su_codigo_aparte():
+    # index.html solo tiene el esqueleto; estilos en fabula.css y código en fabula.js, con fecha para no usar uno viejo
+    from fabula.views.web import index
+    html = index().body.decode("utf-8")
+    assert "/static/fabula.css?v=" in html and "/static/fabula.js?v=" in html
+    assert "const ELEMENTS = {" in html and "{/*elementos*/}" not in html
