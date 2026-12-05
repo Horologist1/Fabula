@@ -44,8 +44,9 @@ NARRATOR_STYLES = {
     "clásico": "",
     "noir": ("Frases cortas y secas, con un deje cínico. Ciudad de sombras, lluvia, humo y luces de neón; "
              "todo el mundo esconde algo y nadie es del todo inocente."),
-    "bardo": ("Cuenta como un bardo en una taberna: cálido, teatral y con algo de humor, con ritmo de relato oral "
-              "y algún guiño al oyente, sin perder la segunda persona."),
+    "bardo": ("Cuenta como un bardo en una taberna: cálido, teatral y con algo de humor, con un punto épico que "
+              "engrandece las hazañas y los momentos decisivos, ritmo de relato oral y algún guiño al oyente, "
+              "sin perder la segunda persona."),
     "cronista": ("Cuenta con la sobriedad de un cronista: preciso, detallista y algo distante, atento a fechas, "
                  "lugares, costumbres y consecuencias."),
     "acogedor": ("Tono desenfadado y acogedor: calidez, humor amable, pequeños placeres (comida, refugio, "
