@@ -262,7 +262,7 @@ def romance_wish(setup: dict) -> str:
 ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, rostro_acecho o rostro_cambia) que además es "
                 "el interés romántico del protagonista: siempre uno de los tres. {wish}{side}Diseña ese rostro para "
                 "los dos papeles a la vez: romanceable, atractivo y complejo, no perfecto (que su quien, quiere y oculta "
-                "encajen con ambos){pref}, adulto y de una edad parecida a la del protagonista ({age}).\n")
+                "encajen con ambos){pref}, de una edad parecida a la del protagonista ({age}).\n")
 
 
 def kinds(setup: dict) -> str:
