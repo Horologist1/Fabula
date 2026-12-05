@@ -18,6 +18,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
+from fabula.models import review
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
@@ -539,6 +540,9 @@ class ChatController(TurnPrompt):
         if state.get("terminada"):
             yield "*La historia ha terminado.*"
             return
+        if state.get("tejer") is not None:  # la pausa entre partes no se hizo (la página no la pidió): se hace ahora
+            self.weave(conversation.id)
+            state = story.load_state()
         extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling)
         setup_now = story.load_setup() or {}
         conversation.add("user", text)
@@ -1022,7 +1026,7 @@ class ChatController(TurnPrompt):
                 if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
                 if step + 1 < len(kinds) and kinds[step + 1] in ("suceso", "climax"):
-                    setup = self._prepare_missions(story, setup, step + 1, state)
+                    state["tejer"] = step + 1  # se planea en la pausa (weave), tras leer toda la memoria
                 n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
                 if arcs.stage(n, parts) == 2 and not state.get("arcos"):  # la última parte: hacia dónde van
                     if not state.get("mazos"):
@@ -1049,7 +1053,90 @@ class ChatController(TurnPrompt):
         return {"messages": [{"role": role, "content": content} for role, content in messages],
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
-                "progreso": self._progress_view(setup, state), "emociones": emotions}
+                "progreso": self._progress_view(setup, state), "emociones": emotions,
+                "tejer": state.get("tejer") is not None}
+
+    # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
+
+    def weave(self, conversation_id: int) -> dict | None:
+        """La pausa al llegar a un gran momento («La historia se está tejiendo…»). Si empieza una parte nueva, la IA
+        lee antes TODA la memoria (review.py) y escribe un repaso; con él se planea la parte (_prepare_missions).
+        None si la partida no existe; sin mensajes si no había nada pendiente."""
+        if self.store.get(conversation_id) is None:
+            return None
+        story = self.story(conversation_id)
+        with self._analysis_lock, self._text_turn():
+            return self._weave(conversation_id, story)
+
+    def _weave(self, conversation_id: int, story: Story) -> dict:
+        state = story.load_state()
+        step = state.pop("tejer", None)
+        setup = story.load_setup() or {}
+        kinds = self._kinds(setup)
+        if step is None or not setup.get("mundo") or step >= len(kinds):
+            story.save_state(state)
+            return {"mensajes": []}
+        new_part = kinds[step] == "suceso"
+        summary = ""
+        if new_part:
+            n = kinds[:step + 1].count("suceso") + 1
+            try:
+                summary = review.review(self.client, self._memory_sections(story, setup, state), n - 1,
+                                        setup.get("nombre", ""))
+            except (OSError, ValueError):
+                summary = ""  # sin repaso se planea como antes: con lo último que ha pasado
+            if summary:
+                state["repaso"] = summary
+        setup = self._prepare_missions(story, setup, step, state, summary)
+        messages = []
+        if new_part:
+            n, goal = self._part(setup, state)
+            messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")))
+        story.save_state(state)
+        for role, content in messages:
+            self.store.add_message(conversation_id, role, content)
+        return {"mensajes": [{"role": role, "content": content} for role, content in messages],
+                "objetivo": state.get("objetivo") or self._goal(setup, state)}
+
+    def _memory_sections(self, story: Story, setup: dict, state: dict) -> list[tuple[str, list[str]]]:
+        """Toda la memoria de la partida, por apartados, para el repaso entre partes. Lo archivado en el Diario no
+        entra (el jugador lo ha apartado). De lo más antiguo a lo más reciente: si hay que condensar, se condensa
+        antes lo antiguo."""
+        world = setup.get("mundo") or {}
+        diary = memory.load(story.diary_path)
+        archived = {memory.without_turn(a) for a in diary[memory.ARCHIVE]}
+        chronicle = [c for c in story.load_chronicle() if memory.without_turn(c) not in archived]
+        n, goal = self._part(setup, state)
+        hilos = threads.load(story.threads_path)
+        faces = []
+        for c in story.characters.all():
+            if not c.sections.get(ROLE):
+                continue
+            bits = [f"papel: {c.sections[ROLE]}"]
+            if c.sections.get(WANTS):
+                bits.append(f"quiere: {c.sections[WANTS]}")
+            if c.sections.get(arcs.LINKS):
+                bits.append("lazos: " + " ".join(c.sections[arcs.LINKS].split()))
+            last = state.get("ultimo_turno_visto", {}).get(c.name)
+            bits.append(f"visto por última vez en el turno {last}" if last else "aún no ha salido en escena")
+            bits += [memory.without_turn(m) for m in c.memories[-3:]]
+            faces.append(f"{c.name}: " + "; ".join(" ".join(str(b).split()) for b in bits))
+        moves = [f"{m['nombre']} movió ficha fuera de escena ({'le salió bien' if not m.get('invertida') else 'se le torció'})"
+                 for m in state.get("movimientos", [])]
+        situation = [f"Objetivo final: {world['objetivo_final']}" if world.get("objetivo_final") else "",
+                     f"Objetivo de la parte {n}, que termina: {goal}" if goal else "",
+                     f"Secreto del mundo (el protagonista ha visto {state.get('pistas', 0)} pistas): {world['secreto']}"
+                     if world.get("secreto") else "",
+                     offscreen.threat_line(state.get("amenaza", 0))]
+        return [("Lo que pasó hace tiempo (resumen)", story.load_summary()),
+                ("Los pasos de la aventura", story.load_log()),
+                ("Crónica, turno a turno", chronicle),
+                ("Lo que el jugador quiere tener siempre presente", diary[memory.ALWAYS]),
+                ("Hilos abiertos", [threads.text_of(t) for t in hilos[threads.OPEN]]),
+                ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
+                ("Los rostros", faces),
+                ("Fuera de escena", moves),
+                ("Dónde estamos", situation)]
 
     @staticmethod
     def _act(kinds: list[str], step: int) -> str:
@@ -1068,7 +1155,8 @@ class ChatController(TurnPrompt):
         result = " ".join(facts[-3:]) or "pasó sin nada destacado."
         story.add_log(state.get("aventura", 1), f"{self._act(kinds, step)}{steps[step][0]}: {result}")
 
-    def _prepare_missions(self, story: Story, setup: dict, step: int, state: dict | None = None) -> dict:
+    def _prepare_missions(self, story: Story, setup: dict, step: int, state: dict | None = None,
+                          summary: str = "") -> dict:
         """Al llegar a un gran momento (lo que mueve el mundo o el clímax), con lo que ya ha pasado: la IA concreta
         cómo ocurre ese momento en esta historia (se guarda en state["momentos"], si llega `state`) y prepara los
         lugares de las mini-misiones que vienen detrás (hasta el siguiente suceso o el clímax). Una sola llamada.
@@ -1087,6 +1175,8 @@ class ChatController(TurnPrompt):
             return setup
         moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
         told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        if summary:  # el repaso de toda la memoria (la pausa entre partes): va primero, es lo que más pesa
+            told.insert(0, f"Repaso de toda la historia hasta aquí: {summary}")
         pending = threads.load(story.threads_path)[threads.OPEN]
         if pending:
             told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
@@ -1184,7 +1274,8 @@ class ChatController(TurnPrompt):
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado"):
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
+                    "tejer", "repaso"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,

@@ -1628,10 +1628,28 @@ async function updateCharacters() {
     progress = result.progreso || null;
     if (result.fin_aventura) showAdventureEnd();
     if (result.objetivo !== undefined) showGoal(result.objetivo);
+    if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
     showEmotions(result.emociones);
   } catch (err) {
     wait.textContent = "No se pudieron actualizar los personajes (" + err.message + ").";
+  }
+}
+
+// La pausa entre partes: la IA lee toda la memoria (Diario, crónica, hilos, decisiones, fichas) y planea lo que viene.
+// Si falla o te vas a otra partida, no pasa nada: se hace sola antes del siguiente turno.
+async function weaveStory(id) {
+  const wait = bubble("note", "La historia se está tejiendo… (la IA repasa todo lo que ha pasado para preparar lo que viene)");
+  wait.classList.add("weaving");
+  try {
+    const result = await (await api("POST", "/conversations/" + id + "/tejer")).json();
+    wait.remove();
+    if (currentId !== id) return;
+    (result.mensajes || []).forEach((m) => bubble(m.role, m.content));
+    if (result.objetivo !== undefined) showGoal(result.objetivo);
+  } catch (err) {
+    wait.remove();
+    console.warn("La pausa entre partes falló; se hará antes del siguiente turno.", err);
   }
 }
 

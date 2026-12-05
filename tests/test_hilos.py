@@ -302,3 +302,93 @@ def test_lo_extrano_del_acto_i_varia_de_partida_en_partida(tmp_path):
         seen_forms.add(odd.partition("ocurre algo extraño")[2].partition("(")[2].partition(")")[0])
         assert controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1}) == second  # fijo dentro de la partida
     assert seen_turns == {True, False} and len(seen_forms) >= 2  # ni el mismo turno ni la misma forma siempre
+
+
+def test_al_cambiar_de_parte_la_ia_repasa_toda_la_memoria_antes_de_planear(tmp_path):
+    """La pausa entre partes: el análisis no planea la parte nueva, la deja para weave, que lee antes TODA la
+    memoria (crónica antigua incluida, Diario, hilos, decisiones, rostros) y planea con ese repaso."""
+    from fabula.models import memory, review
+
+    class WeaveClient(StoryClient):
+        def __init__(self):
+            super().__init__([])
+            self.reviewed, self.prompts = "", []
+
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.prompts.append(messages[0].content)
+            if "repaso" in schema["properties"]:
+                self.reviewed = messages[1].content
+                return {"repaso": "Aria tiene la llave; la deuda con Mira debe pesar ahora."}
+            if "resumen" in schema["properties"]:
+                return {"resumen": "Aria llegó al puerto y prometió cosas."}
+            if "localizaciones" in schema["properties"]:
+                return {"localizaciones": [], "momento": "Brenn la traiciona.", "cierre": "Aria salió del puerto.",
+                        "objetivo_parte": "Averiguar quién paga a Brenn."}
+            return analysis() | {"paso_cumplido": True}
+
+    client = WeaveClient()
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    story.save_setup(setup)
+    kinds = controller._kinds(setup)
+    link = kinds.index("suceso")
+    story.add_chronicle("(Turno 1) Aria encontró una llave oxidada en la bodega.")  # lo más antiguo también llega
+    memory.save(story.diary_path, {memory.ALWAYS: ["Mira es mi hermana."], memory.ARCHIVE: []})
+    threads.save(story.threads_path, {threads.OPEN: ["(Turno 2) Le debes un favor a Mira."], threads.CLOSED: []})
+    story.save_state({"paso": link - 1, "turnos_en_paso": 5, "decisiones": [{"texto": "Dejaste ir a Brenn",
+                                                                                "turno": 1, "vuelve": 99, "vuelto": False}]})
+    "".join(controller.send(conv.id, "Salgo del puerto"))
+    result = controller.analyze_last(conv.id)
+    assert result["tejer"] and story.load_state()["tejer"] == link
+    assert not any("objetivo_parte" in p for p in client.prompts[1:])  # aún no se ha planeado nada
+
+    woven = controller.weave(conv.id)
+    for text in ("llave oxidada", "Mira es mi hermana", "Le debes un favor a Mira", "Dejaste ir a Brenn"):
+        assert text in client.reviewed
+    assert "Repaso de toda la historia hasta aquí: Aria tiene la llave" in client.prompts[-1]
+    state = story.load_state()
+    assert "tejer" not in state and state["partes"] == {"2": "Averiguar quién paga a Brenn"}
+    assert woven["mensajes"][0]["content"] == "**La historia se teje** · Parte 2: Averiguar quién paga a Brenn"
+    assert controller.weave(conv.id) == {"mensajes": []}  # ya hecho: no se repite
+
+
+def test_si_la_pagina_no_pide_la_pausa_se_hace_antes_de_narrar(tmp_path):
+    class Client(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            if "repaso" in schema["properties"]:
+                return {"repaso": "Todo sigue."}
+            if "localizaciones" in schema["properties"]:
+                return {"localizaciones": [], "momento": "Algo cambia.", "objetivo_parte": "Seguir a Brenn."}
+            return analysis()
+
+    controller, _ = make(tmp_path, Client([]))
+    conv = controller.create()
+    story = controller.story(conv.id)
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    story.save_setup(setup)
+    link = controller._kinds(setup).index("suceso")
+    story.save_state({"paso": link, "tejer": link})
+    "".join(controller.send(conv.id, "Sigo"))
+    state = story.load_state()
+    assert "tejer" not in state and state["repaso"] == "Todo sigue." and state["partes"]["2"] == "Seguir a Brenn"
+
+
+def test_si_la_memoria_no_cabe_se_resume_por_trozos(tmp_path):
+    from fabula.models import review
+
+    class Client:
+        calls = []
+
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.calls.append(messages[1].content)
+            return {"resumen": "Condensado."} if "resumen" in schema["properties"] else {"repaso": "Hecho."}
+
+    client = Client()
+    long = [("Crónica", [f"(Turno {i}) Pasó una cosa larguísima número {i} " + "y más " * 30 for i in range(200)])]
+    assert review.review(client, long, 1) == "Hecho."
+    assert 2 <= len(client.calls) <= review.MAX_CHUNKS + 1  # unos pocos resúmenes y el repaso
+    assert "Condensado." in client.calls[-1]
+    assert review.estimate_tokens(client.calls[-1]) <= review.BUDGET
+    assert review.review(client, [("Vacío", [])], 1) == ""

@@ -742,3 +742,13 @@ Miguel notó repeticiones e incoherencias tras un día de cambios rápidos. La c
 - Lo fijo de cada turno tiene un límite de tamaño en los tests: si lo superas, mira qué sobra antes de subirlo.
 
 Otros cambios: `index.html` se queda con el esqueleto de la página; los estilos están en `static/fabula.css` y el código en `static/fabula.js` (el servidor les pone la fecha para que la ventana no use una copia vieja). En `estado.json`, `visto` pasa a llamarse `ultimo_turno_visto` y `vistos`, `veces_visto` (las partidas de antes se convierten solas al abrirlas).
+
+## Pausa entre partes: la IA repasa toda la memoria (review.py)
+- Al llegar a un suceso o al clímax, `_update_story` ya no planea: deja `state["tejer"] = paso` y devuelve `"tejer": true`.
+- La página llama a `POST /conversations/{id}/tejer` (`ChatController.weave`) y muestra «La historia se está tejiendo…».
+  Si no lo hace (o falla), `_stream` hace la pausa antes de narrar el siguiente turno.
+- Si empieza una parte nueva (suceso), `review.review` lee TODO (`_memory_sections`: resumen, pasos, crónica sin lo
+  archivado, Siempre presente, hilos, decisiones, rostros con papel/quiere/lazos/recuerdos, movimientos, amenaza,
+  objetivos, secreto) y escribe un repaso (`state["repaso"]`) que va el primero en lo que recibe `prepare_event`.
+- Si no cabe en `review.BUDGET` tokens, se condensa por trozos (como mucho `MAX_CHUNKS` llamadas; lo más antiguo
+  primero). Si la IA falla, se planea sin repaso, como antes.

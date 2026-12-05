@@ -605,6 +605,15 @@ def analyze_turn(conversation_id: int):
     return result
 
 
+@app.post("/conversations/{conversation_id}/tejer")
+def weave_story(conversation_id: int):
+    """La pausa entre partes: la IA repasa toda la memoria y planea lo que viene."""
+    result = controller.weave(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
 @app.get("/conversations/{conversation_id}/sheets")
 def get_sheets(conversation_id: int, spoilers: bool = False):
     """Fichas de la partida para el panel lateral (personajes, mundo, historia)."""
