@@ -422,6 +422,9 @@
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
+      <label><span>Tu personaje: edad</span>
+        <select id="age"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
+      </label>
       <fieldset>
         <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
         <div class="genres" id="fantasy"></div>
@@ -902,6 +905,7 @@
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
       concepto: $("concept").value.trim(),
+      edad: $("age").value,
       evitar: $("avoid").value.trim(),
       interes: $("noRomance").checked ? "" : $("interest").value.trim(),
       interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
@@ -933,6 +937,7 @@
       // con cambios, el mundo se vuelve a crear, pero lo que ya escribiste de tu personaje se conserva
       await api("PUT", "/conversations/" + currentId + "/story", { ...setup, ...playerSoFar() });
       lastSetup = setup;
+      inWorld("pcAge").value = setup.edad;  // en «Tu personaje» ya sale rellena
       refreshList();
     } catch (err) {
       alert("No se pudo guardar la historia (" + err.message + ").");
@@ -1276,7 +1281,7 @@
   // Lo que ya has escrito de tu personaje (nombre, ficha, descripción), para no perderlo al volver a un paso anterior
   function playerSoFar() {
     const pc = {}, name = inWorld("pcName").value.trim();
-    if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value, edad: inWorld("pcAge").value });
+    if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
     if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
     inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
     return pc;
