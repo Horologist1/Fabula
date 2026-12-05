@@ -116,10 +116,12 @@ def face_name(world: dict, roles: dict[str, str], key: str) -> str:
 
 def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
-    goals = f"objetivo (qué hay que conseguir allí: {plots.main(setup)['objetivos']})"
+    goals = f"objetivo (qué hay que conseguir allí: {objectives(plots.main(setup)['objetivos'])})"
     text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion (lo que se ve, menos de 15 palabras) "
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
-            "aparta un obstáculo): nada de encargos sueltos.")
+            "aparta un obstáculo): nada de encargos sueltos. Lugares variados y propios de la ambientación (ideas solo "
+            f"como inspiración, adáptalas o inventa otros: {_sample(PLACE_SEEDS, 4)}); nada de tabernas ni posadas de "
+            "relleno, salvo que la historia lo pida.")
     duration = setup.get("duracion")
     if duration not in DURATIONS:
         return text
@@ -333,6 +335,50 @@ SEEDS = {
                "un vigilante que no duerme", "una cena de familia con un muerto", "un pueblo que no envejece",
                "una herida que no cicatriza", "una carta del muerto", "un trato con algo bajo el hielo"],
 }
+# Lugares y misiones: los inventa la IA, pero sin ideas tira siempre de lo mismo (tabernas, mercados, ruinas).
+# Se sortean unas pocas en cada petición, solo como inspiración, y los verbos de objetivo se barajan
+PLACE_SEEDS = ["un faro", "unos baños públicos", "un archivo", "una mina inundada", "un monasterio", "una barcaza",
+               "un invernadero", "una cárcel", "un teatro", "un observatorio", "una fábrica cerrada", "un cementerio",
+               "una isla de juncos", "un puente habitado", "una biblioteca", "un hospital", "una lavandería",
+               "un molino", "unas cuevas con pinturas", "un acueducto", "una estación", "un mercado flotante",
+               "un palacio a medio derribar", "una granja de abejas", "un astillero", "un tejado de la ciudad",
+               "un pozo seco", "una escuela", "un campamento de nómadas", "un salinar", "un bosque de pinos quemados",
+               "una casa de empeños", "un convento convertido en hotel", "un barco varado", "una cantera",
+               "un jardín botánico", "una torre de vigía", "unas termas", "un taller de relojes", "un vertedero",
+               "una sala de baile vacía", "una embajada", "un laberinto de setos", "un glaciar", "una aduana",
+               "un tren detenido", "un manicomio", "un hangar", "una iglesia sumergida", "una imprenta clandestina"]
+MISSION_SEEDS = {
+    "suave": ["encontrar a alguien que se ha ido sin despedirse", "llevar un encargo delicado a tiempo",
+              "recuperar algo que se prestó", "convencer a alguien testarudo", "reconstruir algo que se rompió",
+              "averiguar quién deja regalos", "acompañar a alguien en un viaje", "devolver algo a su dueño",
+              "reunir a dos que no se hablan", "salvar un lugar querido", "aprender un oficio en pocos días",
+              "descifrar una receta o un mapa", "cuidar de alguien o de algo una temporada", "deshacer un malentendido"],
+    "tensa": ["escoltar a alguien que muchos quieren muerto", "recuperar algo robado", "negociar una tregua",
+              "encontrar a un desaparecido", "llevar un mensaje que no debe interceptarse", "proteger un lugar una noche",
+              "desenmascarar a un impostor", "cruzar un territorio hostil", "conseguir una invitación imposible",
+              "liberar a un preso", "robar una prueba", "romper un pacto entre familias", "sacar a alguien de la ciudad",
+              "encontrar un arma o una cura antes que otros", "ganarse a un bando", "sobrevivir a un juicio",
+              "infiltrarse en un grupo", "destruir algo peligroso", "averiguar qué pasó una noche concreta",
+              "pagar o cobrar una deuda antigua"],
+}
+OBJECTIVE_VERBS = ["seguir", "esconder", "intercambiar", "vigilar", "falsificar", "despertar", "sellar", "guiar",
+                   "liberar", "romper", "devolver", "cruzar", "esperar", "distraer", "curar", "negociar", "espiar",
+                   "reparar", "robar", "proteger", "convencer", "rescatar", "descifrar", "entregar", "encontrar"]
+
+
+def _sample(items: list[str], n: int, rng=random) -> str:
+    return ", ".join(rng.sample(items, min(n, len(items))))
+
+
+def objectives(plot_verbs: str, rng=random) -> str:
+    """Los verbos de objetivo de la trama más tres de la bolsa común, barajados (antes, siempre los mismos y en orden)."""
+    own = [v.strip(" .") for v in plot_verbs.split(",") if v.strip(" .")]
+    extra = [v for v in OBJECTIVE_VERBS if v not in own]
+    verbs = own + rng.sample(extra, 3)
+    rng.shuffle(verbs)
+    return ", ".join(verbs) + "..."
+
+
 FEELING_SEEDS = ["miedo", "rencor", "lealtad", "deuda", "envidia", "admiración", "culpa", "gratitud", "sospecha",
                  "orgullo", "lástima", "respeto", "celos", "esperanza", "ternura", "desprecio"]
 
@@ -340,8 +386,9 @@ FEELING_SEEDS = ["miedo", "rencor", "lealtad", "deuda", "envidia", "admiración"
 def seeds(setup: dict, rng=random) -> str:
     """Tres ideas al azar para el tono de la historia, como inspiración (no como obligación)."""
     key = next((k for k, v in SCALE.items() if v == scale_rule(setup)), "drama")
+    missions = MISSION_SEEDS["suave" if key in ("cozy", "melancolico") else "tensa"]
     return ("Ideas solo como inspiración (no tienen por qué salir; inventa lo tuyo): "
-            + ", ".join(rng.sample(SEEDS[key], 3)) + ".")
+            + ", ".join(rng.sample(SEEDS[key], 3)) + ". Para la misión, por ejemplo: " + _sample(missions, 2, rng) + ".")
 
 
 def feeling_seeds(rng=random) -> str:

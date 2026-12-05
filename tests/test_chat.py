@@ -1388,7 +1388,7 @@ def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():
     card = world_card(world, faces)
     assert card["nombre"] == world["nombre"] and len(card["amenazas"]) == 2 and len(card["rostros"]) == 3
     assert [f["romance"] for f in card["rostros"]].count(True) == 1 and "secreto" not in card
-    assert "festival" not in SCALE["cozy"] and seeds({"registro": "amable"}).count(",") == 2
+    assert "festival" not in SCALE["cozy"] and seeds({"registro": "amable"}).split(". Para la misión")[0].count(",") == 2
 
 
 def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
@@ -1690,3 +1690,15 @@ def test_cada_mundo_sortea_el_orden_de_los_rostros_y_la_revelacion(tmp_path):
     assert set(mundo["rotacion"].split(",")) == set(w.FACE_ROTATION) and mundo["revelacion_en"].isdigit()
     kinds = w.adventure_kinds(mundo, "media")
     assert kinds.count("suceso") == 3 and kinds.count("mision") == 5  # la forma cambia, el esqueleto no
+
+
+def test_lugares_y_misiones_con_ideas_sorteadas():
+    import random as r
+    from fabula.models import world as w
+    verbs = {w.objectives("recoger, destruir, entregar...", r.Random(i)) for i in range(20)}
+    assert len(verbs) > 10 and all(v.endswith("...") and "recoger" in v for v in verbs)
+    rules = {w.places_rule({"duracion": "media", "trama": ["aventura"]}, 2, w.ROLES) for _ in range(20)}
+    assert len(rules) > 10 and all("tabernas" in t for t in rules)
+    assert "Para la misión" in w.seeds({"registro": "oscuro"})
+    pools = w.PLACE_SEEDS + [m for ms in w.MISSION_SEEDS.values() for m in ms]
+    assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)
