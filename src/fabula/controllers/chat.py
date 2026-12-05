@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, romance_wish,
                                  DURATIONS, mission_index, prepare_event)
@@ -266,7 +266,8 @@ class ChatController:
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
-        return {"world": public_view(world, faces, titles(setup)), "tirada": self._spread_view(spread, setup),
+        return {"world": public_view(world, faces, titles(setup)), "mundo": world_card(world, faces, titles(setup)),
+                "tirada": self._spread_view(spread, setup),
                 "ficha": self._player_sheet(setup | {"mundo": world}),
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
 

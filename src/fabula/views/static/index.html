@@ -137,6 +137,26 @@
   .tcard .tarot-img { width: 78px; transition: transform .15s; }
   .tcard:hover > .tarot-img, .tcard:focus > .tarot-img { transform: translateY(-3px); }
   body.creating #folder, body.creating #clear, body.creating #sheets, body.creating #stage { display: none !important; }
+  .world-view { display: grid; gap: 12px; }
+  .world-view h3.wv-name { margin: 0; font: 600 1.6rem "Fraunces", Georgia, serif; }
+  .world-view p { margin: 0; }
+  .wv-lead { font-style: italic; color: var(--muted); }
+  .wv-threats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wv-threat { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bot); }
+  .wv-threat b { color: var(--accent); }
+  .wv-block { display: grid; gap: 8px; }
+  .wv-block h4 { margin: 4px 0 0; font: 600 1rem "Fraunces", Georgia, serif; }
+  .wv-faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .wv-face { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
+  .wv-face small { color: var(--muted); }
+  .wv-face.romance { border-color: var(--accent); }
+  .wv-adventure { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
+  .wv-adventure dt { font-weight: 600; }
+  .wv-adventure dd { margin: 0; }
+  .wv-places { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wv-places span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; }
+  .wv-secret { color: var(--muted); font-size: 0.85rem; }
+  @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
   .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
   .recap-cards { display: grid; gap: 8px; margin-top: 10px; }
   .recap-cards h4 { margin: 6px 0 0; }
@@ -1181,6 +1201,37 @@
     await api("PUT", "/conversations/" + currentId + "/player", body);
   }
 
+  // El mundo, ordenado: el lugar, lo que pasa, quién importa y tu aventura (lo mismo que public_view, sin el secreto)
+  function worldView(m) {
+    const box = el("div", "world-view");
+    const section = (title, ...children) => { const s = el("section", "wv-block"); s.append(el("h4", null, title), ...children); return s; };
+    box.append(el("h3", "wv-name", m.nombre));
+    if (m.resumen) box.append(el("p", "wv-lead", m.resumen));
+    box.append(el("p", null, m.situacion));
+    const threats = el("div", "wv-threats");
+    m.amenazas.forEach((a, n) => {
+      const t = el("div", "wv-threat" + (n ? " later" : ""));
+      t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("span", null, a.texto));
+      threats.append(t);
+    });
+    box.append(threats);
+    const faces = el("div", "wv-faces");
+    for (const f of m.rostros) {
+      const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
+      card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), el("small", null, f.papel), el("span", null, f.quien));
+      faces.append(card);
+    }
+    box.append(section("Rostros", faces));
+    const list = el("dl", "wv-adventure");
+    for (const [k, v] of [["Empiezas en", m.inicio], ["Misión", m.mision], ["Objetivo final", m.objetivo_final]])
+      if (v) list.append(el("dt", null, k), el("dd", null, v));
+    const places = el("div", "wv-places");
+    m.lugares.forEach((p) => places.append(el("span", null, p)));
+    box.append(section("Tu aventura", list, el("small", null, "Lugares de la misión"), places));
+    box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo."));
+    return box;
+  }
+
   async function createWorld() {
     const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
@@ -1190,7 +1241,8 @@
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
       lastWorld = result.world || "";
-      inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+      if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo));
+      else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
       if (result.world) {
         lastSpread = result.tirada || [];
         lastPcSpread = [];

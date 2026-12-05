@@ -10,6 +10,7 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
 import inspect
+import random
 import re
 
 from fabula.models.conversation import Message
@@ -197,10 +198,24 @@ INTENSITY = {
     "media": "muestra la tensión y la oscuridad, con detalles cuando aportan",
     "intensa": "no suavices la oscuridad, el miedo ni la tensión; detalles vívidos, siempre con calidad literaria",
 }
+# Ideas de problema para las historias amables: se sortean unas pocas en cada mundo. Antes iban fijas en SCALE y el
+# modelo cogía casi siempre la primera (salían festivales en todas las partidas)
+COZY_SEEDS = ["un festival que peligra", "una tienda que no remonta", "un vecino que se marcha", "un hechizo travieso",
+              "una rivalidad entre oficios", "un malentendido que crece", "una receta perdida", "una carta sin abrir",
+              "un animal que se escapa", "un concurso", "una casa que hay que salvar", "un invitado inesperado",
+              "un puente que nadie arregla", "una promesa de infancia", "un barco que no zarpa", "un jardín que se muere",
+              "un taller heredado", "una boda que nadie quiere", "un secreto de familia pequeño", "un mapa a medias"]
+
+
+def cozy_seeds(rng=random) -> str:
+    """Tres ideas de problema al azar para una historia amable, como inspiración (no como obligación)."""
+    return ("Ideas de problema solo como inspiración (no tienen por qué salir; inventa el tuyo): "
+            + ", ".join(rng.sample(COZY_SEEDS, 3)) + ".")
+
+
 SCALE = {
-    "cozy": "Es una historia amable: calidez, humor y asombro. Los problemas son pequeños y cercanos (un festival "
-            "que peligra, una tienda que no remonta, un vecino que se marcha, un hechizo travieso, una rivalidad, un "
-            "malentendido) y los motivos también (orgullo, celos, timidez, miedo al cambio, un deseo). Nada de guerras, "
+    "cozy": "Es una historia amable: calidez, humor y asombro. Los problemas son pequeños y cercanos "
+            "y los motivos también (orgullo, celos, timidez, miedo al cambio, un deseo). Nada de guerras, "
             "plagas, hambre, escasez ni miseria; nadie muere. Los «rostros» no son villanos: tienen sus razones.",
     "drama": "La tensión y el peligro son reales, con motivos como poder, miedo, amor, deseo, culpa, venganza o "
              "supervivencia. Varía los conflictos: secretos de familia, crímenes, pasiones, traiciones, lo "
@@ -603,7 +618,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     prompt = PROMPT.format(
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
-        player=player, scale=scale_rule(setup),
+        player=player, scale=scale_rule(setup) + (" " + cozy_seeds() if scale_rule(setup) == SCALE["cozy"] else ""),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
         if spread else "",
@@ -912,6 +927,17 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
               "**Lugares de la misión:** " + ", ".join(_place_names(world)), "",
               "*El narrador guarda un secreto sobre este mundo.*"]
     return "\n".join(lines)
+
+
+def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS) -> dict:
+    """Lo mismo que public_view, por partes, para que la página lo enseñe ordenado (sin el secreto)."""
+    return {"nombre": world["nombre"], "resumen": world.get("resumen", ""), "situacion": world["situacion"],
+            "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]},
+                         {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
+            "rostros": [{"nombre": p["nombre"], "papel": p["papel"], "quien": p.get("quien", ""),
+                         "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
+            "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
+            "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}
 
 
 def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
