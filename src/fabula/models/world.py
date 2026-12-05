@@ -91,7 +91,8 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     goals = f"objetivo (qué hay que conseguir allí: {plots.main(setup)['objetivos']})"
     text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion sensorial (menos de 15 palabras) "
-            f"y {goals}.")
+            f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
+            "aparta un obstáculo): nada de encargos sueltos.")
     duration = setup.get("duracion")
     if duration not in DURATIONS:
         return text

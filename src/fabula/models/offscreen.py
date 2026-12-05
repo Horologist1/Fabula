@@ -49,7 +49,8 @@ def narrator_line(entry: dict, wants: str = "") -> str:
     aim = f" (quiere: {wants.rstrip('.')})" if wants else ""
     way = "le sale bien: gana terreno" if not entry["invertida"] else "se le tuerce o deja un rastro que le delata"
     return (f"Mientras tanto, fuera de escena, {entry['nombre']}{aim} ha dado un paso en sus planes, en el sentido de "
-            f"{label(entry['carta'], entry['invertida'])}; {way}. Que el protagonista se entere este turno por un "
+            f"{label(entry['carta'], entry['invertida'])}; {way}, y eso afecta a la misión del protagonista (se la pone "
+            f"más difícil, le abre una vía o le cambia el plan). Que el protagonista se entere este turno por un "
             "rumor, una noticia o una señal, sin que aparezca en persona ni se cuente todo. Sin nombrar la carta.")
 
 

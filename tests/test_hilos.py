@@ -252,3 +252,20 @@ def test_el_diario_por_la_web(tmp_path, monkeypatch):
     assert result["siempre"][0]["texto"] == "Odio el mar"
     with pytest.raises(HTTPException):
         web.edit_diary(conv.id, web.DiaryEdit(seccion="x", accion="y"))
+
+
+def test_todo_se_ata_a_la_mision_principal(tmp_path):
+    from fabula.models import offscreen
+    controller, _ = make(tmp_path, StoryClient([]))
+    story = Story(tmp_path / "p")
+    w = world() | {"objetivo_final": "Destronar al Conde antes del invierno."}
+    setup = ARIA | {"mundo": w, "duracion": "corta"}
+    story.save_setup(setup)
+    mission = controller._kinds(setup).index("mision")
+    scene = controller._scene_message(story, {"paso": mission}, "", "tension").content
+    assert "tiene que ver con la misión principal" in scene and "Destronar al Conde antes del invierno" in scene
+    assert "estorbe o complique la misión" in scene
+    assert controller.sheets  # el panel sigue enseñando solo el objetivo de la parte
+    assert controller._part(setup, {"paso": mission})[1] == w["mision"].rstrip(".")
+    move = {"nombre": "Brenn", "paso": 1, "carta": "El Sol", "invertida": False}
+    assert "afecta a la misión" in offscreen.narrator_line(move)

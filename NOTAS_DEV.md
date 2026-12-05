@@ -703,3 +703,11 @@ Idea de Miguel: no todo lo que se recuerda debe pesar igual en cada momento. `mo
 - **Cuando venga al caso:** los hilos se ordenan por lo que tocan a la escena (quién está, el tema, el lugar, lo que escribe el jugador). Los momentos de la crónica que ya no están en los turnos enteros, y los resúmenes antiguos que ya no se envían, vuelven solo si la escena los toca («Viene al caso de lo que pasó antes»). Parecido por nombres y palabras en común, sin llamar a la IA.
 - **Archivo:** lo archivado no se envía; se ve en el Diario y se puede recuperar.
 - **El Diario** (la pestaña que antes era «Historia»): siempre presente (con caja para añadir), hilos abiertos, tus decisiones, momentos clave, resumen por tramos, archivo e hilos resueltos. Botones: fijar, corregir, archivar, quitar, recuperar (`POST /conversations/{id}/diario`). Corregir un momento conserva su turno.
+
+## Todo se ata a la misión principal (2026-12-05)
+
+Idea de Miguel: que los problemas y las misiones tengan que ver con la misión principal, no vayan sueltos.
+- En cada turno, junto al objetivo de la parte, el narrador recibe el objetivo final con la pauta de que todo lo que pase en la escena (problemas, complicaciones, encargos, quien aparece) lo acerque o lo estorbe, y que lo nuevo se ate a eso.
+- El pulso de tensión pide una complicación que estorbe la misión, no un peligro cualquiera.
+- Cuando un rostro mueve ficha fuera de escena, eso afecta a la misión del protagonista.
+- Al crear los lugares de las mini-misiones, cada objetivo debe ser un paso hacia el objetivo final.

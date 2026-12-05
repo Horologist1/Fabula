@@ -56,7 +56,8 @@ IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, 
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 PULSE = {
     # «tension» se completa con la tensión propia de la trama (plots.py: en romance, emocional, no peligro)
-    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena.",
+    "tension": "Pulso de este turno: tensión. Trae {tension}, aunque sea pequeño, ligado al tema de la escena y "
+               "que estorbe o complique la misión.",
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
@@ -430,7 +431,7 @@ class ChatController:
                 "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state),
                 "fin_aventura": bool(state.get("fin_aventura")),
-                "objetivo_parte": self._part_line(setup, state).partition(": ")[2].rstrip("."),
+                "objetivo_parte": self._part(setup, state)[1],
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
                 "decisiones": decisions.panel(state.get("decisiones", [])),
                 "diario": self._diary_view(story, state),
@@ -1079,8 +1080,18 @@ class ChatController:
         return lines
 
     def _part_line(self, setup: dict, state: dict) -> str:
+        """El objetivo de esta parte y, ligado a él, el de la aventura: que los problemas, las complicaciones y los
+        encargos de la escena tengan que ver con la misión principal, no vayan sueltos (idea de Miguel)."""
         n, goal = self._part(setup, state)
-        return f"Objetivo de esta parte de la aventura (parte {n}): {goal}." if goal else ""
+        final = ((setup.get("mundo") or {}).get("objetivo_final") or "").rstrip(".")
+        if not goal and not final:
+            return ""
+        lines = [f"Objetivo de esta parte de la aventura (parte {n}): {goal}." if goal else ""]
+        if final:
+            lines.append(f"Todo lo que pase en la escena (problemas, complicaciones, encargos, quien aparece) tiene que "
+                         f"ver con la misión principal: acerca o estorba este objetivo{' a través del de esta parte' if goal else ''}: "
+                         f"{final}. Si surge algo nuevo, átalo a eso; nada suelto.")
+        return " ".join(l for l in lines if l)
 
     def _ahead_line(self, setup: dict, state: dict) -> str:
         """En los turnos de tensión de una mini-misión, el rumbo de lo que viene (el siguiente gran momento), para
