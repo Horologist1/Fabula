@@ -537,6 +537,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     tone = tone_line(setup)
     answers = [f"{label}: {setup[key]}" for key, label in (
+        ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
         ("situacion", "Cómo está el mundo"), ("amenaza_vigente", "Amenaza vigente"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
@@ -688,7 +689,8 @@ def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list
     if world.get("estilo_nombres"):  # con el mundo ya creado, que suenen como los de ese mundo
         gender += f" Que suenen como los de este mundo ({world.get('nombre', '')}): {world['estilo_nombres']}."
     prompt = NAMES_PROMPT.format(n=n, kinds=kinds(setup), pron=pron, gender=gender,
-                                 tone=f" Detalles: {setup['tono']}." if setup.get("tono") else "",
+                                 tone=(f" Idea: {setup['concepto']}." if setup.get("concepto") else "")
+                                 + (f" Detalles: {setup['tono']}." if setup.get("tono") else ""),
                                  banned=", ".join([*BANNED_NAMES, *used]))
     schema = {"type": "object", "properties": {"nombres": {"type": "array", "items": {"type": "string"},
                                                            "minItems": n, "maxItems": n}}, "required": ["nombres"]}

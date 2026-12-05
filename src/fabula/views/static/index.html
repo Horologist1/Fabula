@@ -183,6 +183,7 @@
   .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
   .machine summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
   .machine[open] summary { margin-bottom: 4px; }
+  .story .concept span { font: 600 1.1rem "Fraunces", Georgia, serif; }
   #worldText > :first-child { margin-top: 0; }
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
   #worldText ul { margin: .3em 0 .8em; padding-left: 1.2em; }
@@ -319,6 +320,10 @@
   <form id="story" class="msg assistant story" hidden>
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir: con eso crearé un mundo nuevo, y después crearás tu personaje en él.</p>
+    <label class="concept"><span>¿De qué va tu historia?</span>
+      <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
+      <small>Opcional. Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
+    </label>
     <section class="step-box">
       <h3 class="step">1 · Narrador <small>(cómo se cuenta)</small></h3>
       <fieldset>
@@ -327,22 +332,25 @@
         <small id="narratorHelp"></small>
       </fieldset>
       <fieldset>
-        <legend>Prosa <small>(cómo escribe: frases cortas y sencillas o largas y descriptivas)</small></legend>
-        <div class="genres" id="prose"></div>
-      </fieldset>
-      <fieldset>
         <legend>Tono <small>(qué tipo de problemas hay en la historia)</small></legend>
         <div class="genres" id="register"></div>
         <small id="registerHelp"></small>
       </fieldset>
-      <fieldset>
-        <legend>Intensidad <small>(cuánto se muestra de lo duro y lo íntimo: suave lo insinúa, intensa no suaviza nada)</small></legend>
-        <div class="genres" id="intensity"></div>
-      </fieldset>
-      <label><span>Detalles y estilo</span>
-        <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
-        <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
-      </label>
+      <details class="machine" id="narratorMore">
+        <summary>Más opciones <small>(prosa, intensidad y detalles; si no las tocas, valen las de por defecto)</small></summary>
+        <fieldset>
+          <legend>Prosa <small>(cómo escribe: frases cortas y sencillas o largas y descriptivas)</small></legend>
+          <div class="genres" id="prose"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Intensidad <small>(cuánto se muestra de lo duro y lo íntimo: suave lo insinúa, intensa no suaviza nada)</small></legend>
+          <div class="genres" id="intensity"></div>
+        </fieldset>
+        <label><span>Detalles y estilo</span>
+          <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
+          <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
+        </label>
+      </details>
     </section>
     <section class="step-box">
       <h3 class="step">2 · Historia <small>(qué pasa)</small></h3>
@@ -736,6 +744,7 @@
       elementos_modo: pickedElementsMode(),
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
+      concepto: $("concept").value.trim(),
       evitar: $("avoid").value.trim(),
       interes: $("noRomance").checked ? "" : $("interest").value.trim(),
       interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
@@ -988,7 +997,7 @@
       line("Estilo", s.narrador), line("Prosa", s.prosa), line("Tono", pickedLabel("register")), line("Intensidad", s.intensidad),
       line("Detalles", s.tono),
       "", "#### Historia",
-      line("Trama", (s.generos || []).join(", ")), line("Ambientación", (s.ambientacion || []).join(", ")),
+      line("Concepto", s.concepto), line("Trama", (s.generos || []).join(", ")), line("Ambientación", (s.ambientacion || []).join(", ")),
       line("Fantasía", s.fantasia), line("Ritmo", s.ritmo), line("Duración", s.duracion),
       line("Romance", s.romance === "no" ? "sin romance" : s.interes),
       "", "#### Mundo",

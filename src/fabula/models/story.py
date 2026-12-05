@@ -33,7 +33,7 @@ from fabula.models.characters import CharacterBook
 STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
-    "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
+    "concepto": (STORY, "Concepto"), "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),

@@ -208,7 +208,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -1249,3 +1249,15 @@ def test_el_personaje_se_crea_despues_del_mundo(tmp_path):
     assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"
     assert controller.suggest_names({"pronombres": "él"}, conv.id) == ["Tadeo", "Brisa"]
     assert world["estilo_nombres"] in client.prompts[0]  # los nombres suenan como los del mundo
+
+
+def test_el_concepto_de_la_partida_llega_al_narrador(tmp_path):
+    client = StoryClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    idea = "una ladrona roba el corazón de un dios dormido"
+    assert controller.start_story(conv.id, ARIA | {"concepto": idea})
+    assert controller.story(conv.id).load_setup()["concepto"] == idea
+    play(controller, conv.id, "Empieza la historia")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Concepto de la historia: " + idea in setup_msg

@@ -692,6 +692,8 @@ class ChatController:
         if not setup:
             return None
         lines = [f"Tipo de historia: {kinds(setup)}."]
+        if setup.get("concepto"):  # la idea del jugador, en una frase
+            lines.append(f"Concepto de la historia: {setup['concepto']}")
         if setup.get("registro"):  # el tono elegido en el formulario (las partidas de antes no lo tienen)
             lines.append(scale_rule(setup))
         if setup["tono"]:
