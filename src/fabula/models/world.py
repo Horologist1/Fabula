@@ -280,7 +280,8 @@ def story_text(setup: dict) -> str:
 
 # Protagonista menor (14 a 17 años; también escrito en palabras): historia para todos los públicos, como en el main
 # de Paloma. Sin romance, sensualidad ni obsesiones, sin tono oscuro, intensidad suave o media y sin tramas adultas
-MINOR_WORDS = ("niñ", "adolescen", "crío", "cría", "chaval", "pequeñ", "infan", "menor")
+MINOR_WORDS = ("niñ", "adolescen", "crío", "cría", "chaval", "pequeñ", "infan", "menor", "doce", "trece", "catorce",
+               "quince", "dieciséis", "dieciseis", "diecisiete")
 MINOR_RULE = ("El protagonista es menor de edad: historia apta para todos los públicos, sin romance, atracción, "
               "sensualidad, obsesiones ni violencia explícita. Su mundo es el de su edad: al menos dos rostros son de "
               "una edad parecida (amigos, hermanos, rivales del instituto o del barrio) y los adultos tienen un papel "

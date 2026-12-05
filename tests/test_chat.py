@@ -1322,7 +1322,7 @@ def test_proponer_la_descripcion_del_protagonista(tmp_path):
 
 def test_protagonista_menor_historia_para_todos_los_publicos():
     from fabula.models.world import age_rule, is_minor, minor_safe, wants_romance
-    assert is_minor({"edad": "14 a 17 años"}) and is_minor({"edad": "una adolescente"})
+    assert is_minor({"edad": "14 a 17 años"}) and is_minor({"edad": "una adolescente"}) and is_minor({"edad": "quince años"})
     assert not is_minor({"edad": "25 a 35 años"}) and not is_minor({})
     teen = minor_safe(ARIA | {"edad": "14 a 17 años", "registro": "oscuro", "obsesion": "siempre", "interes": "mi rival"})
     assert teen["generos"] == ["Fantasía oscura"]  # fuera Dark romance
