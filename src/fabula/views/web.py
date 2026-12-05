@@ -133,6 +133,7 @@ class StorySetup(BaseModel):
     pesa: str = Field(default="", max_length=200)
     buscas: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=200)
+    quien: str = Field(default="", max_length=200)  # cómo es, con sus palabras: aspecto, carácter o papel en la trama
 
 
 class PlayerSheet(BaseModel):

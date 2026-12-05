@@ -641,3 +641,9 @@ Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con ca
 - **«Poner yo las imágenes»** (formulario, excluyente con «Con retratos»): `imagenes: "propias"`. No pinta nada; al crear el mundo, la tarjeta enseña las cartas de los rostros con «Poner imagen» (`showWorldFaces`). Ya se podía desde las fichas, pero no se veía.
 - En cualquier partida, la carta de un personaje en escena **sin retrato** se puede pulsar para poner su imagen.
 - **Ventana de modelo con Ollama caído**: el botón se quedaba desactivado aunque Ollama volviera (p. ej., tras actualizarse solo). Ahora, mientras está abierta, pregunta cada 3 s (`waitForOllama`) y se pone al día sin cambiar la pestaña elegida.
+
+## Descripción del protagonista desde el principio (2026-12-05)
+
+- Campo opcional **«Cómo es tu personaje»** en el formulario, junto al nombre (`quien`, que ya existía de antes de los Definidores): aspecto, carácter o papel en la trama, como cada cual quiera.
+- El creador del mundo la recibe con la orden de que el mundo, los rostros, la misión y los Definidores propuestos encajen con ella. Probado con gemma4:26b: «la cartera que lee a escondidas las cartas ajenas» dio un mundo de documentos robados y un secreto de familia, y Definidores como «pesa la culpa de haber leído lo que no debías».
+- El narrador la recibe en cada turno (`player_line`), y el retrato de la protagonista la usa si la ficha no tiene aspecto.

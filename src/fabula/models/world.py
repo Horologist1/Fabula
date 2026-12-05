@@ -285,7 +285,7 @@ def definers(setup: dict) -> dict[str, str]:
 def player_line(setup: dict) -> str:
     """«Aria. Lo que eres: …. Aspecto: …» con lo que haya (para el creador de mundos y el narrador)."""
     parts = [setup.get("nombre", "")]
-    if setup.get("quien"):  # partidas de antes de los Definidores
+    if setup.get("quien"):  # cómo es, con las palabras del jugador (en el formulario; antes, en vez de los Definidores)
         parts.append(setup["quien"])
     parts += [f"{DEFINERS[k]}: {v}" for k, v in definers(setup).items() if v]
     if setup.get("aspecto"):
@@ -521,6 +521,9 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         pref += (f"; sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
                  "lo que escribas de este personaje")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
+    if setup.get("quien"):  # lo describió el jugador: todo lo demás se crea alrededor
+        player += (". El jugador lo ha descrito así; el mundo, los rostros, la misión y los definidores que propongas "
+                   "deben encajar con ello, sea su aspecto, su carácter o el papel que tiene en la historia")
     prompt = PROMPT.format(
         genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),

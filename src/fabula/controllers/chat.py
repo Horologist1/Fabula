@@ -424,7 +424,8 @@ class ChatController:
     def _protagonist(setup: dict) -> Character:
         """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
         who = definers(setup).get("eres") or setup.get("quien", "")
-        sections = {LOOKS: setup.get("aspecto", ""), PRONOUNS: setup.get("pronombres", "")}
+        # sin aspecto en la ficha, su descripción del formulario (puede que hable de su aspecto)
+        sections = {LOOKS: setup.get("aspecto") or setup.get("quien", ""), PRONOUNS: setup.get("pronombres", "")}
         return Character(setup.get("nombre") or "Protagonista", who, {k: v for k, v in sections.items() if v})
 
     def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:

@@ -1147,3 +1147,17 @@ def test_el_narrador_recibe_nombres_libres_sin_los_que_ya_tienen_dueño(tmp_path
     "".join(controller.send(conv.id, "Sigo"))
     scene = client.received[-3].content
     assert "Nombres libres: si aparece alguien nuevo, dale el primero que encaje: Ramiro, Lucía." in scene
+
+
+def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    who = "la cartera del pueblo, que lee a escondidas las cartas ajenas; pelo rapado"
+    controller.start_story(conv.id, ARIA | {"quien": who, "aspecto": ""})
+    controller.create_world(conv.id)
+    assert who in client.world_prompt and "deben encajar con ello" in client.world_prompt
+    setup = controller.story(conv.id).load_setup()
+    assert setup["quien"] == who  # se guarda en historia.md
+    assert controller._protagonist(setup).sections["Aspecto"] == who  # sin aspecto en la ficha, su retrato la usa
+    assert who in controller._setup_message(controller.story(conv.id)).content  # y el narrador la tiene presente

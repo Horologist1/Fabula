@@ -397,7 +397,10 @@
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
     </div>
-    <small>Quién eres (lo que eres, lo que te pesa, lo que buscas y tu aspecto) lo decides después, junto al mundo.</small>
+    <label><span>Cómo es tu personaje</span>
+      <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
+      <small>Opcional. El mundo y los demás personajes se crean acordes. Lo demás (lo que eres, lo que te pesa, lo que buscas y tu aspecto) lo completas después, junto al mundo.</small>
+    </label>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
@@ -629,7 +632,7 @@
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
-      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
+      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(), mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
       muerte: $("death").checked ? "sí" : "no",
       imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
