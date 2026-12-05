@@ -7,11 +7,12 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **O con una IA de internet:** si tu ordenador no tiene tarjeta gráfica y va lento, puedes usar tu propia clave de Infomaniak (Suiza, energía renovable), Groq (gratis), Gemini, OpenRouter, DeepSeek, OpenAI, Mistral u otra API compatible con OpenAI. Entonces lo que escribes se envía a ese servicio. Con Infomaniak, además, puedes elegir que pinte los retratos sin descargar el motor de imágenes (gasta créditos).
 - **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
+- **Trama, ambientación y tono, por separado:** venganza en un pueblo con tono melancólico, un golpe en una ciudad actual, un misterio en un cuento oscuro… Las tramas sin plantilla (o la que escribas tú) las inventa Fábula con la misma forma que las demás. Y si no quieres nada fantástico, elige «Fantasía: ninguna».
 - **Una tirada de tarot inspira cada mundo:** cada carta (baraja Rider-Waite-Smith de 1909, de dominio público) da una pieza de la historia: cómo está el mundo, el enigma, el sospechoso, el primer paso…
 - **Aventuras en tres actos:** de 3, 5 o 10 mini-misiones (corta, media o larga), cada una con uno de los personajes clave. Entre acto y acto, el mundo mueve ficha: algo extraño que luego encaja, la verdadera cara de tu adversario y la amenaza que estalla. Fábula lleva un registro de cómo terminó cada parte para que el narrador no lo olvide.
 - **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
 - **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
-- **Tus propios retratos:** en la ficha de cada personaje y en la tuya, **Poner imagen** usa una imagen tuya (dibujada por ti o de internet) como retrato. Tu protagonista también puede pintarla la IA con su aspecto. No hace falta ninguna IA de imágenes, y se queda solo en tu partida.
+- **Tus propios retratos:** en la ficha de cada personaje y en la tuya, **Poner imagen** usa una imagen tuya (dibujada por ti o de internet) como retrato. Tu protagonista también puede pintarla la IA con su aspecto. No hace falta ninguna IA de imágenes, y se queda solo en tu partida. Si al crear la historia marcas **Poner yo las imágenes**, Fábula te pide una para cada personaje del mundo nuevo, y durante la partida basta con pulsar la carta de quien aún no tenga.
 - **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
 - **Varias partidas** guardadas, que se pueden reiniciar o borrar.
 - **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
@@ -78,6 +79,7 @@ El enlace de descarga (`releases/latest/download/Fabula.exe`) pasa a dar la vers
 2. Elige el modelo de IA. Fábula recomienda el que mejor encaja con tu tarjeta gráfica:
    - **Ligero** (`gemma4:e4b`, ~7 GB): rápido, para ordenadores con poca tarjeta gráfica.
    - **Potente** (`gemma4:12b`, ~8 GB): narra con más estilo y recuerda mejor. Recomendado con 10 GB de tarjeta gráfica o más.
+   - **Muy potente** (`gemma4:26b-a4b`, ~18 GB): el que mejor escribe e igual de rápido al jugar. Recomendado con 16 GB de tarjeta gráfica o más; con menos, tarda más de un minuto en volver a cargarse después de pintar retratos en tu ordenador.
    - **En internet, con tu clave**: eliges el servicio, pegas tu clave, pulsas «Ver modelos» y «Probar y usar». La clave se guarda solo en `settings.json`, en tu ordenador. Si no quieres instalar Ollama, di que no al principio y elige esta opción.
 
    Se descarga una sola vez; después funciona sin internet. Se puede cambiar desde la barra lateral.

@@ -104,6 +104,12 @@ def main():
     webview.create_window("Fábula", URL, width=1100, height=760, min_size=(420, 500))
     webview.start()  # bloquea hasta que se cierra la ventana
     server.should_exit = True
+    try:  # el modelo se quedaba 30 minutos en la tarjeta (KEEP_ALIVE): al cerrar, se libera para otros programas
+        from fabula.views.web import ollama
+        if ollama.model:
+            ollama.unload()
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

@@ -587,3 +587,68 @@ Los controladores se llamaban `controllers/chat_controller.py` y `controllers/mo
 ## Próximas fases
 
 Todo lo planeado (la baraja del tarot, la adivinación del mundo, pruebas con cartas, consecuencias, Influencia, Ases en la manga, relojes…), inspirado en los juegos de rol en solitario y con cartas de tarot, está en **[`PLAN.md`](PLAN.md)**, con lo decidido, las propuestas y las preguntas abiertas.
+
+## Trama, ambientación y tono por separado; tramas libres (2026-12-05)
+
+### Qué cambia en el formulario
+- «Tipo de historia» mezclaba tres cosas: **trama** (qué mueve la historia), **ambientación** (dónde y cuándo) y **tono** (que se adivinaba buscando palabras como «oscura» o «cozy»). Ahora son tres preguntas:
+  - **Trama** (hasta 3, la primera manda): las seis con plantilla y Venganza, Golpe o atraco, Secretos de familia, Intriga política, Supervivencia y Competición, o la que escriba el jugador.
+  - **Ambientación** (hasta 2): además de las de fantasía, ambientaciones del mundo real (contemporánea urbana, pueblo, instituto o universidad, guerra…).
+  - **Tono**: amable, drama, melancólico u oscuro (`setup["registro"]`, «Tono general» en historia.md), copiado de Forjamundos. Manda sobre lo que digan los géneros; un cuento con tono oscuro es un **cuento oscuro**. El cuadro libre pasa a «Detalles y estilo» (sigue siendo `tono`).
+- **Fantasía «ninguna»**: un mundo realista, sin nada sobrenatural.
+- «Dark romance» y «Fantasía oscura» desaparecen: son Romance o Fantasía con tono oscuro.
+
+### Tramas libres (`plots.invent`)
+- Escribir 25 entradas por cada trama nueva no escala, y dejar que la IA invente la trama sin forma rompería las mecánicas (cartas del camino, fallos, giro, clímax). Término medio: la IA rellena **la misma forma** que las plantillas, con una de ejemplo (Misterio, o Cozy si el tono es amable), y se le pasan la ambientación y el tono.
+- Lo que falte o venga mal se rellena con la plantilla base (`build`): la partida nunca se rompe. Un rol que acabe en «interés romántico» se cambia por el de la base.
+- Solo se gasta una llamada para la trama principal (unos 20-50 s con gemma4:12b en local); si la trama libre es un hilo, basta su nombre.
+- Se guardan en `trama.json` y `load_setup` las devuelve en `setup["tramas_libres"]`. «Otro mundo» las inventa de nuevo.
+
+### Partidas de antes
+- Sin `registro`, la escala se sigue deduciendo de las palabras de los géneros. Al volver a crear el mundo, los géneros de ambientación antiguos («Fantasía oscura», «Histórica») no se toman por tramas libres (`plots.AMBIENT_WORDS`).
+
+## Turnos más cortos y retratos con el género y la ropa claros (2026-12-05)
+
+### Narración más breve
+- El narrador pedía 80-150 palabras, pero gemma4:12b escribía 140-160. Las cifras de palabras casi no las respeta; las de párrafos y frases, algo más. Ahora: **dos párrafos como máximo, de dos o tres frases** (unas 80 palabras), una sola descripción y como mucho una intervención de cada personaje.
+- Además, **un recordatorio de longitud al final de cada turno** (`LENGTH_REMINDER`, justo antes de la acción del jugador): lo último que lee el modelo pesa más que lo del principio. Medido con gemma4:12b: de 136-160 a 80-116 palabras, sin perder el final abierto.
+- El prólogo pasa de 200-250 a 120-160 palabras y el epílogo, de 150-250 a 100-160. En el epílogo no va el recordatorio.
+
+### Retratos: género explícito
+- Una mujer salía pintada como un hombre cuando el aspecto no lo dejaba claro («treinta años, pelo corto…»). Ahora cada personaje tiene **pronombres** (ella, él o elle), aparte del aspecto: los pide el creador del mundo y el analista (con `enum`, así que el modelo no puede inventar otro valor) y se guardan en la ficha («Pronombres:»). De paso, el narrador concuerda mejor el género.
+- El prompt del retrato empieza el personaje con «Es una mujer.» / «Es un hombre.» / «Es una persona no binaria, de aspecto andrógino.» (en inglés para FLUX). La protagonista usa los suyos del formulario.
+- Las fichas de antes sin pronombres los reciben la próxima vez que el analista vea al personaje en escena.
+
+### Retratos: sin torsos al aire
+- «Lleva la ropa abrochada y el torso cubierto» no bastaba: con CFG 1 no hay negativos y el modelo pintaba a algunos chicos sin camiseta. Ahora se **nombran las prendas** (camisa o túnica cerrada hasta el cuello y, encima, chaqueta, chaleco, capa o abrigo) y se dice que el pecho, los hombros y el vientre quedan tapados.
+- `dressed()` limpia del aspecto lo que el motor pintaría al pie de la letra: «sin camisa» o «pecho descubierto» fuera, «camisa abierta» → «camisa cerrada».
+
+## Modelo «Muy potente»: gemma4:26b-a4b (2026-12-05)
+
+- Probado contra gemma4:12b en una RTX 4070 (12 GB) con la misma prueba (cuatro turnos, una trama libre y un mundo):
+  igual de rápido al jugar (5-6 s por turno; trama ~21 s; mundo ~32 s), respeta mejor la longitud (68-96 palabras
+  frente a 82-144) y da aspectos y mundos más concretos. Es MoE: 26B parámetros, unos 4B activos por palabra.
+- La pega: con 12 GB no cabe entero y **volver a cargarlo tarda ~80 s** (el de 12B, 5 s). Pasa tras pintar retratos
+  en local (Fábula descarga el modelo de texto para dejar la tarjeta al pintor) o tras una pausa. Por eso se ofrece,
+  pero solo se recomienda con 16 GB.
+- `KEEP_ALIVE = "30m"`: Ollama lo mantiene cargado 30 minutos sin uso (antes, 5), y al cerrar Fábula se descarga.
+- La prueba destapó que el **aspecto** de los rostros no era obligatorio: el 26B lo dejaba vacío (sin aspecto no hay
+  retrato) y escribía los pronombres al principio de «quien». Ahora el aspecto es obligatorio, los pronombres van al
+  final del esquema y del prompt, y si se cuelan en «quien» se quitan.
+
+## Imágenes propias sin IA y la ventana de modelo que se pone al día (2026-12-05)
+
+- **«Poner yo las imágenes»** (formulario, excluyente con «Con retratos»): `imagenes: "propias"`. No pinta nada; al crear el mundo, la tarjeta enseña las cartas de los rostros con «Poner imagen» (`showWorldFaces`). Ya se podía desde las fichas, pero no se veía.
+- En cualquier partida, la carta de un personaje en escena **sin retrato** se puede pulsar para poner su imagen.
+- **Ventana de modelo con Ollama caído**: el botón se quedaba desactivado aunque Ollama volviera (p. ej., tras actualizarse solo). Ahora, mientras está abierta, pregunta cada 3 s (`waitForOllama`) y se pone al día sin cambiar la pestaña elegida.
+
+## Descripción del protagonista desde el principio (2026-12-05)
+
+- Campo opcional **«Cómo es tu personaje»** en el formulario, junto al nombre (`quien`, que ya existía de antes de los Definidores): aspecto, carácter o papel en la trama, como cada cual quiera.
+- El creador del mundo la recibe con la orden de que el mundo, los rostros, la misión y los Definidores propuestos encajen con ella. Probado con gemma4:26b: «la cartera que lee a escondidas las cartas ajenas» dio un mundo de documentos robados y un secreto de familia, y Definidores como «pesa la culpa de haber leído lo que no debías».
+- El narrador la recibe en cada turno (`player_line`), y el retrato de la protagonista la usa si la ficha no tiene aspecto.
+
+## Turnos de tres o cuatro párrafos con drama (2026-12-05)
+
+- Con «dos párrafos, unas 80 palabras», gemma4:26b daba 70-95 palabras y se quedaba corto. Ahora la regla pide **tres o cuatro párrafos como máximo (unas 200 palabras)**, con una sola descripción y el resto para los personajes, y añade una regla de **drama en las reacciones** (se ofenden, se tensan, contraatacan…; réplicas con carga, gestos que delatan, silencios).
+- Medido con gemma4:26b en 4 acciones: 245-312 palabras en 4-5 párrafos, 10-13 s por turno. Sin «como máximo» ni la cifra se iba a 6-7 párrafos.

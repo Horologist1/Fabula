@@ -16,10 +16,11 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import plots, portraits
+from fabula.models.narrator_prompt import LENGTH_REMINDER
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
-                                 player_line, public_view, spread_positions, titles, wants_romance,
+                                 kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance,
                                  DURATIONS, generate_missions, mission_index)
 
 
@@ -80,10 +81,15 @@ class ChatController:
         self._gpu_lock = threading.Lock()
         self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes
         self.world_progress: dict[int, int] = {}  # partida → caracteres que lleva escritos el mundo que se crea
+        self.inventing: dict[int, str] = {}  # partida → trama libre que la IA está inventando (antes del mundo)
 
     def world_status(self, conversation_id: int) -> int | None:
         """Cuánto lleva escrito la IA del mundo que se está creando (caracteres), o None si no se está creando."""
         return self.world_progress.get(conversation_id)
+
+    def plot_status(self, conversation_id: int) -> str | None:
+        """La trama libre que la IA está inventando para esta partida, o None si no está en ello."""
+        return self.inventing.get(conversation_id)
 
     def story(self, conversation_id: int) -> Story:
         return Story(self.stories_dir / str(int(conversation_id)))
@@ -106,7 +112,7 @@ class ChatController:
     def start_story(self, conversation_id: int, setup: dict) -> bool:
         """Guarda lo elegido al empezar (tipo de historia y protagonista). Devuelve False si la partida no existe.
         El mundo se borra: hay que generarlo de nuevo para lo elegido."""
-        if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'])}"):
+        if not self.store.rename(conversation_id, f"{setup['nombre']} · {' / '.join(setup['generos'] + setup.get('ambientacion', []))}"):
             return False
         story = self.story(conversation_id)
         before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
@@ -132,6 +138,11 @@ class ChatController:
         spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         self.world_progress[conversation_id] = 0
         try:
+            # las tramas sin plantilla las inventa la IA antes del mundo, que ya se crea con ellas
+            if setup["trama"][0] not in plots.PLOTS:  # la principal es libre: tarda, y la página lo dice
+                self.inventing[conversation_id] = setup["trama"][0]
+            setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
+            self.inventing.pop(conversation_id, None)
             world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(),
                                           on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
         except TimeoutError:
@@ -140,7 +151,9 @@ class ChatController:
             return {"error": SLOW_WORLD if "timed out" in str(e) else f"No se pudo crear el mundo: {e}"}
         finally:
             self.world_progress.pop(conversation_id, None)
+            self.inventing.pop(conversation_id, None)
         story.save_setup(setup | {"mundo": world})
+        story.save_plots(setup["tramas_libres"])
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         custom = custom_feelings(world)
@@ -155,8 +168,10 @@ class ChatController:
                 sections[CLASH] = face["choque"]
             if face.get("aspecto"):
                 sections[LOOKS] = face["aspecto"]
-            if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):
+            if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):  # los elige el jugador
                 sections[PRONOUNS] = setup["interes_pronombres"]
+            elif face.get("pronombres"):
+                sections[PRONOUNS] = face["pronombres"]
             character = Character(face["nombre"], face.get("quien", ""), sections | {THOUGHTS: "", MEMORIES: ""})
             start = dict(feel.ROMANCE_START if face["papel"].endswith(ROMANCE_ROLE[1]) else feel.START)
             if face["nombre"] == obsessive:
@@ -254,7 +269,7 @@ class ChatController:
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
-        player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "tono", "intensidad")}
+        player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "ambientacion", "registro", "tono", "intensidad")}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
                                                 "consecuencias": self._consequences_view(state),
                                                 "retrato": self._portrait_url(conversation_id, story, None,
@@ -317,9 +332,11 @@ class ChatController:
         tail = [m for m in [self._scene_message(story, state, text, pulse),
                             self._trial_message(state.get("prueba"), choice, own_telling,
                                                 story.load_setup() or {})] if m]
-        if state.get("final") == "epilogo":
+        if state.get("final") != "epilogo":
+            tail.append(Message("system", LENGTH_REMINDER))
+        else:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
-                                          "Cuenta el final: un epílogo de 150 a 250 palabras con lo que fue del "
+                                          "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
                                           "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
@@ -407,9 +424,9 @@ class ChatController:
     def _protagonist(setup: dict) -> Character:
         """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
         who = definers(setup).get("eres") or setup.get("quien", "")
-        looks = " ".join(filter(None, [setup.get("aspecto", "").rstrip(". ") + "." if setup.get("aspecto") else "",
-                                       f"Pronombres: {setup['pronombres']}." if setup.get("pronombres") else ""]))
-        return Character(setup.get("nombre") or "Protagonista", who, {LOOKS: looks} if looks else {})
+        # sin aspecto en la ficha, su descripción del formulario (puede que hable de su aspecto)
+        sections = {LOOKS: setup.get("aspecto") or setup.get("quien", ""), PRONOUNS: setup.get("pronombres", "")}
+        return Character(setup.get("nombre") or "Protagonista", who, {k: v for k, v in sections.items() if v})
 
     def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:
         """(personaje, archivo de su retrato) para ese nombre; la protagonista va en «protagonista.png»."""
@@ -639,7 +656,9 @@ class ChatController:
         setup = story.load_setup()
         if not setup:
             return None
-        lines = [f"Tipo de historia: {', '.join(setup['generos']) or 'libre'}."]
+        lines = [f"Tipo de historia: {kinds(setup)}."]
+        if setup.get("registro"):  # el tono elegido en el formulario (las partidas de antes no lo tienen)
+            lines.append(scale_rule(setup))
         if setup["tono"]:
             lines.append(f"Tono: {setup['tono']}")
         if setup["intensidad"] in INTENSITY:
@@ -671,7 +690,7 @@ class ChatController:
         world = setup.get("mundo")
         if not world:
             return []
-        return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.of(setup),
+        return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
                                (state or {}).get("cartas_pasos", []), setup.get("duracion", ""))
 
     @staticmethod
@@ -1016,7 +1035,8 @@ class ChatController:
         for face in faces:
             known = CharacterBook.find(face["nombre"], characters)
             if known is None:
-                known = Character(face["nombre"], face.get("quien", ""), {THOUGHTS: "", MEMORIES: ""})
+                known = Character(face["nombre"], face.get("quien", ""), {THOUGHTS: "", MEMORIES: ""}
+                                  | ({PRONOUNS: face["pronombres"]} if face.get("pronombres") else {}))
                 known.set_feelings(dict(feel.START) | {name: feel.CUSTOM_START for name, _ in custom_feelings(world)})
                 characters.append(known)
             roles[known.name] = face
@@ -1088,6 +1108,7 @@ class ChatController:
                 entry["quien"] = seen["quien"] or entry["quien"]
                 entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
+                entry["pronombres"] = seen.get("pronombres") or entry.get("pronombres", "")
                 if turn not in entry["turnos"]:
                     entry["turnos"].append(turn)
                 if len(entry["turnos"]) < APPEARANCES_TO_CREATE:
@@ -1096,15 +1117,20 @@ class ChatController:
                 character.sections["Quiere"] = entry["quiere"]
                 if entry.get("aspecto"):
                     character.sections[LOOKS] = entry["aspecto"]
+                if entry.get("pronombres"):
+                    character.sections[PRONOUNS] = entry["pronombres"]
                 character.set_feelings(dict(feel.START))  # los propios de la historia se añaden al moverse
                 book.save(character)
                 characters.append(character)
                 del pending[slug(name)]
                 messages.append(("note", f"Nueva ficha: **{character.name}**"
                                          + (f" — {character.description}" if character.description else "")))
-            elif seen.get("aspecto") and not character.sections.get(LOOKS):  # aún sin aspecto: se apunta
-                character.sections[LOOKS] = seen["aspecto"]
-                book.save(character)
+            else:  # lo que aún no tenía su ficha (aspecto o pronombres) se apunta
+                missing = {s: seen.get(k) for s, k in ((LOOKS, "aspecto"), (PRONOUNS, "pronombres"))
+                           if seen.get(k) and not character.sections.get(s)}
+                if missing:
+                    character.sections.update(missing)
+                    book.save(character)
             if character not in present:
                 present.append(character)
         for key in [k for k, e in pending.items() if turn - e["turnos"][-1] > PENDING_FORGET]:

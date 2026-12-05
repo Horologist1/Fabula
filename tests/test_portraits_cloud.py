@@ -60,3 +60,16 @@ def test_pinta_con_la_api_de_imagenes_de_infomaniak(tmp_path, monkeypatch):
     assert painter([(out, text, 1)]) == [out] and out.read_bytes() == b"JPEG"
     assert sent[0][0] == "/images/generations" and sent[0][1]["model"] == "flux"
     assert sent[0][1]["size"] == "1024x1792" and len(sent[0][1]["prompt"]) <= API_PROMPT_MAX
+
+
+def test_el_retrato_dice_el_genero_y_tapa_el_torso():
+    from fabula.models.characters import PRONOUNS
+    from fabula.models.portraits import dressed, prompt
+    assert dressed("joven delgado, sin camisa, pelo largo") == "joven delgado, pelo largo"
+    assert dressed("camisa abierta y botas, con el pecho descubierto") == "camisa cerrada y botas"
+    ari = Character("Ari", "arquera", {LOOKS: "treinta años, pelo corto, camisa abierta", PRONOUNS: "ella"})
+    local = prompt(ari, DARK)
+    assert "Personaje: Es una mujer. treinta años" in local and "camisa cerrada" in local
+    assert "pecho, los hombros y el vientre quedan tapados" in local
+    assert "A woman." in short_prompt(ari, DARK) and "A man." not in short_prompt(ari, DARK)
+    assert "Es un" not in prompt(Character("Ilo", "herrero", {LOOKS: "calvo"}), DARK)  # sin pronombres, como antes

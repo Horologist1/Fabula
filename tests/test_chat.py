@@ -2,6 +2,8 @@ from fabula.controllers.chat import PULSE, ChatController
 from fabula.models.conversation import Conversation, Message
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.tarot import label
+from fabula.models.narrator_prompt import LENGTH_REMINDER
+from fabula.models.plots import PLOTS
 
 
 class FakeClient:
@@ -46,7 +48,8 @@ def test_el_modelo_recibe_prompt_e_historial(tmp_path):
     conv = controller.create()
     "".join(controller.send(conv.id, "primera"))
     "".join(controller.send(conv.id, "segunda"))
-    assert [m.role for m in client.received] == ["system", "user", "assistant", "user"]
+    assert [m.role for m in client.received] == ["system", "user", "assistant", "system", "user"]
+    assert client.received[-2].content == LENGTH_REMINDER  # la longitud, recordada justo antes de la acción
     assert client.received[0].content == "eres un narrador"
 
 
@@ -169,7 +172,7 @@ def test_fichas_pensamientos_y_recuerdos_a_lo_largo_de_la_partida(tmp_path):
     sent = client.received
     assert all(m.role in ("system", "user", "assistant") for m in sent)
     fichas = next(m.content for m in sent if "Personajes en escena" in m.content)
-    assert sent[-2].content == fichas and sent[-1].content == "Hablo con Mira"  # lo que cambia, al final
+    assert sent[-3].content == fichas and sent[-1].content == "Hablo con Mira"  # lo que cambia, al final
     assert "### Mira" in fichas and "Por fin alguien amable" in fichas
 
 
@@ -207,6 +210,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 ARIA = {"generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "duracion": "",
+        "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": ""}
 
@@ -254,9 +258,9 @@ WORLD_JSON = {
     "amenaza_vigente": "La niebla avanza cada noche hacia el pueblo.",
     "amenaza_acecho": "Los muertos de la niebla están a punto de recordar sus nombres.",
     "estilo_nombres": "Nombres cortos y ásperos: Orsk, Nela, Bram, Tieva.",
-    "rostro_aprovecha": {"nombre": "Orsk", "quien": "contrabandista de faroles", "quiere": "vender luz cara",
+    "rostro_aprovecha": {"nombre": "Orsk", "pronombres": "él", "quien": "contrabandista de faroles", "quiere": "vender luz cara",
                          "oculta": "alimenta la niebla"},
-    "rostro_acecho": {"nombre": "Tieva", "quien": "médium joven", "quiere": "hablar con su madre muerta",
+    "rostro_acecho": {"nombre": "Tieva", "pronombres": "ella", "quien": "médium joven", "quiere": "hablar con su madre muerta",
                       "oculta": "conoce el nombre de todos"},
     "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "quiere": "despejar el valle",
                       "oculta": "tiene miedo"},
@@ -283,6 +287,53 @@ class WorldClient(StoryClient):
             self.world_schema = schema
             return WORLD_JSON
         return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+class FreePlotClient(WorldClient):
+    """Como WorldClient, pero además inventa la plantilla de una trama libre (con un rol que no vale)."""
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Diseñas la plantilla de trama" in messages[0].content:
+            self.plot_prompt = messages[0].content
+            self.inventing = dict(self.controller.inventing)  # lo que vería la página mientras tanto
+            return {"motor": "ajustar cuentas con quien te lo quitó todo", "pasos": ["La herida", "El plan", "El precio"],
+                    "titulos": {"amenaza_vigente": "La deuda de sangre"},
+                    "roles": {"rostro_aprovecha": "es tu interés romántico"}}
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+def test_una_trama_sin_plantilla_la_inventa_la_ia_y_se_guarda(tmp_path):
+    client = FreePlotClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    client.controller = controller
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"generos": ["Venganza", "Misterio"], "ambientacion": ["Pueblo o vida rural"],
+                                            "registro": "melancolico", "fantasia": "ninguna"})
+    result = controller.create_world(conv.id)
+    assert "Trama: venganza" in client.plot_prompt and "melancólica" in client.plot_prompt
+    assert list(client.inventing.values()) == ["venganza"]  # la página avisa de que se está inventando la trama
+    assert controller.plot_status(conv.id) is None  # y deja de hacerlo al terminar
+    assert "TRAMA: venganza, ajustar cuentas" in client.world_prompt  # el mundo se crea ya con la trama inventada
+    assert "Pueblo o vida rural" in client.world_prompt and "Sin fantasía" in client.world_prompt
+    assert "**La deuda de sangre:**" in result["world"]
+    setup = controller.story(conv.id).load_setup()
+    assert setup["trama"] == ["venganza", "misterio"] and setup["registro"] == "melancolico"
+    plot = setup["tramas_libres"]["venganza"]
+    assert plot["pasos"] == ["La herida", "El plan", "El precio"]  # leída de trama.json
+    assert plot["roles"]["rostro_aprovecha"] == PLOTS["aventura"]["roles"]["rostro_aprovecha"]  # el rol que no valía
+    assert plot["camino"]["Copas"] == list(PLOTS["aventura"]["camino"]["Copas"])  # lo que faltaba, de la base
+    titles = [t for t, _ in controller._steps(setup)]
+    assert "La herida" in titles and "El precio" in titles
+    faces = {c.name: c.sections.get("Pronombres") for c in controller.story(conv.id).characters.all()}
+    assert faces["Tieva"] == "ella" and faces["Orsk"] == "él"  # el género, en la ficha (y de ahí, al retrato)
+
+
+def test_un_hilo_sin_plantilla_no_gasta_una_llamada(tmp_path):
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"generos": ["Misterio", "Competición"]})
+    controller.create_world(conv.id)  # WorldClient no sabe inventar tramas: si lo intentara, fallaría
+    assert "Con un hilo de competición" in client.world_prompt
 
 
 def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
@@ -317,13 +368,13 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     play(controller, conv.id, "Empieza la historia")
     first = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert "Brumagris" in first and "ya murió" in first and "médium joven" not in first  # rostros: solo en las fichas
-    scene = client.received[-2].content
+    scene = client.received[-3].content
     assert "Paso de la aventura (1/" in scene and "Prólogo" in scene and "Grisal" in scene
     assert "- Nela (interés romántico)" in scene  # fuera de escena, con su papel
     play(controller, conv.id, "Sigo")
     second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
-    scene = client.received[-2].content
+    scene = client.received[-3].content
     assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
     kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
@@ -372,7 +423,7 @@ def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
     assert panel[0]["carta"] and not panel[1]["carta"]  # solo el prólogo está boca arriba
     shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «El encuentro»
     cards = story.load_state()["cartas_pasos"]
-    assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-2].content
+    assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-3].content
     assert {"role": "tarot", "content": f"**El encuentro** · {label(cards[1]['carta'], cards[1]['invertida'])}"}         in shown["messages"]
     assert controller.sheets(conv.id)["cartas_pasos"][1]["carta"]  # y en el panel ya se ve
 
@@ -609,7 +660,7 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     assert CharacterBook.find("Bram", story.characters.all()).feelings["afinidad"] == 3.5
 
     "".join(controller.send(conv.id, "Miro a Nela"))
-    scene = client.received[-2].content
+    scene = client.received[-3].content
     assert "Aparenta: amable con todos" in scene and "recela de ti" in scene  # palabras, no números
     assert "5.5" not in scene and "obsesión (cierta" not in scene
     assert "Oculta: obsesión (una atención excesiva): Lo disimula bien" in scene and "miedo (poco)" in scene
@@ -714,7 +765,7 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
 
     play_turn = "".join(controller.send(conv.id, "Convenzo al guardia de que soy su prima", "retirarse", "lo abrazo"))
     assert play_turn == "hola"
-    sent = client.received[-2].content
+    sent = client.received[-3].content
     assert sent.startswith("Prueba de Empatía (difícil)")
     if played["resultado"] == "complicacion":
         assert "se retira a tiempo" in sent
@@ -818,13 +869,13 @@ def test_consecuencias_al_fallar_y_al_aceptar_un_precio(tmp_path):
     assert any("Consecuencia leve" in m or "Consecuencia moderada" in m or "Consecuencia grave" in m
                for m in played["mensajes"])
     "".join(controller.send(conv.id, "Salto el muro"))
-    sent = client.received[-2].content
+    sent = client.received[-3].content
     assert "Le deja una consecuencia" in sent and "física" in sent
     controller.analyze_last(conv.id)
     marked = [s for s in story.load_state()["consecuencias"] if s]
     assert marked[0]["texto"] == "Un tobillo torcido"  # el analista le pone nombre
     "".join(controller.send(conv.id, "Sigo"))
-    assert "Consecuencias del protagonista" in client.received[-2].content and "tobillo" in client.received[-2].content
+    assert "Consecuencias del protagonista" in client.received[-3].content and "tobillo" in client.received[-3].content
 
     _trial_until(controller, conv.id, "complicacion")
     before = sum(1 for s in story.load_state()["consecuencias"] if s)
@@ -845,7 +896,7 @@ def test_con_muerte_llenar_la_sexta_casilla_cierra_la_historia(tmp_path):
     _, played = _trial_until(controller, conv.id, "fallo")
     assert played["final"] is True
     "".join(controller.send(conv.id, "Resisto"))
-    assert "final dramático" in client.received[-2].content
+    assert "final dramático" in client.received[-3].content
     assert story.load_state()["terminada"] is True
     assert "ha terminado" in "".join(controller.send(conv.id, "¿Y ahora?"))  # ya no se narra más
 
@@ -854,7 +905,7 @@ NEXT_JSON = {
     "cambio": "La campana suena de nuevo y la niebla se ha retirado al pantano.",
     "situacion": "El valle respira, pero el pantano crece.", "amenaza_vigente": "Los pantaneros cobran peaje.",
     "amenaza_acecho": "El pantano llegará al pueblo en otoño.",
-    "rostro_aprovecha": {"nombre": "Orsk", "quien": "contrabandista de faroles", "aparenta": "arrepentido",
+    "rostro_aprovecha": {"nombre": "Orsk", "pronombres": "él", "quien": "contrabandista de faroles", "aparenta": "arrepentido",
                          "quiere": "cobrar el peaje", "oculta": "sigue alimentando la niebla"},
     "rostro_acecho": {"nombre": "Ilda", "quien": "barquera nueva", "aparenta": "servicial", "quiere": "el pantano",
                       "oculta": "es pantanera"},
@@ -894,7 +945,7 @@ def test_el_climax_se_resuelve_llenando_el_reloj_y_luego_eliges(tmp_path):
     steps = _to_climax(controller, conv.id)
     assert controller.sheets(conv.id)["reloj"] == {"valor": 0, "total": 4}
     "".join(controller.send(conv.id, "Me enfrento a Orsk"))
-    assert "No lo resuelvas por tu cuenta" in client.received[-2].content
+    assert "No lo resuelvas por tu cuenta" in client.received[-3].content
     controller.analyze_last(conv.id)
     assert story.load_state()["paso"] == len(steps) - 2  # el analista no puede cerrar el clímax: hace falta el reloj
 
@@ -1094,5 +1145,19 @@ def test_el_narrador_recibe_nombres_libres_sin_los_que_ya_tienen_dueño(tmp_path
     assert world["nombres_libres"] == ["Ramiro", "Mira", "Lucía"]  # sin rostros, prohibidos ni repetidos
     play(controller, conv.id, "Empieza")  # aparece Mira: queda pendiente de ficha, así que ya tiene dueña
     "".join(controller.send(conv.id, "Sigo"))
-    scene = client.received[-2].content
+    scene = client.received[-3].content
     assert "Nombres libres: si aparece alguien nuevo, dale el primero que encaje: Ramiro, Lucía." in scene
+
+
+def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    who = "la cartera del pueblo, que lee a escondidas las cartas ajenas; pelo rapado"
+    controller.start_story(conv.id, ARIA | {"quien": who, "aspecto": ""})
+    controller.create_world(conv.id)
+    assert who in client.world_prompt and "deben encajar con ello" in client.world_prompt
+    setup = controller.story(conv.id).load_setup()
+    assert setup["quien"] == who  # se guarda en historia.md
+    assert controller._protagonist(setup).sections["Aspecto"] == who  # sin aspecto en la ficha, su retrato la usa
+    assert who in controller._setup_message(controller.story(conv.id)).content  # y el narrador la tiene presente

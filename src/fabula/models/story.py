@@ -7,12 +7,15 @@
         resumen.md        resumen de los turnos antiguos (lo que el narrador ya no recibe entero)
         aventura.md       registro por actos y misiones: qué pasó en cada paso de cada aventura
         estado.json       lo que Python necesita recordar entre turnos (no hace falta tocarlo)
+        trama.json        las tramas libres que inventó la IA (ver plots.py), si las hay
 
 historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista y en el mundo:
 
     # Historia
-    Géneros: Fantasía oscura, Romance
-    Trama: romance
+    Géneros: Venganza, Romance
+    Ambientación: Pueblo o vida rural
+    Tono general: melancolico
+    Trama: venganza, romance
     Tono: ...
     ## Protagonista (el jugador)
     Nombre: Aria
@@ -30,7 +33,8 @@ from fabula.models.characters import CharacterBook
 STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
-    "generos": (STORY, "Géneros"), "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
+    "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
+    "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "ritmo": (STORY, "Ritmo"), "duracion": (STORY, "Duración de la aventura"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
@@ -84,6 +88,7 @@ class Story:
         self.setup_path = folder / "historia.md"
         self.summary_path = folder / "resumen.md"
         self.log_path = folder / "aventura.md"
+        self.plots_path = folder / "trama.json"
 
     # --- historia.md ---
 
@@ -112,7 +117,7 @@ class Story:
         empty = {"fields": {}, "items": []}
         setup = {key: sections.get(sec, empty)["fields"].get(label.lower(), "")
                  for key, (sec, label) in SETUP_FIELDS.items()}
-        for key in ("generos", "trama"):
+        for key in ("generos", "ambientacion", "trama"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
         world = None
         if WORLD in sections:
@@ -120,7 +125,20 @@ class Story:
             world = {key: fields.get(label.lower(), "") for key, label in WORLD_FIELDS.items()}
             world |= {key: sections.get(label, empty)["items"] for key, label in WORLD_LISTS.items()}
         setup["mundo"] = world
+        try:
+            plots = json.loads(self.plots_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            plots = {}
+        setup["tramas_libres"] = plots if isinstance(plots, dict) else {}
         return setup
+
+    def save_plots(self, plots: dict) -> None:
+        """Las tramas libres de la partida ({clave: plantilla}); sin ninguna, se borra el archivo."""
+        if not plots:
+            self.plots_path.unlink(missing_ok=True)
+            return
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.plots_path.write_text(json.dumps(plots, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # --- estado y crónica ---
 

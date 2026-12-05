@@ -10,9 +10,16 @@ su vocabulario. Las claves del JSON del mundo no cambian (amenaza_vigente, rostr
   a favor; invertida, en contra. En las pruebas, el palo de la aptitud elige cómo es el fallo.
 - La trama se calcula una vez, al crear el mundo, y se guarda en historia.md («Trama: romance, misterio»): así una
   partida no cambia de estructura a mitad. Las partidas de antes, sin esa línea, siguen como Aventura.
+- Tramas libres: las que no tienen plantilla (Venganza, Golpe o atraco, lo que escriba el jugador…) las inventa la IA
+  al crear el mundo, con una plantilla de ejemplo y las mismas claves (`invent`). Lo que falte o venga mal se rellena
+  con una plantilla base, así que la partida nunca se rompe. Se guardan en trama.json y llegan como
+  setup["tramas_libres"]. Si la trama libre es un hilo (segunda o tercera), no se gasta una llamada: basta su nombre.
 
 En los textos, {romance} es el nombre del interés romántico y {acecho}, la amenaza al acecho.
 """
+import json
+
+from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
 DEFAULT = "aventura"
@@ -228,14 +235,27 @@ MAJOR_ROAD = ("un giro a favor: alguien de la historia hace un movimiento inespe
               "un giro en contra: alguien de la historia hace su jugada a tus espaldas")
 
 
+# géneros de ambientación de las partidas de antes (iban en la misma lista que las tramas): nunca son una trama libre
+AMBIENT_WORDS = ("fantas", "ciencia ficci", "sci-fi", "histór", "postapocal", "cuento", "hadas", "cyberpunk",
+                 "steampunk", "contemporáne", "urbana", "rural", "instituto", "universidad", "guerra", "medieval")
+
+
+def free_key(name: str) -> str:
+    """La clave de una trama libre: su nombre en minúsculas, sin comas (historia.md las separa con comas)."""
+    return " ".join(name.replace(",", " ").split()).lower()[:40]
+
+
 def detect(genres: list[str], romance: bool = False) -> list[str]:
-    """Las tramas de los géneros, en el orden en que se marcaron (sin repetir y como mucho MAX_PLOTS).
-    `romance`: la historia lleva interés romántico aunque ningún género lo diga (por el tono o el formulario):
-    entonces el romance va de hilo. Sin ninguna, Aventura."""
+    """Las tramas elegidas, en el orden en que se marcaron (sin repetir y como mucho MAX_PLOTS). Las que tienen
+    plantilla dan su clave («romance»); las demás, su nombre como trama libre («venganza»), salvo las de ambientación
+    de las partidas de antes. `romance`: la historia lleva interés romántico aunque ninguna trama lo diga (por el
+    tono o el formulario): entonces el romance va de hilo. Sin ninguna, Aventura."""
     found = []
     for genre in genres:
         g = genre.lower()
         key = next((k for k, p in PLOTS.items() if any(w in g for w in p["palabras"])), None)
+        if not key and not any(w in g for w in AMBIENT_WORDS):
+            key = free_key(genre)
         if key and key not in found:
             found.append(key)
     if romance and "romance" not in found:
@@ -244,12 +264,101 @@ def detect(genres: list[str], romance: bool = False) -> list[str]:
 
 
 def of(setup: dict) -> list[str]:
-    """Las tramas guardadas de una partida; las de antes de las tramas, Aventura."""
-    return [k for k in setup.get("trama") or [] if k in PLOTS] or [DEFAULT]
+    """Las tramas guardadas de una partida (las libres, si están en tramas_libres); las de antes, Aventura."""
+    free = setup.get("tramas_libres") or {}
+    return [k for k in setup.get("trama") or [] if k in PLOTS or k in free] or [DEFAULT]
+
+
+def resolve(setup: dict) -> list[dict]:
+    """Las plantillas de las tramas de la partida: la primera manda; las demás son hilos."""
+    free = setup.get("tramas_libres") or {}
+    return [PLOTS.get(k) or free[k] for k in of(setup)]
 
 
 def main(setup: dict) -> dict:
-    return PLOTS[of(setup)[0]]
+    return resolve(setup)[0]
+
+
+# --- tramas libres: las inventa la IA con la forma de las plantillas ---
+
+# la forma de una plantilla (romance tiene todos los títulos); «palabras» no se pide
+SHAPE = {k: v for k, v in PLOTS["romance"].items() if k != "palabras"}
+
+INVENT_PROMPT = """\
+Diseñas la plantilla de trama de una historia interactiva: qué mueve la historia y con qué vocabulario se cuenta.
+Trama: {name}. Tipo de historia: {kinds}.
+{scale}
+Abajo tienes la plantilla de otra trama como ejemplo. Escribe la de «{name}» con LAS MISMAS CLAVES Y LA MISMA FORMA, \
+pero con los conflictos, los momentos y el vocabulario propios de esta trama, a la escala y el tono de arriba. \
+No copies frases del ejemplo.
+- motor: qué mueve la historia, en una frase. regla: una regla para quien crea el mundo, o vacío.
+- vigente y acecho: qué son en esta trama la tensión que ya está y la que se avecina.
+- roles: qué papel cumple cada uno de los tres rostros; ninguno puede terminar en «interés romántico».
+- titulos: cómo llamaría el jugador a cada parte en esta trama (pocas palabras).
+- pasos: los títulos de los tres actos. giro y climax: qué pasa en ellos.
+- camino: para cada palo, [lo que pasa por el camino a favor, lo que pasa en contra]. fallo: cómo sale mal una \
+prueba según el palo. Copas: vínculos y emociones; Espadas: mente, ideas y engaños; Bastos: cuerpo y acción; \
+Oros: objetos, dinero y recursos.
+- enlace y revelacion: [título, qué pasa].
+- Respeta los marcadores: {{acecho}} (la amenaza al acecho) en «giro» y «enlace», {{adversario}} en «revelacion»; \
+{{romance}} solo si la trama es romántica.
+Frases cortas y concretas, en español.
+Ejemplo ({example_name}):
+{example}
+Devuelve solo el JSON de la trama «{name}»."""
+
+
+def _schema(shape) -> dict:
+    if isinstance(shape, dict):
+        return {"type": "object", "properties": {k: _schema(v) for k, v in shape.items()}, "required": list(shape)}
+    if isinstance(shape, tuple):
+        return {"type": "array", "items": {"type": "string"}, "minItems": len(shape), "maxItems": len(shape)}
+    return {"type": "string"}
+
+
+def _merge(value, fallback, shape):
+    """Lo que dio la IA con la forma de `shape`; lo que falte o venga mal, de `fallback` (si lo tiene)."""
+    if isinstance(shape, dict):
+        value, fallback = (value if isinstance(value, dict) else {}), (fallback or {})
+        merged = {k: _merge(value.get(k), fallback.get(k), s) for k, s in shape.items()}
+        return {k: v for k, v in merged.items() if v is not None}
+    if isinstance(shape, tuple):
+        if isinstance(value, list) and len(value) == len(shape) and all(isinstance(v, str) and v.strip() for v in value):
+            return tuple(" ".join(v.split()) for v in value)
+        return fallback
+    return " ".join(value.split()) if isinstance(value, str) and value.strip() else fallback
+
+
+def build(data, name: str, fallback: dict) -> dict:
+    """Una plantilla completa a partir de lo que respondió la IA (ver _merge)."""
+    plot = _merge(data, fallback, SHAPE) | {"palabras": (free_key(name),)}
+    for role, text in plot["roles"].items():  # así se reconoce al romántico: ningún rostro puede terminar igual
+        if text.endswith("interés romántico"):
+            plot["roles"][role] = fallback["roles"][role]
+    return plot
+
+
+def invent(client, setup: dict, kinds: str, scale: str) -> dict[str, dict]:
+    """Las plantillas de las tramas libres de la partida ({clave: plantilla}). La principal la escribe la IA (una
+    llamada); los hilos solo usan su nombre. Lanza OSError si la IA falla; si no responde JSON, la base."""
+    fallback = PLOTS["cozy" if setup.get("registro") == "amable" else DEFAULT]
+    example_name = "cozy" if setup.get("registro") == "amable" else "misterio"
+    found = {}
+    for i, key in enumerate(setup.get("trama") or []):
+        if key in PLOTS:
+            continue
+        if i:
+            found[key] = fallback | {"palabras": (key,), "motor": key, "hilo": f"un momento de {key}"}
+            continue
+        example = {k: v for k, v in PLOTS[example_name].items() if k != "palabras"}
+        prompt = INVENT_PROMPT.format(name=key, kinds=kinds, scale=scale, example_name=example_name,
+                                      example=json.dumps(example, ensure_ascii=False, indent=1))
+        try:
+            data = client.chat_json([Message("user", prompt)], _schema(SHAPE), temperature=0.7, max_tokens=2000)
+        except ValueError:
+            data = {}
+        found[key] = build(data, key, fallback | {"motor": key})
+    return found
 
 
 def fill(text: str, romance: str = "", threat: str = "", adversary: str = "") -> str:
@@ -275,6 +384,15 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.plo
     assert detect(["Fantasía"], romance=True) == ["aventura", "romance"]
     assert detect(["Misterio"], romance=True) == ["misterio", "romance"]
     assert of({}) == ["aventura"] and of({"trama": ["romance", "inventada"]}) == ["romance"]
+    assert detect(["Venganza", "Romance"]) == ["venganza", "romance"]
+    assert detect(["Golpe, o atraco"]) == ["golpe o atraco"]
+    free = build({"motor": "ajustar cuentas", "roles": {"rostro_aprovecha": "tu interés romántico"},
+                  "pasos": ["a", "b"]}, "Venganza", PLOTS["aventura"])
+    assert free["motor"] == "ajustar cuentas" and free["pasos"] == PLOTS["aventura"]["pasos"]
+    assert free["roles"] == PLOTS["aventura"]["roles"] and free["palabras"] == ("venganza",)
+    assert set(free) == set(PLOTS["aventura"]) and set(free["camino"]) == {"Copas", "Espadas", "Bastos", "Oros"}
+    setup = {"trama": ["venganza", "romance"], "tramas_libres": {"venganza": free}}
+    assert of(setup) == ["venganza", "romance"] and main(setup)["motor"] == "ajustar cuentas"
     for p in PLOTS.values():  # todas las tramas tienen todos los huecos y los cuatro palos
         assert p.keys() == PLOTS["aventura"].keys() and len(p["pasos"]) == 3
         # el papel del interés romántico se reconoce porque la ficha termina así: ningún rostro puede terminar igual

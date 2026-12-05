@@ -170,7 +170,9 @@
   .story small { color: var(--muted); font-size: 0.75rem; }
   #storyGo { padding: 10px 18px; justify-self: end; }
   .genres { display: flex; flex-wrap: wrap; gap: 6px; }
-  .genres label { display: inline-block; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: 0.875rem; }
+  /* position: relative: la casilla invisible (absolute) se queda dentro de su etiqueta; sin ello se colocaba
+     respecto a la página y, en formularios largos, la estiraba por debajo de la ventana */
+  .genres label { position: relative; display: inline-block; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: 0.875rem; }
   .genres label:has(input:checked) { background: var(--btn); color: var(--btn-fg); border-color: var(--btn-fg); font-weight: 600; }
   .genres label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .genres input { position: absolute; opacity: 0; }  /* sigue siendo accesible con teclado; se ve la etiqueta */
@@ -238,6 +240,12 @@
     font-size: 0.9rem; }
   .slow-warning p { margin: 0 0 8px; }
   .own-portrait { justify-self: center; display: flex; gap: 6px; }
+  /* «Poner yo las imágenes»: los personajes del mundo nuevo, cada uno con su botón */
+  .world-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+  .world-faces .face { display: grid; gap: 6px; justify-items: center; }
+  .world-faces .stage-card { width: 100%; }
+  .world-faces .repaint { padding: 2px 10px; font-size: 0.75rem; }
+  .stage-card.pick { cursor: pointer; }
   .own-portrait .repaint { padding: 2px 10px; font-size: 0.75rem; }
   .portrait .card-name { text-align: center; font: 600 0.95rem "Fraunces", Georgia, serif; letter-spacing: .12em;
                          text-transform: uppercase; color: #3b2a1a; padding: 6px 0 8px; }
@@ -308,12 +316,22 @@
     <h2>Nueva historia</h2>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir y quién eres en ella; con eso crearé un mundo nuevo.</p>
     <fieldset>
-      <legend>Tipo de historia <small>(elige hasta 3; el primero que marques es el que manda)</small></legend>
+      <legend>Trama <small>(qué mueve la historia; hasta 3, y la primera que marques es la que manda)</small></legend>
       <div class="genres" id="genres"></div>
-      <input type="text" id="genreOther" maxlength="40" placeholder="¿Otro? Escríbelo: western, cyberpunk, gótico…" aria-label="Otro tipo de historia">
+      <input type="text" id="genreOther" maxlength="40" placeholder="¿Otra? Escríbela: un exilio, una herencia, una apuesta…" aria-label="Otra trama">
     </fieldset>
-    <label><span>Tono y estilo</span>
-      <textarea id="tone" maxlength="300" rows="2" placeholder="Dark romance lento, con mucho terror psicológico, en un mundo de fantasía oscura…"></textarea>
+    <fieldset>
+      <legend>Ambientación <small>(dónde y cuándo; hasta 2)</small></legend>
+      <div class="genres" id="settings"></div>
+      <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
+    </fieldset>
+    <fieldset>
+      <legend>Tono</legend>
+      <div class="genres" id="register"></div>
+      <small id="registerHelp"></small>
+    </fieldset>
+    <label><span>Detalles y estilo</span>
+      <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
       <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
     </label>
     <fieldset>
@@ -329,7 +347,7 @@
       <div class="genres" id="duration"></div>
     </fieldset>
     <fieldset>
-      <legend>Fantasía <small>(contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
+      <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
       <div class="genres" id="fantasy"></div>
     </fieldset>
     <label class="check"><input type="checkbox" id="mechanics" checked>
@@ -337,6 +355,9 @@
     </label>
     <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
       <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
+    </label>
+    <label class="check"><input type="checkbox" id="ownPortraits">
+      <span>Poner yo las imágenes <small>(sin IA de imágenes: al crear el mundo te pido una para cada personaje; luego, pulsa la carta de quien aún no tenga)</small></span>
     </label>
     <div id="imagesSetup">
       <label id="imagesEngineRow" hidden>Pintar los retratos
@@ -376,13 +397,17 @@
       <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" required autocomplete="off"></label>
       <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
     </div>
-    <small>Quién eres (lo que eres, lo que te pesa, lo que buscas y tu aspecto) lo decides después, junto al mundo.</small>
+    <label><span>Cómo es tu personaje</span>
+      <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
+      <small>Opcional. El mundo y los demás personajes se crean acordes. Lo demás (lo que eres, lo que te pesa, lo que buscas y tu aspecto) lo completas después, junto al mundo.</small>
+    </label>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
     <div id="worldText"></div>
     <div id="worldSpread" class="spread" hidden></div>
     <div id="playerSheet" class="spread" hidden></div>
+    <div id="worldFaces" class="spread" hidden></div>
     <div class="world-actions">
       <button type="button" class="ghost" id="worldBack">Cambiar datos</button>
       <button type="button" class="ghost" id="worldAgain">Otro mundo</button>
@@ -507,9 +532,20 @@
   }
 
   // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
-  const GENRES = ["Fantasía", "Fantasía oscura", "Ciencia ficción", "Terror", "Misterio", "Romance", "Dark romance",
-                  "Aventura", "Thriller", "Histórica", "Postapocalíptica", "Cuento de hadas", "Cozy / slice of life"];
+  // tramas: las seis primeras tienen plantilla (plots.py); las demás, y la que se escriba, las inventa la IA
+  const GENRES = ["Aventura", "Romance", "Misterio", "Terror", "Thriller", "Cozy / slice of life",
+                  "Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"];
   const MAX_GENRES = 3;
+  const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Cyberpunk", "Histórica",
+                    "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"];
+  const MAX_SETTINGS = 2;
+  // el tono (world.REGISTERS): marca la escala de los conflictos
+  const REGISTERS = {
+    amable: "Calidez, humor y asombro. Problemas pequeños y cercanos; nadie muere y nadie es del todo malo.",
+    drama: "Tensión y peligro reales, con motivos como poder, amor, culpa o venganza.",
+    melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
+    oscuro: "Peligro y crueldad reales, con consecuencias. Decisiones con un precio terrible.",
+  };
   const storyForm = $("story"), worldCard = $("worldCard");
   // lo de la tarjeta del mundo se busca dentro de ella: así funciona aunque no esté en la página en ese momento
   const inWorld = (id) => worldCard.querySelector("#" + id);
@@ -525,8 +561,29 @@
     }));
   }
   chips($("genres"), "checkbox", "genre", GENRES, []);
+  // retratos de la IA o imágenes propias: una cosa u otra (las propias se pueden poner siempre desde las fichas)
+  $("portraits").addEventListener("change", () => { if ($("portraits").checked) $("ownPortraits").checked = false; });
+  $("ownPortraits").addEventListener("change", () => { if ($("ownPortraits").checked) $("portraits").checked = false; });
   chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
-  chips($("fantasy"), "radio", "fantasy", ["contenida", "equilibrada", "desbordante"], ["contenida"]);
+  chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
+  chips($("settings"), "checkbox", "setting", SETTINGS, []);
+  chips($("register"), "radio", "register", Object.keys(REGISTERS), ["drama"]);
+  $("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es la clave; se lee con tilde
+    if (l.lastChild.textContent === "melancolico") l.lastChild.textContent = "melancólico";
+  });
+  const pickedRegister = () => storyForm.querySelector('input[name="register"]:checked')?.value || "drama";
+  const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
+  $("register").addEventListener("change", showRegister);
+  const pickedSettings = () => {
+    const other = $("settingOther").value.trim();
+    return [...storyForm.querySelectorAll('input[name="setting"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+  };
+  function limitSettings() {  // como los géneros, pero sin orden: al llegar a MAX_SETTINGS, bloquea los demás
+    const full = pickedSettings().length >= MAX_SETTINGS;
+    storyForm.querySelectorAll('input[name="setting"]').forEach((i) => { i.disabled = full && !i.checked; });
+  }
+  $("settings").addEventListener("change", limitSettings);
+  $("settingOther").addEventListener("input", limitSettings);
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
@@ -556,6 +613,8 @@
     log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
     if (!keepAnswers) storyForm.reset();
     limitGenres();
+    limitSettings();
+    showRegister();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();
@@ -564,7 +623,8 @@
   storyForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const setup = {
-      generos: pickedGenres().slice(0, MAX_GENRES + 1), tono: $("tone").value.trim(),
+      generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+      registro: pickedRegister(), tono: $("tone").value.trim(),
       intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
       fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
       ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
@@ -572,12 +632,13 @@
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
-      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, mecanicas: $("mechanics").checked ? "sí" : "no",
+      nombre: $("pcName").value.trim(), pronombres: $("pcPron").value, quien: $("pcWho").value.trim(), mecanicas: $("mechanics").checked ? "sí" : "no",
       obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
       muerte: $("death").checked ? "sí" : "no",
-      imagenes: imagesReady && $("portraits").checked ? "sí" : "no",
+      imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
     };
-    if (!setup.generos.length) return alert("Elige al menos un tipo de historia (o escribe el tuyo).");
+    if (!setup.generos.length && !setup.ambientacion.length)
+      return alert("Elige al menos una trama o una ambientación (o escribe la tuya).");
     if (!setup.nombre) return $("pcName").focus();
     $("storyGo").disabled = true;
     try {
@@ -609,13 +670,20 @@
       : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.";
     box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
     inWorld("worldText").replaceChildren(box);
-    let percent = null;
+    let percent = null, plot = null, plotHint = false;
     const tick = () => {
       const secs = Math.floor((Date.now() - started) / 1000);
-      text.textContent = (percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
+      text.textContent = (plot ? "Inventando la trama «" + plot + "»…"
+        : percent === null ? WORLD_PHRASES[Math.floor(secs / 6) % WORLD_PHRASES.length]
         : "Escribiendo el mundo… " + percent + " %") + " (" + secs + " s)";
       if (secs % 2 === 0 && currentId !== null) {  // con la IA local, cuánto lleva escrito (la de internet va de golpe)
         api("GET", "/conversations/" + currentId + "/world/progress").then((r) => r.json()).then((p) => {
+          plot = p.trama;
+          if (plot && !plotHint) {  // una trama sin plantilla: la IA la inventa antes del mundo, y eso alarga la espera
+            plotHint = true;
+            hint.textContent = "Tu trama no tiene plantilla: Fábula la inventa primero y después crea el mundo. "
+              + (modelState?.usar_api ? "Tardará unos segundos más." : "En este ordenador puede tardar un minuto más.");
+          }
           if (!p.caracteres) return;
           percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
           bar.max = 100;
@@ -750,7 +818,7 @@
     const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
     buttons.forEach((b) => { b.disabled = true; });
     inWorld("worldSpread").hidden = true;
-    inWorld("playerSheet").hidden = true;
+    inWorld("playerSheet").hidden = inWorld("worldFaces").hidden = true;
     const timer = showWorldProgress();
     try {
       const result = await (await api("POST", "/conversations/" + currentId + "/world")).json();
@@ -760,6 +828,7 @@
         showPlayerSheet(result.ficha);
         portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;
         paintPortraits();
+        if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
       }
       inWorld("worldGo").textContent = result.world ? "Empezar historia" : "Empezar sin mundo";
     } catch (err) {
@@ -904,6 +973,27 @@
     $("pullStatus").hidden = true;
     $("setupCancel").hidden = !cancellable;
     $("setup").hidden = false;
+    if (!s.ollama) waitForOllama(cancellable);
+  }
+
+  // Ollama no respondía (cerrado, arrancando o actualizándose): mientras la ventana siga abierta, se vuelve a
+  // preguntar cada 3 s y, en cuanto responde, se pone al día sin cambiar la pestaña elegida (antes había que cerrarla
+  // y volver a abrirla)
+  function waitForOllama(cancellable) {
+    setTimeout(async () => {
+      if ($("setup").hidden) return;
+      try {
+        const fresh = await (await api("GET", "/model")).json();
+        if (fresh.ollama) {
+          const mode = document.querySelector('input[name="aiMode"]:checked')?.value;
+          modelState = fresh;
+          openSetup(cancellable);
+          if (mode) setMode(mode);
+          return;
+        }
+      } catch {}
+      waitForOllama(cancellable);
+    }, 3000);
   }
 
   function aiMode() { return document.querySelector('input[name="aiMode"]:checked').value; }
@@ -1459,7 +1549,7 @@
   }
 
   // «Poner imagen»: se recorta a carta (2:3, desde arriba, donde suele estar la cara) y se reduce antes de enviarla
-  function pickPortrait(name, button) {
+  function pickPortrait(name, button, after = null) {
     const input = el("input");
     input.type = "file";
     input.accept = "image/png,image/jpeg,image/webp,image/gif";
@@ -1484,6 +1574,7 @@
           bubble("note", "No se pudo poner la imagen (" + err.message + ").");
         }
         renderSheets();
+        if (after) after();
       };
       img.onerror = () => { URL.revokeObjectURL(url); bubble("note", "Esa imagen no se puede abrir."); };
       img.src = url;
@@ -1534,7 +1625,8 @@
       cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
         field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
         ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
-        field("Historia", [(p.generos || []).join(", "), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
+        field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
+          p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     }
     if (!w) {
       cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
@@ -1547,6 +1639,37 @@
       field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
       field("Paso de la aventura", data.paso, "secret")));
     return cards;
+  }
+
+  // «Poner yo las imágenes»: al crear el mundo, los personajes con su botón para poner una imagen propia
+  async function showWorldFaces() {
+    const box = inWorld("worldFaces");
+    let data;
+    try {
+      data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=false")).json();
+    } catch {
+      return;
+    }
+    box.hidden = !data.personajes.length;
+    const grid = el("div", "world-faces");
+    grid.append(...data.personajes.map((c) => {
+      const face = el("div", "face"), cardBox = el("div", "stage-card");
+      if (c.retrato) {
+        const img = el("img");
+        img.src = c.retrato;
+        img.alt = "Retrato de " + c.nombre;
+        cardBox.append(img);
+      } else {
+        cardBox.append(el("div", "initial", (c.nombre || "?")[0]));
+      }
+      cardBox.append(el("div", "card-name", c.nombre));
+      const button = el("button", "ghost repaint", c.retrato ? "Cambiar imagen" : "Poner imagen");
+      button.type = "button";
+      button.onclick = () => pickPortrait(c.nombre, button, showWorldFaces);
+      face.append(cardBox, button);
+      return face;
+    }));
+    box.replaceChildren(el("h4", null, "Imágenes de los personajes"), grid);
   }
 
   // El retrato de la protagonista: una imagen tuya o, si hay con qué pintar, uno de la IA con su aspecto
@@ -1639,8 +1762,11 @@
         img.src = c.retrato;
         img.alt = "Retrato de " + c.nombre;
         box.append(img);
-      } else {
+      } else {  // sin retrato: pulsar la carta para poner una imagen propia
         box.append(el("div", "initial", (c.nombre || "?")[0]));
+        box.classList.add("pick");
+        box.title += " · pulsa para poner su imagen";
+        box.onclick = () => pickPortrait(c.nombre, el("button"));
       }
       box.append(el("div", "card-name", c.nombre), el("div", "bubbles"));
       return box;

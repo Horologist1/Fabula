@@ -99,9 +99,14 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
 
 
 _TEXT = {"type": "string"}
-_PERSON = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
-                                                                 "oculta")},
-           "required": ["nombre", "quien", "aparenta", "quiere", "oculta"]}
+# los pronombres de cada personaje, aparte del aspecto: si el aspecto no lo dejaba claro, el retrato podía salir
+# del otro género
+PRONOUN_VALUES = ["ella", "él", "elle"]
+_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
+                                                                  "oculta")},
+                                            "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
+           # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
+           "required": ["nombre", "quien", "aspecto", "aparenta", "quiere", "oculta", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -158,7 +163,7 @@ Devuelve solo JSON:
 {romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
 cómo habla, una manía; menos de 20 palabras); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
-quiere; oculta (un secreto suyo o una intención que no confiesa).
+quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (solo «ella», «él» o «elle»).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
@@ -205,9 +210,20 @@ SCALE = {
                      "engañan, bosques vivos, maldiciones, criaturas, reyes crueles, madrastras, deseos concedidos "
                      "con trampa. Nada de festivales, gremios ni problemas pequeños, y evita escasez, cosechas, "
                      "suministros, burocracia, plagas o enfermedades.",
+    "melancolico": "Es una historia melancólica: pérdida, nostalgia y belleza triste. El peligro existe, pero pesa más "
+                   "lo que ya se perdió o se está perdiendo: ritmo pausado, silencios, recuerdos y pequeños consuelos, "
+                   "sin llegar al horror. Evita escasez, deudas, cosechas, burocracia, plagas o enfermedades.",
+    "oscuro": "Es una historia oscura: el peligro y la crueldad son reales y tienen consecuencias. Miedo, pérdida y "
+              "decisiones con un precio terrible, contadas con calidad y sin regodearse. Varía los conflictos "
+              "(secretos, crímenes, pasiones, traiciones, obsesiones) y evita escasez, deudas, cosechas, suministros, "
+              "burocracia, plagas o enfermedades.",
 }
+# el tono que elige el jugador (selector del formulario) → su escala; las partidas de antes lo deducen de los géneros
+REGISTERS = {"amable": "cozy", "drama": "drama", "melancolico": "melancolico", "oscuro": "oscuro"}
 # cuánta fantasía cabe en el mundo (selector del formulario); «contenida» por defecto
 FANTASY = {
+    "ninguna": "Sin fantasía: un mundo realista, sin magia, criaturas ni nada sobrenatural. Lo extraordinario sale de "
+               "las personas, de sus secretos y de lo que hacen.",
     "contenida": "Fantasía contenida: si el tipo de historia es de fantasía, terror, ciencia ficción o cuento, hay "
                  "exactamente UN elemento fantástico o sobrenatural (una magia, una criatura, una maldición, una "
                  "tecnología…), con reglas claras y un precio, y está en el centro de las amenazas. Todo lo demás "
@@ -224,6 +240,17 @@ ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el
                 "encajen con ambos).\n")
 
 
+def kinds(setup: dict) -> str:
+    """El tipo de historia para los prompts: las tramas y la ambientación elegidas («Venganza, Pueblo o vida rural»)."""
+    return ", ".join([*(setup.get("generos") or []), *(setup.get("ambientacion") or [])]) or "libre"
+
+
+def story_text(setup: dict) -> str:
+    """Todo lo elegido sobre el tipo y el tono, en minúsculas, para buscar palabras (escala y retratos)."""
+    return " ".join([*(setup.get("generos") or []), *(setup.get("ambientacion") or []), setup.get("tono", ""),
+                     setup.get("registro", "")]).lower()
+
+
 def wants_romance(setup: dict) -> bool:
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return ("romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
@@ -233,12 +260,11 @@ def wants_romance(setup: dict) -> bool:
 def plot_fields(setup: dict) -> dict[str, str]:
     """Los huecos del prompt del mundo que rellena la trama (ver plots.py): la línea de la trama y sus hilos,
     qué son las dos tensiones, los papeles de los rostros, la misión, los objetivos de los lugares y el resumen."""
-    keys = plots.of(setup)
-    main = plots.PLOTS[keys[0]]
+    keys, (main, *threads) = plots.of(setup), plots.resolve(setup)
     line = (f"TRAMA: {keys[0]}, {main['motor']}. La trama decide de qué tratan las tensiones, los rostros y la "
             f"misión. {main['regla']}")
     if len(keys) > 1:
-        line += " Con un hilo de " + " y otro de ".join(f"{k} ({plots.PLOTS[k]['motor']})" for k in keys[1:]) + "."
+        line += " Con un hilo de " + " y otro de ".join(f"{k} ({p['motor']})" for k, p in zip(keys[1:], threads)) + "."
         line += (f" La misión es de {keys[0]}: los hilos solo dan ambientación y algún obstáculo, no la convierten en "
                  "otra cosa.")
     return {"plot": line.strip(), **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
@@ -259,7 +285,7 @@ def definers(setup: dict) -> dict[str, str]:
 def player_line(setup: dict) -> str:
     """«Aria. Lo que eres: …. Aspecto: …» con lo que haya (para el creador de mundos y el narrador)."""
     parts = [setup.get("nombre", "")]
-    if setup.get("quien"):  # partidas de antes de los Definidores
+    if setup.get("quien"):  # cómo es, con las palabras del jugador (en el formulario; antes, en vez de los Definidores)
         parts.append(setup["quien"])
     parts += [f"{DEFINERS[k]}: {v}" for k, v in definers(setup).items() if v]
     if setup.get("aspecto"):
@@ -268,9 +294,13 @@ def player_line(setup: dict) -> str:
 
 
 def scale_rule(setup: dict) -> str:
-    """El tono y la escala de los conflictos según el tipo de historia, el tono y la intensidad que pidió el jugador.
-    Lo oscuro manda: amable solo si no hay nada oscuro y la intensidad no es «intensa»; si se mezcla, cuento oscuro."""
-    text = " ".join([*(setup.get("generos") or []), setup.get("tono", "")]).lower()
+    """El tono y la escala de los conflictos. Manda el tono elegido en el formulario (un cuento oscuro si además es un
+    cuento). Las partidas de antes del selector lo deducen del tipo de historia, el tono escrito y la intensidad:
+    lo oscuro manda; amable solo si no hay nada oscuro y la intensidad no es «intensa»; si se mezcla, cuento oscuro."""
+    text = story_text(setup)
+    if setup.get("registro") in REGISTERS:
+        tale = setup["registro"] == "oscuro" and any(w in text for w in ("cuento", "hadas"))
+        return SCALE["cuento oscuro" if tale else REGISTERS[setup["registro"]]]
     cozy, dark = any(w in text for w in COZY_WORDS), any(w in text for w in DARK_WORDS)
     if cozy and (dark or setup.get("intensidad") == "intensa"):
         return SCALE["cuento oscuro"]
@@ -313,9 +343,13 @@ def _person(data, role: str) -> dict | None:
     if not isinstance(data, dict) or not (name := _text(data.get("nombre", ""), 4)):
         return None
     person = {"nombre": name, "papel": role}
+    if data.get("pronombres") in PRONOUN_VALUES:
+        person["pronombres"] = data["pronombres"]
     for key, words in (("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
         if data.get(key):
             person[key] = _text(data[key], words)
+    if person.get("quien"):  # «él; un comerciante…»: los pronombres colados al principio, fuera
+        person["quien"] = re.sub(r"^(ella|él|elle)\s*[;:,.]\s*", "", person["quien"], flags=re.IGNORECASE)
     return person
 
 
@@ -487,8 +521,11 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         pref += (f"; sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
                  "lo que escribas de este personaje")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
+    if setup.get("quien"):  # lo describió el jugador: todo lo demás se crea alrededor
+        player += (". El jugador lo ha descrito así; el mundo, los rostros, la misión y los definidores que propongas "
+                   "deben encajar con ello, sea su aspecto, su carácter o el papel que tiene en la historia")
     prompt = PROMPT.format(
-        genres=", ".join(setup.get("generos") or ["libre"]), tone=tone,
+        genres=kinds(setup), tone=tone,
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
@@ -549,7 +586,8 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere y oculta.
+si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta \
+y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
@@ -575,7 +613,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
             "amenaza_acecho", *(["lecturas"] if spread else [])]
     props = {k: props[k] for k in keep} | {"cambio": _TEXT}
     prompt = NEXT_PROMPT.format(
-        genres=", ".join(setup.get("generos") or ["libre"]), tone=tone_line(setup), scale=scale_rule(setup),
+        genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
@@ -704,7 +742,7 @@ def first_places(setup: dict) -> int:
     return DURATIONS[setup["duracion"]][0] if setup.get("duracion") in DURATIONS else 3
 
 
-def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list[str] = (),
+def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
                     cards: list[dict] = (), duration: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
     Con duración, las 9Qs (ver DURATIONS); sin ella (partidas de antes), la aventura clásica:
@@ -725,7 +763,9 @@ def mission_index(kinds: list[str], step: int) -> int:
 
 
 def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tuple[str, str, str]]:
-    main, *threads = [plots.PLOTS[k] for k in plot_keys if k in plots.PLOTS] or [plots.PLOTS[plots.DEFAULT]]
+    # las tramas llegan como plantillas (plots.resolve) o, en las comprobaciones, como claves de plots.PLOTS
+    chosen = [p if isinstance(p, dict) else plots.PLOTS.get(p) for p in plot_keys]
+    main, *threads = [p for p in chosen if p] or [plots.PLOTS[plots.DEFAULT]]
     adversary = face_name(world, main["roles"], "rostro_aprovecha")
     fill = lambda text: plots.fill(text, romance_name, world["amenaza_acecho"], adversary)
     scene_thread = f" Además, {fill(threads[0]['hilo'])}." if threads else ""
@@ -736,7 +776,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration) -> list[tupl
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", f"Este turno, 200-250 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
+    steps = [("Prólogo", f"Este turno, 120-160 palabras: presenta la vida diaria de {player or 'el protagonista'} en "
                          f"{world['ubicacion']} y cómo le afecta esto: {world['amenaza_vigente']} Termina con el "
                          f"arranque: {world['objetivo']} ({world['motivo']}).", "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
@@ -826,7 +866,7 @@ def generate_missions(client, setup: dict, story: str, start: int, count: int, m
     Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
-        genres=", ".join(setup.get("generos") or ["libre"]), tone=tone_line(setup), scale=scale_rule(setup),
+        genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup),
         plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)),
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
         moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start),
