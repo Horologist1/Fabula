@@ -117,6 +117,8 @@ class StorySetup(BaseModel):
     narrador: Literal["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
     prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
+    elementos_modo: Literal["sorpresa", "elegir"] = "sorpresa"  # elementos de la historia (elements.py)
+    elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=12)  # con «elegir»
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto

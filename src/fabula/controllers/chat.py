@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import plots, portraits
+from fabula.models import elements, plots, portraits
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -183,7 +183,10 @@ class ChatController:
         # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
         influence = [draw(decks, "numeros", self.rng, keep=True) for _ in range(INFLUENCE_MAX)]
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
-                 "influencia": influence, "consecuencias": conseq.empty()}
+                 "influencia": influence, "consecuencias": conseq.empty(),
+                 # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
+                 "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
+                                            decks, self.rng)}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
@@ -280,6 +283,8 @@ class ChatController:
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
                 "tirada": self._spread_view(state.get("tirada", []), setup), "etiquetas": titles(setup),
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
+                "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
+                                            setup.get("elementos_modo", ""), spoilers),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
                 "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
@@ -718,8 +723,9 @@ class ChatController:
             guide = (f"{climax} (va {progress}). Solo se resuelve cuando el "
                      "protagonista lo consiga arriesgándose; mientras, cada intento cambia la situación y sube la "
                      "tensión. No lo resuelvas por tu cuenta.")
-        return (f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
-                "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.")
+        return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
+                         "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
+                         *elements.narrator_lines(state.get("elementos", []), i)])
 
     @staticmethod
     def _summary_message(story: Story) -> Message | None:
@@ -895,6 +901,8 @@ class ChatController:
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
                     c = cards[step + 1]
                     messages.append(("tarot", f"**{steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
+                messages += [("tarot", elements.reveal_line(e)) for e in state.get("elementos", [])
+                             if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
         state["objetivo"] = analysis.goal or self._goal(setup, state)
@@ -1017,6 +1025,8 @@ class ChatController:
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
+                  "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),
+                                             decks, self.rng),
                   "inicio_paso": state.get("turno", 0) + 1,
                   "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
         story.save_setup(setup | {"mundo": world})

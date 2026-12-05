@@ -355,6 +355,11 @@
       <div class="genres" id="duration"></div>
     </fieldset>
     <fieldset>
+      <legend>Elementos de la historia <small>(piezas que aparecen en la aventura, cada una con su carta · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
+      <div class="genres" id="elementsMode"></div>
+      <div class="genres" id="elements" hidden></div>
+    </fieldset>
+    <fieldset>
       <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
       <div class="genres" id="fantasy"></div>
     </fieldset>
@@ -596,6 +601,17 @@
   chips($("narrator"), "radio", "narrator", ["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"], ["clásico"]);
   chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
+  // elementos de la historia (elements.py): la clave va al servidor; el nombre, en la casilla
+  const ELEMENTS = {mentor: "Un mentor", traicion: "Una traición", rival: "Un rival", pasado: "Un secreto de tu pasado",
+    objeto: "Un objeto misterioso", profecia: "Una profecía o presagio", cuenta_atras: "Una cuenta atrás",
+    dilema: "Un dilema", perdida: "Una pérdida", aliado: "Un aliado inesperado",
+    persecucion: "Una persecución o huida", fiesta: "Una fiesta o celebración"};
+  chips($("elementsMode"), "radio", "elementsMode", ["sorpresa", "elegir"], ["sorpresa"]);
+  chips($("elements"), "checkbox", "element", Object.keys(ELEMENTS), []);
+  $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
+  const pickedElementsMode = () => storyForm.querySelector('input[name="elementsMode"]:checked')?.value || "sorpresa";
+  const showElements = () => { $("elements").hidden = pickedElementsMode() !== "elegir"; };
+  $("elementsMode").addEventListener("change", showElements);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
   // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
@@ -625,6 +641,7 @@
     limitGenres();
     limitSettings();
     showRegister();
+    showElements();
     storyForm.hidden = false;
     form.hidden = true;  // no se escribe hasta que empieza la historia
     $("pcName").focus();
@@ -641,6 +658,9 @@
       narrador: storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico",
       prosa: storyForm.querySelector('input[name="prose"]:checked')?.value || "equilibrada",
       duracion: storyForm.querySelector('input[name="duration"]:checked')?.value || "media",
+      elementos_modo: pickedElementsMode(),
+      elementos: pickedElementsMode() === "elegir"
+        ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
       evitar: $("avoid").value.trim(), interes: $("interest").value.trim(), interes_pronombres: $("interestPron").value,
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
@@ -1734,7 +1754,8 @@
       return line;
     };
     return [card(el("h3", null, "El mundo"), ...data.tirada.map(row)),
-            data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row))]
+            data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row)),
+            data.elementos?.length && card(el("h3", null, "Elementos de la historia"), ...data.elementos.map(row))]
       .filter(Boolean);
   }
 

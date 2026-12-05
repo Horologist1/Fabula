@@ -36,6 +36,7 @@ SETUP_FIELDS = {
     "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
+    "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"),
@@ -117,7 +118,7 @@ class Story:
         empty = {"fields": {}, "items": []}
         setup = {key: sections.get(sec, empty)["fields"].get(label.lower(), "")
                  for key, (sec, label) in SETUP_FIELDS.items()}
-        for key in ("generos", "ambientacion", "trama"):
+        for key in ("generos", "ambientacion", "trama", "elementos"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
         world = None
         if WORLD in sections:
