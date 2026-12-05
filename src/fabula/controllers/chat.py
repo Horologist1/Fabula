@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import arcs, decisions, elements, offscreen, omens, persona, plots, portraits, threads
+from fabula.models import arcs, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -396,9 +396,79 @@ class ChatController:
                 "objetivo_parte": self._part_line(setup, state).partition(": ")[2].rstrip("."),
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
                 "decisiones": decisions.panel(state.get("decisiones", [])),
+                "diario": self._diary_view(story, state),
                 "amenaza": (f"{offscreen.THREAT_WORDS[state['amenaza']]} ({state['amenaza']}/{offscreen.THREAT_SLOTS})"
                             if state.get("amenaza") else ""),
                 "cronica": story.load_chronicle(), "resumen": story.load_summary()}
+
+    # --- el Diario: lo que recuerda la partida, por prioridades (ver models/memory.py) ---
+
+    @staticmethod
+    def _diary_view(story: Story, state: dict) -> dict:
+        """Cada sección con sus entradas ({"i": índice para diary_action, "texto"})."""
+        rows = lambda items: [{"i": i, "texto": t} for i, t in enumerate(items)]
+        diary, hilos = memory.load(story.diary_path), threads.load(story.threads_path)
+        archived = {memory.without_turn(t).lower() for t in diary[memory.ARCHIVE]}
+        moments = [{"i": i, "texto": memory.without_turn(t)} for i, t in enumerate(story.load_chronicle())
+                   if memory.without_turn(t).lower() not in archived]
+        return {"siempre": rows(diary[memory.ALWAYS]), "hilos": rows([threads.text_of(t) for t in hilos[threads.OPEN]]),
+                "decisiones": rows([d["texto"] for d in state.get("decisiones", [])]), "momentos": moments[::-1],
+                "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
+                "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15]}
+
+    DIARY_ACTIONS = {"siempre": ("añadir", "corregir", "quitar"), "hilos": ("fijar", "corregir", "archivar"),
+                     "decisiones": ("corregir",), "momentos": ("fijar", "corregir", "archivar"),
+                     "resumen": ("corregir",), "archivo": ("recuperar",), "resueltos": ("recuperar",)}
+
+    def diary_action(self, conversation_id: int, section: str, index: int, action: str, text: str = "") -> dict | None:
+        """Lo que el jugador hace en el Diario: fijar (pasa a «siempre presente»), corregir el texto, archivar (deja
+        de enviarse), quitar de lo fijado (al archivo), recuperar del archivo o añadir algo a «siempre presente».
+        Devuelve el Diario nuevo, o None si la partida no existe o la acción no vale."""
+        if self.store.get(conversation_id) is None or action not in self.DIARY_ACTIONS.get(section, ()):
+            return None
+        story = self.story(conversation_id)
+        text = memory.clean(text)
+        if action in ("añadir", "corregir") and not text:
+            return None
+        with self._analysis_lock:  # que no choque con el analista, que también escribe estos archivos
+            state, diary, hilos = story.load_state(), memory.load(story.diary_path), threads.load(story.threads_path)
+            chronicle, summary = story.load_chronicle(), story.load_summary()
+            items = {"siempre": diary[memory.ALWAYS], "hilos": hilos[threads.OPEN],
+                     "decisiones": state.get("decisiones", []), "momentos": chronicle, "resumen": summary,
+                     "archivo": diary[memory.ARCHIVE], "resueltos": hilos[threads.CLOSED]}[section]
+            if action != "añadir" and not 0 <= index < len(items):
+                return None
+            keep_turn = lambda old: f"(Turno {memory.turn_of(old)}) {text}" if memory.turn_of(old) is not None else text
+            if action == "añadir":
+                diary[memory.ALWAYS].append(text)
+            elif action == "corregir" and section == "decisiones":
+                items[index]["texto"] = text
+            elif action == "corregir":
+                items[index] = keep_turn(items[index])
+            elif action == "fijar":
+                plain = threads.text_of(items[index]) if section == "hilos" else memory.without_turn(items[index])
+                diary[memory.ALWAYS].append(plain)
+                if section == "hilos":  # fijado, ya no hace falta como hilo
+                    items.pop(index)
+            elif action == "archivar" and section == "hilos":
+                threads.update(hilos, [], [index + 1], state.get("turno", 0))
+            elif action == "archivar":  # un momento de la crónica: sigue en ella, pero deja de enviarse
+                diary[memory.ARCHIVE].append(items[index])
+            elif action == "quitar":
+                diary[memory.ARCHIVE].append(items.pop(index))
+            elif action == "recuperar" and section == "archivo":
+                items.pop(index)
+            elif action == "recuperar":  # un hilo resuelto vuelve a estar abierto
+                hilos[threads.OPEN].append(items.pop(index))
+            memory.save(story.diary_path, diary)
+            threads.save(story.threads_path, hilos)
+            if section == "momentos":
+                story.save_chronicle(chronicle)
+            if section == "resumen":
+                story.save_summary(summary)
+            if section == "decisiones":
+                story.save_state(state)
+            return self._diary_view(story, state)
 
     @staticmethod
     def _places(world: dict, state: dict) -> list[dict]:
@@ -440,7 +510,8 @@ class ChatController:
             yield "*La historia ha terminado.*"
             return
         # arriba lo que casi no cambia (Ollama lo reutiliza de un turno a otro); abajo lo que cambia cada turno
-        extra = [m for m in [self._setup_message(story), self._summary_message(story), self._log_message(story)] if m]
+        extra = [m for m in [self._setup_message(story), self._always_message(story), self._summary_message(story),
+                             self._log_message(story)] if m]
         pulse = self._pulse(story.load_setup() or {}, state, story)
         tail = [m for m in [self._scene_message(story, state, text, pulse),
                             self._trial_message(state.get("prueba"), choice, own_telling,
@@ -946,6 +1017,23 @@ class ChatController:
                 f"encaje con el tema de la escena): {steps[nxt][1]}")
 
     @staticmethod
+    def _always_message(story: Story) -> Message | None:
+        """Lo que el jugador ha fijado en el Diario: va en cada turno (cambia poco: arriba, con el mundo)."""
+        line = memory.always_line(memory.load(story.diary_path))
+        return Message("system", line) if line else None
+
+    @staticmethod
+    def _recall(story: Story, state: dict, scene: str, names: list[str]) -> list[str]:
+        """Lo de antes que viene al caso en esta escena: momentos de la crónica que ya no están en los turnos que el
+        narrador recibe enteros (y que no se han archivado) y resúmenes antiguos que ya no se le envían."""
+        archived = {memory.without_turn(t).lower() for t in memory.load(story.diary_path)[memory.ARCHIVE]}
+        recent = state.get("turno", 0) - RECENT_TURNS
+        moments = [l for l in story.load_chronicle() if (memory.turn_of(l) or 0) < recent
+                   and memory.without_turn(l).lower() not in archived]
+        old = story.load_summary()[:-SUMMARY_SENT]
+        return [memory.without_turn(l) for l in memory.relevant(moments, scene, names, 2)] + memory.relevant(old, scene, names, 1)
+
+    @staticmethod
     def _summary_message(story: Story) -> Message | None:
         """Lo que pasó en los turnos que ya no se envían enteros."""
         summary = story.load_summary()[-SUMMARY_SENT:]
@@ -1023,9 +1111,12 @@ class ChatController:
         seen = state.get("visto", {})
         absent = sorted((c for c in characters if all(c is not p for p in present)),
                         key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
-        open_threads = threads.narrator_line(threads.load(story.threads_path), [c.name for c in present])
+        scene = " ".join([state.get("tema", ""), state.get("lugar", ""), text])
+        open_threads = threads.narrator_line(threads.load(story.threads_path), [c.name for c in present], scene)
         if open_threads:
             parts.append(open_threads)
+        if recalled := self._recall(story, state, scene, [c.name for c in present]):
+            parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
         if state.get("tema"):  # lo último: que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
             parts.append(f"Tema de la escena (sigue con él; el gancho final sale de aquí): {state['tema']}.")
         parts += self._arc_lines(setup, state, present)
@@ -1275,6 +1366,8 @@ class ChatController:
             told.append(chosen)
         if state is not None:
             told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
+        if fixed := memory.always_line(memory.load(story.diary_path)):
+            told.append(fixed)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
@@ -1345,6 +1438,8 @@ class ChatController:
         told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
         if chosen := decisions.story_line(state.get("decisiones", [])):
             told.append(chosen)
+        if fixed := memory.always_line(memory.load(story.diary_path)):
+            told.append(fixed)
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent())

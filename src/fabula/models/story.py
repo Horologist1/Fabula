@@ -9,6 +9,7 @@
         estado.json       lo que Python necesita recordar entre turnos (no hace falta tocarlo)
         trama.json        las tramas libres que inventó la IA (ver plots.py), si las hay
         hilos.md          lo que ha quedado pendiente en la historia (ver threads.py)
+        diario.md         lo que el jugador fija o archiva en el Diario (ver memory.py)
 
 historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista y en el mundo:
 
@@ -95,6 +96,7 @@ class Story:
         self.log_path = folder / "aventura.md"
         self.plots_path = folder / "trama.json"
         self.threads_path = folder / "hilos.md"
+        self.diary_path = folder / "diario.md"
 
     # --- historia.md ---
 
@@ -166,6 +168,12 @@ class Story:
             return []
         return [line[2:].strip() for line in text.splitlines() if line.startswith("- ")]
 
+    def save_summary(self, lines: list[str]) -> None:
+        """Reescribe el resumen entero (al corregirlo en el Diario)."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.summary_path.write_text("# Lo que ha pasado\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines),
+                                     encoding="utf-8")
+
     def add_summary(self, text: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         new = not self.summary_path.exists()
@@ -194,6 +202,12 @@ class Story:
         except OSError:
             return []
         return [line[2:].strip() for line in text.splitlines() if line.startswith("- ")]
+
+    def save_chronicle(self, lines: list[str]) -> None:
+        """Reescribe la crónica entera (al corregirla en el Diario)."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.chronicle_path.write_text("# Crónica\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines),
+                                       encoding="utf-8")
 
     def add_chronicle(self, line: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

@@ -322,6 +322,11 @@
   .card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 3px; }
   .card details summary { cursor: pointer; font-size: 0.8125rem; color: var(--muted); }
   .card details[open] summary { margin-bottom: 4px; }
+  .diary li { display: grid; gap: 2px; }
+  .diary .acts { display: flex; gap: 10px; flex-wrap: wrap; }
+  .diary .acts button.link { font-size: 0.6875rem; }
+  .diary input { width: 100%; box-sizing: border-box; }
+  .diary .hint { color: var(--muted); font-size: 0.75rem; }
   .badge.scene { background: var(--accent); color: var(--bot); }
   /* barras de sentimientos hacia el protagonista (0-10) */
   .portrait { justify-self: center; width: min(100%, 220px); padding: 8px 8px 0; border-radius: 12px; background: #f3e9d2;
@@ -621,7 +626,7 @@
       <button class="tab active" data-tab="personajes" role="tab">Personajes</button>
       <button class="tab" data-tab="lugares" role="tab">Lugares</button>
       <button class="tab" data-tab="mundo" role="tab">Mundo</button>
-      <button class="tab" data-tab="historia" role="tab">Historia</button>
+      <button class="tab" data-tab="historia" role="tab">Diario</button>
       <button class="tab" data-tab="tirada" role="tab">Tirada</button>
     </div>
     <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
@@ -2433,14 +2438,72 @@
     return card(h, p.descripcion && el("p", null, p.descripcion), field("Objetivo de la misión", p.objetivo));
   }
 
+  // El Diario: lo que la partida recuerda, por prioridades (siempre presente / cuando venga al caso / archivo).
+  // Cada entrada tiene sus botones: fijar, corregir, archivar o recuperar (POST /diario).
+  const DIARY_LABELS = { "fijar": "Fijar", "corregir": "Corregir", "archivar": "Archivar", "quitar": "Quitar", "recuperar": "Recuperar" };
+  async function diaryDo(section, index, action, text) {
+    try {
+      await api("POST", "/conversations/" + currentId + "/diario", { seccion: section, indice: index, accion: action, texto: text || "" });
+    } catch (err) {
+      console.warn("No se pudo cambiar el Diario", err);
+    }
+    renderSheets();
+  }
+  function diaryEditor(li, section, entry) {  // «Corregir»: el texto pasa a una caja editable
+    const input = el("input");
+    input.value = entry.texto;
+    const save = el("button", "link", "Guardar"), cancel = el("button", "link", "Cancelar");
+    save.onclick = () => diaryDo(section, entry.i, "corregir", input.value);
+    cancel.onclick = () => renderSheets();
+    input.onkeydown = (e) => { if (e.key === "Enter") save.onclick(); if (e.key === "Escape") cancel.onclick(); };
+    const acts = el("div", "acts");
+    acts.append(save, cancel);
+    li.replaceChildren(input, acts);
+    input.focus();
+  }
+  function diaryList(section, entries, actions) {
+    const ul = el("ul");
+    entries.forEach((entry) => {
+      const li = el("li"), acts = el("div", "acts");
+      actions.forEach((action) => {
+        const b = el("button", "link", DIARY_LABELS[action]);
+        b.onclick = () => action === "corregir" ? diaryEditor(li, section, entry) : diaryDo(section, entry.i, action);
+        acts.append(b);
+      });
+      li.append(el("span", null, entry.texto), acts);
+      ul.append(li);
+    });
+    return ul;
+  }
+  function diaryCard(title, hint, section, entries, actions, folded) {
+    if (!entries.length) return null;
+    const box = card(el("h3", null, title), hint && el("p", "hint", hint));
+    if (folded) {
+      const d = el("details");
+      d.append(el("summary", null, "Ver (" + entries.length + ")"), diaryList(section, entries, actions));
+      box.append(d);
+    } else box.append(diaryList(section, entries, actions));
+    return box;
+  }
   function historyCards(data) {
-    if (!data.resumen.length && !data.cronica.length && !(data.hilos || []).length && !(data.decisiones || []).length) return [el("p", "empty-sheet", "Todavía no ha pasado nada importante.")];
-    return [
-      data.resumen.length && card(el("h3", null, "Lo que ha pasado"), bulletList(data.resumen)),
-      (data.hilos || []).length && card(el("h3", null, "Hilos abiertos"), bulletList(data.hilos)),
-      (data.decisiones || []).length && card(el("h3", null, "Tus decisiones"), bulletList(data.decisiones)),
-      data.cronica.length && card(el("h3", null, "Momentos clave"), bulletList(data.cronica)),
-    ].filter(Boolean);
+    const d = data.diario || {};
+    const pinned = card(el("h3", null, "Siempre presente"),
+      el("p", "hint", "El narrador lo tiene en cuenta en cada turno. Fija aquí lo que no debe olvidar nunca."));
+    if ((d.siempre || []).length) pinned.append(diaryList("siempre", d.siempre, ["corregir", "quitar"]));
+    const add = el("input");
+    add.placeholder = "Añadir algo que no debe olvidar…";
+    add.onkeydown = (e) => { if (e.key === "Enter" && add.value.trim()) diaryDo("siempre", -1, "añadir", add.value); };
+    pinned.append(add);
+    pinned.classList.add("diary");
+    const cards = [pinned,
+      diaryCard("Hilos abiertos", "Lo pendiente. Llega al narrador cuando viene al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
+      diaryCard("Tus decisiones", "Vuelven más adelante, a favor o en contra.", "decisiones", d.decisiones || [], ["corregir"]),
+      diaryCard("Momentos clave", "Lo que ha pasado. Vuelve cuando la escena lo toca.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),
+      diaryCard("Resumen por tramos", "Lo que el narrador sabe de los turnos antiguos.", "resumen", d.resumen || [], ["corregir"], true),
+      diaryCard("Archivo", "No se envía al narrador. Recupéralo si vuelve a importar.", "archivo", d.archivo || [], ["recuperar"], true),
+      diaryCard("Hilos resueltos", null, "resueltos", d.resueltos || [], ["recuperar"], true)].filter(Boolean);
+    cards.forEach((c) => c.classList.add("diary"));
+    return cards;
   }
 
   function spreadCards(data) {

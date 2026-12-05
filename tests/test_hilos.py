@@ -190,3 +190,65 @@ def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
     turn_card = {"carta": "La Torre", "invertida": True}
     lines = controller._arc_lines(setup, {"paso": last, "arcos": {"Brenn": turn_card}}, story.characters.all())
     assert any(l.startswith("Arco de Brenn: llega a su punto de no retorno, hacia la ruptura") for l in lines)
+
+
+def test_memoria_por_prioridades_y_diario(tmp_path):
+    from fabula.models import memory
+    client = StoryClient([analysis(cronica="Mira te regaló un anillo de plata.")] + [analysis()] * 30)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+    play(controller, conv.id, "Hablo con Mira")
+    for i in range(9):  # el momento se queda atrás: ya no está en los turnos que el narrador recibe enteros
+        play(controller, conv.id, f"Camino {i}")
+
+    # cuando venga al caso: vuelve si la escena lo toca, y no si no
+    "".join(controller.send(conv.id, "Le enseño a Mira el anillo de plata"))
+    assert any("Viene al caso" in m.content and "anillo de plata" in m.content for m in client.received)
+    controller.analyze_last(conv.id)
+    "".join(controller.send(conv.id, "Miro las nubes"))
+    assert not any("Viene al caso" in m.content for m in client.received)
+    controller.analyze_last(conv.id)
+
+    # el Diario: fijar, corregir, archivar, recuperar y añadir
+    diary = controller.sheets(conv.id)["diario"]
+    moment = diary["momentos"][0]
+    assert moment["texto"] == "Mira te regaló un anillo de plata."
+    diary = controller.diary_action(conv.id, "momentos", moment["i"], "corregir", "Mira te regaló un anillo de oro.")
+    assert "(Turno 1) Mira te regaló un anillo de oro." in story.load_chronicle()  # conserva el turno
+    diary = controller.diary_action(conv.id, "momentos", moment["i"], "fijar")
+    assert diary["siempre"][0]["texto"] == "Mira te regaló un anillo de oro."
+    "".join(controller.send(conv.id, "Miro las nubes"))
+    assert any(m.content.startswith("Siempre presente") and "anillo de oro" in m.content for m in client.received)
+    controller.analyze_last(conv.id)
+    diary = controller.diary_action(conv.id, "momentos", moment["i"], "archivar")
+    assert diary["momentos"] == [] and diary["archivo"][0]["texto"] == "Mira te regaló un anillo de oro."
+    "".join(controller.send(conv.id, "Le enseño a Mira el anillo de oro"))
+    assert not any("Viene al caso" in m.content for m in client.received)  # archivado: ya no se envía
+    controller.analyze_last(conv.id)
+    diary = controller.diary_action(conv.id, "archivo", 0, "recuperar")
+    assert diary["archivo"] == [] and len(diary["momentos"]) == 1
+    diary = controller.diary_action(conv.id, "siempre", -1, "añadir", "Nela es mi hermana")
+    assert [e["texto"] for e in diary["siempre"]] == ["Mira te regaló un anillo de oro.", "Nela es mi hermana"]
+    diary = controller.diary_action(conv.id, "siempre", 0, "quitar")
+    assert [e["texto"] for e in diary["siempre"]] == ["Nela es mi hermana"]
+    assert memory.load(story.diary_path)[memory.ARCHIVE] == ["Mira te regaló un anillo de oro."]
+    assert controller.diary_action(conv.id, "siempre", 5, "corregir", "x") is None  # fuera de rango
+    assert controller.diary_action(conv.id, "resumen", 0, "fijar") is None  # acción que no vale ahí
+    # un hilo fijado deja de ser hilo
+    threads.save(story.threads_path, {threads.OPEN: ["(Turno 2) Le debes un favor a Mira."], threads.CLOSED: []})
+    diary = controller.diary_action(conv.id, "hilos", 0, "fijar")
+    assert diary["hilos"] == [] and diary["siempre"][-1]["texto"] == "Le debes un favor a Mira."
+
+
+def test_el_diario_por_la_web(tmp_path, monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from fabula.views import web
+    controller, _ = make(tmp_path, StoryClient([]))
+    conv = controller.create()
+    monkeypatch.setattr(web, "controller", controller)
+    result = web.edit_diary(conv.id, web.DiaryEdit(seccion="siempre", accion="añadir", texto="Odio el mar"))
+    assert result["siempre"][0]["texto"] == "Odio el mar"
+    with pytest.raises(HTTPException):
+        web.edit_diary(conv.id, web.DiaryEdit(seccion="x", accion="y"))

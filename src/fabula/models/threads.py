@@ -82,12 +82,12 @@ def for_analyst(threads: dict[str, list[str]]) -> str:
     return "\n".join(f"{i}. {text_of(t)}" for i, t in enumerate(threads[OPEN], 1))
 
 
-def narrator_line(threads: dict[str, list[str]], names: list[str] = ()) -> str:
-    """Unos pocos hilos abiertos: primero los de quien está en escena y luego los más antiguos."""
-    lowered = [n.lower() for n in names if n]
-    here = [t for t in threads[OPEN] if any(n in t.lower() for n in lowered)]
-    rest = [t for t in threads[OPEN] if t not in here]
-    picked = (here + rest)[:SENT]
+def narrator_line(threads: dict[str, list[str]], names: list[str] = (), scene: str = "") -> str:
+    """Unos pocos hilos abiertos: los que más tocan a la escena (quien está, el tema, el lugar) y, a igualdad, los
+    más antiguos."""
+    from fabula.models.memory import score
+    ranked = sorted(enumerate(threads[OPEN]), key=lambda it: (-score(it[1], scene, names), it[0]))
+    picked = [t for _, t in ranked[:SENT]]
     if not picked:
         return ""
     return ("Hilos abiertos de la historia (no los olvides; retoma uno cuando encaje con lo que pasa, sin forzarlo): "

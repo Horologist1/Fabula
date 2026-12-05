@@ -695,3 +695,11 @@ El pulso de cada turno ya no se echa a suertes sin más: primero mira lo que pid
 - **Lazos entre personajes:** el analista dice cómo se llevan dos personajes entre sí (no con el protagonista). Se guardan en la ficha de cada uno («## Lazos», editable) y el narrador recibe los de quienes coinciden en escena («Brenn → Mira: le debe dinero»). Era una tarea pendiente del PLAN.
 - **Arco de los rostros:** en la primera parte persiguen lo que quieren; en las de en medio se les ve la grieta; en la última llegan a su punto de no retorno, y una carta (al llegar a esa parte) decide si cambian o se rompen. El narrador lo recibe solo para los rostros en escena.
 - **Tu pasado y tu deseo, a prueba:** una vez por parte, en el segundo turno de una mini-misión, lo que te pesa (partes impares) o lo que buscas (pares) se te pone delante y te obliga a elegir. No coincide con una decisión que vuelve ni con una prueba.
+
+## Memoria por prioridades y el Diario (2026-12-05)
+
+Idea de Miguel: no todo lo que se recuerda debe pesar igual en cada momento. `models/memory.py`, `diario.md`.
+- **Siempre presente:** lo que el jugador fija en el Diario o escribe él. Va en cada turno, arriba con el mundo (cambia poco, así Ollama lo reutiliza).
+- **Cuando venga al caso:** los hilos se ordenan por lo que tocan a la escena (quién está, el tema, el lugar, lo que escribe el jugador). Los momentos de la crónica que ya no están en los turnos enteros, y los resúmenes antiguos que ya no se envían, vuelven solo si la escena los toca («Viene al caso de lo que pasó antes»). Parecido por nombres y palabras en común, sin llamar a la IA.
+- **Archivo:** lo archivado no se envía; se ve en el Diario y se puede recuperar.
+- **El Diario** (la pestaña que antes era «Historia»): siempre presente (con caja para añadir), hilos abiertos, tus decisiones, momentos clave, resumen por tramos, archivo e hilos resueltos. Botones: fijar, corregir, archivar, quitar, recuperar (`POST /conversations/{id}/diario`). Corregir un momento conserva su turno.

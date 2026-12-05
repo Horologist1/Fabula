@@ -103,6 +103,13 @@ class TrialChoice(BaseModel):
     eleccion: Literal["precio", "retirarse"]
 
 
+class DiaryEdit(BaseModel):
+    seccion: str
+    accion: str
+    indice: int = -1
+    texto: str = Field("", max_length=400)
+
+
 class CardPlay(BaseModel):
     carta: str = Field(min_length=1, max_length=40)
 
@@ -456,6 +463,15 @@ def choose(conversation_id: int, c: TrialChoice):
     result = controller.choose(conversation_id, c.eleccion)
     if result is None:
         raise HTTPException(409, "No hay ninguna prueba que esté esperando esa elección")
+    return result
+
+
+@app.post("/conversations/{conversation_id}/diario")
+def edit_diary(conversation_id: int, edit: DiaryEdit):
+    """El Diario: fijar, corregir, archivar o recuperar lo que la partida recuerda. Devuelve el Diario nuevo."""
+    result = controller.diary_action(conversation_id, edit.seccion, edit.indice, edit.accion, edit.texto)
+    if result is None:
+        raise HTTPException(409, "No se pudo hacer ese cambio en el Diario")
     return result
 
 
