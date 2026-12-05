@@ -49,9 +49,13 @@ SCHEMA = {
         "decision": {"type": "string"},
         "caracter": {"type": "string"},
         "pista_secreto": {"type": "boolean"},
+        "lazos": {"type": "array", "items": {"type": "object", "properties": {
+            "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},
+            "required": ["de", "a", "lazo"]}},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto"],
+                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
+                 "lazos"],
 }
 
 PROMPT = """\
@@ -87,6 +91,8 @@ traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y n
 segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \
 una decisión: "".
 - pista_secreto: {secret}
+- lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
+quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 {language}
 """
 
@@ -128,6 +134,7 @@ class Analysis:
     decision: str = ""                   # una decisión con coste del jugador (ver decisions.py)
     character: str = ""                  # cómo cambia la forma de ser del jugador (ver persona.py); casi siempre ""
     clue: bool = False                   # el turno deja ver una pista del secreto del mundo (ver offscreen.py)
+    links: list[tuple[str, str, str]] = field(default_factory=list)  # (de, a, lazo) entre personajes (ver arcs.py)
 
 
 def _clean_name(value) -> str:
@@ -169,7 +176,10 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     if isinstance(data.get("hilos_cerrados"), list) else [],
                     _cut(data.get("decision") or "", CHRONICLE_WORDS) if isinstance(data.get("decision"), str) else "",
                     _cut(data.get("caracter") or "", CHARACTER_WORDS).rstrip("."),
-                    data.get("pista_secreto") is True)
+                    data.get("pista_secreto") is True,
+                    [(_clean_name(l.get("de", "")), _clean_name(l.get("a", "")), _cut(l.get("lazo", ""), 10))
+                     for l in (data.get("lazos") or [])[:3] if isinstance(l, dict)]
+                    if isinstance(data.get("lazos"), list) else [])
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,

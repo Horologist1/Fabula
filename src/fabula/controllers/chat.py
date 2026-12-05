@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import decisions, elements, offscreen, omens, persona, plots, portraits, threads
+from fabula.models import arcs, decisions, elements, offscreen, omens, persona, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -368,7 +368,7 @@ class ChatController:
         for c in sorted(story.characters.all(), key=lambda c: (c.name not in present, c.name.lower())):
             role = c.sections.get(ROLE, "")
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
-                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""),
+                     "papel": role, "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, ""), "lazos": c._items(arcs.LINKS),
                      "choque": c.sections.get(CLASH, ""), "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
                      "retrato": self._portrait_url(conversation_id, story, c)}
@@ -482,6 +482,8 @@ class ChatController:
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
             state["terminada"] = True
+        if self._past_test(setup_now, state):  # lo que le pesa o lo que busca ya se ha puesto a prueba
+            state.setdefault("probado", []).append(self._part(setup_now, state)[0])
         if echo := self._echo(setup_now, state):  # la decisión que volvía ya está narrada
             echo["vuelto"] = True
             state["eco_aviso"] = decisions.reveal_line(echo)
@@ -877,6 +879,31 @@ class ChatController:
             return None
         return decisions.due(state.get("decisiones", []), state.get("turno", 0) + 1)
 
+    def _past_test(self, setup: dict, state: dict) -> str:
+        """Una vez por parte, en el segundo turno de una mini-misión (arcs.TEST_TURN): lo que le pesa al protagonista (partes
+        impares) o lo que busca (pares) se le pone delante. "" si no toca, o si este turno ya vuelve una decisión."""
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if i >= len(kinds) or kinds[i] != "mision" or state.get("turnos_en_paso", 0) != arcs.TEST_TURN \
+                or self._echo(setup, state) or "resultado" in state.get("prueba", {}):
+            return ""
+        part = self._part(setup, state)[0]
+        if part in state.get("probado", []):
+            return ""
+        defs = definers(setup)
+        kind = "pesa" if part % 2 else "buscas"
+        if not defs.get(kind):
+            kind = "buscas" if kind == "pesa" else "pesa"
+        return arcs.test_line(kind, defs[kind].rstrip(".")) if defs.get(kind) else ""
+
+    def _arc_lines(self, setup: dict, state: dict, present: list[Character]) -> list[str]:
+        """El arco de los rostros que están en escena, según la parte de la aventura."""
+        kinds = self._kinds(setup)
+        if not kinds:
+            return []
+        n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
+        step = arcs.stage(n, parts)
+        return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
+
     def _landmarks(self, setup: dict) -> tuple[int, int]:
         """(paso de la revelación, paso del giro): antes de la revelación se siembran pistas del secreto; antes del
         giro, lo que acecha se va acercando. (-1, -1) si la partida no tiene pasos."""
@@ -989,6 +1016,8 @@ class ChatController:
         if echo := self._echo(setup, state):
             parts.append(decisions.narrator_line(echo))
         parts += self._offscreen_lines(story, setup, state, pulse)
+        if test := self._past_test(setup, state):
+            parts.append(test)
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("visto", {})
@@ -999,6 +1028,9 @@ class ChatController:
             parts.append(open_threads)
         if state.get("tema"):  # lo último: que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
             parts.append(f"Tema de la escena (sigue con él; el gancho final sale de aquí): {state['tema']}.")
+        parts += self._arc_lines(setup, state, present)
+        if links := arcs.links_between(present):
+            parts.append("Entre ellos: " + "; ".join(links) + ".")
         if present:
             parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
@@ -1091,6 +1123,10 @@ class ChatController:
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
         emotions = self._move_feelings(analysis, present, state, setup, changed)
+        for who, other, link in analysis.links:  # cómo se llevan entre ellos (no contigo)
+            if (a := CharacterBook.find(who, characters)) and (b := CharacterBook.find(other, characters)) \
+                    and a is not b and arcs.set_link(a, b.name, link):
+                changed.add(a.name)
 
         if analysis.new_threads or analysis.closed_threads:
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
@@ -1157,6 +1193,12 @@ class ChatController:
                     state["fin_aventura"] = True
                 if step + 1 < len(kinds) and kinds[step + 1] in ("suceso", "climax"):
                     setup = self._prepare_missions(story, setup, step + 1, state)
+                n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
+                if arcs.stage(n, parts) == 2 and not state.get("arcos"):  # la última parte: hacia dónde van
+                    if not state.get("mazos"):
+                        state["mazos"] = new_decks(self.rng)
+                    state["arcos"] = {c.name: draw_vision(state["mazos"], self.rng)
+                                      for c in story.characters.all() if c.sections.get(ROLE)}
                     steps = self._steps(setup, state)
                 cards = state.get("cartas_pasos", [])
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
@@ -1312,7 +1354,7 @@ class ChatController:
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza"):
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": elements.deal(elements.choose(setup, self.rng), self._kinds(setup | {"mundo": world}),

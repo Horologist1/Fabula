@@ -2211,6 +2211,7 @@
     }
     return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
       field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
+      field("Lazos", (c.lazos || []).join(" · ")),
       field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"),
       last && field("Piensa", thoughtText(last), "quote"),
       fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));

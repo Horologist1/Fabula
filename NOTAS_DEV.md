@@ -688,3 +688,10 @@ El pulso de cada turno ya no se echa a suertes sin más: primero mira lo que pid
 - **Los rostros mueven ficha fuera de escena:** al empezar cada mini-misión (salvo la primera), el rostro que no está en escena y más tiempo lleva sin moverse da un paso en sus planes, en el sentido de una carta de Visión (del derecho le sale bien; invertida se le tuerce o deja rastro). El narrador lo cuenta en el primer turno de esa mini-misión como rumor, noticia o señal. En el chat: «Mientras tanto · … mueve ficha».
 - **Reloj de la amenaza** (PLAN, apartado 7): 6 casillas; avanza al terminar cada mini-misión y con cada prueba fallida. Al narrador le llega en palabras hasta el giro; en el panel del mundo, «Lo que acecha». Todavía no adelanta el giro al llenarse: solo se nota más en cada escena.
 - **Pistas del secreto:** el analista dice si un turno deja ver una pista del secreto. Antes de la revelación, mientras haya menos de dos, en los turnos de tensión el narrador siembra una. Los grandes momentos saben cuántas ha visto el protagonista.
+
+## Sistema narrativo, fase 4 — Personajes con arco (2026-12-05)
+
+`models/arcs.py`.
+- **Lazos entre personajes:** el analista dice cómo se llevan dos personajes entre sí (no con el protagonista). Se guardan en la ficha de cada uno («## Lazos», editable) y el narrador recibe los de quienes coinciden en escena («Brenn → Mira: le debe dinero»). Era una tarea pendiente del PLAN.
+- **Arco de los rostros:** en la primera parte persiguen lo que quieren; en las de en medio se les ve la grieta; en la última llegan a su punto de no retorno, y una carta (al llegar a esa parte) decide si cambian o se rompen. El narrador lo recibe solo para los rostros en escena.
+- **Tu pasado y tu deseo, a prueba:** una vez por parte, en el segundo turno de una mini-misión, lo que te pesa (partes impares) o lo que buscas (pares) se te pone delante y te obliga a elegir. No coincide con una decisión que vuelve ni con una prueba.

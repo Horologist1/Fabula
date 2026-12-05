@@ -155,3 +155,38 @@ def test_el_mundo_se_mueve_fuera_de_escena(tmp_path):
     assert controller._offscreen_lines(story, setup, {"paso": twist + 1, "amenaza": 6}, "tension") == []  # ya estalló
     assert parse_analysis({"pista_secreto": True}, None).clue and not parse_analysis({}, None).clue
     assert offscreen.advance(offscreen.THREAT_SLOTS) == offscreen.THREAT_SLOTS
+
+
+def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
+    from fabula.models import arcs
+    from fabula.models.characters import ROLE, Character
+    client = StoryClient([analysis(presentes=[{"nombre": "Brenn", "quien": "x", "quiere": ""},
+                                              {"nombre": "Mira", "quien": "y", "quiere": ""}])
+                          | {"lazos": [{"de": "Brenn", "a": "Mira", "lazo": "le debe dinero"}]}])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+    for name in ("Brenn", "Mira"):
+        story.characters.save(Character(name, "alguien", {ROLE: "rostro"}))
+    story.save_state({"presentes": ["Brenn", "Mira"]})
+    play(controller, conv.id, "Les miro")
+    brenn = next(c for c in story.characters.all() if c.name == "Brenn")
+    assert brenn._items(arcs.LINKS) == ["Mira: le debe dinero"]
+    assert next(s for s in controller.sheets(conv.id)["personajes"] if s["nombre"] == "Brenn")["lazos"]
+
+    setup = ARIA | {"mundo": world(), "duracion": "corta", "pesa": "Delaté a mi hermano"}
+    story.save_setup(setup)
+    kinds = controller._kinds(setup)
+    mission = kinds.index("mision")
+    state = {"paso": mission, "turnos_en_paso": arcs.TEST_TURN, "presentes": ["Brenn", "Mira"]}
+    scene = controller._scene_message(story, state, "").content
+    assert "Brenn → Mira: le debe dinero" in scene
+    assert "Arco de Brenn: persigue lo que quiere" in scene
+    assert "lo que le pesa al protagonista (Delaté a mi hermano)" in scene
+    assert controller._past_test(setup, state | {"probado": [1]}) == ""  # una vez por parte
+    assert controller._past_test(setup, state | {"turnos_en_paso": 0}) == ""
+    last = len(kinds) - 3  # una mini-misión de la última parte
+    assert kinds[last] == "mision"
+    turn_card = {"carta": "La Torre", "invertida": True}
+    lines = controller._arc_lines(setup, {"paso": last, "arcos": {"Brenn": turn_card}}, story.characters.all())
+    assert any(l.startswith("Arco de Brenn: llega a su punto de no retorno, hacia la ruptura") for l in lines)
