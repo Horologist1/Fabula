@@ -136,6 +136,7 @@
   .tcard { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; cursor: help; outline: none; }
   .tcard .tarot-img { width: 78px; transition: transform .15s; }
   .tcard:hover > .tarot-img, .tcard:focus > .tarot-img { transform: translateY(-3px); }
+  body.creating #folder, body.creating #clear, body.creating #sheets, body.creating #stage { display: none !important; }
   .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
   .tcard.cross { position: absolute; top: 34px; left: 50%; width: 78px; margin-left: -39px; }
   .tcard.cross > .tarot-img { transform: rotate(90deg); }
@@ -801,6 +802,7 @@
   function showStorySetup(keepAnswers = false) {
     // primero vuelve a la página: fuera de ella, $("…") no encuentra sus campos y todo lo demás fallaría
     log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
+    document.body.classList.add("creating");  // mientras se crea, nada de fichas ni retratos de otras partidas
     if (!keepAnswers) {
       storyForm.reset();
       $("conceptOptions").replaceChildren();
@@ -848,10 +850,17 @@
       $("settings").scrollIntoView({ block: "center" });
       return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
     }
+    // vuelves del mundo sin cambiar nada: el mismo mundo y tu personaje, tal cual
+    if (lastWorld && currentId !== null && JSON.stringify(setup) === JSON.stringify(lastSetup)) {
+      storyForm.remove();
+      log.replaceChildren(worldCard);
+      return showPhase("mundo");
+    }
     $("storyGo").disabled = true;
     try {
       if (currentId === null) currentId = (await (await api("POST", "/conversations")).json()).id;
-      await api("PUT", "/conversations/" + currentId + "/story", setup);
+      // con cambios, el mundo se vuelve a crear, pero lo que ya escribiste de tu personaje se conserva
+      await api("PUT", "/conversations/" + currentId + "/story", { ...setup, ...playerSoFar() });
       lastSetup = setup;
       refreshList();
     } catch (err) {
@@ -1190,6 +1199,15 @@
     }
   };
 
+  // Lo que ya has escrito de tu personaje (nombre, ficha, descripción), para no perderlo al volver a un paso anterior
+  function playerSoFar() {
+    const pc = {}, name = inWorld("pcName").value.trim();
+    if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });
+    if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
+    inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
+    return pc;
+  }
+
   async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
     const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim() };
     if (lastWorld) {
@@ -1202,7 +1220,7 @@
   }
 
   inWorld("worldBack").onclick = () => {
-    if (phase === "mundo") { worldCard.remove(); showStorySetup(true); }
+    if (phase === "mundo") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
     else showPhase(phase === "resumen" ? "personaje" : "mundo");
   };
   inWorld("worldGo").onclick = async () => {
@@ -1216,19 +1234,28 @@
     }
     const withSheet = !inWorld("playerSheet").hidden;
     worldCard.remove();
+    document.body.classList.remove("creating");
     form.hidden = false;
     setMechanics(storyForm.querySelector("#mechanics").checked && withSheet);
     refreshInfluence();
     await playTurn("Empieza la historia.");
   };
 
-  function newConversation() {
-    currentId = null;
-    inWorld("pcName").value = inWorld("pcWho").value = "";  // el personaje de la partida anterior, fuera
+  // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
+  function resetCreator() {
+    lastWorld = ""; lastSetup = {};
+    $("stage").hidden = true;
+    $("stageCards").replaceChildren();
+    inWorld("pcName").value = inWorld("pcWho").value = "";
     showPcPortrait("");
     inWorld("pcPaint").textContent = "Pintar mi retrato";
     inWorld("nameOptions").replaceChildren();
     inWorld("nameRoll").textContent = "Sugerir nombres";
+  }
+
+  function newConversation() {
+    currentId = null;
+    resetCreator();
     hideTrial();
     setMechanics(false);
     goal = "";
@@ -1248,6 +1275,8 @@
     currentId = id;
     log.replaceChildren();
     hideTrial();
+    document.body.classList.remove("creating");
+    resetCreator();
     if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
     setMechanics(conv.mecanicas);
     goal = conv.objetivo || "";
