@@ -129,6 +129,24 @@
   .tarot-img.reversed { transform: rotate(180deg); }
   .card-back { aspect-ratio: 300 / 527; border-radius: 4px; border: 1px solid var(--line);
                background: repeating-linear-gradient(45deg, var(--btn) 0 4px, var(--bot) 4px 8px); }
+  /* la tirada del mundo, sobre un tapete */
+  .tarot-table { display: grid; grid-template-columns: repeat(3, 78px) 10px 78px; justify-content: center; gap: 14px 16px;
+                 grid-template-areas: ". acecho . . arranque" "aprovecha centro cambia . mision" ". beneficia romance . .";
+                 padding: 18px 14px 14px; border-radius: 14px; background: radial-gradient(ellipse at 40% 45%, #4a2f52, #22172b 75%); }
+  .tcard { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; cursor: help; outline: none; }
+  .tcard .tarot-img { width: 78px; transition: transform .15s; }
+  .tcard:hover > .tarot-img, .tcard:focus > .tarot-img { transform: translateY(-3px); }
+  .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
+  .tcard.cross { position: absolute; top: 34px; left: 50%; width: 78px; margin-left: -39px; }
+  .tcard.cross > .tarot-img { transform: rotate(90deg); }
+  .tcard.cross > .tarot-img.reversed { transform: rotate(270deg); }
+  .tcard.cross > small { display: none; }
+  .ttip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 230px; z-index: 5;
+          display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bot);
+          color: var(--fg); font-size: 0.8rem; line-height: 1.35; box-shadow: 0 6px 18px #0005; opacity: 0; pointer-events: none;
+          transition: opacity .15s; }
+  .tcard:hover > .ttip, .tcard:focus > .ttip { opacity: 1; }
+  .tcard.cross:hover ~ * .ttip { opacity: 0; }
   .spread-row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start; }
   /* tus cartas de Influencia: una fila fina encima de la caja de escribir */
   #influence { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 16px 0; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; font-size: 0.8125rem; color: var(--muted); }
@@ -189,6 +207,11 @@
   .story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .story .feature h4 { color: var(--accent); }
   .concept-options { display: grid; gap: 6px; }
+  .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }
+  .pc-portrait h4 { margin: 0 0 4px; }
+  .pc-portrait img, .recap-portrait { width: 120px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .recap-portrait { float: right; margin: 0 0 8px 12px; }
+  .story .ghost-file { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--btn); color: var(--btn-fg); font-weight: 600; font-size: 0.875rem; cursor: pointer; }
   .concept-options button { text-align: left; }
   #worldText > :first-child { margin-top: 0; }
   #worldText h3 { font: 600 1.3rem "Fraunces", Georgia, serif; margin: 0 0 .4em; }
@@ -468,6 +491,17 @@
         <small>Opcional. Abajo tienes la ficha que te propone el mundo: cámbiala a tu gusto.</small>
       </label>
       <div id="playerSheet" class="spread" hidden></div>
+      <div class="pc-portrait">
+        <img id="pcPortrait" alt="Tu retrato" hidden>
+        <div>
+          <h4>Tu retrato</h4>
+          <small>Se pinta con tu descripción. Hace falta el motor de imágenes (apartado Imágenes), o pon tú una imagen.</small>
+          <div class="name-roll">
+            <button type="button" class="ghost" id="pcPaint">Pintar mi retrato</button>
+            <label class="ghost-file">Poner una imagen<input type="file" id="pcOwn" accept="image/*" hidden></label>
+          </div>
+        </div>
+      </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
       <h3 class="step">5 · Resumen <small>(revísalo antes de empezar)</small></h3>
@@ -867,18 +901,42 @@
     return setInterval(tick, 1000);
   }
 
+  // La tirada del mundo puesta sobre la mesa como una tirada de verdad: el mundo en el centro, cruzado por la amenaza
+  // vigente; encima, lo que acecha; a los lados, los rostros; y a la derecha, en columna, la misión y el primer paso.
+  // Al pasar el ratón (o tocar) una carta, sale su posición, la carta y cómo se ha leído en esta historia.
+  const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
+                         rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
+  function tarotTable(cards) {
+    const table = el("div", "tarot-table");
+    const byPos = Object.fromEntries(cards.map((c) => [c.posicion, c]));
+    const tcard = (c, extra = "") => {
+      const [name, reversed] = cardOf(c.carta);
+      const box = el("div", "tcard" + extra), tip = el("div", "ttip");
+      box.tabIndex = 0;
+      tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), c.lectura ? el("span", null, c.lectura) : "");
+      box.append(tarotImg(name, reversed), el("small", null, c.titulo), tip);
+      return box;
+    };
+    for (const [pos, area] of Object.entries(SPREAD_SLOTS)) {
+      let c = byPos[pos];
+      if (pos === "situacion" && !c && byPos.amenaza_vigente) c = byPos.amenaza_vigente;  // sin mundo dado, la vigente en el centro
+      if (!c) continue;
+      const slot = tcard(c);
+      slot.style.gridArea = area;
+      if (pos === "situacion" && c !== byPos.amenaza_vigente && byPos.amenaza_vigente)
+        slot.append(tcard(byPos.amenaza_vigente, " cross"));  // la que cruza: lo que se interpone
+      table.append(slot);
+    }
+    return table;
+  }
+
   // La tirada que inspiró el mundo; «Otro mundo» vuelve a tirar todas las cartas
   function showSpread(result) {
     const box = inWorld("worldSpread");
     box.hidden = !result.tirada?.length;
     if (box.hidden) return;
-    box.replaceChildren(el("h4", null, "La tirada"));
-    for (const c of result.tirada) {  // «Amenaza vigente: Sota de Espadas — cómo se ha leído en esta historia»
-      const line = el("div", "spread-row"), words = el("span");
-      words.append(el("span", "label", c.titulo + ":"), el("em", null, c.carta), el("span", "reading", " — " + c.lectura));
-      line.append(tarotImg(...cardOf(c.carta)), words);
-      box.append(line);
-    }
+    box.replaceChildren(el("h4", null, "La tirada"), el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
+                        tarotTable(result.tirada));
     if (result.prologo) {
       const line = el("span");
       line.append(el("span", "label", "Carta del prólogo:"), result.prologo);
@@ -927,7 +985,7 @@
     eres: "Tu oficio o tu don: contrabandista de los muelles, conozco cada escondite… y cada guardia me conoce a mí",
     pesa: "Tu pasado o tu herida: delaté a mi hermano para salvarme",
     buscas: "Tu deseo: comprar mi libertad antes del invierno",
-    aspecto: "Opcional: pelo rapado y una cicatriz en la ceja",
+    aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
   };
   const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador
     Ingenio: "Resolución, inteligencia… ¿tu especialidad? (opcional)",
@@ -963,16 +1021,20 @@
     };
     points.forEach((p) => { p.oninput = count; });
     const values = { ...sheet.definidores, aspecto: sheet.aspecto };
-    const defs = Object.entries({ ...DEFINERS, aspecto: "Aspecto" }).map(([key, title]) => {
-      const label = el("label"), input = el("input");
-      input.type = "text"; input.maxLength = 200; input.value = values[key] || ""; input.dataset.definer = key;
+    const defs = Object.entries({ ...DEFINERS, aspecto: "Descripción (lo que Fábula recordará de tu aspecto)" }).map(([key, title]) => {
+      const label = el("label"), input = el(key === "aspecto" ? "textarea" : "input");
+      if (key === "aspecto") { input.rows = 3; input.maxLength = 400; } else { input.type = "text"; input.maxLength = 200; }
+      input.value = values[key] || ""; input.dataset.definer = key;
       input.placeholder = PLAYER_HINTS[key];
       label.append(el("span", "label", title), input);
       return label;
     });
+    const describe = el("button", "ghost", "Proponer descripción");
+    describe.type = "button";
+    describe.onclick = () => proposeLooks(describe);
     box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
                                     + "Si pulsas «Otro mundo», lo que hayas cambiado se conserva."),
-      grid, left, ...defs);
+      grid, left, ...defs, describe);
     count();
   }
 
@@ -1055,10 +1117,74 @@
       "", "#### Tu personaje",
       line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Cómo es", inWorld("pcWho").value.trim()),
       line(DEFINERS.eres, val("eres")), line(DEFINERS.pesa, val("pesa")), line(DEFINERS.buscas, val("buscas")),
-      line("Aspecto", val("aspecto")), line("Aptitudes", points.join(" · ")),
+      line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
     ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");
     inWorld("recap").innerHTML = render(md);
+    if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
+      const img = el("img", "recap-portrait");
+      img.src = inWorld("pcPortrait").src;
+      img.alt = "Tu retrato";
+      inWorld("recap").prepend(img);
+    }
   }
+
+  async function proposeLooks(button) {  // la IA escribe tu aspecto según el mundo y tu ficha; queda como referencia
+    if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+    button.disabled = true;
+    button.textContent = "Escribiendo…";
+    try {
+      await savePlayer();
+      const { descripcion } = await (await api("POST", "/conversations/" + currentId + "/descripcion")).json();
+      if (descripcion) inWorld("playerSheet").querySelector('[data-definer="aspecto"]').value = descripcion;
+    } catch (err) {
+      alert("No se pudo proponer la descripción (" + err.message + ").");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Otra descripción";
+    }
+  }
+
+  function showPcPortrait(url) {
+    const img = inWorld("pcPortrait");
+    img.hidden = !url;
+    if (url) img.src = url;
+  }
+  inWorld("pcPaint").onclick = async () => {  // pinta tu retrato con lo que diga ahora tu ficha (sobre todo la descripción)
+    if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+    const button = inWorld("pcPaint"), started = Date.now();
+    button.disabled = true;
+    const timer = setInterval(() => { button.textContent = "Pintando… (" + Math.floor((Date.now() - started) / 1000) + " s)"; }, 1000);
+    try {
+      await savePlayer();
+      const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: inWorld("pcName").value.trim() })).json();
+      if (r.error) alert(r.error); else showPcPortrait(r.retrato);
+    } catch (err) {
+      alert("No se pudo pintar el retrato (" + err.message + "). Para pintarlo hace falta el motor de imágenes (apartado Imágenes).");
+    } finally {
+      clearInterval(timer);
+      button.disabled = false;
+      button.textContent = "Pintar otro retrato";
+    }
+  };
+  inWorld("pcOwn").onchange = async (e) => {  // o pones tú la imagen
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
+    try {
+      await savePlayer();
+      const imagen = await new Promise((ok, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => ok(reader.result);
+        reader.onerror = () => fail(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const r = await (await api("POST", "/conversations/" + currentId + "/retratos/propio", { nombre: inWorld("pcName").value.trim(), imagen })).json();
+      if (r.error) alert(r.error); else showPcPortrait(r.retrato);
+    } catch (err) {
+      alert("No se pudo poner la imagen (" + err.message + ").");
+    }
+  };
 
   async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
     const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim() };
@@ -1095,6 +1221,8 @@
   function newConversation() {
     currentId = null;
     inWorld("pcName").value = inWorld("pcWho").value = "";  // el personaje de la partida anterior, fuera
+    showPcPortrait("");
+    inWorld("pcPaint").textContent = "Pintar mi retrato";
     inWorld("nameOptions").replaceChildren();
     inWorld("nameRoll").textContent = "Sugerir nombres";
     hideTrial();
@@ -1960,7 +2088,7 @@
                                           : "Boca abajo: se revelará al llegar a este paso."));
       return line;
     };
-    return [card(el("h3", null, "El mundo"), ...data.tirada.map(row)),
+    return [card(el("h3", null, "El mundo"), tarotTable(data.tirada)),
             data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row)),
             data.elementos?.length && card(el("h3", null, "Elementos de la historia"), ...data.elementos.map(row))]
       .filter(Boolean);

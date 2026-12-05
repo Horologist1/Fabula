@@ -680,6 +680,31 @@ Tipo de historia: {kinds}.{tone} Pronombres del protagonista: {pron}.
 Solo el nombre de pila, sin apellidos ni títulos."""
 
 
+LOOKS_PROMPT = """\
+Describe el aspecto del protagonista de una historia de rol, para que el narrador y el retratista lo recuerden igual \
+toda la partida. Dos o tres frases, como mucho 45 palabras, en tercera persona y sin su nombre: rasgos físicos \
+concretos (edad aparente, cara, pelo, complexión), ropa propia de este mundo y un detalle que lo distinga.
+Tipo de historia: {kinds}. Mundo: {world}.
+Protagonista: {player}. Pronombres: {pron}: concuerda el género gramatical.
+Respeta lo que ya diga de su aspecto y complétalo. Nada de metáforas ni adjetivos vacíos («misterioso», «enigmático»).
+{language}"""
+
+
+def describe_protagonist(client, setup: dict) -> str:
+    """Una descripción del aspecto del protagonista que encaja con el mundo (el botón «Proponer descripción»):
+    queda en historia.md como su aspecto, la referencia del narrador y de su retrato. Lanza OSError si la IA falla."""
+    world = setup.get("mundo") or {}
+    prompt = LOOKS_PROMPT.format(kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
+                                 player=player_line(setup) or "aún sin describir", pron=setup.get("pronombres") or "ella",
+                                 language=LANGUAGE)
+    schema = {"type": "object", "properties": {"descripcion": {"type": "string"}}, "required": ["descripcion"]}
+    try:
+        data = client.chat_json([Message("user", prompt)], schema, temperature=0.9, max_tokens=300)
+    except ValueError:
+        return ""
+    return _text(data.get("descripcion", "") if isinstance(data, dict) else "", 60)
+
+
 CONCEPTS_PROMPT = """\
 Propón {n} ideas de partida para una historia de rol interactiva, una frase cada una (máximo 25 palabras).
 Tipo de historia: {kinds}.{tone}

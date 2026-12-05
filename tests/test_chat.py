@@ -1279,3 +1279,27 @@ def test_sugerir_ideas_de_partida(tmp_path):
     ideas = controller.suggest_concepts({"generos": ["Misterio"], "ambientacion": ["Pueblo o vida rural"], "registro": "amable"})
     assert ideas == ["Una farera esconde a un fugitivo", "Un cartero lee cartas ajenas"]
     assert "Misterio, Pueblo o vida rural" in client.prompts[0] and "Tono: amable" in client.prompts[0]
+
+
+class LooksClient(FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.prompts = []
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        self.prompts.append(messages[0].content)
+        return {"descripcion": "Treinta años, pelo rapado y una cicatriz en la ceja; abrigo de lona encerada."}
+
+
+def test_proponer_la_descripcion_del_protagonista(tmp_path):
+    from fabula.models.world import parse
+    client = LooksClient()
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.start_story(conv.id, ARIA)
+    assert controller.describe_protagonist(conv.id) is None  # sin mundo, todavía no
+    world, _ = parse(WORLD_JSON)
+    story = controller.story(conv.id)
+    story.save_setup(story.load_setup() | {"mundo": world})
+    assert controller.describe_protagonist(conv.id).startswith("Treinta años")
+    assert world["nombre"] in client.prompts[0] and "Aria" in client.prompts[0]

@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, romance_wish,
                                  DURATIONS, mission_index, prepare_event)
@@ -139,6 +139,16 @@ class ChatController:
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         return True
+
+    def describe_protagonist(self, conversation_id: int) -> str | None:
+        """Propone el aspecto del protagonista según el mundo y su ficha. None si la partida no tiene mundo.
+        Lanza OSError si la IA falla."""
+        setup = self.story(conversation_id).load_setup()
+        if not setup or not setup.get("mundo"):
+            return None
+        if not self.client.model:
+            raise OSError("no hay modelo de IA elegido")
+        return describe_protagonist(self.client, setup)
 
     def suggest_concepts(self, setup: dict) -> list[str]:
         """Ideas de partida para «¿De qué va tu historia?». Lanza OSError si la IA falla."""

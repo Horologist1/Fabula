@@ -139,7 +139,7 @@ class StorySetup(BaseModel):
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
     buscas: str = Field(default="", max_length=200)
-    aspecto: str = Field(default="", max_length=200)
+    aspecto: str = Field(default="", max_length=400)
     quien: str = Field(default="", max_length=200)  # cómo es, con sus palabras: aspecto, carácter o papel en la trama
 
 
@@ -151,7 +151,7 @@ class PlayerSheet(BaseModel):
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
     buscas: str = Field(default="", max_length=200)
-    aspecto: str = Field(default="", max_length=200)
+    aspecto: str = Field(default="", max_length=400)
 
 
 class Protagonist(BaseModel):
@@ -166,6 +166,18 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
     if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
+
+
+@app.post("/conversations/{conversation_id}/descripcion")
+def describe_protagonist(conversation_id: int):
+    """«Proponer descripción»: el aspecto del protagonista, escrito por la IA según el mundo y su ficha."""
+    try:
+        text = controller.describe_protagonist(conversation_id)
+    except OSError as e:
+        raise HTTPException(503, f"La IA no responde: {e}")
+    if text is None:
+        raise HTTPException(404, "Partida no encontrada o sin mundo")
+    return {"descripcion": text}
 
 
 class ConceptRequest(BaseModel):
