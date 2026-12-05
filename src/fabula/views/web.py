@@ -136,6 +136,10 @@ class StorySetup(BaseModel):
     # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
     nombre: str = Field(default="", max_length=60)
     pronombres: Literal["ella", "él", "elle"] = "ella"
+    # la tirada de la historia (omens.py): «La Luna, invertida»
+    carta_tema: str = Field(default="", max_length=60)
+    carta_giro: str = Field(default="", max_length=60)
+    carta_destino: str = Field(default="", max_length=60)
     edad: str = Field(default="", max_length=40)  # aproximada («25 a 35 años»): los demás tienden a una parecida
     # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
     eres: str = Field(default="", max_length=200)
@@ -172,17 +176,17 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
 
 
 class StoryCard(BaseModel):
-    """Qué carta de la tirada de la historia se vuelve a tirar; vacío: las tres."""
+    """La tirada de la historia del formulario: las cartas que ya hay y cuál se vuelve a tirar (vacío: las tres)."""
     posicion: Literal["", "tema", "giro", "destino"] = ""
+    carta_tema: str = Field(default="", max_length=60)
+    carta_giro: str = Field(default="", max_length=60)
+    carta_destino: str = Field(default="", max_length=60)
 
 
-@app.post("/conversations/{conversation_id}/tirada")
-def draw_story(conversation_id: int, card: StoryCard):
-    """La tirada de la historia (tema, giro y destino), antes de crear el mundo."""
-    view = controller.draw_story(conversation_id, card.posicion)
-    if view is None:
-        raise HTTPException(404, "Partida no encontrada o sin historia")
-    return {"tirada": view}
+@app.post("/tirada")
+def draw_story(card: StoryCard):
+    """La tirada de la historia (tema, giro y destino), en el formulario, antes de crear el mundo."""
+    return controller.draw_story(card.model_dump(exclude={"posicion"}), card.posicion)
 
 
 class FormCast(BaseModel):

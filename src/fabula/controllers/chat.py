@@ -158,15 +158,13 @@ class ChatController:
         self._need_model()
         return describe_protagonist(self.client, setup)
 
-    def draw_story(self, conversation_id: int, only: str = "") -> list[dict] | None:
-        """La tirada de la historia (tema, giro y destino), o una de sus cartas otra vez. None si no hay historia."""
-        story = self.story(conversation_id)
-        setup = story.load_setup()
-        if not setup or self.store.get(conversation_id) is None:
-            return None
-        setup |= omens.draw_story(setup, self.rng, only if only in omens.STORY_CARDS else "")
-        story.save_setup(setup)
-        return omens.story_view(setup)
+    def draw_story(self, current: dict, only: str = "") -> dict:
+        """La tirada de la historia (tema, giro y destino) del formulario, o una de sus cartas otra vez.
+        `current`: las que ya hay ({"carta_tema": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
+        viajan con el resto del formulario y se guardan con él."""
+        cards = {k: v for k, v in current.items() if k.startswith("carta_")}
+        cards |= omens.draw_story(cards, self.rng, only if only in omens.STORY_CARDS else "")
+        return {"cartas": cards, "tirada": omens.story_view(cards)}
 
     def cast_form(self, fields: list[str], minor: bool = False) -> list[dict]:
         """«Echar las cartas» en el formulario: una carta por cada opción sin tocar, que decide cuál sale."""

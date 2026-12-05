@@ -1414,12 +1414,12 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     client = WorldClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    assert controller.draw_story(conv.id) is None  # sin historia elegida
-    assert controller.start_story(conv.id, ARIA)
-    first = controller.draw_story(conv.id)
+    drawn = controller.draw_story({})
+    first = drawn["tirada"]
     assert [c["posicion"] for c in first] == list(STORY_CARDS) and all(c["lectura"] for c in first)
-    again = controller.draw_story(conv.id, "giro")
+    again = controller.draw_story(drawn["cartas"], "giro")["tirada"]
     assert again[0] == first[0] and again[2] == first[2]  # solo cambia el giro
+    assert controller.start_story(conv.id, ARIA | drawn["cartas"])  # viajan con el formulario
     controller.create_world(conv.id)
     assert "- tema (de qué trata en el fondo" in client.world_prompt
     assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
