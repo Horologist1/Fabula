@@ -240,6 +240,8 @@ ROMANCE_DYNAMICS = {
     "amigos a amantes": "ya os conocéis y os tenéis cariño; lo difícil es dar el paso sin perder la amistad",
     "enemigos a amantes": "empezáis enfrentados (bandos, orgullo, una ofensa) y la chispa nace del choque; el respeto "
                           "llega poco a poco, pero no es el villano",
+    "rivales": "es tu rival: queréis lo mismo (un puesto, un premio, un tesoro, la victoria) y competís de "
+               "verdad; la atracción crece en cada choque y os obliga a elegir entre ganar y el otro",
     "reticente": "le atraes, pero se resiste: un miedo, una herida o un deber le frena; se abre despacio y a su pesar",
     "guardián": "te protege por oficio, por promesa o por instinto; su lealtad es firme y lo difícil es que se "
                 "permita sentir",
@@ -254,11 +256,14 @@ def dynamic_line(setup: dict) -> str:
     return f"Dinámica romántica ({setup['interes_dinamica']}): {rule}." if rule and wants_romance(setup) else ""
 
 
+# Dónde puede estar el interés romántico: con «rivales», es el rival (el rostro_acecho); si no, nunca lo es
+ROMANCE_SIDE = ("Está o puede llegar a estar de su lado: no es el rival del protagonista ni el villano. Mejor alguien "
+                "nuevo; si coincide con un rostro, solo puede ser rostro_cambia (nunca rostro_aprovecha ni "
+                "rostro_acecho): ")
+ROMANCE_RIVAL = ("Es el rival del protagonista, no el villano: debe ser el rostro_acecho: ")
 ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
-                "no perfecto. {dynamic}Está o puede llegar a estar de su lado: no es el rival del protagonista ni "
-                "el villano. Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
-                "no se sabe). Mejor alguien nuevo; si coincide con un rostro, solo puede ser rostro_cambia (nunca rostro_aprovecha ni "
-                "rostro_acecho): usa exactamente su mismo nombre y diséñalo como una sola persona con los dos "
+                "no perfecto. {dynamic}Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
+                "no se sabe). {side}usa exactamente su mismo nombre y diséñalo como una sola persona con los dos "
                 "papeles a la vez (que su quien, quiere y oculta encajen con ambos).\n")
 
 
@@ -555,7 +560,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
         if spread else "",
-        romance=ROMANCE_RULE.format(pref=pref, dynamic=dynamic_line(setup) + " " if dynamic_line(setup) else "")
+        romance=ROMANCE_RULE.format(pref=pref, dynamic=dynamic_line(setup) + " " if dynamic_line(setup) else "",
+                                    side=ROMANCE_RIVAL if setup.get("interes_dinamica") == "rivales" else ROMANCE_SIDE)
         if romance else "",
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
@@ -664,6 +670,38 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
 RENAME_SCHEMA = {"type": "object", "properties": {"nombres": {"type": "array", "items": {
     "type": "object", "properties": {"viejo": _TEXT, "nuevo": _TEXT}, "required": ["viejo", "nuevo"]}}},
     "required": ["nombres"]}
+
+
+NAMES_PROMPT = """\
+Propón {n} nombres de pila para el protagonista de una historia de rol.
+Tipo de historia: {kinds}.{tone} Pronombres del protagonista: {pron}.
+- Que encajen con la época, el lugar y la cultura de esa historia.
+- Variados entre sí: distintos sonidos, largos y orígenes. Fáciles de leer y poco gastados.
+- {gender}
+- Prohibidos: {banned}.
+Solo el nombre de pila, sin apellidos ni títulos."""
+
+
+def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list[str]:
+    """Nombres para el protagonista que encajan con la historia elegida (el botón «Sugerir nombres» del creador).
+    Cada llamada da otros: temperatura alta y los ya usados, prohibidos. Lanza OSError si la IA falla."""
+    pron = setup.get("pronombres") or "ella"
+    gender = {"ella": "Nombres femeninos.", "él": "Nombres masculinos."}.get(pron, "Nombres que no marquen género.")
+    prompt = NAMES_PROMPT.format(n=n, kinds=kinds(setup), pron=pron, gender=gender,
+                                 tone=f" Detalles: {setup['tono']}." if setup.get("tono") else "",
+                                 banned=", ".join([*BANNED_NAMES, *used]))
+    schema = {"type": "object", "properties": {"nombres": {"type": "array", "items": {"type": "string"},
+                                                           "minItems": n, "maxItems": n}}, "required": ["nombres"]}
+    try:
+        data = client.chat_json([Message("user", prompt)], schema, temperature=1.0, max_tokens=200)
+    except ValueError:
+        return []
+    out = []
+    for name in (data.get("nombres") if isinstance(data, dict) else None) or []:
+        name = " ".join(str(name).split()).strip(" .,;")
+        if 0 < len(name) <= 30 and len(name.split()) <= 2 and not _clashes(name, [*BANNED_NAMES, *out]):
+            out.append(name)
+    return out[:n]
 
 
 def _clashes(name: str, forbidden: list[str]) -> bool:

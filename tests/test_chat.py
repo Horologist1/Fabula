@@ -1211,3 +1211,26 @@ def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
     assert setup["quien"] == who  # se guarda en historia.md
     assert controller._protagonist(setup).sections["Aspecto"] == who  # sin aspecto en la ficha, su retrato la usa
     assert who in controller._setup_message(controller.story(conv.id)).content  # y el narrador la tiene presente
+
+
+class NamesClient(FakeClient):
+    def __init__(self, names):
+        super().__init__()
+        self.names, self.prompts = names, []
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        self.prompts.append(messages[0].content)
+        return {"nombres": self.names}
+
+
+def test_sugerir_nombres_para_el_protagonista(tmp_path):
+    client = NamesClient(["Inés", " Bruna. ", "Elara", "Inés", "Nombre con demasiadas palabras", "Candela"])
+    controller, _ = make(tmp_path, client)
+    names = controller.suggest_names({"generos": ["Misterio"], "ambientacion": ["Años 20"], "pronombres": "elle"})
+    assert names == ["Inés", "Bruna", "Candela"]  # sin los gastados (Elara), repetidos ni frases
+    assert "Misterio, Años 20" in client.prompts[0] and "no marquen género" in client.prompts[0]
+
+
+def test_el_interes_romantico_es_el_rival_solo_si_se_pide():
+    from fabula.models.world import ROMANCE_RIVAL, ROMANCE_SIDE
+    assert "rostro_acecho" in ROMANCE_RIVAL and "nunca rostro_aprovecha ni rostro_acecho" in ROMANCE_SIDE

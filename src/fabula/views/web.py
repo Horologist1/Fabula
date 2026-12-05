@@ -130,7 +130,7 @@ class StorySetup(BaseModel):
     amenaza_acecho: str = Field(default="", max_length=300)
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
     interes_pronombres: Literal["", "ella", "él", "elle"] = ""  # vacío: da igual
-    interes_dinamica: Literal["sorpresa", "aliados", "amigos a amantes", "enemigos a amantes", "reticente", "guardián",
+    interes_dinamica: Literal["sorpresa", "aliados", "amigos a amantes", "enemigos a amantes", "rivales", "reticente", "guardián",
                               "amor prohibido"] = "sorpresa"  # world.ROMANCE_DYNAMICS
     romance: Literal["sí", "no"] = "sí"  # «no»: sin interés romántico ni flirteos
     nombre: str = Field(min_length=1, max_length=60)
@@ -152,6 +152,23 @@ class PlayerSheet(BaseModel):
     pesa: str = Field(default="", max_length=200)
     buscas: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=200)
+
+
+class NameRequest(BaseModel):
+    """Lo elegido en el formulario hasta ahora, para sugerir nombres que encajen."""
+    generos: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=4)
+    ambientacion: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=3)
+    tono: str = Field(default="", max_length=300)
+    pronombres: Literal["ella", "él", "elle"] = "ella"
+
+
+@app.post("/nombres")
+def suggest_names(request: NameRequest):
+    """El botón «Sugerir nombres»: cada vez, otros nombres para el protagonista."""
+    try:
+        return {"nombres": controller.suggest_names(request.model_dump())}
+    except OSError as e:
+        raise HTTPException(503, f"La IA no responde: {e}")
 
 
 @app.put("/conversations/{conversation_id}/story")
