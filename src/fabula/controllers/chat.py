@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import decisions, elements, omens, plots, portraits, threads
+from fabula.models import decisions, elements, omens, persona, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, classic_shape, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -138,7 +138,8 @@ class ChatController:
         kinds = " / ".join(setup.get("generos", []) + setup.get("ambientacion", []))
         return f"{setup['nombre']} · {kinds}" if setup.get("nombre") else kinds or "Nueva historia"
 
-    def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str, age: str = "") -> bool:
+    def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str, age: str = "",
+                         personality: str = "") -> bool:
         """El paso «Tu personaje», con el mundo ya aceptado: guarda nombre, pronombres y cómo es sin tocar el mundo.
         False si la partida no existe o aún no tiene mundo."""
         story = self.story(conversation_id)
@@ -148,7 +149,8 @@ class ChatController:
         age = " ".join(age.split())
         if is_minor({"edad": age}) != is_minor(setup):  # el mundo ya se creó para un adulto o para un menor
             age = setup.get("edad", "")
-        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()), "edad": age}
+        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()), "edad": age,
+                  "personalidad": persona.clean(personality)}
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         return True
@@ -803,6 +805,8 @@ class ChatController:
         lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {who}. "
                      f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
                      f"y que los demás personajes le llamen por su nombre.")
+        if character := persona.rule(setup, story.load_state().get("caracter", [])):
+            lines.append(character)
         lines.append("Personajes nuevos. " + age_rule(setup))  # la misma regla que al crear el mundo
         return Message("system", "\n".join(lines))
 
@@ -1036,7 +1040,7 @@ class ChatController:
                                steps[step][1] if step < len(steps) - 1 else "",
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
                                self._goal(setup, state), self._pending_consequence(state),
-                               threads.for_analyst(open_threads))
+                               threads.for_analyst(open_threads), persona.line(setup))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1069,6 +1073,9 @@ class ChatController:
             if not state.get("mazos"):
                 state["mazos"] = new_decks(self.rng)
             decisions.add(state.setdefault("decisiones", []), analysis.decision, turn, state["mazos"], self.rng)
+        if analysis.character:  # la forma de ser del protagonista cambia con lo que hace (persona.py)
+            state["caracter"] = [*state.get("caracter", []), analysis.character][-persona.CHANGES_KEPT:]
+            messages.append(("note", f"Tu forma de ser: *{analysis.character}*"))
 
         if analysis.chronicle:
             story.add_chronicle(f"(Turno {turn}) {analysis.chronicle}")

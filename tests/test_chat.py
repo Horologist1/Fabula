@@ -208,7 +208,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"concepto": "", "edad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -1455,3 +1455,21 @@ def test_la_carta_del_acto_llega_al_empezar_su_parte():
                     "interes": "un guardia que la persigue"}
     prepare_event(client, setup, "", 0, 0, "enlace", (), ("Enlace", "todo se une"), {}, "")
     assert all(w in client.prompt for w in ("roba su propio recuerdo", "volver a casa", "un guardia que la persigue"))
+
+
+def test_la_personalidad_sale_de_una_carta_y_cambia_con_lo_que_haces(tmp_path):
+    from fabula.models import persona
+    client = StoryClient([analysis() | {"caracter": "se vuelve desconfiada tras la traición"}, analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"personalidad": "El Ermitaño, invertida"})
+    assert controller.story(conv.id).load_setup()["personalidad"] == "El Ermitaño, invertida"
+    play(controller, conv.id, "Empieza la historia")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Personalidad de partida: El Ermitaño, invertida: se aísla" in setup_msg and "no una jaula" in setup_msg
+    assert controller.story(conv.id).load_state()["caracter"] == ["se vuelve desconfiada tras la traición"]
+    client.received.clear()
+    play(controller, conv.id, "Sigo")
+    setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
+    assert "Cómo ha cambiado su forma de ser con lo que ha hecho: se vuelve desconfiada" in setup_msg
+    assert persona.clean("Reina de Copas") == "" and len(persona.options()) == 22

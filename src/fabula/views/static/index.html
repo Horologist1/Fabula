@@ -160,6 +160,11 @@
   .story-draw { display: grid; gap: 8px; }
   .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
   .tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
+  .persona-pick { margin: 10px 0 14px; }
+  .persona-pick h4 { margin: 0 0 6px; }
+  .persona-now:not(:empty) { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .persona-now .tarot-img { width: 74px; }
+  .persona-now p { margin: 0; }
   .recap-cards { display: grid; gap: 8px; margin-top: 10px; }
   .recap-cards h4 { margin: 6px 0 0; }
   .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
@@ -553,6 +558,15 @@
         <button type="button" class="ghost" id="nameRoll">Sugerir nombres</button>
         <span id="nameOptions"></span>
       </div>
+      <div class="persona-pick">
+        <h4>Tu carta <small>(tu personalidad de partida: elige una de los Arcanos Mayores o sácala al azar, que puede salir invertida; luego cambia con lo que hagas)</small></h4>
+        <div id="pcPersona" class="persona-now"></div>
+        <div class="name-roll">
+          <button type="button" class="ghost" id="personaRoll">Sacar al azar</button>
+          <button type="button" class="ghost" id="personaNone" hidden>Sin carta</button>
+        </div>
+        <div class="genres" id="personaChips"></div>
+      </div>
       <label><span>Cómo es tu personaje</span>
         <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
         <small>Opcional. Abajo tienes la ficha que te propone el mundo: cámbiala a tu gusto.</small>
@@ -885,6 +899,31 @@
     })).json()).nombres,
     pick: (name) => { inWorld("pcName").value = name; },
   });
+  // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Ninguna por defecto
+  const PERSONAS = [/*personalidades*/];
+  const PERSONA_TEXT = Object.fromEntries(PERSONAS.map((p) => [p.carta, p]));
+  let pcPersona = "";
+  const personaMeaning = (v) => { const [name, rev] = cardOf(v); return PERSONA_TEXT[name] ? PERSONA_TEXT[name][rev ? "invertida" : "derecho"] : ""; };
+  chips(inWorld("personaChips"), "radio", "persona", PERSONAS.map((p) => p.carta), []);
+  inWorld("personaChips").querySelectorAll("label").forEach((l) => { l.title = PERSONA_TEXT[l.firstChild.value].derecho; });
+  function showPersona(v) {
+    pcPersona = v || "";
+    const [name, rev] = cardOf(pcPersona);
+    inWorld("personaChips").querySelectorAll("input").forEach((i) => { i.checked = i.value === name; });
+    inWorld("personaNone").hidden = !pcPersona;
+    const box = inWorld("pcPersona");
+    if (!pcPersona) return box.replaceChildren();
+    const text = el("div");
+    text.append(el("b", null, pcPersona), el("p", null, personaMeaning(pcPersona)));
+    box.replaceChildren(tarotImg(name, rev), text);
+  }
+  inWorld("personaChips").addEventListener("change", (e) => showPersona(e.target.value));
+  inWorld("personaRoll").onclick = () => {
+    const card = PERSONAS[Math.floor(Math.random() * PERSONAS.length)].carta;
+    showPersona(card + (Math.random() < 0.5 ? ", invertida" : ""));
+  };
+  inWorld("personaNone").onclick = () => showPersona("");
+
   const showRomance = () => {  // «Sin romance» apaga el interés romántico
     const off = $("noRomance").checked;
     $("interest").disabled = $("interestPron").disabled = off;
@@ -1317,13 +1356,16 @@
       "", "#### Mundo",
       lastWorld ? (worldTitle || "").replace(/^#+\s*/, "**") + "**" + (worldSummary ? " " + worldSummary : "") : "*Sin mundo.*",
       "", "#### Tu personaje",
-      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", inWorld("pcAge").value), line("Cómo es", inWorld("pcWho").value.trim()),
+      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", inWorld("pcAge").value),
+      line("Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : "se definirá jugando"),
+      line("Cómo es", inWorld("pcWho").value.trim()),
       line(DEFINERS.eres, val("eres")), line(DEFINERS.pesa, val("pesa")), line(DEFINERS.buscas, val("buscas")),
       line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
     ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");
     inWorld("recap").innerHTML = render(md);
     // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
     const cards = el("div", "recap-cards");
+    if (pcPersona) cards.append(el("h4", null, "Tu carta"), cardRow([{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }]));
     if (lastPcSpread.length) cards.append(el("h4", null, "Tu tirada"), cardRow(lastPcSpread));
     const story = lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
     if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
@@ -1422,13 +1464,14 @@
     const pc = {}, name = inWorld("pcName").value.trim();
     if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
     if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
+    if (pcPersona) pc.personalidad = pcPersona;
     inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
     return pc;
   }
 
   async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
     const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
-                 edad: inWorld("pcAge").value };
+                 edad: inWorld("pcAge").value, personalidad: pcPersona };
     if (lastWorld) {
       await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
       await savePlayerSheet();
@@ -1471,6 +1514,7 @@
     $("stageCards").replaceChildren();
     inWorld("pcName").value = inWorld("pcWho").value = "";
     inWorld("pcAge").value = "25 a 35 años";
+    showPersona("");
     showPcPortrait("");
     inWorld("pcPaint").textContent = "Pintar mi retrato";
     inWorld("nameOptions").replaceChildren();

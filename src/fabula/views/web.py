@@ -23,7 +23,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
-from fabula.models import elements
+from fabula.models import elements, persona
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 
@@ -141,6 +141,7 @@ class StorySetup(BaseModel):
     carta_acto2: str = Field(default="", max_length=60)
     carta_acto3: str = Field(default="", max_length=60)
     edad: str = Field(default="", max_length=40)  # aproximada («25 a 35 años»): los demás tienden a una parecida
+    personalidad: str = Field(default="", max_length=40)  # la carta de su personalidad (persona.py)
     # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
@@ -166,11 +167,13 @@ class Protagonist(BaseModel):
     pronombres: Literal["ella", "él", "elle"]
     quien: str = Field(default="", max_length=200)
     edad: str = Field(default="", max_length=40)
+    personalidad: str = Field(default="", max_length=40)  # una carta de los Arcanos Mayores (persona.py)
 
 
 @app.put("/conversations/{conversation_id}/protagonist")
 def save_protagonist(conversation_id: int, pc: Protagonist):
-    if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien, pc.edad):
+    if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien, pc.edad,
+                                       pc.personalidad):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
@@ -316,6 +319,7 @@ def index():
     if settings.get("lateral") == "oculta":
         attrs += ' data-side="hidden"'
     html = html.replace("{/*elementos*/}", json.dumps(elements.NAMES, ensure_ascii=False), 1)  # una sola lista
+    html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))
 
 

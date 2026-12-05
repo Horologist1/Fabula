@@ -15,7 +15,7 @@ import re
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import omens, plots
+from fabula.models import persona, omens, plots
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.tarot import conflict, label
 
@@ -442,6 +442,8 @@ def player_line(setup: dict) -> str:
     parts = [setup.get("nombre", "")]
     if setup.get("edad"):
         parts.append(f"Edad: {setup['edad']}")
+    if persona.line(setup):  # la carta de su personalidad de partida (persona.py)
+        parts.append(f"Personalidad de partida: {persona.line(setup)}")
     if setup.get("quien"):  # cómo es, con las palabras del jugador (en el formulario; antes, en vez de los Definidores)
         parts.append(setup["quien"])
     parts += [f"{DEFINERS[k]}: {v}" for k, v in definers(setup).items() if v]

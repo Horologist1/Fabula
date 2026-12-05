@@ -51,7 +51,7 @@ SETUP_FIELDS = {
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
-    "aspecto": (PLAYER, "Aspecto"),
+    "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
 }
 WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente": "Amenaza vigente",

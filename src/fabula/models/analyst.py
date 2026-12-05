@@ -13,6 +13,7 @@ THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
 GOAL_WORDS = 18
 THEME_WORDS = 14
+CHARACTER_WORDS = 12
 NOT_CHARACTERS = {"tu", "tú", "yo", "jugador", "protagonista", "narrador"}
 # oficios y palabras genéricas: «el guardia» no es un nombre propio y no merece ficha
 GENERIC = {"guardia", "guardias", "soldado", "soldados", "hombre", "mujer", "niño", "niña", "anciano", "anciana",
@@ -46,9 +47,10 @@ SCHEMA = {
         "hilos_nuevos": {"type": "array", "items": {"type": "string"}},
         "hilos_cerrados": {"type": "array", "items": {"type": "integer"}},
         "decision": {"type": "string"},
+        "caracter": {"type": "string"},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados", "decision"],
+                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter"],
 }
 
 PROMPT = """\
@@ -76,6 +78,7 @@ tiene el jugador entre manos al acabar el turno («Nela explica por qué huyó d
 sin respuesta, una pista, una deuda, un objeto que importa. Una frase corta cada uno, nombrando a quien toque. Como \
 mucho dos; casi siempre ninguno ([]). No repitas los que ya están abiertos.
 - hilos_cerrados: los números de los hilos abiertos que este turno ha resuelto o cumplido del todo. Si ninguno, [].
+- caracter: {character}
 Hilos abiertos:
 {threads}
 - decision: si en este turno el jugador ha tomado una decisión con coste o con peso (perdonar o castigar a alguien, \
@@ -121,6 +124,7 @@ class Analysis:
     new_threads: list[str] = field(default_factory=list)       # hilos que se abren (ver threads.py)
     closed_threads: list[int] = field(default_factory=list)    # números de los hilos abiertos que se cierran
     decision: str = ""                   # una decisión con coste del jugador (ver decisions.py)
+    character: str = ""                  # cómo cambia la forma de ser del jugador (ver persona.py); casi siempre ""
 
 
 def _clean_name(value) -> str:
@@ -160,12 +164,14 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     if isinstance(data.get("hilos_nuevos"), list) else [],
                     [n for n in (data.get("hilos_cerrados") or []) if isinstance(n, int) and not isinstance(n, bool)]
                     if isinstance(data.get("hilos_cerrados"), list) else [],
-                    _cut(data.get("decision") or "", CHRONICLE_WORDS) if isinstance(data.get("decision"), str) else "")
+                    _cut(data.get("decision") or "", CHRONICLE_WORDS) if isinstance(data.get("decision"), str) else "",
+                    _cut(data.get("caracter") or "", CHARACTER_WORDS).rstrip("."))
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
-            feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "") -> Analysis:
+            feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
+            personality: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -177,6 +183,12 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
                            step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
+                           character=(f"su personalidad de partida es «{personality}». Si en este turno el jugador "
+                                      "actúa claramente en contra de ella o muestra un rasgo nuevo, dilo en menos de 10 "
+                                      "palabras («se vuelve desconfiado tras la traición»); si encaja o no se nota, "
+                                      '"". Casi siempre "".') if personality else
+                           ('si en este turno el jugador muestra con claridad un rasgo de su forma de ser (valiente, '
+                            'cruel, generoso…), dilo en menos de 10 palabras; si no, "". Casi siempre "".'),
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
                                         "desconfía de ti»)." if consequence else '""'))
