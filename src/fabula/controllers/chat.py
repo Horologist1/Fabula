@@ -20,7 +20,7 @@ from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rul
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
-                                 kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance,
+                                 kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, dynamic_line,
                                  DURATIONS, generate_missions, mission_index)
 
 
@@ -673,6 +673,8 @@ class ChatController:
         lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
         if style_rule(setup.get("narrador", "")):  # el estilo elegido; el clásico no añade nada
             lines.append(style_rule(setup["narrador"]))
+        if dynamic_line(setup):
+            lines.append(dynamic_line(setup))
         if setup.get("romance") == "no":
             lines.append("Sin romance: nadie se enamora del protagonista ni coquetea; las relaciones son de "
                          "amistad, rivalidad, lealtad, deuda o familia.")
