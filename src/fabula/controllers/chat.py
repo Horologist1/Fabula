@@ -565,7 +565,8 @@ class ChatController:
         extra = [m for m in [self._setup_message(story), self._always_message(story), self._summary_message(story),
                              self._log_message(story)] if m]
         pulse = self._pulse(story.load_setup() or {}, state, story)
-        tail = [m for m in [self._scene_message(story, state, text, pulse),
+        event, event_line = self._event(story, story.load_setup() or {}, state, pulse)
+        tail = [m for m in [self._scene_message(story, state, text, pulse, event_line),
                             self._trial_message(state.get("prueba"), choice, own_telling,
                                                 story.load_setup() or {})] if m]
         setup_now = story.load_setup() or {}
@@ -580,6 +581,9 @@ class ChatController:
             tail.append(Message("system", voice))
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
+        fits = sum(1 for m in window if m.role in ("user", "assistant")) - 1  # turnos anteriores que han cabido…
+        if fits >= len(conversation.turns()) - state.get("resumidos", 0) - 1:  # …si no ha quedado ninguno fuera
+            fits = None
         reply = []
         try:
             with self._text_turn():  # si se están pintando retratos, espera al que está a medias
@@ -602,11 +606,14 @@ class ChatController:
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
             state["terminada"] = True
-        if self._past_test(setup_now, state):  # lo que le pesa o lo que busca ya se ha puesto a prueba
+        if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
-        if echo := self._echo(setup_now, state):  # la decisión que volvía ya está narrada
+        if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
+            state["movimientos"][-1]["contado"] = True
+        if event == "eco" and (echo := self._echo(setup_now, state)):  # la decisión que volvía ya está narrada
             echo["vuelto"] = True
             state["eco_aviso"] = decisions.reveal_line(echo)
+        state["cabian"] = fits  # para que el resumen alcance a lo que se ha quedado fuera (_summarize_old_turns)
         if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
             state["tokens_ultimo_turno"] = self.client.last_usage
         story.save_state(state)
@@ -1029,7 +1036,7 @@ class ChatController:
             return ""
         world = setup.get("mundo") or {}
         seed = zlib.crc32(f"{world.get('nombre', '')}|{state.get('aventura', 1)}".encode())
-        if state.get("turnos_en_paso", 0) < seed // 7 % 2:  # aún no: que no llegue siempre en el mismo turno
+        if state.get("turnos_en_paso", 0) != seed // 7 % 2:  # en un solo turno, y no siempre el mismo
             return ""
         text = plots.fill(plots.main(setup)["extraño"], self._romance_name(setup), world.get("amenaza_acecho", ""))
         head, _, options = text.partition(": ")
@@ -1061,10 +1068,10 @@ class ChatController:
 
     def _past_test(self, setup: dict, state: dict) -> str:
         """Una vez por parte, en el segundo turno de una mini-misión (arcs.TEST_TURN): lo que le pesa al protagonista (partes
-        impares) o lo que busca (pares) se le pone delante. "" si no toca, o si este turno ya vuelve una decisión."""
+        impares) o lo que busca (pares) se le pone delante. "" si no toca."""
         kinds, i = self._kinds(setup), state.get("paso", 0)
-        if i >= len(kinds) or kinds[i] != "mision" or state.get("turnos_en_paso", 0) != arcs.TEST_TURN \
-                or self._echo(setup, state) or "resultado" in state.get("prueba", {}):
+        if i >= len(kinds) or kinds[i] != "mision" or state.get("turnos_en_paso", 0) < arcs.TEST_TURN \
+                or "resultado" in state.get("prueba", {}):  # desde el segundo turno: si otro suceso le gana, espera
             return ""
         part = self._part(setup, state)[0]
         if part in state.get("probado", []):
@@ -1092,21 +1099,40 @@ class ChatController:
             return -1, -1
         return (events[1] if len(events) >= 3 else events[-1]), events[-1]
 
-    def _offscreen_lines(self, story: Story, setup: dict, state: dict, pulse: str) -> list[str]:
-        """El mundo que se mueve: el rostro que acaba de mover ficha (al empezar la mini-misión), lo cerca que está lo
-        que acecha y, en los turnos de tensión antes de la revelación, una pista del secreto si aún faltan."""
-        lines, i = [], state.get("paso", 0)
-        reveal, twist = self._landmarks(setup)
+    def _event(self, story: Story, setup: dict, state: dict, pulse: str) -> tuple[str, str]:
+        """El director del turno: de todo lo que quiere entrar en la escena, elige UNO y el resto espera a otro
+        turno. Antes podían llegar hasta 9 encargos juntos (la decisión que vuelve, el rostro que mueve ficha, la
+        amenaza, una pista, lo que se avecina…) mientras NARRATOR_PROMPT pedía «una sola cosa nueva por turno», y
+        Gemma elegía al azar qué obedecer. Devuelve (clave, línea para el narrador); ("", "") si no toca nada.
+        Por prioridad: la prueba de cartas y lo extraño del acto I (ya traen lo suyo), la decisión que vuelve, el rostro que ha movido ficha
+        fuera de escena, lo que le pesa o busca al protagonista y, solo en turnos de tensión, una pista del secreto,
+        lo cerca que está lo que acecha o una señal de lo que se avecina. Los pulsos «retomar» y «empuje» ya son el
+        suceso del turno: con ellos solo pasan la decisión y el movimiento (que llegan como noticia)."""
+        if "resultado" in state.get("prueba", {}) or state.get("final"):
+            return "", ""
+        if self._odd_event(setup, state, state.get("paso", 0)):  # lo extraño del acto I ya es lo nuevo del turno
+            return "", ""
+        if echo := self._echo(setup, state):
+            return "eco", decisions.narrator_line(echo)
+        i = state.get("paso", 0)
         moves = state.get("movimientos", [])
-        if moves and moves[-1]["paso"] == i and state.get("turnos_en_paso", 0) == 0:
+        if moves and moves[-1]["paso"] == i and not moves[-1].get("contado"):
             who = CharacterBook.find(moves[-1]["nombre"], story.characters.all())
-            lines.append(offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else ""))
+            return "movimiento", offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else "")
+        if pulse in ("retomar", "empuje"):
+            return "", ""
+        if test := self._past_test(setup, state):
+            return "prueba_pasado", test
+        if pulse != "tension":
+            return "", ""
+        reveal, twist = self._landmarks(setup)
+        if i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED and (setup.get("mundo") or {}).get("secreto"):
+            return "pista", offscreen.CLUE_LINE
         if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
-            lines.append(threat)
-        if pulse == "tension" and i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED \
-                and (setup.get("mundo") or {}).get("secreto"):
-            lines.append(offscreen.CLUE_LINE)
-        return lines
+            return "amenaza", threat
+        if ahead := self._ahead_line(setup, state):
+            return "avecina", ahead
+        return "", ""
 
     def _part_line(self, setup: dict, state: dict) -> str:
         """El objetivo de esta parte y, ligado a él, el de la aventura: que los problemas, las complicaciones y los
@@ -1209,22 +1235,16 @@ class ChatController:
             return f"{face.name}, que lleva tiempo sin aparecer, vuelve a cruzarse en tu camino o da señales."
         return ""
 
-    def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "") -> Message | None:
-        """Lo que cambia cada turno: el paso, el pulso, el lugar actual y las fichas (completas para los que están
-        en escena, una línea para los vistos hace poco)."""
+    def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "", event: str = "") -> Message | None:
+        """Lo que cambia cada turno: el paso, el pulso, el suceso nuevo que elige el director (`event`, ver _event),
+        el lugar actual y las fichas (completas para los que están en escena, una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
-        parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state),
-                                   self._ahead_line(setup, state) if pulse == "tension" else "", pulse_line,
-                                   place_line(setup.get("mundo"), state.get("lugar", "")),
+        parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
+                                   event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._consequences_line(state)] if line]
-        if echo := self._echo(setup, state):
-            parts.append(decisions.narrator_line(echo))
-        parts += self._offscreen_lines(story, setup, state, pulse)
-        if test := self._past_test(setup, state):
-            parts.append(test)
         characters = story.characters.all()
         present = self._in_scene(characters, state, text)[:MAX_PRESENT]
         seen = state.get("ultimo_turno_visto", {})
@@ -1274,13 +1294,18 @@ class ChatController:
             return result
 
     def _summarize_old_turns(self, story: Story, turns: list[Message]) -> None:
-        """Si hay más de RECENT_TURNS + SUMMARY_CHUNK turnos sin resumir, resume los SUMMARY_CHUNK más antiguos.
-        Así el narrador recibe siempre entre 6 y 10 turnos enteros y el resto, en pocas frases."""
+        """Resume los turnos más antiguos sin resumir cuando ya no caben enteros: si hay más de RECENT_TURNS +
+        SUMMARY_CHUNK, o más de los que cupieron en el último turno («cabian», lo apunta _stream). Sin lo segundo,
+        con un mundo grande cabían 4-6 turnos y el resumen no empezaba hasta los 10: los de en medio no llegaban al
+        narrador ni enteros ni resumidos. Resume SUMMARY_CHUNK turnos de una vez."""
         state = story.load_state()
         done = state.get("resumidos", 0)  # mensajes (jugador + narrador) ya resumidos
-        if len(turns) - done <= 2 * (RECENT_TURNS + SUMMARY_CHUNK):
+        limit = 2 * (RECENT_TURNS + SUMMARY_CHUNK)
+        if state.get("cabian") is not None:
+            limit = min(limit, max(2, state["cabian"]))
+        if len(turns) - done <= limit:
             return
-        chunk = turns[done:done + 2 * SUMMARY_CHUNK]
+        chunk = turns[done:done + min(2 * SUMMARY_CHUNK, len(turns) - done - 2)]  # el último turno, siempre entero
         try:
             story.add_summary(summarize(self.client, chunk, (story.load_setup() or {}).get("nombre", "")))
         except (OSError, ValueError):

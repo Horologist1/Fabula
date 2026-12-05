@@ -98,9 +98,10 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
     for e in elements:
         if e["paso"] == step and e["clave"] in ELEMENTS:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
-            lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}). Carta: "
-                         f"{label(e['carta'], e['invertida'])}; por ella, {reversed_ if e['invertida'] else upright}. "
-                         "Introdúcelo con naturalidad, ligado a lo que ya pasa, sin nombrar la carta.")
+            # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
+            lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}); "
+                         f"{reversed_ if e['invertida'] else upright}. "
+                         "Introdúcelo con naturalidad, ligado a lo que ya pasa.")
     past = [NAMES[e["clave"]].lower() for e in elements if e["paso"] < step and e["clave"] in ELEMENTS]
     if past:
         lines.append("Elementos que ya han entrado en la historia (que sigan pesando cuando encaje): "

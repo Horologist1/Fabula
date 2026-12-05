@@ -45,9 +45,9 @@ def due(decisions: list[dict], turn: int) -> dict | None:
 def narrator_line(entry: dict) -> str:
     way = ("a favor: algo bueno llega por ello (alguien lo recuerda, una puerta se abre)" if not entry["invertida"]
            else "en contra: se cobra un precio (alguien se venga, algo se tuerce, una mentira se descubre)")
-    return (f"Este turno vuelve una decisión que tomó el protagonista: «{entry['texto']}». Carta: "
-            f"{label(entry['carta'], entry['invertida'])}; vuelve {way}. Que se note que viene de aquello, ligado "
-            "al tema de la escena si se puede, sin nombrar la carta.")
+    # solo a favor o en contra: el significado de la carta lo pone la del paso (una sola carta tiñe cada turno)
+    return (f"Este turno vuelve una decisión que tomó el protagonista: «{entry['texto']}»; vuelve {way}. Que se note que viene de aquello, ligado "
+            "al tema de la escena si se puede.")
 
 
 def reveal_line(entry: dict) -> str:

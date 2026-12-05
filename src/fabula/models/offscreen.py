@@ -48,10 +48,10 @@ def move(name: str, step: int, decks: dict, rng: random.Random) -> dict:
 def narrator_line(entry: dict, wants: str = "") -> str:
     aim = f" (quiere: {wants.rstrip('.')})" if wants else ""
     way = "le sale bien: gana terreno" if not entry["invertida"] else "se le tuerce o deja un rastro que le delata"
-    return (f"Mientras tanto, fuera de escena, {entry['nombre']}{aim} ha dado un paso en sus planes, en el sentido de "
-            f"{label(entry['carta'], entry['invertida'])}; {way}, y eso afecta a la misión del protagonista (se la pone "
+    # solo a favor o en contra: el significado de la carta lo pone la del paso (una sola carta tiñe cada turno)
+    return (f"Mientras tanto, fuera de escena, {entry['nombre']}{aim} ha dado un paso en sus planes: {way}, y eso afecta a la misión del protagonista (se la pone "
             f"más difícil, le abre una vía o le cambia el plan). Que el protagonista se entere este turno por un "
-            "rumor, una noticia o una señal, sin que aparezca en persona ni se cuente todo. Sin nombrar la carta.")
+            "rumor, una noticia o una señal, sin que aparezca en persona ni se cuente todo.")
 
 
 def reveal_line(entry: dict) -> str:

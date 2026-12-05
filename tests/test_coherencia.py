@@ -38,3 +38,35 @@ def test_la_voz_va_una_sola_vez_por_turno(tmp_path):
     assert sent.count(STYLE_EXAMPLES["noir"]) == 1
     assert sent.count(PROSE_LEVELS["elaborada"]) == 1
     assert sent.count("no suavices la oscuridad") == 1
+
+
+class LongTurnsClient(StoryClient):
+    """Narraciones largas (unas 200 palabras): con poco contexto no caben enteras todas."""
+    def __init__(self):
+        super().__init__([])
+        self.summarized = []
+
+    def stream_chat(self, messages):
+        self.received = messages
+        yield "Palabra " * 160
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Resume estos turnos" in messages[0].content:
+            self.summarized.append(messages[1].content)
+            return {"resumen": "Pasaron cosas."}
+        return analysis()
+
+
+def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
+    from fabula.controllers.chat import ChatController
+    from fabula.models.conversation_store import ConversationStore
+    client = LongTurnsClient()
+    controller = ChatController(client, ConversationStore(tmp_path / "t.db", "eres un narrador"),
+                                max_context_tokens=2400, stories_dir=tmp_path / "p")
+    conv = controller.create()
+    for i in range(1, 9):
+        play(controller, conv.id, f"acción {i}")
+        sent = "\n".join(m.content for m in client.received)
+        for j in range(1, i):  # cada turno anterior llega entero o ya está resumido
+            assert f"acción {j}" in sent or any(f"acción {j}" in s for s in client.summarized), (i, j)
+    assert client.summarized  # con 10 turnos de margen fijo, aquí aún no se habría resumido nada

@@ -34,9 +34,9 @@ def test_el_narrador_recibe_el_elemento_de_su_paso_y_recuerda_los_anteriores():
     dealt = [{"clave": "mentor", "paso": 1, "carta": "El Sol", "invertida": False},
              {"clave": "traicion", "paso": 3, "carta": "La Luna", "invertida": True}]
     now = " ".join(elements.narrator_lines(dealt, 1))
-    assert "un mentor" in now and "El Sol" in now and "sincera" in now and "traición" not in now
+    assert "un mentor" in now and "El Sol" not in now and "sincera" in now and "traición" not in now  # sin el significado de la carta: tiñe solo la del paso
     later = " ".join(elements.narrator_lines(dealt, 3))
-    assert "La Luna, invertida" in later and "el peor momento" in later and "ya han entrado" in later
+    assert "La Luna" not in later and "el peor momento" in later and "ya han entrado" in later
     # en el panel, con «sorpresa» no se sabe qué hay hasta que llega; con «elegir», se ve el nombre pero no la carta
     assert elements.panel(dealt, 1, "sorpresa", False)[1] == {"titulo": "Elemento sorpresa", "carta": ""}
     assert elements.panel(dealt, 1, "elegir", False)[1] == {"titulo": "Una traición", "carta": ""}
@@ -48,7 +48,7 @@ def test_el_paso_con_elemento_llega_al_narrador(tmp_path):
     setup = ARIA | {"mundo": world(), "duracion": "corta"}
     state = {"paso": 1, "elementos": [{"clave": "cuenta_atras", "paso": 1, "carta": "El Carro", "invertida": True}]}
     line = controller._step_line(setup, state)
-    assert "una cuenta atrás" in line and "El Carro, invertida" in line and "se acorta de golpe" in line
+    assert "una cuenta atrás" in line and "El Carro" not in line and "se acorta de golpe" in line
 
 
 def test_al_crear_el_mundo_se_reparten_los_elementos_y_se_guardan(tmp_path):

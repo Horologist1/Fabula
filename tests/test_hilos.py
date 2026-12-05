@@ -147,12 +147,20 @@ def test_el_mundo_se_mueve_fuera_de_escena(tmp_path):
     mission = kinds.index("mision")
     move = {"nombre": "Brenn", "paso": mission, "carta": "El Sol", "invertida": True}
     state = {"paso": mission, "amenaza": 3, "movimientos": [move]}
-    lines = " ".join(controller._offscreen_lines(story, setup, state, "tension"))
-    assert "Brenn" in lines and "fuera de escena" in lines  # el primer turno de la mini-misión
-    assert "se acerca" in lines and "pista pequeña del secreto" in lines
-    later = " ".join(controller._offscreen_lines(story, setup, state | {"turnos_en_paso": 1, "pistas": 2}, "respiro"))
-    assert "Brenn" not in later and "pista" not in later and "se acerca" in later
-    assert controller._offscreen_lines(story, setup, {"paso": twist + 1, "amenaza": 6}, "tension") == []  # ya estalló
+    # el director deja entrar UNA sola cosa nueva por turno, por prioridad; lo demás espera
+    key, line = controller._event(story, setup, state, "tension")
+    assert key == "movimiento" and "Brenn" in line and "fuera de escena" in line
+    assert "pista" not in line and "se acerca" not in line
+    told = state | {"movimientos": [move | {"contado": True}]}  # ya contado: ahora le toca a la pista
+    assert controller._event(story, setup, told, "tension")[0] == "pista"
+    assert controller._event(story, setup, told | {"pistas": 2}, "tension")[0] == "amenaza"
+    assert controller._event(story, setup, told | {"pistas": 2}, "respiro") == ("", "")  # en un respiro, nada
+    assert controller._event(story, setup, told, "retomar") == ("", "")  # «retomar» ya es lo nuevo del turno
+    assert controller._event(story, setup, state, "retomar")[0] == "movimiento"  # salvo la noticia del rostro
+    echo = {"texto": "Mentiste a Brenn", "turno": 1, "vuelve": 1, "vuelto": False, "carta": "El Sol", "invertida": False}
+    assert controller._event(story, setup, state | {"decisiones": [echo]}, "tension")[0] == "eco"  # la decisión, antes
+    after = controller._event(story, setup, {"paso": twist + 1, "amenaza": 6, "pistas": 2}, "tension")
+    assert after[0] != "amenaza"  # ya estalló
     assert parse_analysis({"pista_secreto": True}, None).clue and not parse_analysis({}, None).clue
     assert offscreen.advance(offscreen.THREAT_SLOTS) == offscreen.THREAT_SLOTS
 
@@ -179,12 +187,18 @@ def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
     kinds = controller._kinds(setup)
     mission = kinds.index("mision")
     state = {"paso": mission, "turnos_en_paso": arcs.TEST_TURN, "presentes": ["Brenn", "Mira"]}
-    scene = controller._scene_message(story, state, "").content
+    if controller._odd_event(setup, state, mission):  # lo extraño le gana ese turno: la prueba espera al siguiente
+        assert controller._event(story, setup, state, "") == ("", "")
+        state["turnos_en_paso"] += 1
+    event = controller._event(story, setup, state, "")
+    assert event[0] == "prueba_pasado"
+    scene = controller._scene_message(story, state, "", "", event[1]).content
     assert "Brenn → Mira: le debe dinero" in scene
     assert "Arco de Brenn: persigue lo que quiere" in scene
     assert "lo que le pesa al protagonista (Delaté a mi hermano)" in scene
     assert controller._past_test(setup, state | {"probado": [1]}) == ""  # una vez por parte
     assert controller._past_test(setup, state | {"turnos_en_paso": 0}) == ""
+    assert controller._past_test(setup, state | {"turnos_en_paso": 3})  # si otro suceso le ganó, espera: no se pierde
     last = len(kinds) - 3  # una mini-misión de la última parte
     assert kinds[last] == "mision"
     turn_card = {"carta": "La Torre", "invertida": True}
@@ -279,8 +293,11 @@ def test_lo_extrano_del_acto_i_varia_de_partida_en_partida(tmp_path):
         mission = controller._kinds(setup).index("mision")
         first = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 0})
         second = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1})
-        assert "ocurre algo extraño" in second and "una sola vez" in second  # en el segundo turno, seguro
+        assert ("algo extraño" in first) != ("algo extraño" in second)  # en uno solo de los dos primeros turnos
+        odd = first if "algo extraño" in first else second
+        assert "una sola vez" in odd
+        assert "algo extraño" not in controller._step_line(setup, {"paso": mission, "turnos_en_paso": 2})
         seen_turns.add("algo extraño" in first)
-        seen_forms.add(second.partition("ocurre algo extraño")[2].partition("(")[2].partition(")")[0])
+        seen_forms.add(odd.partition("ocurre algo extraño")[2].partition("(")[2].partition(")")[0])
         assert controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1}) == second  # fijo dentro de la partida
     assert seen_turns == {True, False} and len(seen_forms) >= 2  # ni el mismo turno ni la misma forma siempre
