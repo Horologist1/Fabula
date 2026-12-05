@@ -133,9 +133,9 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
         "nombres_libres": {"type": "array", "items": _TEXT},
     }
     if romance:
-        # ponytail: sin «choque» (por qué choca contigo): el protagonista se define después del mundo y la IA
-        # no puede saber con quién chocaría. Las fichas antiguas que lo tienen lo conservan
-        props[ROMANCE_ROLE[0]] = _PERSON
+        # el interés romántico es siempre uno de los tres rostros (el que mejor encaje), no una persona aparte;
+        # las partidas antiguas, con su ficha propia, se siguen leyendo en parse
+        props[ROMANCE_ROLE[0]] = {"type": "string", "enum": list(ROLES)}  # siempre uno de los tres rostros
     if positions:
         props["lecturas"] = {"type": "object", "properties": {k: _TEXT for k in positions}, "required": list(positions)}
     return {"type": "object", "properties": props, "required": list(props)}
@@ -178,8 +178,8 @@ hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo miedo, rencor, lealtad, deuda, envidia): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
-Los rostros muy distintos entre sí: mezcla edades, géneros, complexiones y orígenes, \
-y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido).
+Los rostros muy distintos entre sí: mezcla géneros, complexiones y orígenes, \
+y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido). {ages}
 Nombres inventados, raros y con personalidad; nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
 {language}
@@ -237,9 +237,19 @@ FANTASY = {
 
 # Lo que el jugador escribe en «Interés romántico» manda. El interés puede ser cualquier rostro, también el rival,
 # pero el rival no es la opción por defecto (antes Gemma lo fundía casi siempre con él)
-ROMANCE_SIDE = ("Puede ser alguien nuevo o uno de los rostros, cualquiera de ellos. No lo conviertas en el rival del "
-                "protagonista por defecto: solo si el jugador lo pide o encaja de verdad con lo que ha pedido. "
-                "Si es un rostro, ")
+ROMANCE_SIDE = ("Elige el que mejor encaje con la trama, el mundo que has creado y lo que ha pedido el jugador; ninguno "
+                "por defecto: tampoco el rival, salvo que el jugador lo pida o encaje de verdad con lo que ha pedido. ")
+
+
+def age_of(setup: dict) -> str:
+    """La edad aproximada del protagonista; si no la dijo, adulto joven."""
+    return setup.get("edad") or "adulto joven"
+
+
+def age_rule(setup: dict) -> str:
+    """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos."""
+    return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
+            "(una mentora, un patriarca). Cualquier personaje con romance, atracción o coqueteo es adulto.")
 
 
 def romance_wish(setup: dict) -> str:
@@ -249,10 +259,10 @@ def romance_wish(setup: dict) -> str:
             f"«{wish}».") if wish and wants_romance(setup) else ""
 
 
-ROMANCE_RULE = ("- interes_romantico: un personaje romanceable diseñado para el protagonista{pref}: atractivo y complejo, "
-                "no perfecto. {wish}Si no se dice otra cosa, de una edad parecida a la del protagonista (adulto joven si "
-                "no se sabe). {side}usa exactamente su mismo nombre y diséñalo como una sola persona con los dos "
-                "papeles a la vez (que su quien, quiere y oculta encajen con ambos).\n")
+ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, rostro_acecho o rostro_cambia) que además es "
+                "el interés romántico del protagonista: siempre uno de los tres. {wish}{side}Diseña ese rostro para "
+                "los dos papeles a la vez: romanceable, atractivo y complejo, no perfecto (que su quien, quiere y oculta "
+                "encajen con ambos){pref}, adulto y de una edad parecida a la del protagonista ({age}).\n")
 
 
 def kinds(setup: dict) -> str:
@@ -308,6 +318,8 @@ def definers(setup: dict) -> dict[str, str]:
 def player_line(setup: dict) -> str:
     """«Aria. Lo que eres: …. Aspecto: …» con lo que haya (para el creador de mundos y el narrador)."""
     parts = [setup.get("nombre", "")]
+    if setup.get("edad"):
+        parts.append(f"Edad: {setup['edad']}")
     if setup.get("quien"):  # cómo es, con las palabras del jugador (en el formulario; antes, en vez de los Definidores)
         parts.append(setup["quien"])
     parts += [f"{DEFINERS[k]}: {v}" for k, v in definers(setup).items() if v]
@@ -490,6 +502,9 @@ def _similar(a: str, b: str) -> bool:
 def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
     """Respuesta del modelo → (mundo, rostros). Los rostros se guardan como fichas de personaje.
     `roles`: el papel de cada rostro, que depende de la trama."""
+    loved = data.get(ROMANCE_ROLE[0])
+    if isinstance(loved, str):  # la clave de uno de los rostros: ese rostro es además el interés romántico
+        roles = {key: role + (" y " + ROMANCE_ROLE[1] if key == loved else "") for key, role in roles.items()}
     faces = _merge_same_person([p for key, role in [*roles.items(), ROMANCE_ROLE]
                                 if (p := _person(data.get(key), role))])
     start = data.get("arranque") if isinstance(data.get("arranque"), dict) else {}
@@ -543,7 +558,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     romance = wants_romance(setup)
     pref = ""
     if setup.get("interes_pronombres"):  # como el protagonista: el género lo elige el jugador
-        pref += (f" (sus pronombres son «{setup['interes_pronombres']}»: concuerda el género gramatical en todo "
+        pref += (f"; sus pronombres son «{setup['interes_pronombres']}» (concuerda el género gramatical en todo "
                  "lo que escribas de este personaje)")
     player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
     if not player:  # el jugador crea su personaje después, a partir de lo que propongas
@@ -559,7 +574,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
         if spread else "",
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
-                                    side=ROMANCE_SIDE) if romance else "",
+                                    side=ROMANCE_SIDE, age=age_of(setup)) if romance else "",
+        ages=age_rule(setup),
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
         if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"]),
@@ -615,7 +631,7 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
 si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta \
-y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos).
+y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
@@ -648,7 +664,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread)
                + "\n") if spread else "",
-        banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE,
+        banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup),
         places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
                             temperature=0.8, max_tokens=2000)

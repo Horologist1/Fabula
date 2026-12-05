@@ -395,6 +395,9 @@
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
+      <label><span>Edad de tu personaje <small>(aproximada: la gente de la historia tenderá a tener una edad parecida, y quien te enamore, siempre)</small></span>
+        <select id="age"><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
+      </label>
       <fieldset>
         <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
         <div class="genres" id="fantasy"></div>
@@ -829,6 +832,7 @@
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
       concepto: $("concept").value.trim(),
+      edad: $("age").value,
       evitar: $("avoid").value.trim(),
       interes: $("noRomance").checked ? "" : $("interest").value.trim(),
       interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
@@ -1115,7 +1119,7 @@
       "", "#### Mundo",
       lastWorld ? (worldTitle || "").replace(/^#+\s*/, "**") + "**" + (worldSummary ? " " + worldSummary : "") : "*Sin mundo.*",
       "", "#### Tu personaje",
-      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Cómo es", inWorld("pcWho").value.trim()),
+      line("Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"), line("Edad", s.edad), line("Cómo es", inWorld("pcWho").value.trim()),
       line(DEFINERS.eres, val("eres")), line(DEFINERS.pesa, val("pesa")), line(DEFINERS.buscas, val("buscas")),
       line("Descripción", val("aspecto")), line("Aptitudes", points.join(" · ")),
     ].filter((l) => l !== "").join("\n").replace(/####/g, "\n####");

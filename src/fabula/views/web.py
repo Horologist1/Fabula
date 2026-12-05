@@ -135,6 +135,7 @@ class StorySetup(BaseModel):
     # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
     nombre: str = Field(default="", max_length=60)
     pronombres: Literal["ella", "él", "elle"] = "ella"
+    edad: str = Field(default="", max_length=40)  # aproximada («25 a 35 años»): los demás tienden a una parecida
     # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)

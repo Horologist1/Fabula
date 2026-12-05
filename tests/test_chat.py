@@ -208,7 +208,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"concepto": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "edad": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -347,7 +347,9 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert client.world_temperature > 0  # «Otro mundo» tiene que dar algo distinto
     assert "Amenaza vigente: la niebla" in client.world_prompt  # la idea del jugador se respeta
     assert "interes_romantico" in client.world_schema["properties"]  # Dark romance → interés romántico
-    assert "choque" not in client.world_schema["properties"]["interes_romantico"]["properties"]  # aún no hay protagonista
+    assert client.world_schema["properties"]["interes_romantico"]["enum"] == [  # siempre uno de los tres rostros
+        "rostro_aprovecha", "rostro_acecho", "rostro_cambia"]
+    assert "siempre uno de los tres" in client.world_prompt and "adulto" in client.world_prompt
 
     assert "TRAMA: romance" in client.world_prompt and "lo que separa al protagonista" in client.world_prompt
     assert controller.story(conv.id).load_setup()["trama"] == ["romance"]  # Dark romance → trama romántica, guardada
@@ -533,6 +535,19 @@ def test_lugares_del_panel_con_estas_aqui_visitados_y_descubiertos(tmp_path):
                                             "objetivo": "recoger aceite", "mision": True, "aqui": False, "visitado": True}
     assert not places["La Abadía"]["visitado"]
     assert places["Taberna del Ahogado"]["aqui"] and not places["Taberna del Ahogado"]["mision"]  # descubierto
+
+
+def test_el_interes_romantico_es_uno_de_los_rostros():
+    from fabula.models.world import parse
+    world, faces = parse(WORLD_JSON | {"interes_romantico": "rostro_aprovecha"})
+    assert len(faces) == 3 and faces[0]["papel"].endswith("y interés romántico")
+    assert not any(f["papel"].endswith("interés romántico") for f in faces[1:])
+
+
+def test_la_edad_del_protagonista_guia_la_de_los_demas():
+    from fabula.models.world import age_rule, player_line
+    assert "25 a 35 años" in age_rule({"edad": "25 a 35 años"}) and "adulto" in age_rule({})
+    assert "Edad: 50 a 65 años" in player_line({"nombre": "Aria", "edad": "50 a 65 años"})
 
 
 def test_un_rostro_que_tambien_es_el_interes_romantico_es_una_sola_ficha(tmp_path):
@@ -1124,7 +1139,7 @@ def test_lo_que_pide_el_jugador_del_interes_romantico_manda(tmp_path):
     assert romance_wish(ARIA) == ""  # no escribió nada: lo decide la IA
     assert "«mi rival en el torneo»" in romance_wish(ARIA | {"interes": "mi rival en el torneo"})
     assert romance_wish(ARIA | {"interes": "mi rival", "romance": "no"}) == ""
-    assert "rival del protagonista por defecto" in ROMANCE_SIDE  # puede serlo, pero no por defecto
+    assert "tampoco el rival" in ROMANCE_SIDE  # puede serlo, pero no por defecto
     client = StoryClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()

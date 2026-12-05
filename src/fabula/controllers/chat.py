@@ -18,7 +18,7 @@ from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
 from fabula.models.used_names import UsedNames
-from fabula.models.world import (describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
+from fabula.models.world import (age_of, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
                                  kinds, player_line, public_view, scale_rule, spread_positions, titles, wants_romance, romance_wish,
                                  DURATIONS, mission_index, prepare_event)
@@ -739,6 +739,8 @@ class ChatController:
         lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {who}. "
                      f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
                      f"y que los demás personajes le llamen por su nombre.")
+        lines.append(f"Personajes nuevos: que tiendan a una edad parecida a la del protagonista ({age_of(setup)}), "
+                     "salvo que su papel pida otra. Cualquier personaje con romance, atracción o coqueteo es adulto.")
         return Message("system", "\n".join(lines))
 
     @staticmethod

@@ -45,7 +45,7 @@ SETUP_FIELDS = {
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"), "romance": (STORY, "Romance"),
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
-    "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"),
+    "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
     "aspecto": (PLAYER, "Aspecto"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores

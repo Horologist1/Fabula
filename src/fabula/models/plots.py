@@ -66,14 +66,14 @@ PLOTS = {
                  "La misión y los lugares, a la escala del vínculo: el peligro físico es secundario o no existe, y "
                  "las otras tramas dan color, no amenazas constantes.",
         "titulos": {"amenaza_vigente": "Lo que os separa", "amenaza_acecho": "Lo que os obligará a elegir",
-                    "rostro_aprovecha": "Quien se interpone", "rostro_acecho": "Tu rival",
+                    "rostro_aprovecha": "Quien se interpone", "rostro_acecho": "Quien compite contigo",
                     "rostro_cambia": "Quien os acerca", "mision": "Lo que os obliga a estar juntos"},
         "vigente": "lo que separa al protagonista del interés romántico y marca su día a día (un deber, bandos "
                    "enfrentados, un secreto, la clase, el pasado)",
         "acecho": "lo que se acerca y les obligará a elegir entre el vínculo y otra cosa que les importa",
-        "roles": {"rostro_aprovecha": "se interpone entre el interés romántico y tú",
-                  "rostro_acecho": "tu rival: quiere lo mismo que tú, o a la misma persona",
-                  "rostro_cambia": "os acerca, o conoce al interés romántico mejor que nadie"},
+        "roles": {"rostro_aprovecha": "saca partido de lo que os separa, o pone obstáculos al vínculo",
+                  "rostro_acecho": "quiere lo mismo que tú, o a la misma persona; no tiene por qué ser hostil",
+                  "rostro_cambia": "te empuja a arriesgarte por lo que sientes, o conoce el corazón de los demás"},
         "mision": "algo que el protagonista y el interés romántico tienen que hacer juntos (un encargo, un viaje, "
                   "una tarea, un compromiso; no un golpe, una infiltración ni un combate) y les obliga a convivir, ligado a "
                   "uno de los rostros",
