@@ -208,7 +208,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"concepto": "", "edad": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "edad": "", "carta_tema": "", "carta_giro": "", "carta_destino": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -1406,3 +1406,22 @@ def test_las_cartas_de_las_tensiones_eligen_el_tipo_de_conflicto():
     assert "un crimen" in conflict_hint({"posicion": "situacion", "carta": "Rey de Espadas", "invertida": False})
     assert conflict_hint({"posicion": "amenaza_acecho", "carta": "La Torre", "invertida": False}) == ""  # mayor
     assert conflict_hint({"posicion": "rostro_cambia", "carta": "As de Copas", "invertida": False}) == ""  # no es tensión
+
+
+def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
+    from fabula.models.omens import cast_form, STORY_CARDS
+    import random
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.draw_story(conv.id) is None  # sin historia elegida
+    assert controller.start_story(conv.id, ARIA)
+    first = controller.draw_story(conv.id)
+    assert [c["posicion"] for c in first] == list(STORY_CARDS) and all(c["lectura"] for c in first)
+    again = controller.draw_story(conv.id, "giro")
+    assert again[0] == first[0] and again[2] == first[2]  # solo cambia el giro
+    controller.create_world(conv.id)
+    assert "- tema (de qué trata en el fondo" in client.world_prompt
+    assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
+    cast = cast_form(["trama", "registro"], random.Random(1), minor=True)
+    assert [c["campo"] for c in cast] == ["trama", "registro"] and cast[1]["valor"] != "oscuro"

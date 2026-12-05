@@ -15,7 +15,7 @@ import re
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import plots
+from fabula.models import omens, plots
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.tarot import conflict, label
 
@@ -418,7 +418,7 @@ def plot_fields(setup: dict) -> dict[str, str]:
 
 def titles(setup: dict) -> dict[str, str]:
     """Cómo se llama cada parte del mundo para el jugador, según la trama («Lo que os separa» en un romance)."""
-    return POSITIONS | plots.main(setup)["titulos"]
+    return POSITIONS | {k: v[0] for k, v in omens.STORY_CARDS.items()} | plots.main(setup)["titulos"]
 
 
 def definers(setup: dict) -> dict[str, str]:
@@ -695,7 +695,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
+                                     f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread) + "\n")
         if spread else "",
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
@@ -788,7 +789,8 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
+                                     f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread)
                + "\n") if spread else "",
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),

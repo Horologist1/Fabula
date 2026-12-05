@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import elements, plots, portraits, threads
+from fabula.models import elements, omens, plots, portraits, threads
 from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (world_card, roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
@@ -158,6 +158,20 @@ class ChatController:
         self._need_model()
         return describe_protagonist(self.client, setup)
 
+    def draw_story(self, conversation_id: int, only: str = "") -> list[dict] | None:
+        """La tirada de la historia (tema, giro y destino), o una de sus cartas otra vez. None si no hay historia."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if not setup or self.store.get(conversation_id) is None:
+            return None
+        setup |= omens.draw_story(setup, self.rng, only if only in omens.STORY_CARDS else "")
+        story.save_setup(setup)
+        return omens.story_view(setup)
+
+    def cast_form(self, fields: list[str], minor: bool = False) -> list[dict]:
+        """«Echar las cartas» en el formulario: una carta por cada opción sin tocar, que decide cuál sale."""
+        return omens.cast_form([f for f in fields if f in omens.FIELDS], self.rng, minor)
+
     def roll_definers(self, conversation_id: int, written: dict[str, str]) -> dict | None:
         """«Tirar cartas» en «Tu personaje»: una carta por cada definidor que el jugador no ha escrito, y la IA
         escribe cada uno a partir de su carta. Las cartas se guardan (estado.json) para el resumen y las fichas.
@@ -211,7 +225,10 @@ class ChatController:
         # la trama se decide una vez, aquí, y se guarda: así la partida no cambia de estructura a mitad
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
-        spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
+        # primero la tirada de la historia (tema, giro y destino), que el jugador ya ha visto; luego la del mundo
+        story_cards = omens.stored(setup)
+        decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in story_cards}]
+        spread = story_cards + [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         self.world_progress[conversation_id] = 0
         try:
             # las tramas sin plantilla las inventa la IA antes del mundo, que ya se crea con ellas

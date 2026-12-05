@@ -171,6 +171,31 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
     return {"ok": True}
 
 
+class StoryCard(BaseModel):
+    """Qué carta de la tirada de la historia se vuelve a tirar; vacío: las tres."""
+    posicion: Literal["", "tema", "giro", "destino"] = ""
+
+
+@app.post("/conversations/{conversation_id}/tirada")
+def draw_story(conversation_id: int, card: StoryCard):
+    """La tirada de la historia (tema, giro y destino), antes de crear el mundo."""
+    view = controller.draw_story(conversation_id, card.posicion)
+    if view is None:
+        raise HTTPException(404, "Partida no encontrada o sin historia")
+    return {"tirada": view}
+
+
+class FormCast(BaseModel):
+    """«Echar las cartas»: las opciones del formulario que se sortean con cartas."""
+    campos: list[Literal["trama", "ambientacion", "registro", "fantasia"]] = Field(default=[], max_length=4)
+    menor: bool = False
+
+
+@app.post("/cartas")
+def cast_form(request: FormCast):
+    return {"cartas": controller.cast_form(request.campos, request.menor)}
+
+
 class Written(BaseModel):
     """Los definidores que el jugador ya ha escrito: la tirada solo saca carta para los vacíos."""
     eres: str = Field(default="", max_length=200)

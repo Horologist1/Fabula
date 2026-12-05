@@ -41,6 +41,9 @@ SETUP_FIELDS = {
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"),
+    # la tirada de la historia (omens.py), antes del mundo: «La Luna, invertida»
+    "carta_tema": (STORY, "Carta del tema"), "carta_giro": (STORY, "Carta del giro"),
+    "carta_destino": (STORY, "Carta del destino"),
     "trama": (STORY, "Trama"),  # la decide Python al crear el mundo (ver plots.py); sin ella, Aventura
     # ideas del jugador para el mundo (opcionales; la IA las respeta y completa el resto)
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
