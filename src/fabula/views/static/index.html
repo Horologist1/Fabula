@@ -904,6 +904,8 @@
     document.body.classList.add("creating");  // mientras se crea, nada de fichas ni retratos de otras partidas
     if (!keepAnswers) {
       storyForm.reset();
+      genreOrder = [];
+      storyForm.querySelectorAll("details").forEach((d) => { d.open = false; });
       $("conceptOptions").replaceChildren();
       $("conceptRoll").textContent = "Sugerir ideas";
     }
@@ -1396,6 +1398,10 @@
   // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
   function resetCreator() {
     lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
+    // nada del mundo, la ficha ni el resumen de la creación anterior
+    for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
+    for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
+    inWorld("pcAge").value = "25 a 35 años";
     $("stage").hidden = true;
     $("stageCards").replaceChildren();
     inWorld("pcName").value = inWorld("pcWho").value = "";
