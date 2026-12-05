@@ -64,7 +64,11 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
                 "secreto": "Secreto (solo lo sabe el narrador)", "objetivo_final": "Objetivo final", "resumen": "Resumen",
                 "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
-                "def_buscas": "Lo que buscas (propuesto)"}
+                "def_buscas": "Lo que buscas (propuesto)",
+                # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)
+                "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
+                "revelacion": "Tipo de revelación"}
+SHAPE_FIELDS = ("rotacion", "revelacion_en", "revelacion")
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
                "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista",
                "nombres_libres": "Nombres libres (para la gente nueva)"}
@@ -141,6 +145,9 @@ class Story:
             fields = sections[WORLD]["fields"]
             world = {key: fields.get(label.lower(), "") for key, label in WORLD_FIELDS.items()}
             world |= {key: sections.get(label, empty)["items"] for key, label in WORLD_LISTS.items()}
+            for key in SHAPE_FIELDS:  # la forma sorteada solo está en los mundos nuevos
+                if not world[key]:
+                    del world[key]
         setup["mundo"] = world
         try:
             plots = json.loads(self.plots_path.read_text(encoding="utf-8"))

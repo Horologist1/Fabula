@@ -21,7 +21,7 @@ from fabula.models import arcs, cast, decisions, elements, memory, offscreen, om
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
-from fabula.models.world import (world_card, step_faces, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
+from fabula.models.world import (world_card, step_faces, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
 
 
@@ -253,6 +253,8 @@ class ChatController(TurnPrompt):
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
             setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
+            shape = new_shape(setup.get("duracion", ""), self.rng)  # y su forma: orden de rostros, revelación
+            setup["rotacion"] = shape["rotacion"]
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
@@ -263,6 +265,8 @@ class ChatController(TurnPrompt):
         finally:
             self.world_progress.pop(conversation_id, None)
             self.inventing.pop(conversation_id, None)
+        world |= shape
+        setup.pop("rotacion", None)  # vive en el mundo
         story.save_setup(setup | {"mundo": world})
         story.save_plots(setup["tramas_libres"])
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
@@ -1167,11 +1171,15 @@ class ChatController(TurnPrompt):
         # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
         chosen = elements.choose(setup, self.rng)
         setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
+        shape = new_shape(setup.get("duracion", ""), self.rng)
+        setup["rotacion"] = shape["rotacion"]
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent(), seeded=chosen)
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
+        world |= shape
+        setup.pop("rotacion", None)
         self._cast_next(story, characters, faces, world, setup)
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")

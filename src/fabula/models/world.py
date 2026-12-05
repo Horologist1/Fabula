@@ -74,10 +74,37 @@ DURATIONS = {"corta": (1, 1, 1), "media": (2, 2, 1), "larga": (3, 5, 2)}
 FACE_ROTATION = ("rostro_cambia", "rostro_acecho", "rostro_aprovecha")
 
 
-def mission_faces(duration: str) -> list[str]:
-    """La clave del rostro de cada mini-misión de la aventura, en orden."""
+# Cada mundo sortea su forma (idea de Miguel: que haya variación): en qué orden protagonizan los rostros las
+# mini-misiones, tras cuántas del acto II llega la revelación y qué se revela. Se guarda en el mundo (shape)
+REVELATIONS = {
+    "secreto": ("Sale a la luz", "Parte del secreto del mundo sale a la luz y cambia el sentido de lo que el "
+                                 "protagonista creía: lo que ha ganado se tambalea."),
+    "cercano": ("Nadie es quien parecía", "Alguien cercano al protagonista resulta no ser quien parecía (una lealtad "
+                                          "oculta, una mentira, un pasado): lo que ha ganado se tambalea."),
+}
+
+
+def new_shape(duration: str, rng=random) -> dict[str, str]:
+    """La forma de la aventura de este mundo: {"rotacion": "rostro_…,…", "revelacion_en": "1", "revelacion": clave}.
+    «trama» es la revelación de la plantilla (la verdadera cara del adversario, en la mayoría)."""
+    pick = lambda items: items[rng.randrange(len(items))]  # randrange: el sorteo de los rostros usa choice
+    order = list(FACE_ROTATION)
+    for i in range(len(order) - 1, 0, -1):  # barajadas
+        j = rng.randrange(i + 1)
+        order[i], order[j] = order[j], order[i]
+    act2 = DURATIONS.get(duration, (0, 0, 0))[1]
+    spots = list(range(1, act2)) if act2 >= 3 else list(range(act2 + 1))  # en las largas, ni pegada al enlace ni al giro
+    return {"rotacion": ",".join(order), "revelacion_en": str(pick(spots)),
+            "revelacion": pick(["trama", "trama", *REVELATIONS])}
+
+
+def mission_faces(duration: str, rotation: str = "") -> list[str]:
+    """La clave del rostro de cada mini-misión de la aventura, en orden (la última, siempre el adversario).
+    `rotation`: el orden sorteado para este mundo («rostro_acecho,rostro_cambia,rostro_aprovecha»)."""
+    order = [k for k in rotation.split(",") if k in FACE_ROTATION] if rotation else []
+    order = order if len(order) == len(FACE_ROTATION) else list(FACE_ROTATION)
     total = sum(DURATIONS.get(duration, ()))
-    faces = [FACE_ROTATION[i % len(FACE_ROTATION)] for i in range(total)]
+    faces = [order[i % len(order)] for i in range(total)]
     return faces[:-1] + ["rostro_aprovecha"] if faces else []
 
 
@@ -96,7 +123,8 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
     duration = setup.get("duracion")
     if duration not in DURATIONS:
         return text
-    faces = mission_faces(duration)[start:start + count]
+    rotation = setup.get("rotacion") or (setup.get("mundo") or {}).get("rotacion", "")
+    faces = mission_faces(duration, rotation)[start:start + count]
     return text + " Cada lugar es una mini-misión que gira en torno a un rostro: " + "; ".join(
         f"el {i + 1}.º, a quien {roles.get(k, k)}" for i, k in enumerate(faces)) + "."
 
@@ -1206,7 +1234,7 @@ def step_faces(world: dict, duration: str = "") -> dict[int, str]:
     if duration not in DURATIONS:
         return {}
     missions = [i for i, kind in enumerate(adventure_kinds(world, duration)) if kind == "mision"]
-    return dict(zip(missions, mission_faces(duration)))
+    return dict(zip(missions, mission_faces(duration, world.get("rotacion", ""))))
 
 
 def mission_index(kinds: list[str], step: int) -> int:
@@ -1255,7 +1283,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
         return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
 
     act1, act2, act3 = DURATIONS[duration]
-    faces = mission_faces(duration)
+    faces = mission_faces(duration, world.get("rotacion", ""))
     count = 0  # mini-misiones ya puestas
 
     def missions(n: int, extra_last: str = "") -> None:
@@ -1281,9 +1309,12 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
 
     missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
     steps.append((main["enlace"][0], fill(main["enlace"][1]), "suceso"))
-    missions((act2 + 1) // 2)
-    steps.append((main["revelacion"][0], fill(main["revelacion"][1]), "suceso"))
-    missions(act2 // 2)
+    before = world.get("revelacion_en", "")
+    before = min(int(before), act2) if str(before).isdigit() else (act2 + 1) // 2  # mundos de antes: a la mitad
+    reveal = REVELATIONS.get(world.get("revelacion", ""), main["revelacion"])
+    missions(before)
+    steps.append((reveal[0], fill(reveal[1]), "suceso"))
+    missions(act2 - before)
     steps.append((main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"))
     missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
                    f"{adversary or 'su adversario'}.")
@@ -1330,7 +1361,7 @@ ACT_RULE = ("La tirada de la historia marca el rumbo de este acto con esta carta
             "concreta (sin nombrarla) para el objetivo de esta parte y el momento, siempre a partir de lo vivido.\n")
 MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están unidos; ahora toca llevar la lucha al "
                      "adversario y ganar terreno.",
-           "revelacion": "se acaba de descubrir la verdadera cara del adversario y lo ganado se tambalea; toca "
+           "revelacion": "se acaba de descubrir algo que lo cambia todo y lo ganado se tambalea; toca "
                          "recuperarse y seguir avanzando.",
            "crisis": "acaba de estallar lo que acechaba y todo está en juego; toca preparar el golpe final."}
 

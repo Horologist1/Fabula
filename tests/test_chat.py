@@ -1670,3 +1670,23 @@ def test_auditoria_creacion_sin_contradicciones_y_papeles_sin_destripar(tmp_path
     hidden = controller.sheets(conv.id)["personajes"]
     shown = controller.sheets(conv.id, spoilers=True)["personajes"]
     assert all(c["papel"] in ("", "interés romántico") for c in hidden) and any(c["papel"] for c in shown)
+
+
+def test_cada_mundo_sortea_el_orden_de_los_rostros_y_la_revelacion(tmp_path):
+    import random as r
+    from fabula.models import world as w
+    shapes = [w.new_shape("larga", r.Random(i)) for i in range(40)]
+    assert len({s["rotacion"] for s in shapes}) >= 4 and {s["revelacion"] for s in shapes} == {"trama", "secreto", "cercano"}
+    assert {int(s["revelacion_en"]) for s in shapes} <= {1, 2, 3, 4}  # en las largas, nunca pegada al enlace ni al giro
+    faces = w.mission_faces("larga", "rostro_acecho,rostro_cambia,rostro_aprovecha")
+    assert faces[:3] == ["rostro_acecho", "rostro_cambia", "rostro_aprovecha"] and faces[-1] == "rostro_aprovecha"
+    assert w.mission_faces("media") == ["rostro_cambia", "rostro_acecho", "rostro_aprovecha", "rostro_cambia", "rostro_aprovecha"]
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"duracion": "media"})
+    controller.create_world(conv.id)
+    mundo = controller.story(conv.id).load_setup()["mundo"]
+    assert set(mundo["rotacion"].split(",")) == set(w.FACE_ROTATION) and mundo["revelacion_en"].isdigit()
+    kinds = w.adventure_kinds(mundo, "media")
+    assert kinds.count("suceso") == 3 and kinds.count("mision") == 5  # la forma cambia, el esqueleto no
