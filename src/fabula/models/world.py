@@ -17,7 +17,7 @@ from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import plots
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.tarot import label
+from fabula.models.tarot import conflict, label
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -155,7 +155,7 @@ Protagonista: {player}.
 {answers}{cards}
 Devuelve solo JSON:
 - nombre: {world_name}
-- situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista.
+- situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista. Nada de comercio, rutas, escasez, suministros ni deudas, salvo que lo pidan el jugador, la trama o una carta.
 - amenaza_vigente: {vigente}, a la escala de la historia (1 frase).
 - amenaza_acecho: {acecho} (1 frase).
 - estilo_nombres: {names_style}
@@ -448,6 +448,18 @@ CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido d
               "carta en esta historia, sin repetir sus palabras clave:\n")
 
 
+# las posiciones cuya carta decide de qué tipo es el conflicto (las dos tensiones y cómo está el mundo)
+CONFLICT_POSITIONS = ("situacion", "amenaza_vigente", "amenaza_acecho")
+
+
+def conflict_hint(card: dict) -> str:
+    """« → el conflicto es de este tipo: …» para las cartas de las tensiones, según su palo."""
+    family = conflict(card["carta"]) if card.get("posicion") in CONFLICT_POSITIONS else ""
+    # «sin copiar estas palabras»: gemma escribía la amenaza como «Una lealtad puesta a prueba por…»
+    return (f" → el conflicto es de este tipo (elige uno y cuéntalo con hechos concretos, sin copiar estas palabras): "
+            f"{family}") if family else ""
+
+
 def card_name(card: dict) -> str:
     return card["carta"] + (", invertida" if card["invertida"] else "")
 
@@ -665,7 +677,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + (" " + cozy_seeds() if scale_rule(setup) == SCALE["cozy"] else ""),
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread) + "\n")
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
+                                       for c in spread) + "\n")
         if spread else "",
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
                                     side=ROMANCE_SIDE, age=age_of(setup)) if romance else "",
@@ -757,7 +770,8 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in spread)
+        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
+                                       for c in spread)
                + "\n") if spread else "",
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),
         places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))

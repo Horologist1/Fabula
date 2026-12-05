@@ -1397,3 +1397,12 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     ilo = Character("Ilo", "herrero", {LOOKS: "calvo"})
     assert "Retrato en pintura" in portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]})
     assert "Retrato de fantasía" in portraits.prompt(ilo, {"ambientacion": ["Fantasía"]})
+
+
+def test_las_cartas_de_las_tensiones_eligen_el_tipo_de_conflicto():
+    from fabula.models.world import conflict_hint
+    hint = conflict_hint({"posicion": "amenaza_vigente", "carta": "Seis de Oros", "invertida": True})
+    assert "una herencia" in hint and "una deuda" in hint  # alguna vez sí, pero solo si lo trae Oros
+    assert "un crimen" in conflict_hint({"posicion": "situacion", "carta": "Rey de Espadas", "invertida": False})
+    assert conflict_hint({"posicion": "amenaza_acecho", "carta": "La Torre", "invertida": False}) == ""  # mayor
+    assert conflict_hint({"posicion": "rostro_cambia", "carta": "As de Copas", "invertida": False}) == ""  # no es tensión
