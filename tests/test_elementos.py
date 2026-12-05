@@ -65,3 +65,10 @@ def test_al_crear_el_mundo_se_reparten_los_elementos_y_se_guardan(tmp_path):
     assert [e["clave"] for e in dealt] == ["mentor", "dilema"] and all(e["paso"] > 0 for e in dealt)
     panel = controller.sheets(conv.id)["elementos"]
     assert [p["titulo"] for p in panel] == ["Un mentor", "Un dilema"] and panel[0]["carta"] == ""  # aún boca abajo
+
+
+def test_la_pagina_recibe_la_lista_de_elementos_del_servidor():
+    # web.index() cambia este hueco por elements.NAMES: la lista solo se escribe en elements.py
+    from pathlib import Path
+    html = (Path(__file__).parent.parent / "src/fabula/views/static/index.html").read_text(encoding="utf-8")
+    assert html.count("{/*elementos*/}") == 1

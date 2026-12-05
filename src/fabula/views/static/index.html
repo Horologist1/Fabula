@@ -222,7 +222,6 @@
   .story-nav li.on .num { background: var(--btn); border-color: var(--btn-fg); color: var(--btn-fg); }
   .story-nav li.go { cursor: pointer; }
   .story-nav li.go:hover span:last-child { text-decoration: underline; }
-  .story .step-box { scroll-margin-top: 56px; }
   /* las explicaciones, en un «?»: se leen al pasar el ratón o al tocarlo */
   .help { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px;
           border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font: 600 0.7rem/1 system-ui, sans-serif;
@@ -341,7 +340,7 @@
     #stage { display: none; }
     #sheets { position: fixed; inset: 0 0 0 auto; width: min(380px, 100%); z-index: 15; box-shadow: 0 0 24px #0005; }
   }
-  .story .step-box { display: grid; gap: 14px; padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+  .story .step-box { scroll-margin-top: 56px; display: grid; gap: 14px; padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
   .story h3.step { margin: 0 0 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font: 600 1.2rem "Fraunces", Georgia, serif; color: var(--accent); }
   .story h3.step small { font: 400 0.8rem system-ui, sans-serif; }
 </style>
@@ -753,7 +752,9 @@
   $("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es la clave; se lee con tilde
     if (l.lastChild.textContent === "melancolico") l.lastChild.textContent = "melancólico";
   });
-  const pickedRegister = () => storyForm.querySelector('input[name="register"]:checked')?.value || "drama";
+  // el valor marcado de un grupo de opciones del formulario (radio), o el de por defecto
+  const picked = (name, fallback) => storyForm.querySelector('input[name="' + name + '"]:checked')?.value || fallback;
+  const pickedRegister = () => picked("register", "drama");
   const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
   $("register").addEventListener("change", showRegister);
   const pickedSettings = () => {
@@ -769,64 +770,48 @@
   chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
   chips($("narrator"), "radio", "narrator", Object.keys(NARRATORS), ["clásico"]);
   const showNarrator = () => {
-    $("narratorHelp").textContent = NARRATORS[storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico"];
+    $("narratorHelp").textContent = NARRATORS[picked("narrator", "clásico")];
   };
   $("narrator").addEventListener("change", showNarrator);
-  // «Sugerir ideas»: la IA propone conceptos de historia con lo marcado en el formulario; pinchar uno lo pone en el campo
-  $("conceptRoll").addEventListener("click", async () => {
-    const button = $("conceptRoll"), box = $("conceptOptions");
-    button.disabled = true;
-    button.textContent = "Pensando…";
-    try {
-      const resp = await api("POST", "/conceptos", {
-        generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
-        registro: pickedRegister(), narrador: storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico",
-        tono: $("tone").value.trim(),
-      });
-      const { ideas } = await resp.json();
-      box.replaceChildren(...ideas.map((idea) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "ghost";
-        b.textContent = idea;
-        b.addEventListener("click", () => { $("concept").value = idea; box.replaceChildren(); });
-        return b;
-      }));
-      if (!ideas.length) box.textContent = "No han salido ideas; prueba otra vez.";
-    } catch (err) {
-      box.textContent = "No se pudieron pedir ideas a la IA (" + err.message + ").";
-    } finally {
-      button.disabled = false;
-      button.textContent = "Otras ideas";
-    }
+  // Los botones «Sugerir…»: piden a la IA una lista (ideas, nombres) y la muestran como botones; pinchar uno lo usa
+  function suggestButton(button, box, { what, again, ask, pick }) {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Pensando…";
+      try {
+        const options = await ask();
+        box.replaceChildren(...options.map((text) => {
+          const b = el("button", "ghost", text);
+          b.type = "button";
+          b.addEventListener("click", () => pick(text));
+          return b;
+        }));
+        if (!options.length) box.textContent = "No han salido " + what + "; prueba otra vez.";
+      } catch (err) {
+        box.textContent = "No se pudieron pedir " + what + " a la IA (" + err.message + ").";
+      } finally {
+        button.disabled = false;
+        button.textContent = again;
+      }
+    });
+  }
+  // «Sugerir ideas»: conceptos de historia con lo marcado en el formulario; pinchar uno lo pone en el campo
+  suggestButton($("conceptRoll"), $("conceptOptions"), {
+    what: "ideas", again: "Otras ideas",
+    ask: async () => (await (await api("POST", "/conceptos", {
+      generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+      registro: pickedRegister(), narrador: picked("narrator", "clásico"), tono: $("tone").value.trim(),
+    })).json()).ideas,
+    pick: (idea) => { $("concept").value = idea; $("conceptOptions").replaceChildren(); },
   });
-
-  // «Sugerir nombres»: la IA propone nombres que encajan con lo elegido; cada pulsación, otros
-  inWorld("nameRoll").addEventListener("click", async () => {
-    const button = inWorld("nameRoll"), box = inWorld("nameOptions");
-    button.disabled = true;
-    button.textContent = "Pensando…";
-    try {
-      const resp = await api("POST", "/nombres", {
-        generos: lastSetup.generos || [], ambientacion: lastSetup.ambientacion || [],  // el formulario ya no está en la página
-        tono: lastSetup.tono || "", pronombres: inWorld("pcPron").value, partida: currentId,
-      });
-      const { nombres } = await resp.json();
-      box.replaceChildren(...nombres.map((name) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "ghost";
-        b.textContent = name;
-        b.addEventListener("click", () => { inWorld("pcName").value = name; });
-        return b;
-      }));
-      if (!nombres.length) box.textContent = "No han salido nombres; prueba otra vez.";
-    } catch (err) {
-      box.textContent = "No se pudieron pedir nombres a la IA (" + err.message + ").";
-    } finally {
-      button.disabled = false;
-      button.textContent = "Otros nombres";
-    }
+  // «Sugerir nombres»: nombres que encajan con lo elegido; cada pulsación, otros
+  suggestButton(inWorld("nameRoll"), inWorld("nameOptions"), {
+    what: "nombres", again: "Otros nombres",
+    ask: async () => (await (await api("POST", "/nombres", {
+      generos: lastSetup.generos || [], ambientacion: lastSetup.ambientacion || [],  // el formulario ya no está en la página
+      tono: lastSetup.tono || "", pronombres: inWorld("pcPron").value, partida: currentId,
+    })).json()).nombres,
+    pick: (name) => { inWorld("pcName").value = name; },
   });
   const showRomance = () => {  // «Sin romance» apaga el interés romántico
     const off = $("noRomance").checked;
@@ -836,15 +821,13 @@
   $("noRomance").addEventListener("change", showRomance);
   chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
   chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
-  // elementos de la historia (elements.py): la clave va al servidor; el nombre, en la casilla
-  const ELEMENTS = {mentor: "Un mentor", traicion: "Una traición", rival: "Un rival", pasado: "Un secreto de tu pasado",
-    objeto: "Un objeto misterioso", profecia: "Una profecía o presagio", cuenta_atras: "Una cuenta atrás",
-    dilema: "Un dilema", perdida: "Una pérdida", aliado: "Un aliado inesperado",
-    persecucion: "Una persecución o huida", fiesta: "Una fiesta o celebración"};
+  // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
+  // servir la página (elements.NAMES), así solo se escribe en un sitio
+  const ELEMENTS = {/*elementos*/};
   chips($("elementsMode"), "radio", "elementsMode", ["sorpresa", "elegir"], ["sorpresa"]);
   chips($("elements"), "checkbox", "element", Object.keys(ELEMENTS), []);
   $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
-  const pickedElementsMode = () => storyForm.querySelector('input[name="elementsMode"]:checked')?.value || "sorpresa";
+  const pickedElementsMode = () => picked("elementsMode", "sorpresa");
   const showElements = () => { $("elements").hidden = pickedElementsMode() !== "elegir"; };
   $("elementsMode").addEventListener("change", showElements);
   chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
@@ -895,12 +878,12 @@
     const setup = {
       generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
       registro: pickedRegister(), tono: $("tone").value.trim(),
-      intensidad: storyForm.querySelector('input[name="intensity"]:checked')?.value || "media",
-      fantasia: storyForm.querySelector('input[name="fantasy"]:checked')?.value || "contenida",
-      ritmo: storyForm.querySelector('input[name="rhythm"]:checked')?.value || "equilibrado",
-      narrador: storyForm.querySelector('input[name="narrator"]:checked')?.value || "clásico",
-      prosa: storyForm.querySelector('input[name="prose"]:checked')?.value || "equilibrada",
-      duracion: storyForm.querySelector('input[name="duration"]:checked')?.value || "media",
+      intensidad: picked("intensity", "media"),
+      fantasia: picked("fantasy", "contenida"),
+      ritmo: picked("rhythm", "equilibrado"),
+      narrador: picked("narrator", "clásico"),
+      prosa: picked("prose", "equilibrada"),
+      duracion: picked("duration", "media"),
       elementos_modo: pickedElementsMode(),
       elementos: pickedElementsMode() === "elegir"
         ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
@@ -913,7 +896,7 @@
       situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
       amenaza_acecho: $("wLurking").value.trim(),
       mecanicas: $("mechanics").checked ? "sí" : "no",
-      obsesion: storyForm.querySelector('input[name="obsession"]:checked')?.value || "a veces",
+      obsesion: picked("obsession", "a veces"),
       muerte: $("death").checked ? "sí" : "no",
       imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
     };

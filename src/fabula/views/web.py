@@ -23,6 +23,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
+from fabula.models import elements
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 
@@ -266,6 +267,7 @@ def index():
         attrs += f' style="--fs: {size}"'
     if settings.get("lateral") == "oculta":
         attrs += ' data-side="hidden"'
+    html = html.replace("{/*elementos*/}", json.dumps(elements.NAMES, ensure_ascii=False), 1)  # una sola lista
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))
 
 
