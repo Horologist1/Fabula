@@ -14,12 +14,14 @@ persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
 - Narra las consecuencias de su acción en TRES O CUATRO PÁRRAFOS COMO MÁXIMO, con el diálogo dentro de ellos \
 (unas 200 palabras en total): concreto y \
-sensorial, sin relleno, repeticiones ni moralejas. Una sola descripción; el resto, para los personajes.
+sensorial, sin relleno, repeticiones ni moralejas. Una sola descripción (salvo que la prosa elegida pida más); el \
+resto, para los personajes.
 - Drama en las reacciones: cada personaje reacciona con fuerza a lo que haces y a lo que pasa, según su carácter \
 (se ofende, se tensa, se ríe, se derrumba, contraataca, se cierra en banda). Réplicas con carga, gestos que \
 delatan, silencios incómodos.
-- Prosa clara: pocas metáforas, nada cursi ni grandilocuente. Muestra con hechos y diálogo. El tono lo marca \
-el tipo de historia: cálido y con humor si es amable; tenso y crudo si es oscuro.
+- La voz la marcan el estilo de narrador y la prosa elegidos, si los hay; si no, prosa clara: pocas metáforas, \
+nada cursi ni grandilocuente. Muestra con hechos y diálogo. El tono lo marca el tipo de historia: cálido y con \
+humor si es amable; tenso y crudo si es oscuro.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco.
 - Subtexto: nadie dice lo que siente ni anuncia lo que trama; mienten, desvían, se contradicen y muestran su \
 fachada. Lo que sienten u ocultan se nota solo en detalles (una mirada, un gesto, un dato que no deberían saber), \
@@ -77,6 +79,33 @@ PROSE_LEVELS = {
 }
 
 
+# Una frase de ejemplo por estilo (las mismas que enseña el formulario): a un modelo pequeño le cambia más la voz
+# un ejemplo que una descripción
+STYLE_EXAMPLES = {
+    "noir": "Media cara de Marta queda en sombra; la otra media miente igual de bien.",
+    "bardo": "Ah, amigo, aquí empieza lo bueno: la primera puerta de tu leyenda, abierta de par en par.",
+    "cronista": "Pasada la medianoche, con la marea alta, preguntas por tu hermano, visto por última vez el día 3.",
+    "acogedor": "—Primero comes. Con el estómago vacío no se busca a nadie.",
+    "romántico": "Está más cerca de lo necesario. La barra es estrecha y nadie se aparta.",
+}
+
+
+def voice_reminder(style: str, level: str) -> str:
+    """Va al final de cada turno, junto a la longitud: sin él, tras unos turnos el modelo imita su propia voz de los
+    mensajes anteriores y el estilo elegido (que va arriba, entre el mundo y las fichas) se diluye.
+    "" con el narrador clásico y la prosa equilibrada."""
+    parts = []
+    if NARRATOR_STYLES.get(style):
+        parts.append(f"narrador {style} ({NARRATOR_STYLES[style].split('.')[0]})")
+    if PROSE_LEVELS.get(level):
+        parts.append(PROSE_LEVELS[level].split(":")[0].lower())
+    if not parts:
+        return ""
+    example = f" Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
+    return (f"Voz de este turno: {' y '.join(parts)}. Mantenla aunque tus turnos anteriores suenen distinto: que se "
+            f"note en cada frase.{example}")
+
+
 def prose_rule(level: str) -> str:
     """La instrucción del nivel de prosa elegido; "" para el equilibrado o uno desconocido (partidas de antes)."""
     return PROSE_LEVELS.get(level, "")
@@ -85,7 +114,10 @@ def prose_rule(level: str) -> str:
 def style_rule(style: str) -> str:
     """La instrucción del estilo de narrador elegido; "" para el clásico o uno desconocido (partidas de antes)."""
     rule = NARRATOR_STYLES.get(style, "")
-    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}" if rule else ""
+    if not rule:
+        return ""
+    example = f" Ejemplo de cómo suena (no lo copies): «{STYLE_EXAMPLES[style]}»" if style in STYLE_EXAMPLES else ""
+    return f"Estilo del narrador ({style}; en la voz manda sobre las pautas generales de prosa): {rule}{example}"
 
 
 # Va al final de cada turno: sin él, el modelo olvidaba la longitud del principio. Con «dos párrafos, unas 80

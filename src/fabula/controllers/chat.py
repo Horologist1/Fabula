@@ -16,7 +16,7 @@ from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import elements, plots, portraits, threads
-from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule
+from fabula.models.narrator_prompt import LENGTH_REMINDER, prose_rule, style_rule, voice_reminder
 from fabula.models.used_names import UsedNames
 from fabula.models.world import (roll_definers, is_minor, minor_safe, age_rule, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, INTENSITY, generate_next, DEFINERS, FANTASY, POSITIONS, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, free_names, generate as generate_world, narrator_view, place_line,
@@ -415,6 +415,9 @@ class ChatController:
         tail = [m for m in [self._scene_message(story, state, text, pulse),
                             self._trial_message(state.get("prueba"), choice, own_telling,
                                                 story.load_setup() or {})] if m]
+        setup_now = story.load_setup() or {}
+        if voice := voice_reminder(setup_now.get("narrador", ""), setup_now.get("prosa", "")):
+            tail.append(Message("system", voice))  # el estilo elegido, cerca del final: es lo que más pesa
         if state.get("final") != "epilogo":
             tail.append(Message("system", LENGTH_REMINDER))
         else:

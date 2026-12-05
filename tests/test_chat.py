@@ -1358,3 +1358,11 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
     assert result["tirada"][0]["titulo"] == "Lo que te pesa" and result["tirada"][0]["lectura"] == "lectura de pesa"
     assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0]
     assert len(story.load_state()["tirada_personaje"]) == 2  # se guarda para el resumen
+
+
+def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
+    from fabula.models.narrator_prompt import voice_reminder, style_rule
+    assert voice_reminder("clásico", "equilibrada") == voice_reminder("", "") == ""
+    noir = voice_reminder("noir", "directa")
+    assert "narrador noir" in noir and "prosa directa" in noir and "Media cara de Marta" in noir
+    assert "Media cara de Marta" in style_rule("noir")
