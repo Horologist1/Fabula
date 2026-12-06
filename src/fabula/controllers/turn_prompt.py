@@ -44,8 +44,7 @@ PULSE = {
     "prueba_suave": "Ya ha habido mucha tensión seguida: narra el resultado de la prueba sin añadir complicaciones "
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
-               "descubrimiento o un momento entre personajes. Cierra con un gancho suave (una pregunta, una mirada, "
-               "una invitación).",
+               "descubrimiento o un momento entre personajes. Cierra con un gancho suave.",
     "empuje": "Pulso de este turno: la escena lleva tiempo sin avanzar. Desde el tema de la escena, que algo o alguien "
               "acerque al protagonista a lo que pide este paso, de forma natural (una noticia, una visita, una pista, "
               "una prisa). No lo resuelvas por él.",
@@ -104,11 +103,11 @@ class TurnPrompt:
                                           "Cuenta el final: un epílogo de 100 a 160 palabras con lo que fue del "
                                           "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
         # voz, intensidad, forma y longitud: todo junto y solo aquí, lo último antes de la acción (es lo que más pesa)
-        # un par de ganchos sorteados para cerrar (además de los de la trama, arriba): que no acaben todos igual
         # los ganchos para cerrar, en un solo sitio: los de la trama y la bolsa común, sorteados para que no acaben
-        # todos igual (antes iban los de la trama arriba, fijos, y otros dos de la bolsa aquí)
+        # todos igual. En un respiro o un turno de rol, ninguno: su pulso ya pide un cierre suave o abierto, y la
+        # bolsa trae amenazas y plazos que lo contradirían
         closing = ""
-        if setup.get("mundo"):
+        if setup.get("mundo") and pulse not in ("respiro", "rol"):
             own = [c.strip() for c in plots.fill(plots.main(setup)["cierre"]).split(",") if c.strip()]
             closing = ideas(own + CLOSING_SEEDS, 2, self.rng)
         if epilogue:

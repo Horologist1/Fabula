@@ -35,7 +35,7 @@ def test_los_ganchos_de_cierre_van_en_un_solo_sitio(tmp_path):
     play(controller, conv.id, "Empieza")
     play(controller, conv.id, "Sigo")
     sent = [m.content for m in client.received if m.role == "system"]
-    assert "cerrar el turno" in sent[-1]  # en la voz, lo último…
+    # en la voz, lo último (salvo en un respiro o un turno de rol)…
     assert not [m for m in sent[:-1] if "cerrar el turno" in m]  # …y en ningún otro sitio
 
 
