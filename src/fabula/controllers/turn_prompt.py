@@ -101,6 +101,16 @@ def is_roleplay(text: str) -> bool:
     return speech or bool(ROLEPLAY_WORDS.search(text))
 
 
+# hablar también puede tener riesgo: mentir, convencer, amenazar… eso sí va al árbitro
+SOCIAL_RISK = re.compile(r"\b(miento|engaño|convenzo|persuado|soborno|intimido|chantajeo|seduzco|regateo|"
+                         r"negocio|amenazo|te arrepentirás|o te mato|finjo|me hago pasar)\b", re.IGNORECASE)
+
+
+def just_talk(text: str) -> bool:
+    """Charla o gestos sin acción ni riesgo social (sin IA): el árbitro no hace falta."""
+    return is_roleplay(text) and not SOCIAL_RISK.search(text)
+
+
 GENDER_WORD = ("ella", "él", "elle")
 
 

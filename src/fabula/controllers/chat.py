@@ -22,7 +22,7 @@ from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
 from fabula.models import review, romance
 from fabula.models.used_names import UsedNames
-from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
+from fabula.controllers.turn_prompt import (just_talk, CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
 from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
@@ -823,7 +823,7 @@ class ChatController(TurnPrompt):
 
     # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
 
-    def judge(self, conversation_id: int, text: str) -> dict | None:
+    def judge(self, conversation_id: int, text: str, forced: bool = False) -> dict | None:
         """El árbitro mira si lo que intenta el jugador tiene riesgo. None si la partida no existe.
         Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo."""
         conversation, setup = self.store.get(conversation_id), self.story(conversation_id).load_setup()
@@ -832,6 +832,8 @@ class ChatController(TurnPrompt):
         apt = aptitudes(setup.get("mundo"))
         if setup.get("mecanicas") == "no" or not apt:
             return {"riesgo": False}
+        if not forced and just_talk(text):  # charla sin acción ni engaño: sin riesgo y sin gastar una llamada
+            return {"riesgo": False}  # lo que no cuadre lo mira _mismatch, como sin mecánicas
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
@@ -858,8 +860,8 @@ class ChatController(TurnPrompt):
         judged = state.pop("no_cuadra", None)
         if isinstance(judged, dict) and judged.get("texto") == text:
             return judged.get("motivo", "")
-        if self.has_mechanics(conversation.id):  # el árbitro no llegó a mirarla (falló, o se forzó la prueba)
-            return ""
+        if self.has_mechanics(conversation.id) and not just_talk(text):  # el árbitro no llegó a mirarla
+            return ""  # (falló, o se forzó la prueba); si era charla, no se le preguntó: se sigue como sin mecánicas
         known = facts.load(state)
         absent = [c.name for c in story.characters.all() if c.name not in state.get("presentes", [])]
         if not facts.worth_checking(text, known, absent):

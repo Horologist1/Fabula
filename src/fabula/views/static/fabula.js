@@ -1528,7 +1528,7 @@ async function judgeAndPlay(question, forced) {
   const wait = bubble("note", forced ? "El árbitro prepara la prueba…" : "El árbitro mira si hay riesgo…");
   let verdict;
   try {
-    verdict = await (await api("POST", "/conversations/" + currentId + "/judge", { text: question })).json();
+    verdict = await (await api("POST", "/conversations/" + currentId + "/judge", { text: question, forzado: forced })).json();
   } catch (err) {
     verdict = { riesgo: false, error: "El árbitro no ha respondido (" + err.message + ")." };
   } finally {

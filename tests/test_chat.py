@@ -629,6 +629,7 @@ def test_solo_piensan_los_que_han_presenciado_lo_ocurrido(tmp_path):
     client = WorldClient([
         analysis(presentes=[nela]),                                            # 1: Nela está
         analysis(presentes=[], pensamiento=("-", "Se ha ido sin mí.")),       # 2: Nela se marcha a mitad de escena
+        {"no_cuadra": ""},  # 3: una charla no pasa por el árbitro, pero nombra a alguien que no está: el juez mira
         analysis(presentes=[], pensamiento=("=", "Me han hablado de ella.")),  # 3: solo la nombran
     ])
     controller, _ = make(tmp_path, client)
@@ -1906,3 +1907,17 @@ def test_tipos_de_romance_cambian_la_trama_las_fases_y_los_finales():
     climax = next(g for (t, g), k in zip(steps, kinds) if k == "climax")
     assert "Finales posibles" in climax and "agridulce" in climax and "Ana" in climax
     assert not any("Vínculo" in g for g in adventure_steps(world, "Leo", "", plots.resolve(setup), duration="corta"))
+
+
+def test_la_charla_no_llama_al_arbitro_pero_mentir_si(tmp_path):
+    client = WorldClient([analysis(), {"riesgo": False, "aptitud": "empatía", "dificultad": "media", "motivo": ""}])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    controller.save_player(conv.id, [0, 1, 2, 1], ["", "", "", ""], {})
+    calls = len(client.analyst_calls)
+    assert controller.judge(conv.id, "«¿Qué tal el viaje?», le pregunto sonriendo") == {"riesgo": False}
+    assert len(client.analyst_calls) == calls  # una charla: sin llamada a la IA
+    controller.judge(conv.id, "«Soy su prima», miento al guardia")
+    assert len(client.analyst_calls) == calls + 1  # mentir sí puede tener riesgo

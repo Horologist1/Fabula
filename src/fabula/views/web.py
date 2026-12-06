@@ -91,6 +91,7 @@ class Question(BaseModel):
     # tras una prueba: lo elegido en un éxito con complicación, y lo que cuenta el jugador en un éxito total
     eleccion: Literal["precio", "retirarse", ""] = ""
     relato: str = Field(default="", max_length=1000)
+    forzado: bool = False  # el jugador pulsó «Arriesgar»: el árbitro prepara la prueba sí o sí
 
 
 class TrialStart(BaseModel):
@@ -458,7 +459,7 @@ def chat(conversation_id: int, q: Question):
 @app.post("/conversations/{conversation_id}/judge")
 def judge(conversation_id: int, q: Question):
     """El árbitro: ¿tiene riesgo lo que intenta el jugador? Con qué aptitud y cómo de difícil."""
-    result = controller.judge(conversation_id, q.text)
+    result = controller.judge(conversation_id, q.text, q.forzado)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
     return result
