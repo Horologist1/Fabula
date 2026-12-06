@@ -164,30 +164,43 @@ def hear_line(r: dict) -> str:
     return HEAR_LINE.format(text=r["texto"].rstrip(".…"), who=f" Quien sabe más: {r['quien']}." if r.get("quien") else "")
 
 
-def heard(state: dict, r: dict, turn: int) -> None:
-    """El rumor ya está narrado: desde ahora cuenta (encargo, enfriarse)."""
-    r["oido"], r["turno"] = True, turn
+def touches(r: dict, text: str) -> bool:
+    """¿Habla `text` de este rumor? Dos palabras suyas con sustancia (sin contar quién lo sabe). Sin IA. En las
+    pruebas, el rumor pasaba a encargo o a resuelto por calendario, sin que el texto hablara de él."""
+    from fabula.models.memory import _words
+    own = _words(r["texto"]) - _words(r.get("quien", ""))
+    return len(own & _words(text)) >= min(2, len(own))
+
+
+def heard(state: dict, r: dict, turn: int, narration: str = "") -> None:
+    """Tras el turno en que el director pidió el rumor: si la narración habla de él, ya está en la historia (desde
+    ahora cuenta para encargo y enfriarse). Si el narrador no lo trajo, se intenta otra vez más adelante; a la
+    segunda, se da por oído igualmente para no atascar la cola."""
     state["rumor_oido"] = turn
+    r["intentos"] = r.get("intentos", 0) + 1
+    if not narration or touches(r, narration) or r["intentos"] >= 2:
+        r["oido"], r["turno"] = True, turn
 
 
-def sync(state: dict, hilos: dict[str, list[str]], present: list[str], turn: int) -> list[str]:
+def sync(state: dict, hilos: dict[str, list[str]], present: list[str], turn: int, text: str = "") -> list[str]:
     """Tras el analista: un rumor cuyo hilo ya no está abierto, cerrado; si das con quien sabe más, encargo; si
     nadie lo sigue en EXPIRES turnos, se enfría (y su hilo se cierra). Devuelve los mensajes. Un rumor que aún no
     ha llegado a la historia ni se cierra (el analista lo cerraba sin haberse oído: vuelve a abrirse) ni pasa a
-    encargo."""
+    encargo. Con `text` (lo que dijo el jugador y lo narrado), encargo y cierre solo si el turno habla del rumor."""
     from fabula.models.characters import same_person
     open_texts = {threads.text_of(t) for t in hilos[threads.OPEN]}
     messages = []
     for r in live(state):
-        if not r.get("oido", True):
-            if r["hilo"] not in open_texts:  # cerrado sin haber salido: sigue abierto
+        about = not text or touches(r, text)
+        if not r.get("oido", True) or (r["hilo"] not in open_texts and not about):
+            if r["hilo"] not in open_texts:  # cerrado sin haber salido (o sin hablar de él): sigue abierto
                 hilos[threads.CLOSED] = [t for t in hilos[threads.CLOSED] if threads.text_of(t) != r["hilo"]]
                 hilos[threads.OPEN].append(f"(Turno {r.get('turno', turn)}) {r['hilo']}")
             continue
         if r["hilo"] not in open_texts:
             r["estado"], r["fin"] = DONE, turn
             messages.append(f"**Rumor resuelto** · {r['texto'].rstrip('.…')}.")
-        elif r["estado"] == RUMOR and r.get("quien") and any(same_person(r["quien"], p) for p in present):
+        elif r["estado"] == RUMOR and r.get("quien") and about and any(same_person(r["quien"], p) for p in present):
             r["estado"] = TASK
             messages.append(f"**Has dado con quien sabe más** · {r['quien']}: {r['texto'].rstrip('.…')}.")
         elif r["estado"] == RUMOR and turn - r.get("turno", turn) >= EXPIRES:
@@ -291,6 +304,17 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.rum
     threads.update(h, [], [1], 4)
     assert sync(st, h, [], 4)[0].startswith("**Rumor resuelto") and st["rumores"][0]["estado"] == DONE
     assert sync(st, h, [], 1 + EXPIRES) == [] and st["rumores"][1]["estado"] == COLD and not h[threads.OPEN]
+    assert touches({"texto": "Un barco llega sin tripulación", "quien": "Orsk"}, "El barco no lleva tripulación")
+    assert not touches({"texto": "Un barco llega sin tripulación", "quien": "Orsk"}, "Orsk saluda desde el barco")
+    st3, h3 = {"turno": 0}, {threads.OPEN: [], threads.CLOSED: []}
+    add(st3, h3, [{"texto": "Un barco llega sin tripulación", "quien": "Orsk"}], 0)
+    heard(st3, st3["rumores"][0], 1, "Llueve en el puerto.")  # el narrador no lo trajo: se reintenta
+    assert not st3["rumores"][0]["oido"] and to_hear(st3) is None
+    heard(st3, st3["rumores"][0], 4, "El barco llega sin nadie: ni tripulación ni carga.")
+    assert st3["rumores"][0]["oido"]
+    assert sync(st3, h3, ["Orsk"], 5, "Orsk me sirve vino.") == []  # está, pero no se habla del rumor
+    threads.update(h3, [], [1], 6)
+    assert sync(st3, h3, [], 6, "Hablamos del tiempo.") == [] and h3[threads.OPEN]  # cierre sin apoyo: sigue abierto
     st2, h2 = {"turno": 0}, {threads.OPEN: [], threads.CLOSED: []}
     add(st2, h2, [{"texto": "Algo"}], 0)
     threads.update(h2, [], [1], 1)  # el analista lo cierra sin que se haya oído: vuelve

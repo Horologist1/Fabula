@@ -739,7 +739,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
         if event == "rumor" and (rumor := rumors.to_hear(state)):  # modo libre: el rumor ya ha llegado a la historia
-            rumors.heard(state, rumor, state.get("turno", 0) + 1)
+            rumors.heard(state, rumor, state.get("turno", 0) + 1, "".join(reply))
         if event == "cierre":  # «Cerrar la historia»: tras el desenlace y el clímax, el epílogo (y se cierra)
             state["cierre"] = state.get("cierre", 0) + 1
             if state["cierre"] >= len(rumors.CLOSE_LINES):
@@ -929,7 +929,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
             threads.save(story.threads_path, open_threads)
         if free and state.get("rumores"):  # modo libre: rumor → encargo (das con quien sabe) → cerrado (rumors.py)
-            told = rumors.sync(state, open_threads, [c.name for c in present], turn)
+            told = rumors.sync(state, open_threads, [c.name for c in present], turn, f"{player_text} {narration}")
             messages += [("tarot", m) for m in told]
             threads.save(story.threads_path, open_threads)
         # cuántos turnos lleva la escena con lo mismo (en las pruebas con Gemma, 8-10 turnos con la misma exigencia)

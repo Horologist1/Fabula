@@ -7,6 +7,10 @@ READINGS = ["Un barco llega sin tripulación — lo sabe Orsk", "Pagan oro por s
 
 
 class FreeClient(WorldClient):
+    def stream_chat(self, messages):  # el narrador habla del primer rumor (si no, no cuenta: rumors.touches)
+        self.received = messages
+        yield "El barco llega sin tripulación al muelle."
+
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
         if "Diseñas el mundo" in messages[0].content:
             data = super().chat_json(messages, schema, temperature, max_tokens)
