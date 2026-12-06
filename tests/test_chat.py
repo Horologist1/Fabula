@@ -1175,8 +1175,9 @@ def test_sin_romance_no_hay_interes_romantico(tmp_path):
 def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():
     from fabula.models.narrator_prompt import voice_block
     import random as r
-    for style, level in [("clásico", "equilibrada"), ("", ""), ("inventado", "")]:
+    for style, level in [("", ""), ("inventado", "")]:
         assert "Voz de este turno" not in voice_block(style, level, "", "", r.Random(0))
+    assert "vocabulario neutro" in voice_block("clásico", "equilibrada", "", "", r.Random(0))  # Miguel, 6 dic
 
 
 def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
@@ -1592,7 +1593,7 @@ def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
     from fabula.models.ideas import SEEDS
     assert not any("festival" in s or "concurso" in s or "boda" in s for s in SEEDS["cozy"])
     assert "festivales" in cliches({"concepto": "un faro"}) and cliches({"concepto": "la feria del pueblo"}) == ""
-    assert world_voice({"narrador": "clásico"}) == "" and "noir" in world_voice({"narrador": "noir"})
+    assert "vocabulario neutro" in world_voice({"narrador": "clásico"}) and "noir" in world_voice({"narrador": "noir"})
     world, faces = parse(WORLD_JSON)
     card = world_card(world, faces)
     assert all(set(f) == {"nombre", "quien", "romance"} for f in card["rostros"])  # quién es, sin su papel ni sus motivos

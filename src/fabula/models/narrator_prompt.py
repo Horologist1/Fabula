@@ -49,7 +49,9 @@ NARRATOR_PROMPT += LANGUAGE + "\n"
 # NARRATOR_PROMPT; «clásico» no añade nada (es el narrador de siempre, y el de las partidas de antes).
 # Para añadir un estilo: una línea aquí, su valor en StorySetup.narrador (views/web.py) y en el formulario (index.html).
 NARRATOR_STYLES = {
-    "clásico": "",
+    # el de siempre, con vocabulario neutro (Miguel, 6 dic): ni arcaísmos ni jerga, que suene a novela actual
+    "clásico": ("vocabulario neutro y corriente, el de una novela actual: sin arcaísmos, regionalismos, jerga ni "
+                "palabras rebuscadas; adjetivos, los justos."),
     # Cada estilo cambia la VOZ, no el mundo ni el tono (eso lo deciden el formulario y las fichas), y respeta
     # las reglas de arriba: segunda persona, longitud, subtexto, nada cursi ni grandilocuente fuera de lo permitido.
     "noir": ("frases cortas y secas, alguna de una sola palabra. Comparaciones duras y cotidianas, con humor "
