@@ -201,13 +201,31 @@ $("age").addEventListener("change", showAges);
 let formStory = {}, formSpread = [], formSlots = [], lastStory = null;
 $("storyAgain").onclick = () => drawStory();
 $("duration").addEventListener("change", () => { formStory = {}; formSpread = []; drawStory(false); });  // otra tirada, vacía
+// Modo libre (Miguel, como Old Greg's): sin misión ni final; la tirada (tres cartas) son rumores (rumors.py)
+const isFree = () => $("freeMode").checked;
+const pickedDuration = () => (isFree() ? "corta" : picked("duration", "media"));
+const DRAW_HELP = {
+  false: "Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.",
+  true: "Haz tu tirada para continuar. En el modo libre, cada carta es un rumor que correrá por tu mundo: lo sigues si quieres.",
+};
+function showFree() {
+  const free = isFree();
+  $("durationBox").hidden = free;
+  $("elementsFold").hidden = free;
+  storyForm.classList.toggle("free", free);
+  $("storyDrawHelp").textContent = DRAW_HELP[free];
+}
+$("freeMode").addEventListener("change", () => { showFree(); formStory = {}; formSpread = []; drawStory(false); });
 $("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
-const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + (c.acto ? " (" + c.acto.split(" · ")[0] + ")" : ""),
+let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo que persigues (lo deduce la IA)
+const actOf = (a) => (a && !freeSpread() ? " (" + a.split(" · ")[0] + ")" : "");  // en el modo libre no hay actos
+const freeSpread = () => ($("freeMode")?.isConnected && $("freeMode").checked) || freeGame;
+const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + actOf(c.acto),
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
-    const body = { duracion: picked("duration", "media"), elementos: pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
+    const body = { duracion: pickedDuration(), elementos: isFree() ? [] : pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
     const result = await (await api("POST", "/tirada", body)).json();
     formStory = result.cartas;
     formSpread = result.tirada.map(spreadCard);
@@ -228,7 +246,7 @@ function spreadTable(cards, slots, duration) {
     else {
       const empty = el("div", "slot-empty", String(h.n));
       empty.title = h.sentido;
-      slot.append(empty, el("small", null, h.n + " · " + h.titulo + (h.acto ? " (" + h.acto.split(" · ")[0] + ")" : "")));
+      slot.append(empty, el("small", null, h.n + " · " + h.titulo + actOf(h.acto)));
     }
     table.append(slot);
   }
@@ -240,7 +258,7 @@ function spreadTable(cards, slots, duration) {
 function showStorySpread(name) {
   $("storyName").textContent = name ? " · " + name : "";
   $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
-  storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, picked("duration", "media")));
+  storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, pickedDuration()));
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
 $("register").addEventListener("change", showRegister);
@@ -387,6 +405,7 @@ function showStorySetup(keepAnswers = false) {
   limitGenres();
   limitElements();
   limitSettings();
+  showFree();
   showAges();
   showPortraitStyle();
   if (!formStory.carta_1) drawStory(false);  // los huecos, vacíos: la tirada la hace el jugador
@@ -412,7 +431,7 @@ function restoreForm() {
   formStory = { ...formSnapshot.formStory };
   formSpread = [...formSnapshot.formSpread];
   $("storyCards").replaceChildren(...formSnapshot.cards);
-  limitGenres(); limitElements(); limitSettings(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
+  limitGenres(); limitElements(); limitSettings(); showFree(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
 }
 
 storyForm.addEventListener("submit", async (e) => {
@@ -425,9 +444,10 @@ storyForm.addEventListener("submit", async (e) => {
     ritmo: picked("rhythm", "equilibrado"),
     narrador: picked("narrator", "clásico"),
     prosa: picked("prose", "equilibrada"),
-    duracion: picked("duration", "media"),
+    duracion: pickedDuration(),
+    libre: isFree() ? "sí" : "no",
     elementos_modo: "tirada",
-    elementos: [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
+    elementos: isFree() ? [] : [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     concepto: $("concept").value.trim(),
     ideas: $("ownIdeas").value.trim(),
     ...formStory,
@@ -483,7 +503,7 @@ storyForm.addEventListener("submit", async (e) => {
     if (currentId === null) currentId = (await (await api("POST", "/conversations")).json()).id;
     // con cambios, el mundo se vuelve a crear, pero lo que ya escribiste de tu personaje se conserva
     await api("PUT", "/conversations/" + currentId + "/story", { ...setup, ...playerSoFar() });
-    lastSetup = setup;
+    lastSetup = setup; freeGame = lastSetup.libre === "sí";
     inWorld("pcAge").value = setup.edad;  // en «Tu personaje» ya sale rellena
     refreshList();
   } catch (err) {
@@ -773,14 +793,19 @@ function worldView(m, acts = [], story = null) {
       dd.append(k === "La meta final" ? spoiler(v) : v);
       list.append(el("dt", null, k), dd);
     }
+  // modo libre: en vez de misión y meta, los rumores que corren (cada uno, de una carta de tu tirada)
+  const heard = m.rumores && el("ul", "wv-rumors");
+  for (const r of m.rumores || []) heard.append(el("li", null, r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : "")));
   // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
-  box.append(section("Tu aventura", "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list));
+  box.append(section("Tu aventura", m.rumores ? "Así arranca. No hay misión ni final: la historia va donde la lleves."
+                                              : "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list,
+                     heard && el("b", "wv-rumors-title", "Rumores que corren"), heard));
   // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
   if (story?.tirada?.length || acts.length) {
     const table = story?.tirada?.length
       ? spreadTable(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media") : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       "Cada carta es una misión y trae su elemento. Tres de ellas abren los actos:", ...table,
+                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión y trae su elemento. Tres de ellas abren los actos:", ...table,
                        acts.length && actsView(acts)));
   }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
@@ -823,8 +848,8 @@ async function createWorld() {
 const pending = {}, creatorCache = {};
 function applyWorld(result) {
     lastWorld = result.world || "";
-    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,
-      (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
+    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
+      result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
     if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
     if (result.world) {
@@ -839,7 +864,7 @@ function applyWorld(result) {
 }
 function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mientras estabas en otra
   const cached = creatorCache[id];
-  lastSetup = cached.setup;
+  lastSetup = cached.setup; freeGame = lastSetup.libre === "sí";
   portraitsOn = cached.setup.imagenes === "sí" && imagesReady;  // los de esta partida, no los de la anterior
   storyForm.remove();
   log.replaceChildren(worldCard);
@@ -1135,6 +1160,7 @@ async function openConversation(id) {
   if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
   setMechanics(conv.mecanicas);
   goal = conv.objetivo || "";
+  freeGame = !!conv.libre;
   hintReady = !!conv.pista;
   mission = conv.mision || "";
   hurts = (conv.consecuencias || []);
@@ -1436,7 +1462,7 @@ function showInfluence(cards) {
   let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
   if (goal) {
     goalLine = el("span", "goal");
-    goalLine.append(el("b", null, "Objetivo actual: "), goal);
+    goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), goal);
   }
   if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
   if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
@@ -2098,8 +2124,18 @@ function worldCards(data) {
     field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho, "secret"),
     field("Lo que acecha", data.amenaza, "secret"),
     field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final, "secret"),
-    field("Objetivo de esta parte", data.objetivo_parte, "secret"), field("Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
+    field("Objetivo de esta parte", data.objetivo_parte, "secret"), field(data.libre ? "Lo que persigues" : "Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
     field("Paso de la aventura", data.paso, "secret")));
+  if (data.rumores?.length) {  // modo libre: rumor → encargo (diste con quien sabe) → resuelto
+    const STATES = { rumor: "Rumor", encargo: "Encargo", cerrado: "Resuelto" };
+    const list = el("ul", "rumors");
+    for (const r of data.rumores) {
+      const li = el("li", "rumor-" + r.estado);
+      li.append(el("span", "label", STATES[r.estado] || r.estado), r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : ""));
+      list.append(li);
+    }
+    cards.push(card(el("h3", null, "Rumores"), el("small", null, "Lo que se oye por ahí. Síguelos si quieres: nada te obliga."), list));
+  }
   return cards;
 }
 

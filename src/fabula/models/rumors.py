@@ -1,0 +1,198 @@
+"""El modo libre (Miguel, al estilo de Old Greg's Tavern): sin misión, actos ni final. La historia va donde la lleve
+el jugador, y lo que la mueve son los rumores y lo que va quedando fijado por el camino.
+
+- **Rumores:** cada carta de la tirada se convierte en un rumor que corre por el mundo (lo escribe el creador del
+  mundo en sus «lecturas»: «lo que se oye — lo sabe Nombre»). Un rumor apunta a alguien que sabe más. Si el
+  jugador da con esa persona, el rumor pasa a **encargo**; cuando el analista cierra su hilo, queda **cerrado**. Si
+  nadie lo sigue en EXPIRES turnos, se enfría y sale de la lista. Python lleva la cuenta; los rumores viven también
+  como hilos (threads.py), así el narrador los recuerda y el analista los cierra sin un campo nuevo.
+- **Capítulos:** cada CHAPTER_TURNS turnos, una pausa como la de entre partes («La historia se está tejiendo…»):
+  la IA lee TODA la memoria (review.fit), escribe el repaso del capítulo (qué persigue el protagonista, qué pesa,
+  dónde está cada uno y qué contradicciones hay, con la versión que vale) y saca rumores nuevos de lo vivido y de
+  las cartas que quedan.
+
+En state.json: "rumores" (lista), "cartas_rumor" (las cartas que aún no son rumor), "capitulo" (capítulos hechos),
+"capitulo_turno" (turno del último) y "capitulo_repaso" (lo que recibe el narrador).
+"""
+from fabula.models import threads
+from fabula.models.conversation import Message
+from fabula.models.narrator_prompt import LANGUAGE
+
+START = 3            # rumores con los que empieza la partida (las primeras cartas de la tirada)
+MAX_ACTIVE = 4       # rumores vivos (sin cerrar) a la vez: más, y el jugador no sabe por dónde tirar
+PER_CHAPTER = 2      # rumores nuevos por capítulo, como mucho
+CHAPTER_TURNS = 8    # turnos entre un capítulo y el siguiente
+EXPIRES = 16         # turnos que dura un rumor que nadie sigue
+WORDS = 24           # largo de un rumor
+REVIEW_WORDS = 150   # largo del repaso del capítulo
+TAG = "Rumor: "
+RUMOR, TASK, DONE, COLD = "rumor", "encargo", "cerrado", "enfriado"
+WHO = " — lo sabe "
+
+# para el creador del mundo, en lugar de STORY_CARDS_RULE y CARDS_RULE (world.generate)
+CARDS_RULE = ("Modo libre: esta historia no tiene misión ni final; va donde la lleve el jugador. Saca de estas cartas "
+              "cómo está el mundo, las dos amenazas y a los rostros. Además, cada carta es un rumor que corre por el "
+              "mundo: en lecturas, para cada carta, el rumor tal como se oye (menos de 20 palabras, concreto: un "
+              "problema, una oportunidad, un misterio o una persona; cada uno hacia un lado distinto, sin resolverlo) "
+              f"y quién sabe más, así: «lo que se oye{WHO}Nombre» (un rostro o alguien nuevo con el estilo de "
+              "nombres). Las cartas no se nombran:\n")
+
+CHAPTER_PROMPT = """Eres el director de una partida de rol narrada en modo libre{player}: no hay misión ni final, la \
+historia va donde la lleva el jugador. Termina el capítulo {n}. Lee TODA la memoria de la partida y responde:
+- repaso: en un máximo de {words} palabras, en frases claras: qué parece perseguir ahora el protagonista (por lo que \
+hace, no por lo que le pidan), qué hilos, promesas o decisiones pesan más, dónde está y qué quiere cada rostro, y si \
+algo se contradice en la memoria (un nombre, un lugar, un hecho), cuál es la versión que vale: la más antigua, \
+salvo que el jugador la haya corregido en lo que tiene siempre presente.
+- persigue: lo que persigue ahora el protagonista, en una frase de menos de 15 palabras.
+- rumores: {count} rumores nuevos que corren por el mundo, nacidos de lo que ha pasado (consecuencias, rostros que \
+mueven ficha, hilos sueltos) y de estas cartas, sin nombrarlas: {cards}. Cada uno: texto (lo que se oye, menos de 20 \
+palabras, concreto) y quien (quién sabe más: un rostro o alguien nuevo). Distintos de los que ya corren: {known}.
+No inventes hechos que no estén en la memoria. {language}
+
+Responde en JSON: {{"repaso": "...", "persigue": "...", "rumores": [{{"texto": "...", "quien": "..."}}]}}"""
+
+_TEXT = {"type": "string"}
+_SCHEMA = {"type": "object", "properties": {
+    "repaso": _TEXT, "persigue": _TEXT,
+    "rumores": {"type": "array", "items": {"type": "object", "properties": {"texto": _TEXT, "quien": _TEXT},
+                                           "required": ["texto", "quien"]}}},
+    "required": ["repaso", "persigue", "rumores"]}
+
+
+def free(setup: dict | None) -> bool:
+    """¿Es una partida en modo libre?"""
+    return (setup or {}).get("libre") == "sí"
+
+
+def _cut(text, words: int) -> str:
+    parts = " ".join(str(text).split()).strip(" «»\"'").split()
+    return " ".join(parts[:words]).rstrip(",;") + ("…" if len(parts) > words else "")
+
+
+def parse_reading(text: str) -> tuple[str, str]:
+    """«Dicen que… — lo sabe Nela» → ("Dicen que…", "Nela"). Sin «lo sabe», quien queda vacío."""
+    text = " ".join(str(text).split())
+    for sep in (WHO, " - lo sabe ", " –lo sabe ", "; lo sabe ", ", lo sabe ", " (lo sabe "):
+        if sep in text:
+            what, _, who = text.partition(sep)
+            return _cut(what, WORDS).rstrip(" ,;—-"), who.strip(" .)").strip()
+    return _cut(text, WORDS), ""
+
+
+def from_spread(spread: list[dict], start: int = START) -> tuple[list[dict], list[dict]]:
+    """Las primeras `start` cartas de la tirada (con su lectura) → rumores; el resto se guarda para los capítulos."""
+    out = []
+    for c in spread[:start]:
+        what, who = parse_reading(c.get("lectura", ""))
+        if what:
+            out.append({"texto": what, "quien": who, "carta": c["carta"], "invertida": c.get("invertida", False)})
+    rest = [{"carta": c["carta"], "invertida": c.get("invertida", False)} for c in spread[start:]]
+    return out, rest
+
+
+def thread_text(r: dict) -> str:
+    """El rumor como hilo de la historia (lo que ven el narrador y el analista)."""
+    return TAG + r["texto"].rstrip(".…") + (f" (lo sabe {r['quien']})." if r.get("quien") else ".")
+
+
+def live(state: dict) -> list[dict]:
+    """Los rumores que siguen vivos (sin cerrar ni enfriar)."""
+    return [r for r in state.get("rumores", []) if r["estado"] in (RUMOR, TASK)]
+
+
+def add(state: dict, hilos: dict[str, list[str]], items: list[dict], turn: int) -> list[str]:
+    """Pone a correr rumores nuevos (sin pasar de MAX_ACTIVE vivos ni repetir uno). Devuelve los mensajes."""
+    known = {r["texto"].lower().rstrip(".…") for r in state.get("rumores", [])}
+    room = MAX_ACTIVE - len(live(state))
+    messages = []
+    for item in items:
+        what = _cut(item.get("texto", ""), WORDS)
+        if room <= 0 or not what or what.lower().rstrip(".…") in known:
+            continue
+        r = {"texto": what, "quien": _cut(item.get("quien", ""), 4).strip(" .") if item.get("quien") else "",
+             "estado": RUMOR, "turno": turn}
+        r |= {k: item[k] for k in ("carta", "invertida") if k in item}
+        r["hilo"] = thread_text(r)
+        state.setdefault("rumores", []).append(r)
+        hilos[threads.OPEN].append(f"(Turno {turn}) {r['hilo']}")
+        known.add(what.lower().rstrip(".…"))
+        room -= 1
+        messages.append(f"**Se oye un rumor** · {r['texto'].rstrip('.…')}."
+                        + (f" Quien sabe más: {r['quien']}." if r["quien"] else ""))
+    del state.setdefault("rumores", [])[:-30]  # los cerrados, solo para el panel
+    return messages
+
+
+def sync(state: dict, hilos: dict[str, list[str]], present: list[str], turn: int) -> list[str]:
+    """Tras el analista: un rumor cuyo hilo ya no está abierto, cerrado; si das con quien sabe más, encargo; si
+    nadie lo sigue en EXPIRES turnos, se enfría (y su hilo se cierra). Devuelve los mensajes."""
+    from fabula.models.characters import same_person
+    open_texts = {threads.text_of(t) for t in hilos[threads.OPEN]}
+    messages = []
+    for r in live(state):
+        if r["hilo"] not in open_texts:
+            r["estado"], r["fin"] = DONE, turn
+            messages.append(f"**Rumor resuelto** · {r['texto'].rstrip('.…')}.")
+        elif r["estado"] == RUMOR and r.get("quien") and any(same_person(r["quien"], p) for p in present):
+            r["estado"] = TASK
+            messages.append(f"**Has dado con quien sabe más** · {r['quien']}: {r['texto'].rstrip('.…')}.")
+        elif r["estado"] == RUMOR and turn - r.get("turno", turn) >= EXPIRES:
+            r["estado"], r["fin"] = COLD, turn
+            hilos[threads.OPEN] = [t for t in hilos[threads.OPEN] if threads.text_of(t) != r["hilo"]]
+    return messages
+
+
+def view(state: dict) -> list[dict]:
+    """Para el panel: los vivos primero, luego los cerrados más recientes."""
+    rows = [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"]} for r in live(state)]
+    done = [r for r in state.get("rumores", []) if r["estado"] == DONE][::-1][:5]
+    return rows + [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"]} for r in done]
+
+
+def chapter_due(state: dict) -> bool:
+    """¿Toca cerrar capítulo? Cada CHAPTER_TURNS turnos desde el anterior (o desde el principio)."""
+    return state.get("turno", 0) - state.get("capitulo_turno", 0) >= CHAPTER_TURNS
+
+
+def chapter(client, text: str, n: int, cards: list[str], known: list[str], player: str = "",
+            count: int = PER_CHAPTER) -> dict:
+    """El repaso del capítulo `n` sobre toda la memoria (`text`, ya ajustada con review.fit) y `count` rumores
+    nuevos. {"repaso", "persigue", "rumores": [{"texto", "quien"}]}. Lanza OSError o ValueError si la IA falla."""
+    system = CHAPTER_PROMPT.format(player=f" (protagonista: {player})" if player else "", n=n, words=REVIEW_WORDS,
+                                   count=count, cards="; ".join(cards) or "ninguna",
+                                   known="; ".join(known) or "ninguno", language=LANGUAGE)
+    data = client.chat_json([Message("system", system), Message("user", text)], _SCHEMA, temperature=0.4,
+                            max_tokens=700)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    items = [i for i in data.get("rumores") or [] if isinstance(i, dict)] if isinstance(data.get("rumores"), list) else []
+    return {"repaso": _cut(data.get("repaso", ""), REVIEW_WORDS + 20),
+            "persigue": _cut(data.get("persigue", ""), 18).rstrip("."),
+            "rumores": [{"texto": str(i.get("texto", "")), "quien": str(i.get("quien", ""))} for i in items][:count]}
+
+
+def narrator_line(state: dict) -> str:
+    """El rumbo en modo libre: lo que persigue el protagonista y el repaso del último capítulo."""
+    parts = []
+    if state.get("objetivo"):
+        parts.append(f"Lo que persigue ahora el protagonista (por lo que hace): {state['objetivo'].rstrip('.')}.")
+    if state.get("capitulo_repaso"):
+        parts.append(f"Repaso del capítulo anterior (lo que vale si algo choca): {state['capitulo_repaso']}")
+    return " ".join(parts)
+
+
+if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.rumors
+    assert parse_reading("Dicen que el faro se enciende solo — lo sabe Nela.") == ("Dicen que el faro se enciende solo", "Nela")
+    assert parse_reading("Algo raro pasa en el puerto") == ("Algo raro pasa en el puerto", "")
+    st, h = {"turno": 0}, {threads.OPEN: [], threads.CLOSED: []}
+    first, rest = from_spread([{"carta": "La Luna", "lectura": "Un barco sin nadie — lo sabe Brenn"},
+                               {"carta": "El Sol", "lectura": "Pagan bien por ir al norte"},
+                               {"carta": "La Torre", "lectura": ""}, {"carta": "El Loco"}])
+    assert len(first) == 2 and rest == [{"carta": "El Loco", "invertida": False}]
+    assert len(add(st, h, first, 1)) == 2 and len(h[threads.OPEN]) == 2
+    assert add(st, h, first, 2) == []  # repetidos
+    assert sync(st, h, ["Brenn"], 3)[0].startswith("**Has dado") and st["rumores"][0]["estado"] == TASK
+    threads.update(h, [], [1], 4)
+    assert sync(st, h, [], 4)[0].startswith("**Rumor resuelto") and st["rumores"][0]["estado"] == DONE
+    assert sync(st, h, [], 1 + EXPIRES) == [] and st["rumores"][1]["estado"] == COLD and not h[threads.OPEN]
+    print("ok")

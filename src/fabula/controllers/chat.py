@@ -11,7 +11,7 @@ from fabula.models.characters import (CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS
                                       same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models import feelings as feel
+from fabula.models import rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
@@ -307,6 +307,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         world |= shape
         setup.pop("rotacion", None)  # vive en el mundo
         setup.pop("estructura_ambiente", None)
+        free = rumors.free(setup)
+        if free:  # modo libre: ni misión ni meta final; la tirada son rumores (rumors.py)
+            world |= {"mision": "", "rostro_mision": "", "objetivo_final": ""}
         story.save_setup(setup | {"mundo": world})
         story.save_plots(setup["tramas_libres"])
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
@@ -347,10 +350,17 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                  "influencia": influence, "consecuencias": conseq.empty(),
                  # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
                  "elementos": dealt}
+        hilos = {threads.OPEN: [], threads.CLOSED: []}
+        if free:
+            first, rest = rumors.from_spread(spread)
+            state["cartas_rumor"] = rest
+            rumors.add(state, hilos, first, 0)
+        threads.save(story.threads_path, hilos)  # «Otro mundo»: sin los hilos del anterior
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
-        return {"world": public_view(world, faces, titles(setup)), "mundo": world_card(world, faces, titles(setup)),
+        return {"world": public_view(world, faces, titles(setup)),
+                "mundo": world_card(world, faces, titles(setup)) | ({"rumores": rumors.view(state)} if free else {}),
                 "tirada": self._spread_view(spread, setup),
                 "historia": self.draw_story(setup, draw=False),  # tu tirada, con el elemento de cada carta
                 "ficha": self._player_sheet(setup | {"mundo": world}),
@@ -510,6 +520,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "fin_aventura": bool(state.get("fin_aventura")),
                 "objetivo_parte": self._part(setup, state)[1] if spoilers else "",
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
+                "libre": rumors.free(setup), "rumores": rumors.view(state) if rumors.free(setup) else [],
                 "decisiones": decisions.panel(state.get("decisiones", [])),
                 "diario": self._diary_view(story, state),
                 "amenaza": (f"{offscreen.THREAT_WORDS[state['amenaza']]} ({state['amenaza']}/{offscreen.THREAT_SLOTS})"
@@ -883,8 +894,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     and a is not b and arcs.set_link(a, b.name, link):
                 changed.add(a.name)
 
+        free = rumors.free(setup)
         if analysis.new_threads or analysis.closed_threads:
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
+            threads.save(story.threads_path, open_threads)
+        if free and state.get("rumores"):  # modo libre: rumor → encargo (das con quien sabe) → cerrado (rumors.py)
+            told = rumors.sync(state, open_threads, [c.name for c in present], turn)
+            messages += [("tarot", m) for m in told]
             threads.save(story.threads_path, open_threads)
         # cuántos turnos lleva la escena con lo mismo (en las pruebas con Gemma, 8-10 turnos con la misma exigencia)
         theme = analysis.theme or state.get("tema", "")
@@ -982,7 +998,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
-                if step + 1 == len(steps) - 1 and not state.get("final"):  # fin de la aventura: elige qué sigue
+                if step + 1 == len(steps) - 1 and not state.get("final") and not free:  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
                 if step + 1 < len(kinds) and kinds[step + 1] in ("suceso", "climax"):
                     state["tejer"] = step + 1  # se planea en la pausa (weave), tras leer toda la memoria
@@ -1001,6 +1017,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                              if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
+        if free and state.get("paso", 0) > 0 and rumors.chapter_due(state):  # modo libre: cierre de capítulo
+            state["tejer"] = len(steps) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
         now = state.get("paso", 0)
         kinds_now = self._kinds(setup)

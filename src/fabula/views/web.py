@@ -132,6 +132,7 @@ class StorySetup(BaseModel):
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
+    libre: Literal["sí", "no"] = "no"  # «sí»: modo libre, sin misión ni final; la tirada son rumores (rumors.py)
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
     muerte: Literal["sí", "no"] = "no"  # «sí»: llenar la sexta consecuencia es el final
@@ -436,6 +437,7 @@ def get_conversation(conversation_id: int):
             "imagenes": controller.wants_portraits(conversation_id),
             "pista": controller.hint_ready(conversation_id),
             "mision": controller.mission(conversation_id),
+            "libre": bool((controller.sheets(conversation_id) or {}).get("libre")),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 

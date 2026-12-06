@@ -8,7 +8,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
-from fabula.models import plot_types, review, romance
+from fabula.models import plot_types, review, romance, rumors
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
 from fabula.models.steps import step_faces, mission_index, prepare_event
@@ -31,6 +31,8 @@ class Adventure:
         state = story.load_state()
         step = state.pop("tejer", None)
         setup = story.load_setup() or {}
+        if step is not None and setup.get("mundo") and rumors.free(setup):  # modo libre: no hay partes, capítulos
+            return self._chapter(conversation_id, story, setup, state)
         kinds = self._kinds(setup)
         if step is None or not setup.get("mundo") or step >= len(kinds):
             story.save_state(state)
@@ -54,6 +56,52 @@ class Adventure:
             act = omens.act_start(setup, n)  # la carta del acto que empieza: lo que viene sale de ella
             messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")
                              + (f"\n\nEmpieza el {act}: lo que viene sale de esta carta." if act else "")))
+        story.save_state(state)
+        for role, content in messages:
+            self.store.add_message(conversation_id, role, content)
+        return {"mensajes": [{"role": role, "content": content} for role, content in messages],
+                "objetivo": state.get("objetivo") or self._goal(setup, state)}
+
+    def _chapter(self, conversation_id: int, story: Story, setup: dict, state: dict) -> dict:
+        """El cierre de capítulo del modo libre (rumors.py): la IA lee TODA la memoria, escribe el repaso (lo que
+        persigue el protagonista, lo que pesa, las contradicciones y la versión que vale) y saca rumores nuevos de lo
+        vivido y de las cartas que quedan de la tirada. Fuera de escena, un rostro mueve ficha. Si la IA falla, el
+        capítulo se cierra igual, sin repaso ni rumores."""
+        n, turn = state.get("capitulo", 0) + 1, state.get("turno", 0)
+        hilos = threads.load(story.threads_path)
+        count = max(0, min(rumors.PER_CHAPTER, rumors.MAX_ACTIVE - len(rumors.live(state))))
+        if not state.get("mazos"):
+            state["mazos"] = new_decks(self.rng)
+        rest = state.get("cartas_rumor", [])
+        cards = rest[:count] + [draw_vision(state["mazos"], self.rng) for _ in range(count - len(rest[:count]))]
+        out = {}
+        try:
+            with self._measure(story, "capitulo"):
+                text = review.fit(self.client, review.digest(self._memory_sections(story, setup, state)),
+                                  setup.get("nombre", ""))
+                out = rumors.chapter(self.client, text, n, [label(c["carta"], c["invertida"]) for c in cards],
+                                     [r["texto"] for r in rumors.live(state)], setup.get("nombre", ""), count)
+        except (OSError, ValueError):
+            pass
+        state |= {"capitulo": n, "capitulo_turno": turn}
+        if out.get("repaso"):
+            state["capitulo_repaso"] = out["repaso"]
+        if out.get("persigue"):
+            state["objetivo"] = out["persigue"][:1].upper() + out["persigue"][1:]
+        items = [r | {"carta": c["carta"], "invertida": c["invertida"]} for r, c in zip(out.get("rumores", []), cards)]
+        state["cartas_rumor"] = rest[min(len(items), len(rest)):]
+        heard = rumors.add(state, hilos, items, turn)
+        threads.save(story.threads_path, hilos)
+        messages = [("tarot", f"**Fin del capítulo {n}**"
+                     + (f" · Lo que persigues: {state['objetivo'].rstrip('.')}." if out.get("persigue") else ""))]
+        messages += [("tarot", m) for m in heard]
+        # fuera de escena, un rostro mueve ficha (como al empezar cada mini-misión en la aventura)
+        faces = [c.name for c in story.characters.all() if c.sections.get(ROLE)]
+        if mover := offscreen.pick_mover(faces, state.get("presentes", []), state.get("movimientos", [])):
+            entry = offscreen.move(mover, state.get("paso", 0), state["mazos"], self.rng)
+            state.setdefault("movimientos", []).append(entry)
+            del state["movimientos"][:-offscreen.KEPT_MOVES]
+            messages.append(("tarot", offscreen.reveal_line(entry)))
         story.save_state(state)
         for role, content in messages:
             self.store.add_message(conversation_id, role, content)
@@ -98,6 +146,7 @@ class Adventure:
                 ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
                 ("Los rostros", faces),
                 ("Fuera de escena", moves),
+                ("Rumores que corren", [threads.text_of(r["hilo"]) + f" ({r['estado']})" for r in rumors.live(state)]),
                 ("Dónde estamos", situation)]
 
     @staticmethod
@@ -177,7 +226,7 @@ class Adventure:
         """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
         {"aventura", "terminada": True}. None si la partida no tiene pasos."""
         steps = self._steps(setup)
-        if not steps:
+        if not steps or rumors.free(setup):  # el modo libre no tiene pasos que contar
             return None
         i, n = min(state.get("paso", 0), len(steps) - 1), state.get("aventura", 1)
         return {"aventura": n, "terminada": True} if i == len(steps) - 1 else {"aventura": n, "paso": i + 1,

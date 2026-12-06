@@ -17,7 +17,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import elements, persona, omens, plots
+from fabula.models import elements, persona, omens, plots, rumors
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, SUBPLOT_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
@@ -938,8 +938,9 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        cards=((STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE
-               + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
+        cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
+                else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
+               + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread) + "\n")
         if spread else "",
@@ -1038,8 +1039,9 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         premise=premise(setup),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
-        cards=((STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE
-               + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
+        cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
+                else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
+               + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread)
                + "\n") if spread else "",
@@ -1295,7 +1297,7 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
         f"{names['amenaza_vigente']}: {world['amenaza_vigente']}",
         f"{names['amenaza_acecho']} (aún no ha estallado; anúncialo con señales): {world['amenaza_acecho']}",
         f"Estilo de nombres (úsalo para cualquier personaje nuevo): {world['estilo_nombres']}",
-        f"Misión: {world['mision']}",
+        *([f"Misión: {world['mision']}"] if world.get("mision") else []),  # en el modo libre, sin misión
         *([f"Objetivo final de la aventura (fijo: todo el camino lleva hacia él): {world['objetivo_final']}"]
           if world.get("objetivo_final") else []),
         f"Secreto (solo lo sabes tú; desvélalo con pistas, poco a poco): {world['secreto']}",

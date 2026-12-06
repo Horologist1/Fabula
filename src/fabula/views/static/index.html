@@ -87,7 +87,7 @@
         <legend>Ritmo <small>(cada cuánto llegan los problemas · tranquilo: más calma y charla · trepidante: problemas casi cada turno)</small></legend>
         <div class="genres" id="rhythm"></div>
       </fieldset>
-      <fieldset>
+      <fieldset id="durationBox">
         <legend>Duración de la aventura <small>(corta: unos 25 turnos · media: unos 40 · larga: unos 80; al acabar puedes seguir con otra aventura)</small></legend>
         <div class="genres" id="duration"></div>
       </fieldset>
@@ -104,6 +104,9 @@
         </label>
         <label class="check"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
+        </label>
+        <label class="check feature-free"><input type="checkbox" id="freeMode">
+          <span>Modo libre <small>(sin misión ni final: la historia va donde la lleves; tu tirada son rumores que corren por el mundo, y cada pocos turnos se cierra un capítulo)</small></span>
         </label>
         <details class="machine" id="elementsFold">
           <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno o escribir tus ideas)</small></summary>
@@ -177,7 +180,7 @@
     </section>
     <section class="step-box story-draw">
       <h4>Tu tirada<span id="storyName"></span></h4>
-      <small>Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
+      <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
       <div id="storyCards"></div>
       <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
     </section>

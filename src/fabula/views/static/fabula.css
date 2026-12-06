@@ -541,3 +541,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .story-spread.larga .s2 .tarot-img.reversed { transform: rotate(270deg); }
 .story-spread.larga .s2 > small, .story-spread.larga .s2 .tcard > small, .story-spread.larga .s2 .slot-element { display: none; }
 .spread-caption { margin: 6px 0 0; text-align: center; font-size: 0.8rem; opacity: .85; }
+
+/* modo libre (rumors.py): rumores en el paso Mundo y en las fichas */
+form.free .slot-element { display: none; }
+.wv-rumors-title { display: block; margin-top: 10px; }
+.wv-rumors, .rumors { margin: 4px 0 0; padding-left: 1.2em; }
+.rumors li { margin: 4px 0; }
+.rumors .label { margin-right: 6px; }
+.rumors .rumor-cerrado { opacity: .6; }

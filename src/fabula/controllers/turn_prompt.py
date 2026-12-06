@@ -19,7 +19,8 @@ from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_bloc
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, definers, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
-from fabula.models.steps import adventure_kinds, adventure_steps
+from fabula.models.steps import FREE, adventure_kinds, adventure_steps
+from fabula.models import rumors
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -84,6 +85,11 @@ ACTION_WORDS = re.compile(r"\b(ataco|atacar|golpeo|disparo|corro|huyo|escapo|rob
 TRAVEL_WORDS = re.compile(r"\b(voy|vamos|me dirijo|nos dirigimos|viajo|viajamos|camino|caminamos|me marcho|nos "
                           r"marchamos|regreso|regresamos|vuelvo|volvemos) (a|al|hacia|hasta)\b|\b(espero|esperamos|"
                           r"duermo|dormimos|descanso|descansamos) (hasta|a que)\b", re.IGNORECASE)
+
+
+def step_duration(setup: dict) -> str:
+    """La duración que decide los pasos: «libre» en el modo libre (solo prólogo y juego libre, rumors.py)."""
+    return FREE if rumors.free(setup) else setup.get("duracion", "")
 
 
 def travel_line(text: str) -> str:
@@ -193,6 +199,7 @@ class TurnPrompt:
         """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
         steps = self._steps(setup)
         if (len(steps) < 2 or state.get("paso", 0) != len(steps) - 2 or setup.get("mecanicas") == "no"
+                or rumors.free(setup)  # el modo libre no tiene clímax
                 or not aptitudes(setup.get("mundo"))):
             return None
         return state.get("reloj", 0)
@@ -283,7 +290,7 @@ class TurnPrompt:
         if not world:
             return []
         return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
-                               (state or {}).get("cartas_pasos", []), setup.get("duracion", ""),
+                               (state or {}).get("cartas_pasos", []), step_duration(setup),
                                setup.get("narrador", ""), setup.get("prosa", ""))
 
     def _deal_steps(self, setup: dict, decks: dict, chosen: list[str]) -> tuple[list[dict], list[dict]]:
@@ -296,6 +303,8 @@ class TurnPrompt:
         kinds = self._kinds(setup)
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup)[:-1]]
         cards = omens.spread(setup)
+        if rumors.free(setup):  # modo libre: las cartas son rumores, no hay pasos que repartir
+            return steps, []
         if not cards:
             return steps, elements.deal(chosen, kinds, decks, self.rng,
                                         step_faces(setup["mundo"], setup.get("duracion", "")))
@@ -308,7 +317,7 @@ class TurnPrompt:
     @staticmethod
     def _kinds(setup: dict) -> list[str]:
         """El tipo de cada paso (ver steps.adventure_kinds); vacío si no hay mundo."""
-        return adventure_kinds(setup["mundo"], setup.get("duracion", "")) if setup.get("mundo") else []
+        return adventure_kinds(setup["mundo"], step_duration(setup)) if setup.get("mundo") else []
 
     def _step_line(self, setup: dict, state: dict, pulse: str = "") -> str:
         steps = self._steps(setup, state)
@@ -333,7 +342,9 @@ class TurnPrompt:
             guide += f" En esta historia, ocurre así: {happens}"
         if odd := self._odd_event(setup, state, i):
             guide += " " + odd
-        return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
+        head = (f"{title}:" if rumors.free(setup) and i else  # libre: sin «paso 2/2», que suena a final
+                f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
+        return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie; el mundo reacciona "
                          "al jugador.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
@@ -439,7 +450,7 @@ class TurnPrompt:
         if not kinds:
             return []
         n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
-        step = arcs.stage(n, parts)
+        step = min(1, state.get("capitulo", 0)) if rumors.free(setup) else arcs.stage(n, parts)  # libre: sin final
         return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
 
     def _landmarks(self, setup: dict) -> tuple[int, int]:
@@ -496,6 +507,8 @@ class TurnPrompt:
         """El rumbo, en una sola escalera: objetivo final → objetivo de esta parte (el del paso va en la línea del
         paso). Antes llegaban hasta cinco «metas» sueltas a la vez (misión, objetivo final, de la parte, del lugar
         y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel)."""
+        if rumors.free(setup):  # modo libre: sin rumbo fijo, lo que persigue y el repaso del capítulo
+            return rumors.narrator_line(state)
         n, goal = self._part(setup, state)
         final = ((setup.get("mundo") or {}).get("objetivo_final") or "").rstrip(".")
         if not goal and not final:

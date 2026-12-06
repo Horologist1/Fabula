@@ -40,6 +40,7 @@ SETUP_FIELDS = {
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "ideas": (STORY, "Otras ideas del jugador"), "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
+    "libre": (STORY, "Modo libre"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"), "estilo_retratos": (STORY, "Estilo de los retratos"),
     # la tirada de la historia (omens.py): una carta por mini-misión, «La Luna, invertida»

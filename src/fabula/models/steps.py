@@ -67,6 +67,12 @@ def opening(world: dict, style: str = "") -> str:
     return pool[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(pool)]
 
 
+FREE = "libre"  # la «duración» de las partidas en modo libre (TurnPrompt._duration)
+FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo que persigue el jugador y lo que ha "
+              "quedado abierto; el mundo reacciona a lo que hace, con consecuencias. Los rumores son puertas que el "
+              "jugador puede abrir o no: no lo empujes hacia ninguno.")
+
+
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
                     cards: list[dict] = (), duration: str = "", style: str = "",
                     prose: str = "") -> list[tuple[str, str]]:
@@ -145,6 +151,9 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
+
+    if duration == FREE:  # modo libre (rumors.py): sin misión, actos ni final; la historia va donde la lleve el jugador
+        return [steps[0], ("Historia libre", FREE_GUIDE, "despues")]
 
     def road(card_index: int) -> str:
         card = cards[card_index] if card_index < len(cards) else None

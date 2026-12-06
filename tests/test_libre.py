@@ -1,0 +1,63 @@
+"""El modo libre (rumors.py): sin misión ni final; la tirada son rumores y cada pocos turnos se cierra un capítulo."""
+from fabula.models import rumors, threads
+from tests.test_chat import ARIA, WORLD_JSON, WorldClient, analysis, make, play
+
+READINGS = ["Un barco llega sin tripulación — lo sabe Orsk", "Pagan oro por subir a la Abadía — lo sabe Tieva",
+            "Alguien deja velas encendidas en las tumbas"]
+
+
+class FreeClient(WorldClient):
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "Diseñas el mundo" in messages[0].content:
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            keys = list(schema["properties"]["lecturas"]["properties"])
+            return data | {"lecturas": dict(zip(keys, READINGS))}
+        if "Termina el capítulo" in messages[0].content:
+            self.chapter_prompt = messages[0].content
+            return {"repaso": "Aria busca al dueño del barco; Orsk la evita.", "persigue": "averiguar de quién es el barco",
+                    "rumores": [{"texto": "El campanero ha vuelto a tocar a muerto", "quien": "Bram"},
+                                {"texto": "Otro rumor que no cabe", "quien": ""}]}
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+def test_modo_libre_rumores_y_capitulos(tmp_path):
+    client = FreeClient([analysis(), analysis(presentes=[{"nombre": "Orsk"}])] + [analysis()] * 20)
+    controller, store = make(tmp_path, client)
+    client.controller = controller
+    conv = controller.create()
+    cards = controller.draw_story({"duracion": "corta"})["cartas"]
+    assert controller.start_story(conv.id, ARIA | cards | {"duracion": "corta", "libre": "sí", "elementos_modo": "tirada"})
+    result = controller.create_world(conv.id)
+    assert "Modo libre" in client.world_prompt and "(misión 1" not in client.world_prompt
+    story = controller.story(conv.id)
+    setup, state = story.load_setup(), story.load_state()
+    # sin misión, meta ni pasos: prólogo y juego libre
+    assert setup["mundo"]["mision"] == "" and not setup["mundo"].get("objetivo_final")
+    assert controller._kinds(setup) == ["prologo", "despues"] and state["elementos"] == []
+    assert [r["quien"] for r in state["rumores"]] == ["Orsk", "Tieva", ""]
+    assert [r["texto"] for r in result["mundo"]["rumores"]][0] == "Un barco llega sin tripulación"
+    assert threads.load(story.threads_path)[threads.OPEN][0].endswith("Rumor: Un barco llega sin tripulación (lo sabe Orsk).")
+
+    play(controller, conv.id, "Empiezo")  # prólogo
+    narrated = client.received[-3].content + client.received[-2].content
+    assert "Misión:" not in "".join(m.content for m in client.received) and "Rumbo:" not in narrated
+    state = story.load_state()
+    assert state["paso"] == 1 and not state.get("fin_aventura")
+    out = play(controller, conv.id, "Busco a Orsk en el muelle")  # das con quien sabe más
+    assert any("Has dado con quien sabe más" in m["content"] for m in out["messages"])
+    assert story.load_state()["rumores"][0]["estado"] == rumors.TASK
+    assert controller._progress_view(setup, story.load_state()) is None
+    assert controller.sheets(conv.id)["libre"] and controller.sheets(conv.id)["rumores"][0]["estado"] == "encargo"
+
+    for i in range(rumors.CHAPTER_TURNS - 2):
+        out = play(controller, conv.id, f"Sigo {i}")
+    assert out["tejer"]
+    woven = controller.weave(conv.id)
+    state = story.load_state()
+    assert state["capitulo"] == 1 and "tejer" not in state and state["objetivo"] == "Averiguar de quién es el barco"
+    assert woven["mensajes"][0]["content"].startswith("**Fin del capítulo 1**")
+    assert len(rumors.live(state)) == rumors.MAX_ACTIVE  # 3 + 1: el segundo ya no cabe
+    assert "Un barco llega sin tripulación" in client.chapter_prompt  # los que ya corren, para no repetirlos
+    play(controller, conv.id, "Voy a la Abadía")
+    scene = "".join(m.content for m in client.received)
+    assert "Repaso del capítulo anterior" in scene and "Lo que persigue ahora el protagonista" in scene
