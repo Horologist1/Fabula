@@ -614,6 +614,15 @@ def weave_story(conversation_id: int):
     return result
 
 
+@app.get("/conversations/{conversation_id}/estructura")
+def get_structure(conversation_id: int):
+    """La estructura de la historia, para depurar (spoilers)."""
+    result = controller.structure(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida sin mundo")
+    return result
+
+
 @app.get("/conversations/{conversation_id}/sheets")
 def get_sheets(conversation_id: int, spoilers: bool = False):
     """Fichas de la partida para el panel lateral (personajes, mundo, historia)."""

@@ -1805,3 +1805,17 @@ def test_el_prologo_presenta_a_alguien_segun_el_narrador():
     assert people_detail("noir") == PEOPLE_DETAIL[0] and people_detail("romántico") == PEOPLE_DETAIL[2]
     assert people_detail("") == PEOPLE_DETAIL[1]
     assert step_goal("Prólogo", "Este turno, 160-220 palabras.", "prologo") == ""
+
+
+def test_estructura_de_la_historia_para_depurar(tmp_path):
+    """Miguel: en el resumen del mundo, bajo spoiler, ver cómo está montada la historia."""
+    client = WorldClient([analysis()] * 4)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    assert controller.structure(conv.id) is None
+    controller.start_story(conv.id, ARIA | {"duracion": "media"})
+    controller.create_world(conv.id)
+    s = controller.structure(conv.id)
+    assert s["pasos"][0]["titulo"] == "Prólogo" and s["pasos"][0]["actual"] and s["secreto"]
+    assert any(p["tipo"] == "mision" and p["rostro"] for p in s["pasos"]) and s["papeles"]
+    assert s["pasos"][-1]["parte"] > 1

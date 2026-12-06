@@ -155,6 +155,14 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-hint { color: var(--muted); font-size: 0.8rem; }
 .wv-fold summary { cursor: pointer; font-weight: 600; }
 .wv-fold[open] { display: grid; gap: 6px; }
+.wv-debug summary { color: var(--muted); }
+.wv-steps-wrap { overflow-x: auto; }
+.wv-steps { border-collapse: collapse; font-size: 0.8rem; width: 100%; }
+.wv-steps th, .wv-steps td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.wv-steps td:nth-child(-n+2), .wv-steps td:nth-child(4), .wv-steps td:nth-child(6), .wv-steps th { white-space: nowrap; }
+.wv-steps td:nth-child(3) { min-width: 7em; }
+.wv-steps td:nth-child(5) { min-width: 8em; }
+.wv-steps tr.current td { background: var(--bot); font-weight: 600; }
 @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
 .story-draw { display: grid; gap: 8px; }
 .elements-groups { display: grid; gap: 6px; }

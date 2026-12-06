@@ -22,7 +22,7 @@ from fabula.models import review
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
-from fabula.models.world import (world_card, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
+from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
 
 
@@ -310,6 +310,39 @@ class ChatController(TurnPrompt):
                 "tirada": self._spread_view(spread, setup),
                 "ficha": self._player_sheet(setup | {"mundo": world}),
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
+
+    def structure(self, conversation_id: int) -> dict | None:
+        """Cómo está montada la historia, para depurar (Miguel; en el paso Mundo, bajo spoiler): partes y su carta de
+        acto, cada paso con su tipo, carta, rostro y elementos, los papeles, el secreto y la meta. None sin mundo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup() or {}
+        world = setup.get("mundo")
+        if not world:
+            return None
+        state = story.load_state()
+        steps, kinds = self._steps(setup, state), self._kinds(setup)
+        cards = state.get("cartas_pasos", [])
+        faces = step_faces(world, setup.get("duracion", ""))
+        face_names = {key: face_name(world, plots.main(setup)["roles"], key) for key in set(faces.values())}
+        dealt = state.get("elementos", [])
+        rows, part = [], 1
+        for i, (title, _) in enumerate(steps):
+            kind = kinds[i] if i < len(kinds) else ""
+            if kind == "suceso" and i:
+                part += 1
+            rows.append({"n": i + 1, "titulo": title, "tipo": kind, "parte": part,
+                         "carta": label(cards[i]["carta"], cards[i]["invertida"]) if i < len(cards) else "",
+                         "rostro": face_names.get(faces.get(i, ""), ""),
+                         "elementos": [elements.NAMES.get(e["clave"], e["clave"]) for e in dealt if e["paso"] == i],
+                         "objetivo": self._step_goal(setup, state, steps, i),
+                         "momento": state.get("momentos", {}).get(str(i), ""),
+                         "actual": i == state.get("paso", 0)})
+        return {"pasos": rows, "actos": [omens.act_card(setup, n) for n in (1, 2, 4)],
+                "papeles": world.get("rostros", []), "objetivo_final": world.get("objetivo_final", ""),
+                "secreto": world.get("secreto", ""), "amenaza_acecho": world.get("amenaza_acecho", ""),
+                "revelacion": f"{world.get('revelacion', '') or 'de la trama'}, tras la mini-misión "
+                              f"{world.get('revelacion_en', '') or 'de la mitad'} del acto II",
+                "partes": state.get("partes", {})}
 
     @staticmethod
     def _player_sheet(setup: dict) -> dict:

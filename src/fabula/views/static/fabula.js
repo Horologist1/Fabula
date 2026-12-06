@@ -701,7 +701,44 @@ function worldView(m) {
   box.append(section("Tu aventura", "Así arranca y hacia dónde va.", list,
                      m.lugares.length && el("small", "wv-hint", "Lugares que visitarás, en orden:"), m.lugares.length && places));
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
+  box.append(structureFold());
   return box;
+}
+
+// La estructura de la historia, para depurar (Miguel): plegada y con aviso de spoiler; se pide al abrirla
+function structureFold() {
+  const fold = el("details", "wv-fold wv-debug");
+  fold.append(el("summary", null, "Estructura de la historia (spoilers, para depurar)"));
+  fold.addEventListener("toggle", async () => {
+    if (!fold.open || fold.dataset.loaded) return;
+    let d;
+    try {
+      d = await (await api("GET", "/conversations/" + currentId + "/estructura")).json();
+    } catch (err) {
+      fold.append(el("p", null, "No se pudo cargar (" + err.message + ")."));
+      return;
+    }
+    fold.dataset.loaded = "1";
+    const facts = el("dl", "wv-adventure");
+    for (const [k, v] of [["Meta final", d.objetivo_final], ["Secreto", d.secreto], ["Lo que acecha", d.amenaza_acecho],
+                          ["Revelación", d.revelacion], ["Actos", d.actos.filter(Boolean).join(" · ")],
+                          ["Rostros y papeles", d.papeles.join(" · ")]])
+      if (v) facts.append(el("dt", null, k), el("dd", null, v));
+    const table = el("table", "wv-steps");
+    const head = el("tr");
+    ["#", "Parte", "Paso", "Tipo", "Carta", "Rostro", "Elementos", "Se cumple si…"].forEach((h) => head.append(el("th", null, h)));
+    table.append(head);
+    for (const r of d.pasos) {
+      const tr = el("tr", r.actual ? "current" : null);
+      [r.n, r.parte, r.titulo + (r.momento ? " — " + r.momento : ""), r.tipo, (r.carta || "").split(" — ")[0], r.rostro, r.elementos.join(", "), r.objetivo]
+        .forEach((v) => tr.append(el("td", null, String(v ?? ""))));
+      table.append(tr);
+    }
+    const scroll = el("div", "wv-steps-wrap");
+    scroll.append(table);
+    fold.append(facts, scroll);
+  });
+  return fold;
 }
 
 async function createWorld() {
