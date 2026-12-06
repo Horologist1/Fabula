@@ -888,27 +888,62 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   }
 }
 
-// Cómo se juega, en pocas líneas, justo antes de «Comenzar» (Miguel): solo las reglas que tiene esta partida
+// Las cartas y el sistema, de un vistazo, justo antes de «Comenzar» (Miguel): la baraja, derecho e invertida, los
+// palos y, si hay mecánicas, cómo se resuelve una prueba. Con las imágenes de las cartas
+const SUIT_APTITUDE = { Espadas: "Ingenio", Bastos: "Vigor", Copas: "Empatía", Oros: "Saber" };
 function rulesReminder(s) {
   const box = el("section", "recap-box rules");
-  const rule = (title, textLine) => { const li = el("li"); li.append(el("b", null, title + " "), textLine); return li; };
-  const list = el("ul");
-  list.append(
-    rule("Tú decides.", "Escribe lo que haces o dices; el narrador nunca habla ni actúa por ti."),
-    rule("Sin prisa.", "Puedes charlar y rolear: no todo tiene que avanzar, y eso no gasta la aventura."));
-  if (s.mecanicas === "sí") list.append(
-    rule("Pruebas.", "Si algo tiene riesgo, el mundo juega una carta y tú eliges una de tu mano. El triunfo es el "
-         + "palo de tu aptitud: si la tuya es de triunfo y la del mundo no, lo consigues sin coste; si las dos lo son "
-         + "(o ninguna), gana la más alta (el As vale 11) y lo consigues con un precio; si no, fallas."),
-    rule("Influencia.", "Cartas de reserva que puedes jugar en una prueba; se gastan y se recuperan pagando un precio."),
-    rule("Consecuencias.", "Seis casillas: las leves pasan pronto, las moderadas duran la aventura y las graves se "
-         + "quedan." + (s.muerte === "sí" ? " Si no queda hueco, puedes morir." : "")));
-  list.append(
-    rule("Lo que eliges vuelve.", "Las decisiones con coste regresan unos turnos después, a favor o en contra."),
-    rule("Se descubre jugando.", "Los personajes y sus secretos se revelan al conocerlos; «Ver secretos» lo enseña todo."));
-  box.append(el("h4", null, "Cómo se juega"), list);
+  const tile = (card, title, line, reversed = false) => {
+    const t = el("div", "rule-tile");
+    const words = el("div");
+    words.append(el("b", null, title), el("span", null, line));
+    t.append(tarotImg(card, reversed), words);
+    return t;
+  };
+  const group = (title, ...tiles) => {
+    const g = el("div", "rule-group");
+    g.append(el("h5", null, title), ...tiles);
+    return g;
+  };
+  const deck = group("La baraja",
+    tile("El Sol", "Arcanos mayores", "Tu forma de ser, la tirada de tu historia y la carta de cada paso de la aventura."),
+    tile("Reina de Copas", "Figuras", "El carácter de cada personaje. Boca abajo hasta que lo conoces."),
+    tile("Siete de Espadas", "Números", mechanicsOn(s) ? "Las cartas de las pruebas: tu mano contra la del mundo."
+                                                        : "Se usan en las pruebas (activa las mecánicas para jugarlas)."));
+  const sides = group("Derecho o invertida",
+    tile("La Estrella", "Derecho", "A favor: lo que anuncia te ayuda."),
+    tile("La Estrella", "Invertida", "Se tuerce: lo mismo, en contra o a destiempo.", true));
+  const suits = el("div", "rule-suits");
+  for (const [suit, apt] of Object.entries(SUIT_APTITUDE)) {
+    const chip = el("span", "rule-suit");
+    chip.append(suitIcon(suit), el("b", null, " " + suit), " · " + apt);
+    suits.append(chip);
+  }
+  const palos = group("Los palos son tus aptitudes", suits);
+  const parts = [el("h4", null, "Las cartas y el sistema"), deck, sides, palos];
+  if (mechanicsOn(s)) {
+    const results = el("div", "rule-results");
+    const result = (cls, title, line) => {
+      const r = el("div", "rule-result " + cls);
+      r.append(el("b", null, title), el("span", null, line));
+      return r;
+    };
+    results.append(
+      result("win", "Éxito total", "Tu carta es del palo de triunfo y la del mundo no."),
+      result("price", "Con un precio", "Las dos son de triunfo, o ninguna, y la tuya es igual o más alta (el As vale 11). "
+                                     + "Eliges: pagar el precio o retirarte sin daño."),
+      result("fail", "Fallo", "Lo demás: algo cambia a peor."));
+    parts.push(group("Las pruebas",
+      el("p", "rule-note", "Si lo que haces tiene riesgo, el mundo juega una carta y tú eliges una de tu mano. "
+                           + "El triunfo es el palo de la aptitud que usas."), results,
+      el("p", "rule-note", "Influencia: cartas de reserva que puedes jugar en lugar de las de tu mano (se gastan). "
+                           + "Consecuencias: seis casillas; las leves pasan, las graves se quedan"
+                           + (s.muerte === "sí" ? ", y si no queda hueco, puedes morir." : "."))));
+  }
+  box.append(...parts);
   return box;
 }
+function mechanicsOn(s) { return s.mecanicas === "sí"; }
 
 // El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)
 let lastPcSpread = [], lastSpread = [];
