@@ -5,7 +5,7 @@ un informe en la carpeta de datos de Fábula (pruebas/…md) con lo que hace el 
 o palabras, si cambia de tiempo verbal, el pulso de cada turno y cuándo avanza la aventura. Sirve para saber qué
 reglas sigue de verdad el modelo antes de añadir o quitar más. La partida queda guardada: se puede abrir en Fábula.
 
-Opciones: --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
+Opciones: --modelo gemma4:12b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
           --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro
 """
 import argparse
@@ -68,10 +68,15 @@ def main(argv=None) -> int:
     parser.add_argument("--trama", default="Aventura")
     parser.add_argument("--ambientacion", default="Fantasía medieval")
     parser.add_argument("--tono", default="neutro")
+    parser.add_argument("--modelo", default="", help="un modelo de Ollama para esta prueba (gemma4:12b…), sin "
+                                                     "cambiar el que tienes elegido en Fábula")
     args = parser.parse_args(argv)
 
     from fabula.views import web  # arma la IA con lo elegido en Fábula (modelo local o API)
     client, controller = web.client, web.controller
+    if args.modelo:  # solo esta prueba: en local con ese modelo, aunque en Fábula tengas elegida una API
+        client.remote = None
+        web.ollama.model = args.modelo
     if not getattr(client, "remote", None):
         exe = ollama_setup.find_ollama()
         if exe:
