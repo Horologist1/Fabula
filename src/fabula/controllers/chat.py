@@ -1067,7 +1067,8 @@ class ChatController(TurnPrompt):
                                self._goal(setup, state), self._pending_consequence(state),
                                threads.for_analyst(open_threads), persona.line(setup),
                                (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
-                               [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)])
+                               [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
+                               [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 

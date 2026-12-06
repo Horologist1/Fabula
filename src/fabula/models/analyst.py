@@ -70,7 +70,7 @@ Devuelve solo JSON:
 - presentes: cada personaje con nombre propio que aparece en el turno (sin el jugador), con \
 quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa completa: lo que la narración diga o deje claro; si no, \
 ""), quiere (qué desea, si se intuye; si no, ""), pronombres (solo «ella», «él» o «elle», según cómo le nombra \
-la narración) y hacia_ti: para cada \
+la narración){known} y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
 «=» si no cambia. Juzga con los ojos de cada personaje: por cómo le ha tratado el jugador y por lo que ha pasado, \
 aunque lo disimule, y según su brújula si la tiene (el mismo acto puede agradar a uno y ofender a otro).{compasses} Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
@@ -216,7 +216,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
-            compasses: list[tuple[str, str]] = ()) -> Analysis:
+            compasses: list[tuple[str, str]] = (), known: list[str] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -230,6 +230,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            carried=carried or "nada que conste",
+                           # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos
+                           known=(f'. Ya tienen ficha ({", ".join(known)}): para ellos, quien, aspecto y quiere ""')
+                           if known else "",
                            compasses=(" Brújulas: " + "; ".join(f"{n}: {c}" for n, c in compasses) + ".")
                            if compasses else "",
                            character=(f"su personalidad de partida es «{personality}». Si en este turno el jugador "

@@ -1941,3 +1941,13 @@ def test_cada_trama_tiene_tipos_que_cambian_su_arco():
     rng = random.Random(3)
     assert {plot_types.choose("thriller", {}, rng, avoid="topo") for _ in range(30)} <= set(plot_types.TYPES["thriller"]) - {"topo"}
     assert plot_types.choose("venganza", {}, rng) == ""
+
+
+def test_el_analista_no_reescribe_a_quien_ya_tiene_ficha():
+    from fabula.models.analyst import analyze
+    client = StoryClient([analysis()])
+    analyze(client, "Hola", "Mira sonríe.", None, known=["Mira"])
+    assert "Ya tienen ficha (Mira): para ellos, quien, aspecto y quiere \"\"" in client.analyst_calls[-1]
+    client = StoryClient([analysis()])
+    analyze(client, "Hola", "Mira sonríe.", None)
+    assert "tienen ficha" not in client.analyst_calls[-1]
