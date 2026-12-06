@@ -645,8 +645,14 @@ CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido d
               "carta en esta historia, sin repetir sus palabras clave:\n")
 
 
+# la tirada de la historia (omens.world_spread): de ella sale todo el mundo (Miguel: una sola tirada)
+STORY_CARDS_RULE = ("La tirada de la historia: cada carta es una misión de la aventura, en orden, y de toda ella sale el "
+                    "mundo. Saca de estas cartas cómo está el mundo, las dos amenazas y a los rostros (su carácter y "
+                    "su conflicto), sobre todo de las primeras; las últimas son rumbo lejano. ")
+
+
 # las posiciones cuya carta decide de qué tipo es el conflicto (las dos tensiones y cómo está el mundo)
-CONFLICT_POSITIONS = ("situacion", "amenaza_vigente", "amenaza_acecho")
+CONFLICT_POSITIONS = ("situacion", "amenaza_vigente", "amenaza_acecho", "acto1", "t2")  # t2: lo que se opone
 
 
 def conflict_hint(card: dict) -> str:
@@ -663,7 +669,7 @@ def card_name(card: dict) -> str:
 
 def spread_lines(spread: list[dict], names: dict[str, str] = POSITIONS) -> list[str]:
     """«Amenaza vigente: La Torre, invertida — cómo la leyó la IA», una línea por carta (para historia.md)."""
-    return [f"{names.get(c['posicion'], c['posicion'])}: {card_name(c)} — "
+    return [f"{names.get(c['posicion'], c.get('titulo', c['posicion']))}: {card_name(c)} — "
             f"{c.get('lectura') or label(c['carta'], c['invertida']).partition(' — ')[2]}" for c in spread]
 
 
@@ -929,7 +935,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
+        cards=((STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE
+               + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread) + "\n")
         if spread else "",
@@ -1028,7 +1035,8 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         premise=premise(setup),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
-        cards=(CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'])}: "
+        cards=((STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE
+               + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
                                      f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
                                        for c in spread)
                + "\n") if spread else "",

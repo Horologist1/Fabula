@@ -209,8 +209,7 @@ class Adventure:
         # una tirada de la historia nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
         setup = {k: v for k, v in setup.items() if not k.startswith(omens.SETUP_KEY.format("acto"))}
         setup |= omens.draw_story({"duracion": setup.get("duracion", "")}, self.rng)
-        spread = omens.stored(setup) + [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
-                                        if key not in (ROMANCE_ROLE[0], "situacion")]
+        spread = omens.world_spread(setup)  # una sola tirada: la nueva de la historia
         characters = story.characters.all()
         people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
         told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]

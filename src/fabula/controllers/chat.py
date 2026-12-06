@@ -271,10 +271,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             setup |= omens.draw_story(setup, self.rng)
         # los elementos se eligen antes del mundo: algunos (mentor, rival…) dan papel a un rostro
         chosen = elements.choose(setup, self.rng)
-        # primero la tirada de la historia (una carta por acto), que el jugador ya ha visto; luego la del mundo
-        story_cards = omens.stored(setup)
-        decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in story_cards}]
-        spread = story_cards + [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
+        # una sola tirada (Miguel): el mundo, las amenazas y los rostros salen de la de la historia, que ya ha visto
+        spread = omens.world_spread(setup)
+        decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in spread}]
+        if not spread:  # partidas de antes de la tirada de la historia: la tirada del mundo de siempre
+            spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         self.world_progress[conversation_id] = 0
         try:
             # las tramas sin plantilla las inventa la IA antes del mundo, que ya se crea con ellas

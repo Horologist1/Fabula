@@ -1017,7 +1017,7 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state
     assert state["objetivo"] == "hablar con los pantaneros"
     assert all(setup[f"carta_{i}"] for i in (1, 2, 3))  # una tirada de la historia nueva para esta aventura
-    assert "- acto1 (el primer acto" in client.next_prompt and any("La tirada de esta aventura" in m for m in result["mensajes"])
+    assert "- acto1 (misión 1: " in client.next_prompt and "el primer acto" in client.next_prompt and any("La tirada de esta aventura" in m for m in result["mensajes"])
     marks = [c for c in state["consecuencias"] if c]
     assert [m["texto"] for m in marks] == ["marcada"]  # la moderada se cura; la grave sigue
     book = {c.name: c for c in story.characters.all()}
@@ -1447,7 +1447,7 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     assert again[0] == first[0] and again[2] == first[2]  # solo cambia la segunda
     assert controller.start_story(conv.id, ARIA | drawn["cartas"] | {"duracion": "media"})  # viajan con el formulario
     controller.create_world(conv.id)
-    assert "- acto1 (el primer acto" in client.world_prompt
+    assert "- acto1 (misión 1: lo que te favorece" in client.world_prompt and "- t2 (misión 2" in client.world_prompt
     assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
     cast = cast_form(["trama", "registro"], random.Random(1), minor=True)
     assert [c["campo"] for c in cast] == ["trama", "registro"] and cast[1]["valor"] != "oscuro"

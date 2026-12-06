@@ -206,9 +206,25 @@ def act_start(setup: dict, part: int) -> str:
     return f"{STORY_CARDS[key][0]}, con {card['carta']}" + (", invertida" if card["invertida"] else "") if card else ""
 
 
-def story_hint(position: str) -> str:
-    """Qué significa la posición, para el creador del mundo («tema (de qué trata en el fondo…)»)."""
-    return f" ({STORY_CARDS[position][1]})" if position in STORY_CARDS else ""
+def story_hint(position: str, setup: dict | None = None) -> str:
+    """Qué significa la posición, para el creador del mundo: el acto que abre y, con `setup`, de qué va su misión."""
+    act = STORY_CARDS[position][1] if position in STORY_CARDS else ""
+    card = next((c for c in world_spread(setup) if c["posicion"] == position), None) if setup else None
+    mission = f"misión {card['n']}: {card['titulo'].lower()}, {card['sentido']}" if card else ""
+    text = "; ".join(t for t in (mission, act) if t)
+    return f" ({text})" if text else ""
+
+
+def world_spread(setup: dict) -> list[dict]:
+    """Toda la tirada de la historia para el creador del mundo (Miguel: una sola tirada, el mundo también sale de
+    ella): [{"posicion", "n", "titulo", "sentido", "carta", "invertida"}]. Las que abren un acto se llaman como el
+    acto (acto1…, así las ve el paso Mundo); las demás, t2, t3… Partidas de antes: solo las de los actos."""
+    cards = spread(setup)
+    if not cards:
+        return stored(setup)
+    acts = dict(zip(ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT]), STORY_CARDS))
+    return [{"posicion": acts.get(c["n"] - 1, f"t{c['n']}"), "n": c["n"], "titulo": c["posicion"],
+             "sentido": c["sentido"], "carta": c["carta"], "invertida": c["invertida"]} for c in cards]
 
 
 def mission_lines(setup: dict, start: int, count: int) -> list[str]:
