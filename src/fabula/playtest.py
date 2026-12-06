@@ -6,7 +6,7 @@ o palabras, si cambia de tiempo verbal, el pulso de cada turno y cuándo avanza 
 reglas sigue de verdad el modelo antes de añadir o quitar más. La partida queda guardada: se puede abrir en Fábula.
 
 Opciones: --modelo gemma4:12b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
-          --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro
+          --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro --libre (modo libre: rumores y capítulos)
 """
 import argparse
 import random
@@ -93,6 +93,7 @@ def main(argv=None) -> int:
     parser.add_argument("--trama", default="Aventura")
     parser.add_argument("--ambientacion", default="Fantasía medieval")
     parser.add_argument("--tono", default="neutro")
+    parser.add_argument("--libre", action="store_true", help="modo libre: sin misión ni final (rumors.py)")
     parser.add_argument("--modelo", default="", help="un modelo de Ollama para esta prueba (gemma4:12b…), sin "
                                                      "cambiar el que tienes elegido en Fábula")
     args = parser.parse_args(argv)
@@ -114,7 +115,8 @@ def main(argv=None) -> int:
     rng = random.Random()
     setup = web.StorySetup(generos=[args.trama], ambientacion=[args.ambientacion], registro=args.tono,
                            narrador=args.narrador, prosa=args.prosa, intensidad=args.intensidad, ritmo=args.ritmo,
-                           mecanicas="no", imagenes="no", edad="25 a 30 años").model_dump()
+                           mecanicas="no", imagenes="no", edad="25 a 30 años",
+                           **({"libre": "sí", "duracion": "corta"} if args.libre else {})).model_dump()
     setup |= controller.draw_story(setup)["cartas"]
     conv = controller.create()
     controller.start_story(conv.id, setup)
@@ -141,7 +143,7 @@ def main(argv=None) -> int:
 
     controller._narrator_messages = spy
 
-    rows, narrations = [], []
+    rows, narrations, chapters = [], [], []
     text = "Empieza."
     for n in range(1, args.turnos + 1):
         kind = "inicio" if n == 1 else PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][0]
@@ -162,14 +164,17 @@ def main(argv=None) -> int:
                      "eco": repeats.echoed(text, reply),
                      "paso": state.get("paso", 0), "tema": state.get("tema", ""), "lugar": state.get("lugar", ""),
                      "aviso": seen.get("aviso", ""), "segundos": round(time.time() - started),
-                     "notas": [m["content"] for m in analysis.get("mensajes", []) if m.get("role") == "tarot"]})
+                     "notas": [m["content"] for m in analysis.get("messages", []) if m.get("role") in ("tarot", "note")]})
+        if state.get("capitulo", 0) > len(chapters):  # modo libre: el repaso de cada capítulo, para el informe
+            chapters.append({"n": n, "repaso": state.get("capitulo_repaso", ""), "persigue": state.get("objetivo", "")})
         print(f"Turno {n}/{args.turnos}: {rows[-1]['palabras']} palabras, pulso {rows[-1]['pulso']}, "
               f"paso {rows[-1]['paso']}, {rows[-1]['segundos']} s")
 
     if not rows:
         return 1
     title = store.get(conv.id).title if store.get(conv.id) else "(borrada)"
-    report = write_report(args, title, rows, narrations, client.model)
+    state = controller.story(conv.id).load_state()
+    report = write_report(args, title, rows, narrations, client.model, chapters, state.get("rumores", []))
     print(f"\nInforme: {report}\nLa partida está guardada en Fábula: «{title}».")
     return 0
 
@@ -186,7 +191,7 @@ def commit() -> str:
     return out[:80] or "?"
 
 
-def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str):
+def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str, chapters=(), heard=()):
     folder = config.DATA_DIR / "pruebas"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"prueba-{datetime.now():%Y%m%d-%H%M}.md"
@@ -226,6 +231,14 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
         cells = [str(r["n"]), f"{r['tipo']}: {r['jugador'][:80]}", r["pulso"], r["longitud"], str(r["palabras"]),
                  r["arranque"], str(r["paso"]), r["tema"][:60]]
         lines.append("| " + " | ".join(c.replace("|", "/") for c in cells) + " |")
+    if getattr(args, "libre", False):  # modo libre: qué rumores corrieron y qué dijo cada capítulo
+        lines += ["", "## Modo libre", "", "Rumores (estado al final):"]
+        lines += [f"- [{r['estado']}] (turno {r.get('turno', 0)}) {r['texto']}" + (f" — sabe más: {r['quien']}" if r.get("quien") else "")
+                  for r in heard] or ["- ninguno"]
+        lines += ["", "Capítulos:"]
+        lines += [f"- Tras el turno {c['n']}: persigue «{c['persigue']}». {c['repaso']}" for c in chapters] or ["- ninguno"]
+        lines += ["", "Avisos del juego, turno a turno:"]
+        lines += [f"- Turno {r['n']}: " + " / ".join(" ".join(x.split()) for x in r["notas"]) for r in rows if r["notas"]] or ["- ninguno"]
     lines += ["", "## La partida entera", ""]
     for r, reply in zip(rows, narrations):
         lines += [f"**Turno {r['n']} · Tú:** {r['jugador']}", "", reply.strip(), ""]
