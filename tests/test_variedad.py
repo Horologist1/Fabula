@@ -97,3 +97,18 @@ def test_mesa_de_rol_contesta_quien_toca_elipsis_y_recuerdos():
     mira.add_memory("(Turno 1) Le salvaste del puerto.")
     assert TurnPrompt._memory_line({"turno": 3}, [mira]) and not TurnPrompt._memory_line({"turno": 4}, [mira])
     assert not TurnPrompt._memory_line({"turno": 3}, [bram])
+
+
+def test_ritmo_que_crece_respiro_tras_gran_momento_y_viajes_en_una_linea(tmp_path):
+    from fabula.controllers.turn_prompt import TurnPrompt, travel_line
+    from fabula.models.world import parse
+    from tests.test_chat import WORLD_JSON
+    assert TurnPrompt._rising(0.5, 0, 9) < 0.5 < TurnPrompt._rising(0.5, 8, 9)
+    assert "en una frase" in travel_line("Voy al puerto a buscar a Mira") and travel_line("Espero hasta el alba")
+    assert travel_line("Le pregunto por el puerto") == ""
+    controller, _ = make(tmp_path, StoryClient([]))
+    setup = ARIA | {"mundo": parse(WORLD_JSON)[0]}
+    kinds = controller._kinds(setup)
+    after = kinds.index("climax") + 1  # lo que viene después de un gran momento
+    controller.rng.random = lambda: 0.0  # el azar diría «tensión»
+    assert controller._pulse(setup, {"paso": after, "pulso": ["", 0]}) == "respiro"

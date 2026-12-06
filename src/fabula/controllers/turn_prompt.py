@@ -33,6 +33,7 @@ MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al s
 PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
 COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
+RISE = 0.3               # cuánto sube la probabilidad de tensión del principio al final de la aventura
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -69,6 +70,19 @@ ROLEPLAY_WORDS = re.compile(r"\b(digo|dices|le digo|les digo|pregunto|le pregunt
 ACTION_WORDS = re.compile(r"\b(ataco|atacar|golpeo|disparo|corro|huyo|escapo|robo|entro|salgo|abro|fuerzo|busco|"
                           r"registro|investigo|sigo a|persigo|me escondo|salto|trepo|lucho|desenvaino|voy a|vamos a|"
                           r"me voy|nos vamos|cojo|agarro|amenazo|mato|rompo|quemo|empujo)\b", re.IGNORECASE)
+
+
+# Viajes y esperas en una línea: «voy al puerto» no necesita un turno de camino, salvo que pase algo
+TRAVEL_WORDS = re.compile(r"\b(voy|vamos|me dirijo|nos dirigimos|viajo|viajamos|camino|caminamos|me marcho|nos "
+                          r"marchamos|regreso|regresamos|vuelvo|volvemos) (a|al|hacia|hasta)\b|\b(espero|esperamos|"
+                          r"duermo|dormimos|descanso|descansamos) (hasta|a que)\b", re.IGNORECASE)
+
+
+def travel_line(text: str) -> str:
+    if not TRAVEL_WORDS.search(text):
+        return ""
+    return ("El jugador va a otro sitio o deja pasar el tiempo: resume el camino o la espera en una frase y sitúale "
+            "ya allí, salvo que por el camino pase algo que pida el paso o el pulso.")
 
 
 def is_roleplay(text: str) -> bool:
@@ -485,6 +499,8 @@ class TurnPrompt:
             return "rol"
         if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= MAX_STEP_TURNS - PUSH_TURNS:
             return "empuje"
+        if i > 0 and kinds[i - 1] in ("suceso", "climax") and not state.get("turnos_en_paso"):
+            return "respiro"  # tras un gran momento, un respiro
         if last == "tension" and streak >= max_tension:
             return "respiro"
         if last == "respiro" and streak >= max_calm:
@@ -493,7 +509,13 @@ class TurnPrompt:
         if story and last != "tension" and turn - state.get("retomado", -COMEBACK_EVERY) >= COMEBACK_EVERY \
                 and self._comeback(story, state):
             return "retomar"
-        return "tension" if self.rng.random() < chance else "respiro"
+        return "tension" if self.rng.random() < self._rising(chance, i, len(kinds)) else "respiro"
+
+    @staticmethod
+    def _rising(chance: float, i: int, n: int) -> float:
+        """El ritmo crece con la historia: más calma y descubrimiento al principio, más tensión cerca del clímax."""
+        progress = i / max(n - 1, 1)
+        return min(max(chance + RISE * (progress - 0.5), 0.15), 0.85)
 
     @staticmethod
     def _comeback(story: Story, state: dict) -> str:
@@ -541,7 +563,7 @@ class TurnPrompt:
             parts.append("Entre ellos: " + "; ".join(links) + ".")
         if present and (purpose := self._purpose_line(state, present)):
             parts.append(purpose)
-        parts += [line for line in [self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
+        parts += [line for line in [travel_line(text), self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
                                     self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"
