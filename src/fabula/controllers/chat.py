@@ -188,13 +188,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         with self._text_turn():  # tras el retrato que se esté pintando
             return describe_protagonist(self.client, setup)
 
-    def draw_story(self, current: dict, only: int = 0) -> dict:
+    def draw_story(self, current: dict, only: int = 0, draw: bool = True) -> dict:
         """La tirada de la historia del formulario (3, 5 o 10 cartas según current["duracion"]), o una carta otra vez.
-        `current`: las que ya hay ({"carta_1": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
-        viajan con el resto del formulario y se guardan con él."""
-        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k == "duracion"}
-        cards |= omens.draw_story(cards, self.rng, only)
-        return {"cartas": {k: v for k, v in cards.items() if k != "duracion"}, "tirada": omens.spread_view(cards)}
+        `current`: las que ya hay ({"carta_1": …}) y los elementos marcados. Devuelve {"cartas": {carta_*: …},
+        "tirada": vista con el elemento que trae cada carta, "huecos": las posiciones, "nombre": de la tirada}; las
+        cartas viajan con el resto del formulario. Con draw=False no tira: solo pone al día los elementos."""
+        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k in ("duracion", "elementos")}
+        if draw:
+            cards |= omens.draw_story(cards, self.rng, only)
+        view = omens.spread_view(cards)
+        dealt = {e["n"]: e for e in elements.from_spread(omens.spread(cards), elements.marked(cards))}
+        for card in view:
+            e = dealt.get(card["n"], {})
+            card |= {"elemento": elements.NAMES.get(e.get("clave", ""), ""), "elegido": bool(e.get("elegido"))}
+        return {"cartas": {k: v for k, v in cards.items() if k.startswith("carta_")}, "tirada": view,
+                "huecos": omens.slots(cards), "nombre": omens.SPREAD_NAMES.get(cards.get("duracion", ""), "")}
 
     def cast_form(self, fields: list[str], minor: bool = False) -> list[dict]:
         """«Echar las cartas» en el formulario: una carta por cada opción sin tocar, que decide cuál sale."""
@@ -259,6 +267,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # la trama se decide una vez, aquí, y se guarda: así la partida no cambia de estructura a mitad
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
         decks = new_decks(self.rng)
+        if setup.get("elementos_modo") == "tirada" and not omens.spread(setup):  # sin «Hacer tirada»: se tira ahora
+            setup |= omens.draw_story(setup, self.rng)
         # los elementos se eligen antes del mundo: algunos (mentor, rival…) dan papel a un rostro
         chosen = elements.choose(setup, self.rng)
         # primero la tirada de la historia (una carta por acto), que el jugador ya ha visto; luego la del mundo

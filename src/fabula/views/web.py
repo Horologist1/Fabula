@@ -200,6 +200,8 @@ class StoryCard(BaseModel):
     a tirar (0: todas)."""
     posicion: int = Field(default=0, ge=0, le=10)
     duracion: Literal["", "corta", "media", "larga"] = ""
+    elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)
+    tirar: bool = True  # False: no saca cartas, solo pone al día los elementos (al marcar uno)
     carta_1: str = Field(default="", max_length=60)
     carta_2: str = Field(default="", max_length=60)
     carta_3: str = Field(default="", max_length=60)
@@ -215,7 +217,7 @@ class StoryCard(BaseModel):
 @app.post("/tirada")
 def draw_story(card: StoryCard):
     """La tirada de la historia (una carta por mini-misión), en el formulario, antes de crear el mundo."""
-    return controller.draw_story(card.model_dump(exclude={"posicion"}), card.posicion)
+    return controller.draw_story(card.model_dump(exclude={"posicion", "tirar"}), card.posicion, card.tirar)
 
 
 class FormCast(BaseModel):

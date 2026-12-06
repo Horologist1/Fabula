@@ -513,3 +513,31 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .help .tip .tip-line { display: block; }
 .help .tip b.tip-line { margin-bottom: 4px; font-weight: 600; }
+
+/* la tirada de la historia, colocada como en el tarot (Miguel): tres cartas, la cruz y la cruz celta */
+.story-spread { display: grid; justify-content: center; gap: 12px 18px; padding: 18px 14px; border-radius: 14px;
+                background: radial-gradient(ellipse at 40% 45%, #4a2f52, #22172b 75%); }
+.story-spread.corta { grid-template-columns: repeat(3, 92px); grid-template-areas: "a b c"; }
+.story-spread.media { grid-template-columns: repeat(3, 92px); grid-template-areas: ". t ." "l c r" ". d ."; }
+.story-spread.larga { grid-template-columns: repeat(3, 92px) 6px 92px;
+                      grid-template-areas: ". t . . p10" "l c r . p9" ". d . . p8" ". . . . p7"; }
+.story-spread.corta .s1 { grid-area: a; } .story-spread.corta .s2 { grid-area: b; } .story-spread.corta .s3 { grid-area: c; }
+.story-spread.media .s1 { grid-area: l; } .story-spread.media .s2 { grid-area: r; } .story-spread.media .s3 { grid-area: t; }
+.story-spread.media .s4 { grid-area: d; } .story-spread.media .s5 { grid-area: c; }
+.story-spread.larga .s1, .story-spread.larga .s2 { grid-area: c; } .story-spread.larga .s3 { grid-area: d; }
+.story-spread.larga .s4 { grid-area: l; } .story-spread.larga .s5 { grid-area: t; } .story-spread.larga .s6 { grid-area: r; }
+.story-spread.larga .s7 { grid-area: p7; } .story-spread.larga .s8 { grid-area: p8; }
+.story-spread.larga .s9 { grid-area: p9; } .story-spread.larga .s10 { grid-area: p10; }
+.story-slot { display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; }
+.story-slot .tarot-img { width: 64px; }
+.story-slot small, .story-slot .tcard > small { color: #f1e6f5; font-size: 0.66rem; line-height: 1.2; }
+.slot-empty { width: 64px; aspect-ratio: 300 / 527; border: 1.5px dashed #e0b25a99; border-radius: 5px; display: grid;
+              place-items: center; color: #e0b25acc; font: 600 1.1rem "Fraunces", Georgia, serif; cursor: help; }
+.slot-element { color: #e0b25a; font-size: 0.7rem; line-height: 1.2; }
+.slot-element.mine { color: #f3c9ff; }
+/* la que se cruza: encima de la primera, tumbada, sin rótulos (los dice su mensaje) */
+.story-spread.larga .s2 { z-index: 2; }
+.story-spread.larga .s2 .tarot-img, .story-spread.larga .s2 .slot-empty { transform: rotate(90deg); }
+.story-spread.larga .s2 .tarot-img.reversed { transform: rotate(270deg); }
+.story-spread.larga .s2 > small, .story-spread.larga .s2 .tcard > small, .story-spread.larga .s2 .slot-element { display: none; }
+.spread-caption { margin: 6px 0 0; text-align: center; font-size: 0.8rem; opacity: .85; }

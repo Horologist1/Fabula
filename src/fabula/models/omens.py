@@ -83,26 +83,28 @@ def cast_form(fields: list[str], rng: random.Random, minor: bool = False, deck: 
 
 
 # --- 2. La tirada de la historia: una sola, al final del formulario, del tamaño de la aventura ---
-# (Miguel) La duración elige la tirada: corta, 3 cartas; media, cruz de 5; larga, cruz celta de 10. Cada carta es una
+# (Miguel) La duración elige la tirada, como en el tarot: corta, tres cartas (pasado, presente, futuro); media, la
+# tirada de la cruz (5); larga, la cruz celta (10). Cada carta es una
 # mini-misión, en orden: su posición dice qué papel tiene esa misión y la carta, qué elemento entra en ella
 # (elements.from_card; del derecho a favor, invertida en contra). Tres de ellas abren los actos.
-SPREADS = {
-    "corta": [("Planteamiento", "cómo empieza todo"), ("Nudo", "lo que lo complica"),
-              ("Desenlace", "cómo puede acabar")],
-    "media": [("Situación", "dónde estás al empezar"), ("Lo que se cruza", "el obstáculo que se interpone"),
-              ("Lo que te ayuda", "con qué o con quién cuentas"), ("Lo que viene", "lo que se acerca"),
-              ("Desenlace", "cómo puede acabar")],
+SPREADS = {  # tiradas de tarot de verdad, con el sentido de cada posición llevado a la historia
+    "corta": [("Pasado", "lo que viene de atrás y pone todo en marcha"), ("Presente", "lo que está en juego ahora"),
+              ("Futuro", "hacia dónde va y cómo puede acabar")],
+    "media": [("Lo que te favorece", "con qué o con quién cuentas"), ("Lo que se opone", "el obstáculo que se interpone"),
+              ("El consejo", "lo que hay que aprender o hacer"), ("El resultado", "adónde lleva todo"),
+              ("La síntesis", "el corazón del asunto, donde se decide")],
     "larga": [("Situación", "dónde estás al empezar"), ("Lo que se cruza", "el obstáculo que se interpone"),
               ("La raíz", "de dónde viene el problema"), ("El pasado reciente", "lo que acaba de pasar y aún pesa"),
               ("Lo que puedes lograr", "lo mejor que puede salir"), ("Lo que viene", "lo que se acerca"),
               ("Tú", "cómo afrontas todo esto"), ("Tu entorno", "la gente y el lugar que te rodean"),
               ("Esperanzas y miedos", "lo que deseas y lo que temes"), ("Desenlace", "cómo puede acabar")],
 }
+SPREAD_NAMES = {"corta": "Tirada de tres cartas", "media": "Tirada de la cruz", "larga": "Cruz celta"}
 SPREAD_DEFAULT = "media"  # partidas sin duración
 MAX_CARDS = 10
 CARD_KEY = "carta_{}"  # en historia.md: «Carta 1 de la tirada: La Luna, invertida»
 # qué carta de la tirada abre cada acto (posición, desde 0)
-ACT_CARDS = {"corta": (0, 1, 2), "media": (0, 3, 4), "larga": (0, 5, 9)}
+ACT_CARDS = {"corta": (0, 1, 2), "media": (0, 2, 4), "larga": (0, 5, 9)}
 STORY_CARDS = {
     "acto1": ("Acto I · Planteamiento", "el primer acto: el mundo de partida, la misión y el primer paso"),
     "acto2": ("Acto II · Nudo", "el segundo acto, que aún no ha llegado: no lo uses ahora, solo como rumbo lejano"),
@@ -162,6 +164,13 @@ def draw_story(setup: dict, rng: random.Random, only: int = 0) -> dict:
             taken.add(card)
             result[key] = card + (", invertida" if rng.random() < 0.5 else "")
     return result
+
+
+def slots(setup: dict) -> list[dict]:
+    """Los huecos de la tirada de esta duración, vacíos: [{"n", "titulo", "sentido", "acto"}]."""
+    acts = dict(zip(ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT]), STORY_CARDS))
+    return [{"n": i + 1, "titulo": name, "sentido": sense, "acto": STORY_CARDS[acts[i]][0] if i in acts else ""}
+            for i, (name, sense) in enumerate(positions(setup))]
 
 
 def spread_view(setup: dict) -> list[dict]:

@@ -1441,8 +1441,8 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     assert [len(controller.draw_story({"duracion": d})["tirada"]) for d in ("corta", "media", "larga")] == [3, 5, 10]
     drawn = controller.draw_story({"duracion": "media"})
     first = drawn["tirada"]
-    assert [c["titulo"] for c in first][:2] == ["Situación", "Lo que se cruza"] and all(c["lectura"] for c in first)
-    assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "", "Acto II · Nudo", "Acto III · Desenlace"]
+    assert [c["titulo"] for c in first][:2] == ["Lo que te favorece", "Lo que se opone"] and all(c["lectura"] for c in first)
+    assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "Acto II · Nudo", "", "Acto III · Desenlace"]
     again = controller.draw_story(drawn["cartas"] | {"duracion": "media"}, 2)["tirada"]
     assert again[0] == first[0] and again[2] == first[2]  # solo cambia la segunda
     assert controller.start_story(conv.id, ARIA | drawn["cartas"] | {"duracion": "media"})  # viajan con el formulario

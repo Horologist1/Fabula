@@ -206,10 +206,23 @@ def test_la_carta_de_cada_mision_es_la_de_la_tirada(tmp_path):
     assert [state["cartas_pasos"][i]["carta"] for i in missions] == [c["carta"] for c in spread]
     assert [e["paso"] for e in state["elementos"]] == missions
     from fabula.models.world import places_rule, ROLES
-    assert "y va de nudo (lo que lo complica)" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
+    assert "y va de presente (lo que está en juego ahora)" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
 
 
 def test_los_elementos_marcados_tienen_tope_segun_la_duracion():
     from fabula.models import elements
     many = ["mentor", "rival", "fiesta", "dilema"]
     assert [len(elements.marked({"duracion": d, "elementos": many})) for d in ("corta", "media", "larga")] == [1, 2, 3]
+
+
+def test_la_tirada_del_formulario_ensena_huecos_y_elementos(tmp_path):
+    from tests.test_chat import make, FakeClient
+    controller, _ = make(tmp_path, FakeClient())
+    empty = controller.draw_story({"duracion": "larga"}, draw=False)
+    assert len(empty["huecos"]) == 10 and not empty["tirada"] and empty["nombre"] == "Cruz celta"
+    drawn = controller.draw_story({"duracion": "corta", "elementos": ["fiesta"]})
+    assert [h["titulo"] for h in drawn["huecos"]] == ["Pasado", "Presente", "Futuro"]
+    assert all(c["elemento"] for c in drawn["tirada"]) and sum(c["elegido"] for c in drawn["tirada"]) == 1
+    same = controller.draw_story(drawn["cartas"] | {"duracion": "corta"}, draw=False)  # al desmarcar: mismas cartas
+    assert [c["carta"] for c in same["tirada"]] == [c["carta"] for c in drawn["tirada"]]
+    assert not any(c["elegido"] for c in same["tirada"])

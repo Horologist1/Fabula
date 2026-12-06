@@ -198,20 +198,46 @@ function showAges() {
 $("age").addEventListener("change", showAges);
 // La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
 // una por misión (Miguel). Las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
-let formStory = {}, formSpread = [];
+let formStory = {}, formSpread = [], formSlots = [];
 $("storyAgain").onclick = () => drawStory();
-$("duration").addEventListener("change", () => drawStory());  // otra duración, otra tirada
+$("duration").addEventListener("change", () => { formStory = {}; formSpread = []; drawStory(false); });  // otra tirada, vacía
+$("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
 const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + (c.acto ? " (" + c.acto.split(" · ")[0] + ")" : ""),
-                             lectura: c.sentido + ". " + c.lectura });
-async function drawStory() {  // todas a la vez
+                             lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
+const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
+async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
-    const result = await (await api("POST", "/tirada", { duracion: picked("duration", "media") })).json();
+    const body = { duracion: picked("duration", "media"), elementos: pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
+    const result = await (await api("POST", "/tirada", body)).json();
     formStory = result.cartas;
     formSpread = result.tirada.map(spreadCard);
-    storyForm.querySelector("#storyCards").replaceChildren(cardRow(formSpread));  // aunque el formulario ya no esté a la vista
+    formSlots = result.huecos;
+    showStorySpread(result.nombre);
   } catch (err) {
     storyForm.querySelector("#storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
   }
+}
+// La tirada sobre la mesa, colocada como en el tarot (CSS .story-spread.corta/.media/.larga): huecos vacíos hasta
+// «Hacer tirada»; bajo cada carta, su posición y el elemento de la historia que trae
+function showStorySpread(name) {
+  const table = el("div", "story-spread " + picked("duration", "media"));
+  const byN = Object.fromEntries(formSpread.map((c) => [c.n, c]));
+  for (const h of formSlots) {
+    const c = byN[h.n], slot = el("div", "story-slot s" + h.n);
+    if (c) slot.append(tcard(c), el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : "")));
+    else {
+      const empty = el("div", "slot-empty", String(h.n));
+      empty.title = h.sentido;
+      slot.append(empty, el("small", null, h.n + " · " + h.titulo + (h.acto ? " (" + h.acto.split(" · ")[0] + ")" : "")));
+    }
+    table.append(slot);
+  }
+  $("storyName").textContent = name ? " · " + name : "";
+  $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
+  const crossed = picked("duration", "media") === "larga" && byN[2];  // la cruzada va tumbada, sin rótulo: aquí
+  const caption = crossed && el("p", "spread-caption", "2 · " + formSlots[1].titulo + " (la carta cruzada): " + crossed.elemento
+                                + (crossed.elegido ? " (tuyo)" : ""));
+  storyForm.querySelector("#storyCards").replaceChildren(...[table, caption].filter(Boolean));  // aunque no esté a la vista
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
 $("register").addEventListener("change", showRegister);
@@ -339,7 +365,7 @@ function limitElements() {
   const full = boxes.filter((i) => i.checked).length >= max;
   boxes.forEach((i) => { i.disabled = full && !i.checked; });
 }
-$("elements").addEventListener("change", limitElements);
+$("elements").addEventListener("change", limitElements, true);  // antes de poner al día la tirada
 $("duration").addEventListener("change", limitElements);
 $("genreOther").addEventListener("input", limitGenres);
 
@@ -350,7 +376,7 @@ function showStorySetup(keepAnswers = false) {
   if (!keepAnswers) {
     storyForm.reset();
     genreOrder = [];
-    formStory = {}; formSpread = [];
+    formStory = {}; formSpread = []; formSlots = [];
     storyForm.querySelectorAll("details").forEach((d) => { d.open = false; });
   }
   limitGenres();
@@ -358,7 +384,7 @@ function showStorySetup(keepAnswers = false) {
   limitSettings();
   showAges();
   showPortraitStyle();
-  if (!formStory.carta_1) drawStory();
+  if (!formStory.carta_1) drawStory(false);  // los huecos, vacíos: la tirada la hace el jugador
   formStep = -1;
   markStep();
   showRegister();
