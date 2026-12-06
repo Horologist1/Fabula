@@ -413,7 +413,17 @@ def get_conversation(conversation_id: int):
             "reloj": (controller.sheets(conversation_id) or {}).get("reloj"),
             "progreso": (controller.sheets(conversation_id) or {}).get("progreso"),
             "imagenes": controller.wants_portraits(conversation_id),
+            "pista": controller.hint_ready(conversation_id),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
+
+
+@app.post("/conversations/{conversation_id}/pista")
+def hint(conversation_id: int):
+    """«Pedir pista»: una pista corta para avanzar, sin gastar turno."""
+    result = controller.hint(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
 
 
 @app.delete("/conversations/{conversation_id}")

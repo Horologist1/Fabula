@@ -207,6 +207,7 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 #influence { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 16px 0; max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; font-size: 0.8125rem; color: var(--muted); }
 #influence .goal { flex-basis: 100%; color: var(--fg); }
 #influence .goal b { font-weight: 600; color: var(--muted); }
+#influence .hint-btn { margin-left: 6px; padding: 1px 10px; font-size: 0.75rem; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
 #influence .stage { color: var(--muted); font-weight: 600; }
 #influence .stage.climax { color: var(--accent); }
 #influence .dots { display: inline-flex; gap: 3px; align-items: center; }

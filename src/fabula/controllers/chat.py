@@ -10,6 +10,7 @@ from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import (CLASH, HIDES, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.conversation import Conversation, Message
+from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
@@ -28,6 +29,18 @@ from fabula.models.world import (world_card, face_name, step_faces, step_goal, n
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
+HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
+HINT_PROMPT = """\
+Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide una pista. Dale UNA pista breve \
+(una o dos frases, en segunda persona y en presente) sobre qué podría hacer o a quién acudir para conseguir su \
+objetivo, a partir de lo que ya ha pasado. Que suene a la historia, sin revelar secretos ni giros y sin hacerlo \
+por él. Solo la pista, sin explicaciones.
+Objetivo ahora: {goal}
+Se cumple si: {check}
+Dónde está: {place}. Tema de la escena: {theme}
+Lo último que ha pasado:
+{last}
+{language}"""
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
 CLIMAX_TURN_LIMIT = 20   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
@@ -1101,7 +1114,7 @@ class ChatController(TurnPrompt):
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
-                "tejer": state.get("tejer") is not None}
+                "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state)}
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 
@@ -1383,6 +1396,42 @@ class ChatController(TurnPrompt):
         kinds = self._kinds(setup)
         return step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
                          state.get("momentos", {}).get(str(i), ""))
+
+    def hint_ready(self, conversation_id: int) -> bool:
+        story = self.story(conversation_id)
+        return self._hint_ready(story.load_setup() or {}, story.load_state())
+
+    def _hint_ready(self, setup: dict, state: dict) -> bool:
+        """¿Se ofrece «Pedir pista»? En una misión, tras HINT_AFTER turnos sin avanzar (charlar no cuenta)."""
+        kinds = self._kinds(setup)
+        i = state.get("paso", 0)
+        return bool(kinds) and i < len(kinds) and kinds[i] == "mision" \
+            and state.get("turnos_en_paso", 0) >= HINT_AFTER and not state.get("final")
+
+    def hint(self, conversation_id: int) -> dict | None:
+        """«Pedir pista»: una o dos frases para avanzar hacia el objetivo, sin gastar un turno de narración.
+        None si la partida no existe; {"pista"} o {"error"}."""
+        conversation = self.store.get(conversation_id)
+        if conversation is None:
+            return None
+        story = self.story(conversation_id)
+        setup, state = story.load_setup() or {}, story.load_state()
+        steps = self._steps(setup, state)
+        if not steps:
+            return {"error": "Esta partida no tiene objetivo ahora."}
+        i = min(state.get("paso", 0), len(steps) - 1)
+        last = "\n".join(m.content for m in conversation.turns()[-4:])[-2000:]
+        prompt = HINT_PROMPT.format(goal=self._goal(setup, state) or "seguir la historia",
+                                    check=self._step_goal(setup, state, steps, i) or "-",
+                                    place=state.get("lugar", "") or "-", theme=state.get("tema", "") or "-",
+                                    last=last or "-", language=LANGUAGE)
+        try:
+            with self._text_turn():
+                text = "".join(self.client.stream_chat([Message("user", prompt)]))
+        except OSError as e:
+            return {"error": f"No se pudo pedir la pista: {e}"}
+        text = " ".join(text.split()).strip('"«» ')
+        return {"pista": text} if text else {"error": "La IA no ha dado ninguna pista."}
 
     @staticmethod
     def _goal(setup: dict, state: dict) -> str:

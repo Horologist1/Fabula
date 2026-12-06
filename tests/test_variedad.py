@@ -118,3 +118,20 @@ def test_el_narrador_cuenta_claro():
     from fabula.models.narrator_prompt import CLASSIC_SHAPES, NARRATOR_PROMPT
     assert "que se entienda a la primera quién habla, qué pasa y dónde estás" in NARRATOR_PROMPT
     assert not any("nadie más ve" in s or "antes de verse" in s for s in CLASSIC_SHAPES)
+
+
+def test_pedir_pista_tras_rato_sin_avanzar(tmp_path):
+    from fabula.models.world import parse
+    from tests.test_chat import WORLD_JSON
+    from fabula.controllers.chat import HINT_AFTER
+    client = StoryClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    setup = ARIA | {"mundo": parse(WORLD_JSON)[0]}
+    controller.story(conv.id).save_setup(setup)
+    mission = controller._kinds(setup).index("mision")
+    assert not controller._hint_ready(setup, {"paso": mission, "turnos_en_paso": HINT_AFTER - 1})
+    assert controller._hint_ready(setup, {"paso": mission, "turnos_en_paso": HINT_AFTER})
+    assert not controller._hint_ready(setup, {"paso": 0, "turnos_en_paso": 9})  # el prólogo no es una misión
+    assert controller.hint(conv.id) == {"pista": "hola"}  # lo que dice la IA (aquí, «ho» + «la»)
+    assert "Objetivo ahora" in client.received[0].content and "sin revelar secretos" in client.received[0].content

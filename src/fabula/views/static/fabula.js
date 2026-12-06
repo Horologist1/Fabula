@@ -1116,6 +1116,7 @@ function newConversation() {
   hideTrial();
   setMechanics(false);
   goal = "";
+  hintReady = false;
   hurts = [];
   clock = null;
   progress = null;
@@ -1137,6 +1138,7 @@ async function openConversation(id) {
   if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
   setMechanics(conv.mecanicas);
   goal = conv.objetivo || "";
+  hintReady = !!conv.pista;
   hurts = (conv.consecuencias || []);
   clock = conv.reloj || null;
   progress = conv.progreso || null;
@@ -1421,6 +1423,7 @@ const trialBox = $("trial");
 let mechanics = false;
 let influence = [];
 function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
+let hintReady = false;  // «Pedir pista»: tras varios turnos sin avanzar en la misión (sin contar la charla)
 let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
 function showGoal(text) { goal = text || ""; showInfluence(influence); }
 // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
@@ -1437,6 +1440,13 @@ function showInfluence(cards) {
     goalLine.append(el("b", null, "Objetivo actual: "), goal);
   }
   if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
+  if (goalLine && hintReady && !ended) {
+    const ask = el("button", "hint-btn", "Pedir pista");
+    ask.type = "button";
+    ask.title = "Llevas un rato sin avanzar: una pista corta, sin gastar turno";
+    ask.onclick = askHint;
+    goalLine.append(" ", ask);
+  }
   const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
     const [rank, , suit] = name.split(" ");
     const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " ");
@@ -1467,6 +1477,22 @@ function showInfluence(cards) {
     stage.title = "Por dónde va la aventura";
   }
   box.replaceChildren(...[stage, goalLine, ...marks, ...chips].filter(Boolean));
+}
+async function askHint(event) {
+  const button = event.currentTarget, id = currentId;
+  button.disabled = true;
+  button.textContent = "Pensando…";
+  try {
+    const r = await (await api("POST", "/conversations/" + id + "/pista")).json();
+    if (currentId !== id) return;
+    bubble("note", r.pista ? "Pista: " + r.pista : r.error);
+    if (r.pista) { hintReady = false; showInfluence(influence); }
+  } catch (err) {
+    bubble("note", "No se pudo pedir la pista (" + err.message + ").");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Pedir pista";
+  }
 }
 async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
   if (currentId === null) return;
@@ -1763,6 +1789,7 @@ async function updateCharacters() {
     clock = result.reloj || null;
     progress = result.progreso || null;
     if (result.fin_aventura) showAdventureEnd();
+    hintReady = !!result.pista;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
     if (result.objetivo !== undefined) showGoal(result.objetivo);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
