@@ -198,7 +198,7 @@ function showAges() {
 $("age").addEventListener("change", showAges);
 // La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
 // una por misión (Miguel). Las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
-let formStory = {}, formSpread = [], formSlots = [];
+let formStory = {}, formSpread = [], formSlots = [], lastStory = null;
 $("storyAgain").onclick = () => drawStory();
 $("duration").addEventListener("change", () => { formStory = {}; formSpread = []; drawStory(false); });  // otra tirada, vacía
 $("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
@@ -219,10 +219,10 @@ async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos v
 }
 // La tirada sobre la mesa, colocada como en el tarot (CSS .story-spread.corta/.media/.larga): huecos vacíos hasta
 // «Hacer tirada»; bajo cada carta, su posición y el elemento de la historia que trae
-function showStorySpread(name) {
-  const table = el("div", "story-spread " + picked("duration", "media"));
-  const byN = Object.fromEntries(formSpread.map((c) => [c.n, c]));
-  for (const h of formSlots) {
+function spreadTable(cards, slots, duration) {
+  const table = el("div", "story-spread " + duration);
+  const byN = Object.fromEntries(cards.map((c) => [c.n, c]));
+  for (const h of slots) {
     const c = byN[h.n], slot = el("div", "story-slot s" + h.n);
     if (c) slot.append(tcard(c), el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : "")));
     else {
@@ -232,12 +232,15 @@ function showStorySpread(name) {
     }
     table.append(slot);
   }
+  const crossed = duration === "larga" && byN[2];  // la cruzada va tumbada, sin rótulo: aquí
+  const caption = crossed && el("p", "spread-caption", "2 · " + slots[1].titulo + " (la carta cruzada): " + crossed.elemento
+                                + (crossed.elegido ? " (tuyo)" : ""));
+  return [table, caption].filter(Boolean);
+}
+function showStorySpread(name) {
   $("storyName").textContent = name ? " · " + name : "";
   $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
-  const crossed = picked("duration", "media") === "larga" && byN[2];  // la cruzada va tumbada, sin rótulo: aquí
-  const caption = crossed && el("p", "spread-caption", "2 · " + formSlots[1].titulo + " (la carta cruzada): " + crossed.elemento
-                                + (crossed.elegido ? " (tuyo)" : ""));
-  storyForm.querySelector("#storyCards").replaceChildren(...[table, caption].filter(Boolean));  // aunque no esté a la vista
+  storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, picked("duration", "media")));
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
 $("register").addEventListener("change", showRegister);
@@ -373,6 +376,8 @@ function showStorySetup(keepAnswers = false) {
   // primero vuelve a la página: fuera de ella, $("…") no encuentra sus campos y todo lo demás fallaría
   log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
   document.body.classList.add("creating");  // mientras se crea, nada de fichas ni retratos de otras partidas
+  // con el mundo ya creado, avanzar es seguir (si cambias algo que le toca, se pregunta antes de rehacerlo)
+  $("storyGo").textContent = keepAnswers && lastWorld ? "Continuar" : "Crear mundo";
   if (!keepAnswers) {
     storyForm.reset();
     genreOrder = [];
@@ -569,23 +574,6 @@ function tarotTable(cards) {
   return table;
 }
 
-// La tirada que inspiró el mundo; «Regenerar mundo» vuelve a tirar todas las cartas
-function showSpread(result) {
-  const box = inWorld("worldSpread");
-  box.hidden = !result.tirada?.length;
-  if (box.hidden) return;
-  // plegada: es el «de dónde sale» el mundo, no lo que hace falta leer para entenderlo
-  const fold = el("details", "wv-fold"), sum = el("summary", null, "Ver las cartas que dieron forma a este mundo");
-  // las de los actos ya salen en «Tus cartas de los actos» (worldView): aquí, solo las del mundo
-  fold.append(sum, el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
-              tarotTable(result.tirada.filter((c) => !STORY_POSITIONS.includes(c.posicion))));
-  box.replaceChildren(fold);
-  if (result.prologo) {
-    const line = el("span");
-    line.append(el("span", "label", "Carta del prólogo:"), result.prologo);
-    box.append(line);
-  }
-}
 
 // La ficha del protagonista: nombre y puntos de cada palo, y los tres Definidores, que se pueden cambiar antes de empezar
 // Los palos del tarot y la baraja española, dibujados para Fábula: de línea y del color del texto (así sirven en
@@ -732,7 +720,7 @@ function actsView(cards) {
   return list;
 }
 
-function worldView(m, acts = []) {
+function worldView(m, acts = [], story = null) {
   const box = el("div", "world-view");
   // tres paneles numerados (Miguel): 1 el mundo, 2 quién importa, 3 tu aventura
   let panels = 0;
@@ -782,10 +770,15 @@ function worldView(m, acts = []) {
     }
   // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
   box.append(section("Tu aventura", "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list));
-  if (acts.length) box.append(section("Tus cartas de los actos", "Lo que ha hecho cada carta de tu tirada en esta historia.",
-                                      actsView(acts)));
+  // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
+  if (story?.tirada?.length || acts.length) {
+    const table = story?.tirada?.length
+      ? spreadTable(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media") : [];
+    box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
+                       "Cada carta es una misión y trae su elemento. Tres de ellas abren los actos:", ...table,
+                       acts.length && actsView(acts)));
+  }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
-  box.append(debugSwitch());
   return box;
 }
 
@@ -795,54 +788,6 @@ function spoiler(text) {
   hidden.type = "button";
   hidden.onclick = () => hidden.replaceWith(el("span", null, text));
   return hidden;
-}
-
-// «Estructura de la historia» lo cuenta todo: solo sale con el modo depuración activado (se recuerda en este ordenador)
-function debugSwitch() {
-  const box = el("div", "wv-debug-switch"), label = el("label"), check = el("input");
-  check.type = "checkbox";
-  check.checked = localStorage.getItem("fabula-depurar") === "1";
-  label.append(check, " Modo depuración (enseña toda la estructura, con spoilers)");
-  const show = () => box.replaceChildren(label, ...(check.checked ? [structureFold()] : []));
-  check.onchange = () => { localStorage.setItem("fabula-depurar", check.checked ? "1" : "0"); show(); };
-  show();
-  return box;
-}
-
-// La estructura de la historia, para depurar (Miguel): plegada y con aviso de spoiler; se pide al abrirla
-function structureFold() {
-  const fold = el("details", "wv-fold wv-debug");
-  fold.append(el("summary", null, "Estructura de la historia (spoilers, para depurar)"));
-  fold.addEventListener("toggle", async () => {
-    if (!fold.open || fold.dataset.loaded) return;
-    let d;
-    try {
-      d = await (await api("GET", "/conversations/" + currentId + "/estructura")).json();
-    } catch (err) {
-      fold.append(el("p", null, "No se pudo cargar (" + err.message + ")."));
-      return;
-    }
-    fold.dataset.loaded = "1";
-    const facts = el("dl", "wv-adventure");
-    for (const [k, v] of [["Meta final", d.objetivo_final], ["Secreto", d.secreto], ["Lo que acecha", d.amenaza_acecho],
-                          ["Revelación", d.revelacion], ["Tipo de trama", d.trama_tipo], ["Forma de la ambientación", d.estructura_ambiente], ["Tipo de romance", d.romance], ["Actos", d.actos.filter(Boolean).join(" · ")],
-                          ["Rostros y papeles", d.papeles.join(" · ")]])
-      if (v) facts.append(el("dt", null, k), el("dd", null, v));
-    const table = el("table", "wv-steps");
-    const head = el("tr");
-    ["#", "Parte", "Paso", "Tipo", "Carta", "Rostro", "Elementos", "Se cumple si…"].forEach((h) => head.append(el("th", null, h)));
-    table.append(head);
-    for (const r of d.pasos) {
-      const tr = el("tr", r.actual ? "current" : null);
-      [r.n, r.parte, r.titulo + (r.momento ? " — " + r.momento : ""), r.tipo, (r.carta || "").split(" — ")[0], r.rostro, r.elementos.join(", "), r.objetivo]
-        .forEach((v) => tr.append(el("td", null, String(v ?? ""))));
-      table.append(tr);
-    }
-    const scroll = el("div", "wv-steps-wrap");
-    scroll.append(table);
-    fold.append(facts, scroll);
-  });
-  return fold;
 }
 
 async function createWorld() {
@@ -874,13 +819,13 @@ const pending = {}, creatorCache = {};
 function applyWorld(result) {
     lastWorld = result.world || "";
     if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,
-      (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion))));
+      (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
     if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
     if (result.world) {
       lastSpread = result.tirada || [];
+      lastStory = result.historia || null;
       lastPcSpread = [];
-      showSpread(result);
       showPlayerSheet(result.ficha);
       portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
       if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
@@ -923,7 +868,14 @@ function showPhase(next) {
   showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
                                       : n === 1 && at > 1 ? () => showPhase("mundo")
                                       : n === 2 && at > 2 ? () => showPhase("personaje") : null);
-  if (next === "personaje") inWorld("pcName").focus();
+  if (next === "personaje") {
+    // pintar tu retrato, solo si marcaste «Con retratos» al principio (Miguel); poner una imagen tuya, siempre
+    const paints = lastSetup.imagenes === "sí";
+    inWorld("pcPaint").hidden = !paints;
+    inWorld("pcPortraitHint").textContent = paints ? "Se pinta con tu descripción, o pon tú una imagen."
+      : "Si quieres, pon una imagen tuya.";
+    inWorld("pcName").focus();
+  }
   if (next === "resumen") paintBeforeStart();
   worldCard.scrollIntoView({ block: "start" });
 }
@@ -970,9 +922,10 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const cards = el("div", "recap-cards");
   const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
   if (mine.length) cards.append(el("h4", null, "Tus cartas"), cardRow(mine));
-  const story = formSpread.length ? formSpread : lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
-  if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
-  if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
+  // una sola tirada (Miguel): la de tu historia, colocada como en la mesa
+  if (lastStory?.tirada?.length) cards.append(el("h4", null, "Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : "")),
+                                              ...spreadTable(lastStory.tirada.map(spreadCard), lastStory.huecos,
+                                                             lastSetup.duracion || "media"));
   if (cards.children.length) inWorld("recap").append(cards);
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
@@ -1124,7 +1077,7 @@ inWorld("worldGo").onclick = async () => {
 
 // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
 function resetCreator() {
-  lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
+  lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = []; lastStory = null;
   personaHome();  // antes de vaciar la ficha: la carta de personalidad no se puede perder con ella
   // nada del mundo, la ficha ni el resumen de la creación anterior
   for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();

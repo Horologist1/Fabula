@@ -209,11 +209,11 @@
         <small>Opcional. Abajo tienes la ficha que te propone el mundo: cámbiala a tu gusto.</small>
       </label>
       <div id="playerSheet" class="spread" hidden></div>
-      <div class="pc-portrait">
+      <div class="pc-portrait" id="pcPortraitBox">
         <img id="pcPortrait" alt="Tu retrato" hidden>
         <div>
           <h4>Tu retrato</h4>
-          <small>Se pinta con tu descripción. Hace falta el motor de imágenes (apartado Imágenes), o pon tú una imagen.</small>
+          <small id="pcPortraitHint">Se pinta con tu descripción, o pon tú una imagen.</small>
           <div class="name-roll">
             <button type="button" class="ghost" id="pcPaint">Pintar mi retrato</button>
             <label class="ghost-file">Poner una imagen<input type="file" id="pcOwn" accept="image/*" hidden></label>

@@ -345,6 +345,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                             *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces, titles(setup)), "mundo": world_card(world, faces, titles(setup)),
                 "tirada": self._spread_view(spread, setup),
+                "historia": self.draw_story(setup, draw=False),  # tu tirada, con el elemento de cada carta
                 "ficha": self._player_sheet(setup | {"mundo": world}),
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
 
@@ -483,7 +484,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                 "consecuencias": self._consequences_view(state),
                                                 "retrato": self._portrait_url(conversation_id, story, None,
                                                                               self._portraits_dir(story) / PROTAGONIST_FILE),
-                                                "pintor": bool(self.painter)}) if setup else {}
+                                                # pintar o poner tu imagen, solo si se eligió al crear la partida
+                                                "pintor": bool(self.painter) and setup.get("imagenes") == "sí",
+                                                "imagenes": setup.get("imagenes", "no")}) if setup else {}
         steps = self._steps(setup)
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
