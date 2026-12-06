@@ -15,7 +15,7 @@ from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, persona, plots, threads
 from fabula.models.narrator_prompt import voice_block
-from fabula.models.world import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
+from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitudes,
                                  custom_feelings, definers, free_names, narrator_view, place_line,
                                  kinds, player_line, scale_rule, titles, romance_wish,
@@ -76,7 +76,12 @@ class TurnPrompt:
                                           "protagonista y de los personajes. No dejes nada abierto ni preguntes."))
         # voz, intensidad, forma y longitud: todo junto y solo aquí, lo último antes de la acción (es lo que más pesa)
         # un par de ganchos sorteados para cerrar (además de los de la trama, arriba): que no acaben todos igual
-        closing = ideas(CLOSING_SEEDS, 2, self.rng) if setup.get("mundo") else ""
+        # los ganchos para cerrar, en un solo sitio: los de la trama y la bolsa común, sorteados para que no acaben
+        # todos igual (antes iban los de la trama arriba, fijos, y otros dos de la bolsa aquí)
+        closing = ""
+        if setup.get("mundo"):
+            own = [c.strip() for c in plots.fill(plots.main(setup)["cierre"]).split(",") if c.strip()]
+            closing = ideas(own + CLOSING_SEEDS, 2, self.rng)
         if epilogue:
             tail[-1] = Message("system", tail[-1].content + " Un final posible: "
                                + ENDING_SEEDS[self.rng.randrange(len(ENDING_SEEDS))] + " (o el que pida lo vivido).")
@@ -147,8 +152,7 @@ class TurnPrompt:
         if setup["mundo"]:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
-            lines.append(f"Trama: {main['motor']}. Para cerrar el turno, ganchos propios de esta historia (son ejemplos: varíalos y no repitas el del turno anterior): "
-                         f"{plots.fill(main['cierre'])}.")
+            lines.append(f"Trama: {main['motor']}.")  # sus ganchos de cierre van con la voz, abajo (un solo sitio)
         who = player_line(setup)
         if who == setup["nombre"]:
             who += " (invéntale un pasado acorde a la historia)"

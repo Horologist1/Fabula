@@ -307,7 +307,7 @@ def test_lo_extrano_del_acto_i_varia_de_partida_en_partida(tmp_path):
 def test_al_cambiar_de_parte_la_ia_repasa_toda_la_memoria_antes_de_planear(tmp_path):
     """La pausa entre partes: el análisis no planea la parte nueva, la deja para weave, que lee antes TODA la
     memoria (crónica antigua incluida, Diario, hilos, decisiones, rostros) y planea con ese repaso."""
-    from fabula.models import memory, review
+    from fabula.models import memory
 
     class WeaveClient(StoryClient):
         def __init__(self):

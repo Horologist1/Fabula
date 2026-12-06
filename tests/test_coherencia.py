@@ -19,6 +19,26 @@ def test_las_plantillas_de_trama_no_piden_lo_que_el_narrador_tiene_prohibido():
     assert not [c for c in CLICHES if c in text]  # …y ninguna plantilla la contradice
 
 
+def test_las_bolsas_de_ideas_tampoco():
+    from fabula.models import ideas
+    text = json.dumps({k: v for k, v in vars(ideas).items() if k.isupper()}, ensure_ascii=False).lower()
+    assert not [c for c in CLICHES if c in text]
+
+
+def test_los_ganchos_de_cierre_van_en_un_solo_sitio(tmp_path):
+    from tests.test_chat import WorldClient
+    client = WorldClient([analysis()] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza")
+    play(controller, conv.id, "Sigo")
+    sent = [m.content for m in client.received if m.role == "system"]
+    assert "cerrar el turno" in sent[-1]  # en la voz, lo último…
+    assert not [m for m in sent[:-1] if "cerrar el turno" in m]  # …y en ningún otro sitio
+
+
 def test_las_formas_del_turno_no_piden_olores():
     shapes = CLASSIC_SHAPES + [s for group in STYLE_SHAPES.values() for s in group]
     assert not [s for s in shapes if "olor" in s]  # el prompt dice «los olores, muy de vez en cuando»

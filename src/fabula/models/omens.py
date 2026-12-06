@@ -8,7 +8,7 @@
 """
 import random
 
-from fabula.models.tarot import MAJORS, SUITS, VALUES, COURT, label, meaning
+from fabula.models.tarot import MAJORS, VALUES, COURT, label, meaning
 
 # --- 1. Echar las cartas en el formulario ---
 # Trama por arcano mayor (el del derecho; invertida, la segunda si la hay) y por palo para las demás

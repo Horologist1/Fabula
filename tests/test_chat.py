@@ -1021,7 +1021,7 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
 
 
 def test_aspecto_y_caracter_por_separado(tmp_path):
-    from fabula.models.characters import LOOKS, Character
+    from fabula.models.characters import LOOKS
     nuevo = {"nombre": "Lio", "quien": "barquero gruñón", "aspecto": "alto, con un parche en el ojo", "quiere": ""}
     client = WorldClient([analysis(presentes=[nuevo]), analysis(presentes=[nuevo | {"aspecto": ""}])])
     controller, _ = make(tmp_path, client)
@@ -1588,7 +1588,8 @@ def test_cambiar_el_narrador_en_mitad_de_la_partida(tmp_path):
 
 
 def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
-    from fabula.models.world import parse, world_card, public_view, cliches, world_voice, SEEDS
+    from fabula.models.world import parse, world_card, public_view, cliches, world_voice
+    from fabula.models.ideas import SEEDS
     assert not any("festival" in s or "concurso" in s or "boda" in s for s in SEEDS["cozy"])
     assert "festivales" in cliches({"concepto": "un faro"}) and cliches({"concepto": "la feria del pueblo"}) == ""
     assert world_voice({"narrador": "clásico"}) == "" and "noir" in world_voice({"narrador": "noir"})
@@ -1700,7 +1701,8 @@ def test_lugares_y_misiones_con_ideas_sorteadas():
     rules = {w.places_rule({"duracion": "media", "trama": ["aventura"]}, 2, w.ROLES) for _ in range(20)}
     assert len(rules) > 10 and all("tabernas" in t for t in rules)
     assert "Para la misión" in w.seeds({"registro": "oscuro"})
-    pools = w.PLACE_SEEDS + [m for ms in w.MISSION_SEEDS.values() for m in ms]
+    from fabula.models import ideas as bags
+    pools = bags.PLACE_SEEDS + [m for ms in bags.MISSION_SEEDS.values() for m in ms]
     assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)
 
 
@@ -1719,7 +1721,8 @@ def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
     assert "solo ideas: varíalas" in prompt  # las bolsas son inspiración, no obligación
     assert "Para cerrar el turno, por ejemplo" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
     assert "Un final posible" in w.ending_hint({"nombre": "Cendal"})
-    pools = w.QUIRK_SEEDS + w.SECRET_SEEDS + w.THREAT_SEEDS + w.ODD_SEEDS + w.CLOSING_SEEDS + w.ENDING_SEEDS
+    from fabula.models import ideas as bags
+    pools = bags.QUIRK_SEEDS + bags.SECRET_SEEDS + bags.THREAT_SEEDS + bags.ODD_SEEDS + bags.CLOSING_SEEDS + bags.ENDING_SEEDS
     assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)
 
 
@@ -1738,7 +1741,8 @@ def test_cada_turno_sigue_al_anterior_y_el_cronista_no_repite_la_hora():
 def test_el_dado_del_personaje_trae_ideas_variadas():
     """Miguel: las frases de «Tu personaje» salían siempre parecidas; ahora llevan ideas sorteadas de una bolsa."""
     import random
-    from fabula.models.world import DEFINER_SEEDS, roll_definers
+    from fabula.models.world import roll_definers
+    from fabula.models.ideas import DEFINER_SEEDS
 
     class C:
         def chat_json(self, messages, schema, temperature=0, max_tokens=500):
