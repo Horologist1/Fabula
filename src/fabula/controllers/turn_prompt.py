@@ -316,8 +316,8 @@ class TurnPrompt:
         """Qué hace aquí cada uno (Miguel: «hablan mucho pero no tiene sentido, es humo»): que persigan lo que
         quieren (su «Quiere», ya en la ficha) y que lo que dicen apunte al tema de la escena o a tu objetivo ahora."""
         anchor = (state.get("tema") or state.get("objetivo") or "").rstrip(".")
-        return ("En escena, cada uno hace algo concreto y va a por lo que quiere"
-                + (f"; lo que dicen apunta a «{anchor}»" if anchor else "") + ".")
+        return ("En escena, cada uno está a lo suyo y habla desde lo que quiere"
+                + (f"; la charla gira en torno a «{anchor}»" if anchor else "") + ".")
 
     def _arc_lines(self, setup: dict, state: dict, present: list[Character]) -> list[str]:
         """El arco de los rostros que están en escena, según la parte de la aventura."""
