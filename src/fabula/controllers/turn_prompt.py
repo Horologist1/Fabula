@@ -311,6 +311,14 @@ class TurnPrompt:
             kind = "buscas" if kind == "pesa" else "pesa"
         return arcs.test_line(kind, defs[kind].rstrip(".")) if defs.get(kind) else ""
 
+    @staticmethod
+    def _purpose_line(state: dict, present: list[Character]) -> str:
+        """Qué hace aquí cada uno (Miguel: «hablan mucho pero no tiene sentido, es humo»): que persigan lo que
+        quieren (su «Quiere», ya en la ficha) y que lo que dicen apunte al tema de la escena o a tu objetivo ahora."""
+        anchor = (state.get("tema") or state.get("objetivo") or "").rstrip(".")
+        return ("En escena, cada uno hace algo concreto y va a por lo que quiere"
+                + (f"; lo que dicen apunta a «{anchor}»" if anchor else "") + ".")
+
     def _arc_lines(self, setup: dict, state: dict, present: list[Character]) -> list[str]:
         """El arco de los rostros que están en escena, según la parte de la aventura."""
         kinds = self._kinds(setup)
@@ -492,8 +500,10 @@ class TurnPrompt:
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")
+        if present and (purpose := self._purpose_line(state, present)):
+            parts.append(purpose)
         if present:
-            parts.append("Personajes en escena (respeta su carácter, lo que quieren y lo que recuerdan):\n\n"
+            parts.append("Personajes en escena:\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
                                          for c in present))
         if absent:

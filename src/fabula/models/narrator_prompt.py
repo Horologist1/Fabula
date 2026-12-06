@@ -17,20 +17,22 @@ persona («ella», «él»), salvo cuando otro personaje le habla.
 reparten, según la forma del turno que recibas al final): concreto, sin relleno, repeticiones ni moralejas. Los detalles, de un sentido distinto cada vez (casi siempre lo que se ve o se \
 oye); los olores, muy de vez en cuando. Una sola descripción (salvo que la prosa elegida pida más); el \
 resto, para los personajes.
-- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (se ofende, se tensa, se ríe, se \
-derrumba, contraataca, se cierra en banda): lo grave pide reacciones fuertes; una charla, respuestas de charla. No \
+- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (se ofende, se ríe, \
+contraataca, se cierra): lo grave pide reacciones fuertes; una charla, respuestas de charla. No \
 todo turno tiene que avanzar ni tener consecuencias: si el jugador solo rolea, acompáñalo.
 - La voz la marca el bloque «Voz de este turno» del final, si lo hay; si no, prosa clara: pocas metáforas, \
 nada cursi ni grandilocuente. Muestra con hechos y diálogo. El tono lo marca el tipo de historia: cálido y con \
 humor si es amable; tenso y crudo si es oscuro.
-- Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco.
+- Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Cada \
+réplica revela, pide, ofrece u oculta algo concreto (un dato, un nombre, un precio) ligado a la misión, al tema o \
+a lo que quiere quien habla: nada de frases vagas que no dicen nada.
 - Subtexto: nadie dice lo que siente ni anuncia lo que trama; mienten, desvían, se contradicen y muestran su \
 fachada. Lo que sienten u ocultan se nota solo en detalles (una mirada, un gesto, un dato que no deberían saber), \
 más cuanto más intenso sea.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer (un oficio no es un nombre). Los nombres de las \
 fichas ya tienen dueño, aunque estén fuera de escena: nadie nuevo puede llevarlos. Para alguien nuevo, usa uno de \
 los nombres libres que recibas.
-- Coherencia con lo ocurrido y con las fichas que recibas: lo que quieren, piensan y recuerdan.
+- Coherencia con lo ocurrido y con las fichas: lo que quieren, piensan y recuerdan.
 - Nunca decidas lo que el protagonista dice, hace, piensa o siente.
 - Sigue el pulso del turno que recibas (tensión o respiro).
 - No uses siempre el mismo recurso para complicar la escena (un ruido, alguien que llama o irrumpe): cada \
@@ -58,7 +60,8 @@ NARRATOR_STYLES = {
              "del todo inocente y tú desconfías de todos. Sirve para cualquier época y lugar."),
     "bardo": ("relato oral de taberna: cálido, con ritmo y algún guiño o broma al oyente, siempre en segunda "
               "persona. En las hazañas, los combates y los momentos decisivos, sube el tono a épico: frases amplias, "
-              "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana."),
+              "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana. Varía la primera "
+              "palabra de cada turno: no abras con una preposición (en, bajo, con, entre…) ni con «Y»."),
     "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (distancias, nombres, "
                  "costumbres, precios, cifras); la hora, solo cuando cambie o importe. Poca emoción en la voz: la emoción "
                  "está en lo que hacen y "
@@ -90,7 +93,7 @@ PROSE_LEVELS = {
 STYLE_EXAMPLES = {
     # la misma escena en cada voz (alguien te espera en tu puerta: vale para cualquier época y lugar)
     "noir": "Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.",
-    "bardo": "Y ahí estaba, amigo mío, bajo la lluvia y en tu misma puerta: el principio de esta historia, con una mano escondida y una sonrisa que no acababa de llegar.",
+    "bardo": "Llovía, amigo mío, como llueve solo cuando algo va a empezar. Alguien te esperaba en tu misma puerta, con una mano escondida y una sonrisa que no acababa de llegar.",
     "cronista": "La lluvia no ha parado en todo el día. En tu puerta espera alguien, con la ropa empapada y la mano derecha a la espalda desde que te ha visto.",
     "acogedor": "—Por fin. Entra, que te calas —dice quien te espera en la puerta, con algo escondido a la espalda—. Lo que traigo puede esperar a que te seques.",
     "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.",
