@@ -70,7 +70,7 @@ const NARRATORS = {
   // la misma escena en cada voz (como narrator_prompt.STYLE_EXAMPLES): vale para cualquier época y lugar
   "clásico": "«Bajo la lluvia, junto a tu puerta, alguien te espera con una mano escondida a la espalda. Al verte, sonríe un poco tarde.»",
   noir: "«Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.»",
-  bardo: "«Y ahí estaba, amigo mío, bajo la lluvia y en tu misma puerta: el principio de esta historia, con una mano escondida y una sonrisa que no acababa de llegar.»",
+  bardo: "«Llovía, amigo mío, como llueve solo cuando algo va a empezar. Alguien te esperaba en tu misma puerta, con una mano escondida y una sonrisa que no acababa de llegar.»",
   cronista: "«La lluvia no ha parado en todo el día. En tu puerta espera alguien, con la ropa empapada y la mano derecha a la espalda desde que te ha visto.»",
   acogedor: "«—Por fin. Entra, que te calas —dice quien te espera en la puerta, con algo escondido a la espalda—. Lo que traigo puede esperar a que te seques.»",
   "romántico": "«Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.»",
