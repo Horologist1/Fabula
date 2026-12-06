@@ -98,6 +98,13 @@ def label(card: str, reversed_: bool) -> str:
     return f"{card}{', invertida' if reversed_ else ''} — {meaning(card, reversed_)}"
 
 
+def glossary() -> dict:
+    """Para la página (web.index): qué es cada carta al pasar el ratón. Sentido sin el ámbito del palo, que va aparte."""
+    def own(card: str) -> tuple:
+        return MAJORS.get(card) or COURT.get(card.partition(" de ")[0]) or PIPS[card.partition(" de ")[0]]
+    return {"palos": SUITS, "cartas": {card: list(own(card)) for card in VISIONS}}
+
+
 def new_decks(rng: random.Random) -> dict:
     """Los dos mazos barajados, con sus descartes vacíos (se guardan en estado.json)."""
     decks = {"visiones": rng.sample(VISIONS, len(VISIONS)), "numeros": rng.sample(NUMBERS, len(NUMBERS))}

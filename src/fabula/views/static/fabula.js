@@ -1451,7 +1451,9 @@ function showInfluence(cards) {
     const [rank, , suit] = name.split(" ");
     const chip = el("span", "mini", (RANK_SHORT[rank] || rank) + " ");
     chip.append(suitIcon(suit));
-    chip.title = name + " · Influencia: en una prueba puedes jugarla en lugar de las de tu mano";
+    chip.dataset.card = name;  // qué carta es, al pasar el ratón (cardTip)
+    chip.classList.add("influence");
+    chip.querySelectorAll("[title]").forEach((n) => n.removeAttribute("title"));
     return chip;
   })] : [];
   // las consecuencias: seis círculos (amarillo leve, naranja moderada, rojo grave); el texto, al pasar por encima
@@ -1534,11 +1536,21 @@ function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7»
   const [rank, , suit] = name.split(" ");
   const c = el("button", "playing-card" + (suit === trump ? " trump" : "") + (extraClass ? " " + extraClass : ""));
   c.type = "button";
-  c.title = name + (suit === trump ? " (triunfo)" : "");
+  c.dataset.card = name;  // al pasar el ratón: qué carta es y qué significa (cardTip)
+  c.dataset.trump = trump || "";
+  c.setAttribute("aria-label", name + (suit === trump ? " (triunfo)" : ""));
   const pip = el("span", "pip", (RANK_SHORT[rank] || rank) + " ");
   pip.append(suitIcon(suit));
   c.append(tarotImg(name), pip, el("small", null, name));
+  c.querySelectorAll("[title]").forEach((n) => n.removeAttribute("title"));  // sin el globo del navegador encima
   return c;
+}
+function handGroup(label, cards) {  // «Tu mano» encima de sus cartas: así la fila cabe y las cartas se encogen
+  const group = el("div", "hand-group"), row = el("div", "hand-cards");
+  group.style.setProperty("--n", cards.length);
+  row.append(...cards);
+  group.append(el("span", "label", label), row);
+  return group;
 }
 
 // El árbitro mira si hay riesgo (forced: el jugador pulsó «Arriesgar» y la prueba va sí o sí)
@@ -1581,20 +1593,19 @@ async function startTrial(question, verdict) {
   }
   const world = playingCard(t.mundo, t.palo, "world");
   world.disabled = true;
-  const row = el("div", "hand");
-  row.append(el("span", "label", "El mundo juega"), world, el("span", "label", "· Tu mano:"));
-  for (const name of t.mano) {
+  const mine = t.mano.map((name) => {
     const c = playingCard(name, t.palo);
     c.onclick = () => playCard(question, name);
-    row.append(c);
-  }
-  if (t.influencia?.length) row.append(el("span", "label", "· Influencia (se gasta):"));
-  for (const name of t.influencia || []) {
+    return c;
+  });
+  const spare = (t.influencia || []).map((name) => {
     const c = playingCard(name, t.palo, "influence");
-    c.title += " · Influencia: si la juegas, la gastas";
     c.onclick = () => playCard(question, name);
-    row.append(c);
-  }
+    return c;
+  });
+  const row = el("div", "hand");
+  row.append(handGroup("El mundo juega", [world]), handGroup("Tu mano", mine));
+  if (spare.length) row.append(handGroup("Influencia (se gasta)", spare));
   const header = el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: ");
   header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
   showTrial(header,
@@ -2323,6 +2334,62 @@ function tarotImg(name, reversed = false) {
   img.loading = "lazy";
   return img;
 }
+// Qué es cada carta, al pasar el ratón (o al llegar con el teclado): su palo o que es un arcano mayor, qué significa y,
+// en una prueba, cuánto vale y si es de triunfo. Un solo globo para toda la página, fijo a la ventana y siempre dentro
+// de ella. Las cartas de la tirada (.tcard) ya traen el suyo, con su lectura
+const cardTip = el("div", "card-tip");
+cardTip.setAttribute("role", "tooltip");
+document.body.append(cardTip);
+const SUIT_WORD = { Bastos: "Bastos", Copas: "Copas", Espadas: "Espadas", Oros: "Oros" };
+function cardTipFor(node) {
+  if (!node || node.closest(".tcard")) return null;
+  const host = node.closest(".playing-card, .mini[data-card]") || node.closest("img.tarot-img");
+  return host && (host.dataset.card || host.alt) ? host : null;
+}
+function fillCardTip(host) {
+  const name = host.dataset.card || host.alt.replace(/, invertida$/, "");
+  const reversed = !!host.querySelector?.(".tarot-img.reversed") || host.classList.contains("reversed");
+  const senses = TAROT.cartas?.[name];
+  if (!senses) return false;
+  const [rank, suit] = name.split(" de ");
+  const lines = [el("b", null, name + (reversed ? ", invertida" : ""))];
+  if (SUIT_WORD[suit]) {
+    lines.push(withSuit("kind", suit, "Palo de " + suit + ": " + TAROT.palos[suit]));
+  } else {
+    lines.push(el("span", "kind", "Arcano mayor"));
+  }
+  lines.push(el("span", null, "Significa: " + senses[reversed ? 1 : 0]));
+  const trump = host.dataset.trump;
+  if (trump !== undefined && SUIT_WORD[suit]) {  // en una prueba
+    const worth = rank === "As" ? 11 : ({ Dos: 2, Tres: 3, Cuatro: 4, Cinco: 5, Seis: 6, Siete: 7, Ocho: 8, Nueve: 9, Diez: 10 })[rank];
+    const game = el("span", "game");
+    if (host.classList.contains("world")) {
+      game.textContent = "La juega el mundo. Vale " + worth + (suit === trump
+        ? ", y es de triunfo: para superarla, juega una de triunfo igual o más alta."
+        : ", y no es de triunfo: una de triunfo le gana del todo; otra igual o más alta, con complicación.");
+    } else {
+      game.textContent = "Vale " + worth + (suit === trump ? ". Es de triunfo (" + trump + ")." : ". No es de triunfo.")
+        + (host.classList.contains("influence") ? " Influencia: si la juegas, la gastas." : "");
+    }
+    lines.push(game);
+  } else if (host.classList.contains("influence")) {
+    lines.push(el("span", "game", "Influencia: en una prueba puedes jugarla en lugar de las de tu mano (y se gasta)."));
+  }
+  cardTip.replaceChildren(...lines);
+  return true;
+}
+function showCardTip(host) {
+  if (!fillCardTip(host)) return;
+  cardTip.classList.add("on");
+  const r = host.getBoundingClientRect(), w = cardTip.offsetWidth, h = cardTip.offsetHeight;
+  cardTip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+  cardTip.style.top = (r.top - h - 8 >= 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px";
+}
+function hideCardTip() { cardTip.classList.remove("on"); }
+document.addEventListener("mouseover", (e) => { const host = cardTipFor(e.target); host ? showCardTip(host) : hideCardTip(); });
+document.addEventListener("focusin", (e) => { const host = cardTipFor(e.target); host ? showCardTip(host) : hideCardTip(); });
+document.addEventListener("focusout", hideCardTip);
+document.addEventListener("scroll", hideCardTip, true);
 function toggleSheets(open = $("sheets").hidden) {
   $("sheets").hidden = !open || currentId === null;
   renderSheets();
