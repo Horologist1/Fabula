@@ -334,8 +334,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card-tip .kind { color: var(--accent); font-weight: 600; }
 .card-tip .tip-portrait { width: 64px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
 /* nombres del relato con globo: personajes (p) y lugares (l) */
-.msg .kw { cursor: help; border-bottom: 1px dotted var(--accent); color: inherit; font-weight: 600; outline: none; }
-.msg .kw:hover, .msg .kw:focus-visible { color: var(--accent); }
+.msg .kw { cursor: help; border-bottom: 1px dotted var(--accent); color: var(--accent); font-weight: 600; outline: none; }
+.msg .kw:hover, .msg .kw:focus-visible { border-bottom-style: solid; }
 .msg .kw.l { font-weight: inherit; font-style: italic; }
 .card-tip .game { color: var(--muted); border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
 .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }

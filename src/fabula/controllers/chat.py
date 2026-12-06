@@ -464,7 +464,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
             characters.append(sheet)
-        player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "quien", "generos", "ambientacion", "registro", "tono", "intensidad")}
+        player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "edad", "quien", "generos", "ambientacion", "registro", "tono", "intensidad")}
         if setup.get("personalidad") and persona.meaning(setup["personalidad"]):  # tu carta, en tu perfil
             player["personalidad"] = {"carta": persona.clean(setup["personalidad"]),
                                       "lectura": persona.meaning(setup["personalidad"]),
