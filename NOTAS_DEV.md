@@ -177,7 +177,7 @@ Simulación de una partida de 25 turnos con mundo y 5 personajes: **~6.000 → ~
 
 Antes, el lugar actual iba dentro del bloque del mundo, y al cambiar de lugar se invalidaba todo lo que venía detrás. Ahora `narrator_view` (fijo) y `place_line` (cambiante) están separados.
 
-**Medir de verdad:** `estado.json` guarda `tokens_ultimo_turno` (`contexto` y `respuesta`), contados por Ollama, no estimados.
+**Medir de verdad:** cada llamada a la IA (narrador, árbitro, juez, analista, resumen, repaso, preparar la parte, pista) apunta sus segundos y tokens reales (`contexto` y `respuesta`, contados por Ollama o la API) en `consumo.json` de la partida (models/usage.py, `ChatController._measure`); la pestaña «Narrador» enseña la media. Una llamada nueva a la IA va dentro de `self._measure(story, "tipo")`.
 
 ---
 

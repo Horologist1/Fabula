@@ -3,6 +3,7 @@ import inspect
 import random
 import shutil
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from fabula.models import trial
 from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
-from fabula.models import plot_types, review, romance
+from fabula.models import plot_types, review, romance, usage
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (just_talk, CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
@@ -141,6 +142,10 @@ class ChatController(TurnPrompt):
         return True
 
     VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
+
+    def usage(self, conversation_id: int) -> list[dict]:
+        """La media de lo que tarda y gasta cada tipo de llamada a la IA en esta partida (usage.py)."""
+        return usage.view(self.story(conversation_id).folder / "consumo.json")
 
     def voice_settings(self, conversation_id: int) -> dict:
         """Cómo se cuenta la partida ahora (narrador, prosa, intensidad, ritmo), para cambiarlo en mitad de la partida.
@@ -654,7 +659,7 @@ class ChatController(TurnPrompt):
             fits = None
         reply = []
         try:
-            with self._text_turn():  # si se están pintando retratos, espera al que está a medias
+            with self._text_turn(), self._measure(story, "narrador"):  # tras el retrato que se esté pintando
                 for chunk in self.client.stream_chat(window):
                     reply.append(chunk)
                     yield chunk
@@ -685,8 +690,6 @@ class ChatController(TurnPrompt):
             echo["vuelto"] = True
             state["eco_aviso"] = decisions.reveal_line(echo)
         state["cabian"] = fits  # para que el resumen alcance a lo que se ha quedado fuera (_summarize_old_turns)
-        if getattr(self.client, "last_usage", None):  # tokens reales, para medir (ver estado.json)
-            state["tokens_ultimo_turno"] = self.client.last_usage
         story.save_state(state)
 
     # --- retratos de los personajes (ver models/portraits.py e image_setup.py) ---
@@ -780,6 +783,18 @@ class ChatController(TurnPrompt):
         return {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
     @contextlib.contextmanager
+    def _measure(self, story: Story, kind: str):
+        """Apunta cuánto ha tardado una llamada a la IA y cuántos tokens ha usado (usage.py), si ha ido bien.
+        Va dentro de _text_turn: no cuenta la espera a que termine un retrato."""
+        start = time.monotonic()
+        yield
+        try:
+            usage.record(story.folder / "consumo.json", kind, time.monotonic() - start,
+                         getattr(self.client, "last_usage", None))
+        except OSError:
+            pass  # medir nunca rompe la partida
+
+    @contextlib.contextmanager
     def _text_turn(self):
         """La tarjeta para la IA de texto: avisa a la tanda de retratos para que se corte tras el que está pintando
         (antes se esperaba la tanda entera, y con el motor atascado la partida parecía colgada) y la coge.
@@ -844,7 +859,7 @@ class ChatController(TurnPrompt):
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
         story = self.story(conversation_id)
         try:
-            with self._text_turn():
+            with self._text_turn(), self._measure(story, "arbitro"):
                 verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
                     setup, story.load_state()) is not None, self._facts_text(story, story.load_state()))
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
@@ -874,7 +889,7 @@ class ChatController(TurnPrompt):
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         try:
-            with self._text_turn():
+            with self._text_turn(), self._measure(story, "juez"):
                 return facts.check(self.client, text, self._facts_text(story, state), scene)
         except (OSError, ValueError):  # sin juez se narra igual
             return ""
@@ -1038,7 +1053,8 @@ class ChatController(TurnPrompt):
             return
         chunk = turns[done:done + min(2 * SUMMARY_CHUNK, len(turns) - done - 2)]  # el último turno, siempre entero
         try:
-            story.add_summary(summarize(self.client, chunk, (story.load_setup() or {}).get("nombre", "")))
+            with self._measure(story, "resumen"):
+                story.add_summary(summarize(self.client, chunk, (story.load_setup() or {}).get("nombre", "")))
         except (OSError, ValueError):
             return  # se reintenta en el próximo turno; mientras, esos turnos siguen yendo enteros
         state["resumidos"] = done + len(chunk)
@@ -1063,15 +1079,16 @@ class ChatController(TurnPrompt):
         step = state.get("paso", 0)
         open_threads = threads.load(story.threads_path)
         try:
-            analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
-                               setup.get("nombre", ""), setup.get("pronombres", ""), places,
-                               self._step_goal(setup, state, steps, step),
-                               feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
-                               self._goal(setup, state), self._pending_consequence(state),
-                               threads.for_analyst(open_threads), persona.line(setup),
-                               (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
-                               [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
-                               [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)])
+            with self._measure(story, "analista"):
+                analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
+                                   setup.get("nombre", ""), setup.get("pronombres", ""), places,
+                                   self._step_goal(setup, state, steps, step),
+                                   feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
+                                   self._goal(setup, state), self._pending_consequence(state),
+                                   threads.for_analyst(open_threads), persona.line(setup),
+                                   (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
+                                   [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
+                                   [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1239,8 +1256,9 @@ class ChatController(TurnPrompt):
         if new_part:
             n = kinds[:step + 1].count("suceso") + 1
             try:
-                summary = review.review(self.client, self._memory_sections(story, setup, state), n - 1,
-                                        setup.get("nombre", ""))
+                with self._measure(story, "repaso"):
+                    summary = review.review(self.client, self._memory_sections(story, setup, state), n - 1,
+                                            setup.get("nombre", ""))
             except (OSError, ValueError):
                 summary = ""  # sin repaso se planea como antes: con lo último que ha pasado
             if summary:
@@ -1347,8 +1365,9 @@ class ChatController(TurnPrompt):
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
-            new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                         self.used_names.recent(), event, part, act)
+            with self._measure(story, "parte"):
+                new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
+                                             self.used_names.recent(), event, part, act)
         except (OSError, ValueError):
             return setup
         if happens:
@@ -1532,7 +1551,7 @@ class ChatController(TurnPrompt):
                                     place=state.get("lugar", "") or "-", theme=state.get("tema", "") or "-",
                                     last=last or "-", language=LANGUAGE)
         try:
-            with self._text_turn():
+            with self._text_turn(), self._measure(story, "pista"):
                 text = "".join(self.client.stream_chat([Message("user", prompt)]))
         except OSError as e:
             return {"error": f"No se pudo pedir la pista: {e}"}

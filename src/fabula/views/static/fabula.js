@@ -2217,7 +2217,7 @@ async function renderSheets() {
       : sheetsTab === "lugares" ? (data.lugares.length ? data.lugares.map(placeCard)
                                                        : [el("p", "empty-sheet", "Esta partida no tiene lugares todavía.")])
       : sheetsTab === "mundo" ? worldCards(data) : sheetsTab === "tirada" ? spreadCards(data)
-      : sheetsTab === "narrador" ? voiceCards(data.ajustes || {}) : historyCards(data);
+      : sheetsTab === "narrador" ? [...voiceCards(data.ajustes || {}), ...usageCards(data.consumo || [])] : historyCards(data);
     $("sheetsBody").replaceChildren(...body);
   } catch (err) {
     if (open) $("sheetsBody").replaceChildren(el("p", "empty-sheet", "No se pudieron cargar las fichas (" + err.message + ")."));
@@ -2260,6 +2260,23 @@ function voiceCards(now) {
     return [el("span", "label", title), box, key === "narrador" && example];
   });
   return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status)];
+}
+
+// Lo que tarda y gasta cada llamada a la IA en esta partida (media de las últimas), para saber qué recortar
+function usageCards(rows) {
+  if (!rows.length) return [];
+  const table = el("table", "wv-steps");
+  const head = el("tr");
+  ["Llamada", "Veces", "Segundos", "Lee (tokens)", "Escribe (tokens)"].forEach((h) => head.append(el("th", null, h)));
+  table.append(head);
+  for (const r of rows) {
+    const tr = el("tr");
+    [r.nombre, r.veces, r.segundos, r.contexto, r.respuesta].forEach((v) => tr.append(el("td", null, v == null ? "—" : String(v))));
+    table.append(tr);
+  }
+  const scroll = el("div", "wv-steps-wrap");
+  scroll.append(table);
+  return [card(el("h3", null, "Llamadas a la IA"), el("p", "empty-sheet", "Media de las últimas veces en esta partida."), scroll)];
 }
 
 // Los personajes en escena, a la derecha (junto a las fichas): sus cartas (retrato o inicial) con el nombre bien claro.

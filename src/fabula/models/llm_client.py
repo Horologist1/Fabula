@@ -71,11 +71,13 @@ class OllamaClient:
             "options": {"num_ctx": self.context_tokens, "temperature": temperature, "num_predict": max_tokens},
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
+        self.last_usage = None
         with urllib.request.urlopen(req, timeout=300) as resp:
             if on_progress is None:
                 data = json.load(resp)
                 if "error" in data:
                     raise OSError(data["error"])
+                self.last_usage = _usage(data)
                 return json.loads(data["message"]["content"])
             text = []
             for line in resp:
@@ -85,6 +87,8 @@ class OllamaClient:
                 if "error" in part:
                     raise OSError(part["error"])
                 text.append(part.get("message", {}).get("content", ""))
+                if part.get("done"):
+                    self.last_usage = _usage(part)
                 on_progress(sum(map(len, text)))
         return json.loads("".join(text))
 
@@ -106,5 +110,10 @@ class OllamaClient:
                 if "error" in part:
                     raise OSError(part["error"])
                 if part.get("done"):  # el último trozo trae cuántos tokens se usaron de verdad
-                    self.last_usage = {"contexto": part.get("prompt_eval_count"), "respuesta": part.get("eval_count")}
+                    self.last_usage = _usage(part)
                 yield part.get("message", {}).get("content", "")
+
+
+def _usage(part: dict) -> dict:
+    """Los tokens de verdad que trae el último trozo de Ollama: lo que ha leído y lo que ha escrito."""
+    return {"contexto": part.get("prompt_eval_count"), "respuesta": part.get("eval_count")}

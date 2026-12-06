@@ -641,7 +641,7 @@ def get_sheets(conversation_id: int, spoilers: bool = False):
     result = controller.sheets(conversation_id, spoilers)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
-    return result | {"ajustes": controller.voice_settings(conversation_id)}
+    return result | {"ajustes": controller.voice_settings(conversation_id), "consumo": controller.usage(conversation_id)}
 
 
 @app.post("/conversations/{conversation_id}/folder")

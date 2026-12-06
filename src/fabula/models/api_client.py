@@ -98,6 +98,8 @@ class ApiClient:
                 self.json_mode = i + 1
         with resp:
             data = json.load(resp)
+        used = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        self.last_usage = {"contexto": used.get("prompt_tokens"), "respuesta": used.get("completion_tokens")}
         choice = data["choices"][0]
         if choice.get("finish_reason") == "length":
             if not choice["message"].get("content") and choice["message"].get("reasoning_content"):
