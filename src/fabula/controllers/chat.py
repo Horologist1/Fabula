@@ -543,7 +543,8 @@ class ChatController(TurnPrompt):
         if state.get("tejer") is not None:  # la pausa entre partes no se hizo (la página no la pidió): se hace ahora
             self.weave(conversation.id)
             state = story.load_state()
-        extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling)
+        recent = [m.content for m in conversation.turns() if m.role == "assistant"][-3:]  # para no repetirse
+        extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling, recent)
         setup_now = story.load_setup() or {}
         conversation.add("user", text)
         window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))

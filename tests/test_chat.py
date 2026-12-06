@@ -1379,7 +1379,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
     noir = {turn_shape("noir", "melancolico", r.Random(i)) for i in range(30)}
-    assert len(noir) == 3 and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # su estilo y su tono
+    assert len(noir) == 6 and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # su estilo y su tono
 
 
 def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():

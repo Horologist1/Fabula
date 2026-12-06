@@ -14,7 +14,8 @@ from fabula.models.tarot import label
 from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, persona, plots, threads
-from fabula.models.narrator_prompt import voice_block
+from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
+from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitudes,
                                  custom_feelings, definers, free_names, narrator_view, place_line,
@@ -57,7 +58,7 @@ class TurnPrompt:
     """Arma los mensajes del narrador. Necesita de quien la herede: self.rng (azar) y self.used_names."""
 
     def _narrator_messages(self, story: Story, state: dict, text: str, choice: str = "",
-                           own_telling: str = "") -> tuple[list[Message], list[Message], str, str]:
+                           own_telling: str = "", recent: list[str] = ()) -> tuple[list[Message], list[Message], str, str]:
         """Todo lo que recibe el narrador este turno, menos su prompt fijo y los turnos anteriores:
         (arriba, abajo, pulso, suceso). Arriba va lo que casi no cambia (Ollama lo reutiliza de un turno a otro:
         mundo, lo fijado en el Diario, resumen y registro); abajo, lo que cambia cada turno (escena, prueba y, lo
@@ -85,10 +86,24 @@ class TurnPrompt:
         if epilogue:
             tail[-1] = Message("system", tail[-1].content + " Un final posible: "
                                + ENDING_SEEDS[self.rng.randrange(len(ENDING_SEEDS))] + " (o el que pida lo vivido).")
-        if voice := voice_block(setup.get("narrador", ""), setup.get("prosa", ""), setup.get("registro", ""),
-                                INTENSITY.get(setup.get("intensidad"), ""), self.rng, epilogue, closing):
+        style = setup.get("narrador", "")
+        shape, used = deal_shape(style, state.get("formas", []), self.rng)  # la forma, como una baraja
+        state["formas"] = used
+        story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
+        intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), INTENSITY)
+        if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
+                                epilogue, closing, shape, repeats.note(list(recent))):
             tail.append(Message("system", voice))
         return extra, tail, pulse, event
+
+    def _beat(self, setup: dict, state: dict, pulse: str) -> str:
+        """Cómo va la intensidad este turno: «pico» en los grandes momentos (suceso, clímax), «calma» en los
+        respiros, "" en lo demás (la elegida, tal cual)."""
+        kinds = self._kinds(setup)
+        i = state.get("paso", 0)
+        if kinds and i < len(kinds) and kinds[i] in ("suceso", "climax"):
+            return "pico"
+        return "calma" if pulse in ("respiro", "retomar", "prueba_suave") else ""
 
     def _climax_clock(self, setup: dict, state: dict) -> int | None:
         """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""

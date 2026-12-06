@@ -1,0 +1,46 @@
+"""Que el narrador no se repita: lo ya usado, la forma como baraja y la intensidad que sube y baja."""
+import random
+
+from fabula.models import repeats
+from fabula.models.narrator_prompt import STYLE_SHAPES, beat_intensity, deal_shape
+from fabula.models.world import INTENSITY
+from tests.test_chat import ARIA, StoryClient, analysis, make, play
+
+
+def test_avisa_de_arranques_y_palabras_repetidas_pero_no_de_nombres():
+    turns = ["La luz temblaba. Brenn te mira entre las sombras, con un escalofrío.",
+             "La luz cae sobre las sombras del puerto. Brenn calla y sientes un escalofrío.",
+             "Un susurro recorre las sombras."]
+    note = repeats.note(turns)
+    assert "«La luz temblaba Brenn…»" in note and "«Un susurro recorre las…»" in note
+    assert "sombras" in note and "escalofrío" in note and "brenn" not in note.lower().split("no uses")[1]
+    assert repeats.note([]) == "" and repeats.note(["Hola."]).startswith("Ya usado")
+
+
+def test_la_forma_no_se_repite_hasta_acabar_la_baraja():
+    rng, used, seen = random.Random(3), [], []
+    n = len(STYLE_SHAPES["noir"])
+    for _ in range(n * 3):
+        pick, used = deal_shape("noir", used, rng)
+        seen.append(pick)
+    assert sorted(seen[:n]) == list(range(n))  # una vuelta entera sin repetir
+    assert all(a != b for a, b in zip(seen, seen[1:]))  # nunca la misma dos turnos seguidos
+
+
+def test_la_intensidad_baja_en_los_respiros_y_sube_en_los_picos():
+    assert beat_intensity("intensa", "calma", INTENSITY).startswith(INTENSITY["media"])
+    assert beat_intensity("intensa", "pico", INTENSITY).startswith(INTENSITY["intensa"])
+    assert beat_intensity("media", "", INTENSITY) == INTENSITY["media"]
+    assert beat_intensity("suave", "calma", INTENSITY) == INTENSITY["suave"]
+    assert beat_intensity("", "pico", INTENSITY) == ""
+
+
+def test_el_narrador_recibe_lo_que_ya_ha_usado_y_la_baraja_se_guarda(tmp_path):
+    client = StoryClient([analysis()] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"narrador": "noir"})
+    play(controller, conv.id, "Miro alrededor")
+    play(controller, conv.id, "Sigo")
+    assert "Ya usado en tus últimos turnos" in client.received[-2].content  # lo último antes de tu acción
+    assert len(controller.story(conv.id).load_state()["formas"]) == 2

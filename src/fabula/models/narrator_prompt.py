@@ -104,23 +104,38 @@ STYLE_SHAPES = {
     "noir": ["muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio, no por "
              "el lugar",
              "empieza con una réplica seca de alguien y deja que la escena se explique después; párrafos cortos",
-             "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo"],
+             "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo",
+             "empieza por lo que alguien esconde (las manos, un bolsillo, la mirada) y tira de ese hilo; frases cortas",
+             "una comparación cínica abre el turno y el resto es acción seca, sin adornos",
+             "diálogo cruzado, casi sin acotaciones, y una sola línea de descripción al final"],
     "bardo": ["empieza dirigiéndote al oyente; dos o tres párrafos amplios, con ritmo de relato contado en voz alta",
               "empieza con una frase de leyenda sobre lo que acabas de hacer (sin desvelar el futuro) y sigue la escena",
-              "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno"],
+              "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno",
+              "empieza con una exageración épica sobre algo pequeño y bájala a la escena con humor",
+              "cuéntalo como si el oyente estuviera allí («imagina…») y luego deja hablar a los personajes",
+              "un párrafo con mucho movimiento y otro corto y cálido cuando alguien habla"],
     "cronista": ["empieza por un hecho concreto de lo que acaba de pasar; párrafos ordenados, de los hechos a las personas, y "
                  "cierra con una línea sobria",
                  "empieza por lo que dice alguien, citado tal cual, y luego los hechos que lo rodean",
-                 "cuenta lo que acaba de pasar como hechos en orden y muestra cómo choca con una costumbre o una regla del lugar"],
+                 "cuenta lo que acaba de pasar como hechos en orden y muestra cómo choca con una costumbre o una regla del lugar",
+                 "empieza por un dato concreto (una cifra, un objeto, una norma) ligado a lo que acaba de pasar",
+                 "frases medidas y precisas; el diálogo, breve y citado entre los hechos",
+                 "cuenta primero lo que hace la gente del lugar y después lo que te toca a ti"],
     "acogedor": ["empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
                  "réplicas cortas",
                  "empieza en mitad de una conversación ligera que se tuerce un poco",
-                 "empieza por lo que hace alguien con las manos (cocinar, arreglar, coser) mientras habla contigo"],
+                 "empieza por lo que hace alguien con las manos (cocinar, arreglar, coser) mientras habla contigo",
+                 "empieza por la reacción de alguien cercano, con cariño o con una broma",
+                 "una escena pequeña: un rincón, una tarea compartida, una charla que va a algún sitio",
+                 "diálogo con humor amable y una frase cálida al cerrar cada párrafo"],
     "romántico": ["céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
                   "párrafos cortos que se alargan cuando sube la tensión",
                   "empieza por la distancia entre dos personas (cuánta hay, quién la acorta) y deja el diálogo para "
                   "después",
-                  "alterna réplicas breves con un único párrafo largo en el momento de más tensión"],
+                  "alterna réplicas breves con un único párrafo largo en el momento de más tensión",
+                  "empieza por un gesto mínimo (un roce, una mirada que se aparta) y deja que crezca",
+                  "cuenta lo que siente el protagonista sin nombrarlo, por lo que hace su cuerpo",
+                  "diálogo que dice una cosa y quiere decir otra; párrafos cortos"],
 }
 
 
@@ -146,12 +161,52 @@ TONE_RHYTHMS = {
 }
 
 
-def turn_shape(style: str, register: str, rng) -> str:
-    """La forma de este turno, sorteada entre las de su estilo, y el ritmo de su tono: « Forma de este turno: …»."""
-    shapes = STYLE_SHAPES.get(style) or CLASSIC_SHAPES
-    text = f" Forma de este turno: {shapes[rng.randrange(len(shapes))]}."
+def shapes(style: str) -> list[str]:
+    return STYLE_SHAPES.get(style) or CLASSIC_SHAPES
+
+
+def deal_shape(style: str, used: list[int], rng) -> tuple[int, list[int]]:
+    """La forma de este turno como una baraja: no vuelve una hasta que han salido todas (antes se sorteaba cada vez y
+    a veces salía la misma dos turnos seguidos), y al barajar de nuevo no repite la última. (índice, usadas)."""
+    n = len(shapes(style))
+    used = [i for i in used if 0 <= i < n]
+    if len(used) >= n:
+        used = used[-1:]  # se baraja otra vez, sin la que acaba de salir
+        left = [i for i in range(n) if i not in used]
+        used = []
+    else:
+        left = [i for i in range(n) if i not in used]
+    pick = left[rng.randrange(len(left))]
+    return pick, used + [pick]
+
+
+def turn_shape(style: str, register: str, rng, index: int | None = None) -> str:
+    """La forma de este turno (la de `index`, o una al azar entre las de su estilo) y el ritmo de su tono."""
+    pool = shapes(style)
+    i = index if index is not None and 0 <= index < len(pool) else rng.randrange(len(pool))
+    text = f" Forma de este turno: {pool[i]}."
     if register in TONE_RHYTHMS:
         text += f" Ritmo del tono: {TONE_RHYTHMS[register]}."
+    return text
+
+
+# La intensidad elegida es el techo, no el nivel de cada turno: si todos van al máximo, cansa y se repite. Los respiros
+# bajan un escalón y los grandes momentos (suceso, clímax) la dan entera (ver beat_intensity)
+INTENSITY_LEVELS = ["suave", "media", "intensa"]
+BEAT_NOTES = {"calma": "este turno baja un escalón (es un respiro): guarda la fuerza, que el próximo golpe contraste",
+              "pico": "este turno es un gran momento: la intensidad elegida entera, con un golpe nuevo"}
+
+
+def beat_intensity(chosen: str, beat: str, descriptions: dict) -> str:
+    """La intensidad de este turno en palabras: la elegida, un escalón menos en los respiros o entera en los picos."""
+    if chosen not in descriptions:
+        return ""
+    level = chosen
+    if beat == "calma" and chosen in INTENSITY_LEVELS and INTENSITY_LEVELS.index(chosen) > 0:
+        level = INTENSITY_LEVELS[INTENSITY_LEVELS.index(chosen) - 1]
+    text = descriptions[level]
+    if beat in BEAT_NOTES and not (beat == "calma" and level == chosen):
+        text += f"; {BEAT_NOTES[beat]}"
     return text
 
 
@@ -164,7 +219,7 @@ LENGTH = "unas 200 palabras salvo que el paso pida otra, con reacciones vivas de
 
 
 def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False,
-                closing: str = "") -> str:
+                closing: str = "", shape: int | None = None, avoid: str = "") -> str:
     """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
     prosa y su ejemplo), la intensidad, la forma del turno y la longitud. Antes iban arriba y abajo a la vez, y con
     dos versiones de lo mismo el modelo no sabía cuál seguir; abajo es donde más pesan (si no, tras unos turnos imita
@@ -186,8 +241,10 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:
         parts.append(CONTINUITY)
-        parts.append(turn_shape(style, register, rng).strip() + " No repitas frases, imágenes ni datos del turno anterior "
-                     "(la hora, el tiempo): cambia la forma, no el hilo.")
+        parts.append(turn_shape(style, register, rng, shape).strip() + " No repitas frases, imágenes ni datos del turno "
+                     "anterior (la hora, el tiempo): cambia la forma, no el hilo.")
+        if avoid:  # lo que ya ha usado, con palabras concretas (repeats.py)
+            parts.append(avoid)
         if closing:
             parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
         parts.append(f"Longitud: {LENGTH}.")
