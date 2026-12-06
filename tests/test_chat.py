@@ -1604,7 +1604,7 @@ def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
     assert "vocabulario neutro" in world_voice({"narrador": "clásico"}) and "noir" in world_voice({"narrador": "noir"})
     world, faces = parse(WORLD_JSON)
     card = world_card(world, faces)
-    assert all(set(f) == {"nombre", "quien", "contigo", "romance"} for f in card["rostros"])  # quién es, sin su papel ni sus motivos
+    assert all(set(f) == {"nombre", "quien", "contigo", "edad", "romance"} for f in card["rostros"])  # quién es, sin su papel ni sus motivos
     text = public_view(world, faces)
     for f in faces:
         assert f["papel"] not in text and (not f.get("oculta") or f["oculta"] not in text)
@@ -2011,3 +2011,9 @@ def test_los_rostros_dicen_que_tienen_que_ver_contigo():
              "objetivo": "o", "mision": "m", "localizaciones": []}
     card = world_card(world, [face])
     assert card["rostros"][0]["contigo"] == "te debe un favor" and "lugares" in card
+
+
+def test_los_rostros_del_mundo_llevan_su_edad():
+    from fabula.models.world import face_age
+    assert face_age({"edad": "34"}) == "34" and face_age({"edad": "unos 40 años"}) == "40"
+    assert face_age({"aspecto": "mujer de 52 años, delgada"}) == "52" and face_age({"aspecto": "joven"}) == ""

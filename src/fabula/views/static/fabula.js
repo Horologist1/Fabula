@@ -705,7 +705,8 @@ function worldView(m) {
   for (const f of m.rostros) {
     const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
     // quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
-    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "",
+    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "") + (f.edad ? " · " + f.edad + " años" : "")),
+                f.quien ? el("span", null, f.quien) : "",
                 f.contigo ? el("small", "wv-with", "Contigo: " + f.contigo) : "");  // qué pinta en tu vida, sin secretos
     faces.append(card);
   }
