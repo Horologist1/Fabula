@@ -6,7 +6,7 @@ contradicha en otra parte (auditoría del 5 dic 2026). ChatController (chat.py) 
 import re
 import zlib
 
-from fabula.models.characters import (PROFILE, ROLE, WANTS, Character, CharacterBook,
+from fabula.models.characters import (PRONOUNS, PROFILE, ROLE, WANTS, Character, CharacterBook,
                                       mentioned)
 from fabula.models.conversation import Message
 from fabula.models import feelings as feel
@@ -77,6 +77,9 @@ def is_roleplay(text: str) -> bool:
         return False
     speech = text[0] in "«\"—-“" or bool(re.search(r"[«“\"].{3,}[»”\"]", text))
     return speech or bool(ROLEPLAY_WORDS.search(text))
+
+
+GENDER_WORD = ("ella", "él", "elle")
 
 
 class TurnPrompt:
@@ -495,6 +498,12 @@ class TurnPrompt:
                                          for c in present))
         if absent:
             parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
+        # el género de cada uno, fijo y junto (Miguel: el narrador cambiaba él/ella a mitad de historia): los que
+        # tienen ficha y los que aún esperan la suya (han salido una vez y ya tienen género)
+        known = [(c.name, c.sections.get(PRONOUNS, "")) for c in characters] \
+            + [(p["nombre"], p.get("pronombres", "")) for p in state.get("pendientes", {}).values()]
+        if genders := [f"{name} ({pron})" for name, pron in known if pron in GENDER_WORD][:12]:
+            parts.append("Género fijo, sin cambiarlo nunca (concuerda todo con él): " + ", ".join(genders) + ".")
         spare = free_names(setup.get("mundo"), [c.name for c in characters]
                            + [p["nombre"] for p in state.get("pendientes", {}).values()])
         if spare:

@@ -1827,3 +1827,18 @@ def test_raza_solo_si_se_pide_y_rostros_por_su_oficio():
     assert RACE_RULE in age_rule({"edad": "25 a 35 años"}) and RACE_RULE in age_rule({"edad": "14 a 17 años"})
     assert role_line({"oficio": "farera del puerto", "quien": "farera; habla sola"}) == "farera del puerto"
     assert role_line({"quien": "contrabandista viejo, se rasca la barba"}) == "contrabandista viejo"
+
+
+def test_el_genero_de_cada_personaje_queda_fijo(tmp_path):
+    """Miguel: el narrador cambiaba él/ella a mitad de historia. Cada turno recibe el género fijo de todos."""
+    client = WorldClient([analysis(presentes=[{"nombre": "Bram", "quien": "", "quiere": ""}]) | {"lugar": "El Muelle Mudo"},
+                          analysis()] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza la historia")
+    play(controller, conv.id, "Sigo")
+    scene = next(m.content for m in reversed(client.received) if "Género fijo" in m.content)
+    line = next(l for l in scene.splitlines() if l.startswith("Género fijo"))
+    assert "Orsk (él)" in line and "Tieva (ella)" in line

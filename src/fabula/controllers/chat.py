@@ -1427,7 +1427,8 @@ class ChatController(TurnPrompt):
                 entry["quien"] = seen["quien"] or entry["quien"]
                 entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
-                entry["pronombres"] = seen.get("pronombres") or entry.get("pronombres", "")
+                # el primero que se vio se queda: si el narrador lo cambia luego, el analista no lo sigue
+                entry["pronombres"] = entry.get("pronombres") or seen.get("pronombres", "")
                 if turn not in entry["turnos"]:
                     entry["turnos"].append(turn)
                 if len(entry["turnos"]) < APPEARANCES_TO_CREATE:
