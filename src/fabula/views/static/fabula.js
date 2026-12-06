@@ -878,7 +878,6 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
   if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
   if (cards.children.length) inWorld("recap").append(cards);
-  inWorld("recap").append(rulesReminder(s));
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
     const img = el("img", "recap-portrait");
@@ -887,63 +886,6 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     me.querySelector("h4").after(img);
   }
 }
-
-// Las cartas y el sistema, de un vistazo, justo antes de «Comenzar» (Miguel): la baraja, derecho e invertida, los
-// palos y, si hay mecánicas, cómo se resuelve una prueba. Con las imágenes de las cartas
-const SUIT_APTITUDE = { Espadas: "Ingenio", Bastos: "Vigor", Copas: "Empatía", Oros: "Saber" };
-function rulesReminder(s) {
-  const box = el("section", "recap-box rules");
-  const tile = (card, title, line, reversed = false) => {
-    const t = el("div", "rule-tile");
-    const words = el("div");
-    words.append(el("b", null, title), el("span", null, line));
-    t.append(tarotImg(card, reversed), words);
-    return t;
-  };
-  const group = (title, ...tiles) => {
-    const g = el("div", "rule-group");
-    g.append(el("h5", null, title), ...tiles);
-    return g;
-  };
-  const deck = group("La baraja",
-    tile("El Sol", "Arcanos mayores", "Tu forma de ser, la tirada de tu historia y la carta de cada paso de la aventura."),
-    tile("Reina de Copas", "Figuras", "El carácter de cada personaje. Boca abajo hasta que lo conoces."),
-    tile("Siete de Espadas", "Números", mechanicsOn(s) ? "Las cartas de las pruebas: tu mano contra la del mundo."
-                                                        : "Se usan en las pruebas (activa las mecánicas para jugarlas)."));
-  const sides = group("Derecho o invertida",
-    tile("La Estrella", "Derecho", "A favor: lo que anuncia te ayuda."),
-    tile("La Estrella", "Invertida", "Se tuerce: lo mismo, en contra o a destiempo.", true));
-  const suits = el("div", "rule-suits");
-  for (const [suit, apt] of Object.entries(SUIT_APTITUDE)) {
-    const chip = el("span", "rule-suit");
-    chip.append(suitIcon(suit), el("b", null, " " + suit), " · " + apt);
-    suits.append(chip);
-  }
-  const palos = group("Los palos son tus aptitudes", suits);
-  const parts = [el("h4", null, "Las cartas y el sistema"), deck, sides, palos];
-  if (mechanicsOn(s)) {
-    const results = el("div", "rule-results");
-    const result = (cls, title, line) => {
-      const r = el("div", "rule-result " + cls);
-      r.append(el("b", null, title), el("span", null, line));
-      return r;
-    };
-    results.append(
-      result("win", "Éxito total", "Tu carta es del palo de triunfo y la del mundo no."),
-      result("price", "Con un precio", "Las dos son de triunfo, o ninguna, y la tuya es igual o más alta (el As vale 11). "
-                                     + "Eliges: pagar el precio o retirarte sin daño."),
-      result("fail", "Fallo", "Lo demás: algo cambia a peor."));
-    parts.push(group("Las pruebas",
-      el("p", "rule-note", "Si lo que haces tiene riesgo, el mundo juega una carta y tú eliges una de tu mano. "
-                           + "El triunfo es el palo de la aptitud que usas."), results,
-      el("p", "rule-note", "Influencia: cartas de reserva que puedes jugar en lugar de las de tu mano (se gastan). "
-                           + "Consecuencias: seis casillas; las leves pasan, las graves se quedan"
-                           + (s.muerte === "sí" ? ", y si no queda hueco, puedes morir." : "."))));
-  }
-  box.append(...parts);
-  return box;
-}
-function mechanicsOn(s) { return s.mecanicas === "sí"; }
 
 // El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)
 let lastPcSpread = [], lastSpread = [];
