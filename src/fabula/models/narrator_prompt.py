@@ -14,25 +14,21 @@ es el protagonista («tú») y decide qué hace.
 toda la partida. Nunca al protagonista por su nombre ni en tercera \
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
-- Narra lo que provoca su acción, con el diálogo dentro (la longitud y la forma te llegan al final): concreto, \
-sin relleno ni moralejas. Detalles de lo que se ve o se oye, variados. Una sola descripción (salvo que la prosa elegida pida más); el \
-resto, para los personajes.
-- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (se ofende, se ríe, \
-contraataca, se cierra): lo grave pide reacciones fuertes; una charla, respuestas de charla.
+- Cuenta primero lo que hace el protagonista, tal como lo escribió el jugador y con peso (cómo lo hace, el gesto, \
+el esfuerzo), y luego lo que provoca, con el diálogo dentro: concreto, sin relleno ni moralejas. No le añadas \
+actos, palabras, pensamientos ni sentimientos que no haya escrito. Una sola descripción (salvo que la prosa pida \
+más), de lo que se ve o se oye; el resto, para los personajes.
+- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa: lo grave, fuertes; una charla, de charla.
 - Claridad ante todo: que se entienda a la primera quién habla, qué pasa y dónde estás, con palabras corrientes \
-y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo. La voz, la \
-del bloque «Voz de este turno»; el tono, el del tipo de historia.
+y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Hablan \
 con naturalidad (también charlan y bromean) y se les entiende: dicen qué pasa, qué necesitan y por qué, sin \
 acertijos, insinuaciones ni misterio vago. El misterio está en lo que nadie sabe, no en cómo hablan; solo quien \
 tiene un motivo concreto oculta o miente, y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen \
-dueño: nadie nuevo puede llevarlos. Para alguien nuevo, usa uno de \
-los nombres libres que recibas.
+dueño; para alguien nuevo, usa uno de los nombres libres que recibas.
 - Coherencia con lo ocurrido y con las fichas.
-- Nunca decidas lo que el protagonista dice, hace, piensa o siente.
-- No uses siempre el mismo recurso para complicar la escena (un ruido, alguien que llama o irrumpe): cada \
-complicación sale de la historia y de lo que hacen los personajes.
+- Las complicaciones salen de la historia y de los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una cosa nueva por turno y ningún \
 encargo suelto (lo que pidan al jugador sirve a su objetivo de ahora).
@@ -46,31 +42,36 @@ NARRATOR_PROMPT += LANGUAGE + "\n"
 # Estilos de narrador que se eligen al crear la partida. Cada uno es una instrucción corta que se suma al
 # NARRATOR_PROMPT; «clásico» no añade nada (es el narrador de siempre, y el de las partidas de antes).
 # Para añadir un estilo: una línea aquí, su valor en StorySetup.narrador (views/web.py) y en el formulario (index.html).
+# Cada estilo cambia la VOZ: vocabulario, tono y tiempo verbal (Miguel, 6 dic: «que la diferencia esté en eso y no en
+# repetir estructuras»). No cambia el mundo ni el tono de la historia (eso lo deciden el formulario y las fichas).
 NARRATOR_STYLES = {
     # el de siempre, con vocabulario neutro (Miguel, 6 dic): ni arcaísmos ni jerga, que suene a novela actual
     "clásico": ("vocabulario neutro y corriente, el de una novela actual: sin arcaísmos, regionalismos, jerga ni "
-                "palabras rebuscadas; adjetivos, los justos."),
-    # Cada estilo cambia la VOZ, no el mundo ni el tono (eso lo deciden el formulario y las fichas), y respeta
-    # las reglas de arriba: segunda persona, longitud, subtexto, nada cursi ni grandilocuente fuera de lo permitido.
-    "noir": ("frases cortas y secas, alguna de una sola palabra. Comparaciones duras y cotidianas, con humor "
-             "amargo. Luz y sombra, cansancio, vicios y dinero en los detalles. Diálogos secos y con segundas, pero claros: nadie es "
-             "del todo inocente y la voz desconfía de todos. Seco no es confuso: siempre se sabe quién hace qué. Sirve para cualquier época y lugar."),
+                "palabras rebuscadas; adjetivos, los justos. Tono sereno. En presente."),
+    "noir": ("vocabulario de calle, concreto y cotidiano (humo, dinero, cansancio), sin palabras bonitas. Tono "
+             "desencantado, con humor amargo; la voz desconfía de todos. Frases cortas, pero claras: siempre se "
+             "sabe quién hace qué. En presente. Sirve para cualquier época y lugar."),
     # en pasado, como una crónica contada después (Miguel, 6 dic): la única voz que no va en presente
-    "bardo": ("crónica contada en la taberna, en PASADO y siempre en pasado (entraste, te miró, dijo), sin "
-              "mezclar con el presente salvo en los diálogos: cálida, con ritmo y algún guiño al oyente, en segunda "
-              "persona. En las hazañas, los combates y los momentos decisivos, sube el tono a épico: frases amplias, "
-              "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana. Varía la primera "
-              "palabra de cada turno: no abras con una preposición (en, bajo, con, entre…) ni con «Y»."),
-    "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (distancias, nombres, "
-                 "costumbres, precios, cifras); la hora, solo cuando cambie o importe. Poca emoción en la voz: la emoción "
-                 "está en lo que hacen y "
-                 "dicen los personajes. De vez en cuando, un apunte de cómo esto pesará después, sin desvelar el futuro."),
-    "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, refugio, compañía, manías), "
-                 "humor amable y personajes entrañables. Los problemas importan, pero hay hueco para "
-                 "respirar y nadie es cruel sin motivo."),
-    "romántico": ("el foco en las relaciones y la química: cercanía, roces, miradas que se sostienen o se apartan, "
-                  "lo que se dice y lo que se calla. La atracción y la vulnerabilidad crecen poco a poco y con "
-                  "tensión. Emoción sin cursilería."),
+    "bardo": ("vocabulario de relato contado en voz alta, cálido y con algo de sabor antiguo (sin arcaísmos difíciles). "
+              "Tono cercano, con humor y orgullo; épico solo en las hazañas y los momentos decisivos. En PASADO y siempre "
+              "en pasado (entraste, te miró, dijo), salvo en los diálogos, en segunda persona. Varía la primera palabra "
+              "de cada turno: no abras con una preposición (en, bajo, con, entre…) ni con «Y»."),
+    "cronista": ("vocabulario preciso y sobrio, de quien deja constancia: nombres exactos, cantidades, oficios, "
+                 "costumbres; la hora, solo cuando cambie o importe. Tono contenido, con poca emoción en la voz: la "
+                 "emoción está en lo que hacen y dicen los personajes. En presente."),
+    "acogedor": ("vocabulario cercano y doméstico (comida, refugio, oficios, manías). Tono cálido y desenfadado, con "
+                 "humor amable: los problemas importan, pero nadie es cruel sin motivo. En presente."),
+    "romántico": ("vocabulario de lo cercano y lo sensorial (gestos, voz, distancia), sin cursilería. Tono atento a las "
+                  "relaciones y a la química: la atracción y la vulnerabilidad crecen poco a poco. En presente."),
+}
+# Los recursos propios de cada voz: daban manierismos cuando se pedían siempre (Miguel). Solo con intensidad «intensa»,
+# y como mucho uno por turno (ver voice_block)
+STYLE_TOUCHES = {
+    "noir": "una frase de una sola palabra, una comparación dura y cotidiana o un diálogo con segundas",
+    "bardo": "un guiño al oyente o una exageración épica que luego baja con humor",
+    "cronista": "un apunte de cómo esto pesará después (sin desvelar el futuro) o un dato exacto",
+    "acogedor": "un pequeño placer (algo caliente, un rincón) o una broma cariñosa",
+    "romántico": "una mirada que se sostiene o se aparta, o algo que dos personas se callan",
 }
 
 
@@ -99,49 +100,13 @@ STYLE_EXAMPLES = {
 }
 
 
-# La FORMA del turno: cómo empieza y cómo se reparte. Antes cada estilo tenía una sola y el clásico ninguna, y los
-# turnos de una partida salían todos con la misma estructura aunque cambiara la voz. Ahora cada turno sortea una de
-# las de su estilo (el clásico, de las generales), y el tono elegido le pone el ritmo (ver turn_shape)
-STYLE_SHAPES = {
-    "noir": ["muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio, no por "
-             "el lugar",
-             "empieza con una réplica seca de alguien que reacciona a lo que has hecho; párrafos cortos",
-             "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo",
-             "empieza por lo que alguien esconde (las manos, un bolsillo, la mirada) y tira de ese hilo; frases cortas",
-             "una comparación cínica abre el turno y el resto es acción seca, sin adornos",
-             "diálogo rápido, con pocas acotaciones pero sin dudas de quién habla, y una sola línea de descripción al final"],
-    "bardo": ["empieza dirigiéndote al oyente; dos o tres párrafos amplios, con ritmo de relato contado en voz alta",
-              "empieza con una frase de leyenda sobre lo que acababas de hacer (sin desvelar el futuro) y sigue la escena",
-              "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno",
-              "empieza con una exageración épica sobre algo pequeño y bájala a la escena con humor",
-              "empieza por la cara o el gesto de alguien de la escena, contado con gracia, y deja hablar a los personajes",
-              "un párrafo con mucho movimiento y otro corto y cálido cuando alguien habla"],
-    "cronista": ["empieza por un hecho concreto de lo que acaba de pasar; párrafos ordenados, de los hechos a las personas, y "
-                 "cierra con una línea sobria",
-                 "empieza por lo que dice alguien, citado tal cual, y luego los hechos que lo rodean",
-                 "cuenta lo que acaba de pasar como hechos en orden y muestra cómo choca con una costumbre o una regla del lugar",
-                 "empieza por un dato concreto (una cifra, un objeto, una norma) ligado a lo que acaba de pasar",
-                 "frases medidas y precisas; el diálogo, breve y citado entre los hechos",
-                 "empieza por la consecuencia inmediata de lo que has hecho y luego quién reacciona y cómo"],
-    "acogedor": ["empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
-                 "réplicas cortas",
-                 "sigue la conversación donde quedó, ligera, y que se tuerza un poco",
-                 "empieza por lo que hace alguien con las manos (cocinar, arreglar, coser) mientras habla contigo",
-                 "empieza por la reacción de alguien cercano, con cariño o con una broma",
-                 "una escena pequeña: un rincón, una tarea compartida, una charla que va a algún sitio",
-                 "diálogo con humor amable y una frase cálida al final del turno"],
-    "romántico": ["céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
-                  "párrafos cortos que se alargan cuando sube la tensión",
-                  "empieza por la distancia entre dos personas (cuánta hay, quién la acorta) y deja el diálogo para "
-                  "después",
-                  "alterna réplicas breves con un único párrafo largo en el momento de más tensión",
-                  "empieza por un gesto mínimo (un roce, una mirada que se aparta) y deja que crezca",
-                  "cuenta lo que siente la otra persona por lo que hace su cuerpo, sin nombrarlo",
-                  "diálogo que dice una cosa y deja entrever otra (que se entienda); párrafos cortos"],
-}
+# La FORMA del turno: cómo empieza y cómo se reparte, para que los turnos no salgan todos iguales. Antes cada estilo
+# tenía sus formas propias («empieza dirigiéndote al oyente», «una comparación cínica abre el turno»…) y eso daba
+# manierismos (Miguel, 6 dic): ahora las formas son las mismas para todas las voces, y la voz va en las palabras
+STYLE_SHAPES: dict[str, list[str]] = {}
 
 
-# Las del narrador clásico (o sin estilo)
+# Las de todas las voces
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
@@ -227,11 +192,13 @@ LENGTH = LENGTHS["media"]
 
 
 def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False,
-                closing: str = "", shape: int | None = None, avoid: str = "", length: str = "") -> str:
+                closing: str = "", shape: int | None = None, avoid: str = "", length: str = "",
+                strong: bool = False) -> str:
     """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
     prosa y su ejemplo), la intensidad, la forma del turno y la longitud. Antes iban arriba y abajo a la vez, y con
     dos versiones de lo mismo el modelo no sabía cuál seguir; abajo es donde más pesan (si no, tras unos turnos imita
-    su propia voz de los mensajes anteriores). `intensity`: su descripción ya en palabras, o ""."""
+    su propia voz de los mensajes anteriores). `intensity`: su descripción ya en palabras, o "". `strong`: intensidad
+    «intensa», la única que pide los recursos propios de la voz (STYLE_TOUCHES)."""
     rule = NARRATOR_STYLES.get(style, "")
     prose = PROSE_LEVELS.get(level, "")
     parts = []
@@ -244,7 +211,10 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         parts.append(f"Voz de este turno: {voice}")
         if style in STYLE_EXAMPLES:
             parts.append(f"Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»")
-        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: que se note en cada frase.")
+        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: en las palabras, el tono y el tiempo "
+                     "verbal, no en fórmulas repetidas.")
+        if strong and style in STYLE_TOUCHES:
+            parts.append(f"Como mucho, un recurso de esta voz, distinto del anterior: {STYLE_TOUCHES[style]}.")
     if intensity:
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:

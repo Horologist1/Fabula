@@ -206,7 +206,8 @@ def from_spread(cards: list[dict], marked: list[str] = ()) -> list[dict]:
 def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
     """Coloca los elementos de la tirada en las mini-misiones, en orden (la carta 1 en la primera…). Si hay más cartas
     que misiones, alguna comparte; si hay menos, se reparten a lo largo (la última carta, en la última). El primero de cada papel de personaje que
-    tenga rostro (cast_roles) es ese rostro: en su paso llega su momento."""
+    tenga rostro (cast_roles) es ese rostro: en su paso llega su momento. Si un elemento se repite, el segundo
+    «vuelve»: el mismo personaje o lo mismo de antes, con más fuerza (Miguel)."""
     missions = [i for i, kind in enumerate(kinds) if kind == "mision"] or \
         [i for i, kind in enumerate(kinds) if kind in SLOT_KINDS]
     if not missions or not dealt:
@@ -221,6 +222,8 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
         if e["clave"] in cast:
             item["rostro"] = True
             cast.discard(e["clave"])
+        elif any(o["clave"] == e["clave"] for o in out):  # repetido (Miguel): vuelve el mismo, con más fuerza
+            item["vuelve"] = True
         out.append(item)
     return out
 
@@ -237,7 +240,11 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
         if e["paso"] == step and e["clave"] in ELEMENTS:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
             # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
-            if e.get("rostro"):  # ya está en la historia: es uno de los rostros
+            if e.get("vuelve"):  # ya salió antes en la tirada: no es otro nuevo
+                who = "el mismo personaje (nadie nuevo)" if e["clave"] in CHARACTERS else "lo mismo de antes"
+                lines.append(f"Vuelve un elemento que ya entró en la historia: {name.lower()}. Es {who}, que regresa "
+                             f"con más fuerza; {reversed_ if e['invertida'] else upright}. Ligado a lo que ya pasa.")
+            elif e.get("rostro"):  # ya está en la historia: es uno de los rostros
                 lines.append(f"Elemento de la historia que llega a su momento en este paso: {name.lower()} ({what}), "
                              f"que es uno de los rostros (el de ese papel); {reversed_ if e['invertida'] else upright}. "
                              "Que se note ahora, ligado a lo que ya pasa.")
@@ -245,7 +252,7 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
                 lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}); "
                              f"{reversed_ if e['invertida'] else upright}. "
                              "Introdúcelo con naturalidad, ligado a lo que ya pasa (si ya estaba sembrado, que estalle).")
-    past = [NAMES[e["clave"]].lower() for e in elements if e["paso"] < step and e["clave"] in ELEMENTS]
+    past = list(dict.fromkeys(NAMES[e["clave"]].lower() for e in elements if e["paso"] < step and e["clave"] in ELEMENTS))
     if past:
         lines.append("Elementos que ya han entrado en la historia (que sigan pesando cuando encaje): "
                      + ", ".join(past) + ".")

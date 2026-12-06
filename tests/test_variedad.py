@@ -2,7 +2,7 @@
 import random
 
 from fabula.models import repeats
-from fabula.models.narrator_prompt import STYLE_SHAPES, beat_intensity, deal_shape
+from fabula.models.narrator_prompt import CLASSIC_SHAPES, beat_intensity, deal_shape
 from fabula.models.world import INTENSITY
 from tests.test_chat import ARIA, StoryClient, analysis, make, play
 
@@ -19,7 +19,7 @@ def test_avisa_de_arranques_y_palabras_repetidas_pero_no_de_nombres():
 
 def test_la_forma_no_se_repite_hasta_acabar_la_baraja():
     rng, used, seen = random.Random(3), [], []
-    n = len(STYLE_SHAPES["noir"])
+    n = len(CLASSIC_SHAPES)
     for _ in range(n * 3):
         pick, used = deal_shape("noir", used, rng)
         seen.append(pick)
@@ -226,3 +226,29 @@ def test_la_tirada_del_formulario_ensena_huecos_y_elementos(tmp_path):
     same = controller.draw_story(drawn["cartas"] | {"duracion": "corta"}, draw=False)  # al desmarcar: mismas cartas
     assert [c["carta"] for c in same["tirada"]] == [c["carta"] for c in drawn["tirada"]]
     assert not any(c["elegido"] for c in same["tirada"])
+
+
+def test_un_elemento_repetido_en_la_tirada_vuelve_el_mismo():
+    from fabula.models import elements
+    cards = [{"clave": "rival", "n": 1, "carta": "El Emperador", "invertida": False},
+             {"clave": "objeto", "n": 2, "carta": "El Mago", "invertida": False},
+             {"clave": "rival", "n": 3, "carta": "Rey de Bastos", "invertida": True}]
+    placed = elements.deal_spread(cards, ["prologo", "mision", "mision", "mision", "climax"])
+    assert placed[0].get("rostro") and placed[2].get("vuelve") and not placed[2].get("rostro")
+    line = " ".join(elements.narrator_lines(placed, 3))
+    assert "Vuelve un elemento" in line and "el mismo personaje (nadie nuevo)" in line
+
+
+def test_los_recursos_de_cada_voz_solo_con_intensidad_intensa():
+    """Miguel: demasiados manierismos en suave/media; la voz va en vocabulario, tono y tiempo verbal."""
+    from fabula.models.narrator_prompt import voice_block, STYLE_SHAPES
+    plain = voice_block("noir", "", "", "", random.Random(0))
+    strong = voice_block("noir", "", "", "", random.Random(0), strong=True)
+    assert "recurso de esta voz" not in plain and "una comparación dura" in strong
+    assert "no en fórmulas repetidas" in plain and not STYLE_SHAPES  # mismas formas para todas las voces
+
+
+def test_el_narrador_cuenta_con_peso_lo_que_hace_el_protagonista():
+    from fabula.models.narrator_prompt import NARRATOR_PROMPT
+    assert "Cuenta primero lo que hace el protagonista, tal como lo escribió el jugador" in NARRATOR_PROMPT
+    assert "No le añadas" in NARRATOR_PROMPT  # sin inventarle actos

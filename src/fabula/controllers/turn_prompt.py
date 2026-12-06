@@ -151,7 +151,7 @@ class TurnPrompt:
         intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), INTENSITY)
         if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
                                 epilogue, closing, shape, repeats.note(list(recent)),
-                                self._length(setup, state, pulse, text)):
+                                self._length(setup, state, pulse, text), setup.get("intensidad") == "intensa"):
             tail.append(Message("system", voice))
         return extra, tail, pulse, event
 

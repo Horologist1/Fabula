@@ -1378,17 +1378,17 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
 
 
 def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
-    from fabula.models.narrator_prompt import voice_block, turn_shape
+    from fabula.models.narrator_prompt import CLASSIC_SHAPES, voice_block, turn_shape
     import random as r
     noir = voice_block("noir", "elaborada", "", "", r.Random(0))
     assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie espera tanto para dar buenas noticias" in noir
-    assert "frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
+    assert "Frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
     assert "El estilo marca el largo de las frases" in noir
     assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
     shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
     noir = {turn_shape("noir", "melancolico", r.Random(i)) for i in range(30)}
-    assert len(noir) == 6 and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # su estilo y su tono
+    assert len(noir) == len(CLASSIC_SHAPES) and all("Ritmo del tono: frases que se demoran" in s for s in noir)  # las formas de todos y su tono
 
 
 def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():
