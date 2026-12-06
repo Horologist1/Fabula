@@ -31,13 +31,16 @@ SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
-Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe UNA acción que \
-podría hacer ahora para acercarse a su objetivo, como la escribiría el propio jugador: en primera persona y en \
-presente, una sola frase corta («Le pregunto a Mira dónde guardan la llave»). Que salga de lo que ya ha pasado y de \
-quien está en escena, sin revelar secretos ni giros. Solo la acción, sin comillas ni explicaciones.
+Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
+verdad le lleva a cumplir su objetivo ahora (o le deja a un paso): la más directa y concreta, con el sitio, la \
+persona o el objeto que hace falta según el plan del paso. Nada de explorar, mirar alrededor ni preguntar en \
+general. Como la escribiría el propio jugador: en primera persona y en presente, una sola frase \
+(«Voy a la torre del faro y le pido a Mira la llave del sótano»). Que encaje con lo que ya ha pasado y no \
+desvele secretos ni giros. Solo la acción, sin comillas ni explicaciones.
 Objetivo ahora: {goal}
 Se cumple si: {check}
-Dónde está: {place}. Tema de la escena: {theme}
+Plan de este paso (solo para ti): {plan}
+Dónde está: {place}. En escena: {present}. Tema de la escena: {theme}
 Lo último que ha pasado:
 {last}
 {language}"""
@@ -1429,6 +1432,8 @@ class ChatController(TurnPrompt):
         last = "\n".join(m.content for m in conversation.turns()[-4:])[-2000:]
         prompt = HINT_PROMPT.format(goal=self._goal(setup, state) or "seguir la historia",
                                     check=self._step_goal(setup, state, steps, i) or "-",
+                                    plan=f"{steps[i][0]}: {steps[i][1]}"[:900],
+                                    present=", ".join(state.get("presentes", [])) or "nadie con nombre",
                                     place=state.get("lugar", "") or "-", theme=state.get("tema", "") or "-",
                                     last=last or "-", language=LANGUAGE)
         try:

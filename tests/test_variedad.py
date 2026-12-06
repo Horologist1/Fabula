@@ -134,4 +134,4 @@ def test_pedir_pista_tras_rato_sin_avanzar(tmp_path):
     assert controller._hint_ready(setup, {"paso": mission, "turnos_en_paso": HINT_AFTER})
     assert not controller._hint_ready(setup, {"paso": 0, "turnos_en_paso": 9})  # el prólogo no es una misión
     assert controller.hint(conv.id) == {"accion": "hola"}  # lo que propone la IA (aquí, «ho» + «la»)
-    assert "Objetivo ahora" in client.received[0].content and "en primera persona" in client.received[0].content
+    assert "Objetivo ahora" in client.received[0].content and "Plan de este paso" in client.received[0].content
