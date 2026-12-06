@@ -1032,6 +1032,10 @@ function resetCreator() {
   showPersona(randomPersona());  // cada partida nueva empieza en una carta distinta
   personaPicked = false;
   showPcPortrait("");
+  // los retratos, siempre desmarcados al empezar otra partida: el formulario conservaba la marca de la anterior
+  // y se pintaban sin pedirlo (Miguel: «si no clico generar imágenes, que no se generen»)
+  storyForm.querySelector("#portraits").checked = storyForm.querySelector("#ownPortraits").checked = false;
+  portraitsOn = false;
   inWorld("pcPaint").textContent = "Pintar mi retrato";
   inWorld("nameOptions").replaceChildren();
   inWorld("nameRoll").textContent = "Sugerir nombres";
