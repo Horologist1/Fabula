@@ -366,3 +366,10 @@ SUBPLOT_SEEDS = [
     "una apuesta o una competición en paralelo", "un amor ajeno que se complica", "un enemigo menor con cuentas pendientes",
     "una promesa que hiciste y ahora te reclaman", "un lugar que hay que salvar del cierre o la ruina",
 ]
+
+
+# El plazo de cada misión, puesto por Python al empezarla (si se esperaba a que lo dijera la narración, en las pruebas
+# no llegaba ninguno). El narrador lo cuenta: quién lo pone o cómo se sabe
+DEADLINE_SEEDS = ["antes de que anochezca", "antes del amanecer", "antes de que acabe el día", "antes de mañana a mediodía",
+                  "antes de que vuelva quien se fue", "antes de que se corra la voz", "antes de que cierren las puertas",
+                  "antes de la reunión de esta tarde", "antes de que cambie el tiempo", "en dos días como mucho"]

@@ -153,3 +153,61 @@ def drop_copied(paragraphs: list[str], previous: str) -> list[str]:
     while i < len(paragraphs) - 1 and copies(paragraphs[i], previous):
         i += 1
     return paragraphs[i:]
+
+
+HOLD_CHARS = 1200    # lo más que se retiene el principio del turno para ver si copia el anterior
+# palabras de América que se cuelan (sobre todo con modelos pequeños) y su versión de España
+AMERICAN = {"pendejo": "idiota", "pendejos": "idiotas", "pendeja": "idiota", "pendejas": "idiotas",
+            "ahorita": "ahora", "platicar": "charlar", "platica": "charla", "platicas": "charlas",
+            "enojado": "enfadado", "enojada": "enfadada", "enojados": "enfadados", "enojadas": "enfadadas",
+            "enojo": "enfado", "celular": "móvil", "computadora": "ordenador", "chamaco": "chaval",
+            "chamaca": "chavala", "plata": None, "carro": None}  # None: según el mundo puede ser correcto
+SPAIN_WORD = re.compile(r"\b(" + "|".join(w for w, v in AMERICAN.items() if v) + r")\b", re.IGNORECASE)
+# la pregunta de opciones al jugador al final del turno («¿A quién recurrirías… o seguirías…?»)
+MENU = re.compile(r"^\W*¿[^?]*\b\w+(?:ías|rías|rás|arías)\b[^?]*\bo\b[^?]*\?\W*$", re.IGNORECASE)
+
+
+def spain(text: str) -> str:
+    def swap(m: re.Match) -> str:
+        word = AMERICAN[m.group().lower()]
+        return word.capitalize() if m.group()[0].isupper() else word
+    return SPAIN_WORD.sub(swap, text)
+
+
+def is_menu(line: str) -> bool:
+    """Una pregunta al jugador con opciones, sin raya ni comillas (las de un personaje, sí valen)."""
+    return bool(MENU.match(line.strip())) and not re.search(r"[«»—\"]", line)
+
+
+def clean_stream(chunks, previous: str = ""):
+    """Lo que escribe la IA, limpio, a trozos para que se vea según llega:
+    1. el principio se retiene hasta tener una línea entera; si copia el turno anterior, se quita (Gemma a veces
+       reescribía el turno entero antes de seguir);
+    2. luego se suelta hasta la última palabra completa, con las palabras de América cambiadas;
+    3. una línea que empieza por «¿» se retiene hasta acabar: si es la última y es una pregunta de opciones al
+       jugador, no se muestra."""
+    held, started = "", False
+    for chunk in chunks:
+        held += chunk
+        if not started:
+            lines = held.lstrip("\n").split("\n")
+            while len(lines) > 1 and copies(lines[0], previous):
+                lines = lines[1:]
+            held = "\n".join(lines)
+            if not ((len(lines) > 1 and lines[0].strip()) or len(held) > HOLD_CHARS):
+                continue
+            started = True
+        line_start = held.rfind("\n") + 1
+        if held[line_start:].lstrip().startswith("¿"):  # una pregunta: se espera a que acabe la línea
+            cut = line_start
+        else:
+            cut = max(held.rfind(" "), held.rfind("\n")) + 1
+        if cut > 0:
+            yield spain(held[:cut])
+            held = held[cut:]
+    tail = held.rstrip()
+    head, _, last = tail.rpartition("\n")
+    if is_menu(last) and (started or head.strip()):  # nunca se queda un turno vacío
+        tail = head.rstrip()
+    if tail:
+        yield spain(tail)

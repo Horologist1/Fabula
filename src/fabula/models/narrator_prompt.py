@@ -20,7 +20,7 @@ actos, palabras, pensamientos ni sentimientos que no haya escrito. Una sola desc
 más), de lo que se ve o se oye; el resto, para los personajes.
 - Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (una charla, de charla).
 - Claridad ante todo: que se entienda a la primera quién habla, qué pasa y dónde estás, con palabras corrientes \
-y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo.
+y frases sin enredos. Muestra con hechos y diálogo.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Hablan \
 con naturalidad (también charlan y bromean) y se les entiende: dicen qué pasa, qué necesitan y por qué, sin \
 refranes, frases lapidarias, acertijos ni misterio vago. El misterio está en lo que nadie sabe, no en cómo hablan; solo quien \

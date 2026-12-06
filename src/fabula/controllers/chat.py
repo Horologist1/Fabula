@@ -18,6 +18,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw, draw_vision, label, new_decks
 from fabula.models import facts
 from fabula.models import repeats
+from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
 from fabula.models import plot_types, romance, usage
@@ -33,7 +34,6 @@ from fabula.models.steps import step_faces, step_goal, mission_index
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
-HOLD_CHARS = 1200         # lo más que se retiene el principio del turno para ver si copia el anterior
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
 Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
@@ -678,27 +678,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         reply = []
         try:
             with self._text_turn(), self._measure(story, "narrador"):  # tras el retrato que se esté pintando
-                # el principio del turno se retiene hasta tener una línea entera: si copia el turno anterior (Gemma
-                # a veces lo reescribe entero antes de seguir), se quita sin que llegue a verse
-                previous, held = (recent[-1] if recent else ""), ""
-                for chunk in self.client.stream_chat(window):
-                    if held is None:
-                        reply.append(chunk)
-                        yield chunk
-                        continue
-                    held += chunk
-                    lines = held.lstrip("\n").split("\n")
-                    while len(lines) > 1 and repeats.copies(lines[0], previous):
-                        lines = lines[1:]
-                    held = "\n".join(lines)
-                    if (len(lines) > 1 and lines[0].strip()) or len(held) > HOLD_CHARS:
-                        held = held.lstrip("\n")
-                        reply.append(held)
-                        yield held
-                        held = None
-                if held:
-                    reply.append(held)
-                    yield held
+                # lo que escribe la IA pasa por repeats.clean_stream: quita el principio si copia el turno anterior,
+                # la pregunta de opciones del final y palabras de América, sin que llegue a verse
+                for piece in repeats.clean_stream(self.client.stream_chat(window), recent[-1] if recent else ""):
+                    reply.append(piece)
+                    yield piece
         except OSError as e:  # URLError y los errores de Ollama o de la API son OSError
             yield f"\n\n*No puedo hablar con la IA: {e}*"
             return  # no se guarda nada: así no queda un turno sin respuesta
@@ -722,6 +706,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
         if event == "plazo":  # el plazo ya ha llegado y está narrado
             state.pop("plazo", None)
+        elif state.get("plazo", {}).get("nuevo"):  # el narrador ya lo ha presentado
+            state["plazo"].pop("nuevo")
         if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
             state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
@@ -938,8 +924,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
         if analysis.deadline and not state.get("plazo"):  # el plazo del arranque, que antes se evaporaba
             state["plazo"] = {"texto": analysis.deadline, "turno": turn}
-        if analysis.moment:  # el día y la hora: el narrador los recibe y solo avanzan
-            state["momento"] = analysis.moment
+        if analysis.moment:  # el día y la hora: el narrador los recibe y solo avanzan (facts.later_moment)
+            state["momento"] = facts.later_moment(state.get("momento", ""), analysis.moment)
+        if analysis.objects:
+            state["objetos"] = facts.add_objects(state.get("objetos", []), analysis.objects)
         state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
         place = analysis.place or state.get("lugar", "")  # turnos en el mismo sitio: para cerrar la escena a tiempo
         # «el taller» y «taller de Greta» son el mismo sitio (con la comparación exacta, la cuenta nunca subía), y
@@ -987,6 +975,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                         del state["movimientos"][:-offscreen.KEPT_MOVES]
                         messages.append(("tarot", offscreen.reveal_line(entry)))
                 state["paso"], in_step = step + 1, 0
+                if step + 1 < len(kinds) and kinds[step + 1] == "mision" and not state.get("plazo"):
+                    state["plazo"] = {"texto": DEADLINE_SEEDS[self.rng.randrange(len(DEADLINE_SEEDS))],
+                                      "turno": turn + 1, "nuevo": True}
                 state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))

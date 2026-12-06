@@ -58,12 +58,13 @@ SCHEMA = {
             "nombre": {"type": "string"}, "a_donde": {"type": "string"}}, "required": ["nombre", "a_donde"]}},
         "mueren": {"type": "array", "items": {"type": "string"}},
         "pistas": {"type": "array", "items": {"type": "string"}},
+        "objetos": {"type": "array", "items": {"type": "string"}},
         "plazo": {"type": "string"},
         "momento": {"type": "string"},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "plazo", "momento"],
+                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento"],
 }
 
 PROMPT = """\
@@ -109,8 +110,11 @@ mismo nombre. Casi siempre [].
 - se_van: personajes con nombre que se marchan de la escena en este turno, y a_donde (pocas palabras, o "" si no \
 se sabe). Casi siempre [].
 - mueren: nombres de los personajes que mueren en este turno, sin duda. Casi siempre [].
-- pistas: datos nuevos que el jugador descubre (lo que ve, oye o le cuentan y le sirve para lo que busca), una \
-frase cada uno con quién lo dijo o dónde estaba. Como mucho dos; casi siempre [].
+- pistas: hechos concretos nuevos que el jugador descubre y le sirven para lo que busca (algo que ve, o un dato \
+dicho claro: quién, qué, dónde), una frase cada uno con quién lo dijo o dónde estaba; nunca opiniones, sospechas ni \
+consejos. Como mucho dos; casi siempre [].
+- objetos: objetos que importan en la escena y se describen por primera vez, con su material o rasgo, en menos de \
+8 palabras («el esquema dibujado con carbón»). Como mucho dos; casi siempre [].
 - plazo: {deadline}
 - momento: el día y la hora en que acaba la escena, en pocas palabras («martes, al anochecer»), según la narración; \
 si no lo dice, «{moment}».
@@ -161,6 +165,7 @@ class Analysis:
     left: list[tuple[str, str]] = field(default_factory=list)  # (nombre, adónde) de quien se va de la escena
     dead: list[str] = field(default_factory=list)        # quien muere en este turno
     clues: list[str] = field(default_factory=list)       # datos que descubre el jugador: ya no cambian (state "halladas")
+    objects: list[str] = field(default_factory=list)     # objetos de la escena con cómo son (state "objetos")
     deadline: str = ""                   # un plazo nuevo para lo que busca el jugador (state "plazo")
     moment: str = ""                     # día y hora al acabar la escena (state "momento")
 
@@ -215,6 +220,7 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     [n for n in (_clean_name(x) for x in (data.get("mueren") or [])[:3] if isinstance(x, str)) if n]
                     if isinstance(data.get("mueren"), list) else [],
                     _strings(data.get("pistas"), CHRONICLE_WORDS, 2),
+                    _strings(data.get("objetos"), 10, 2),
                     _cut(data.get("plazo") or "", 12).rstrip(".") if isinstance(data.get("plazo"), str) else "",
                     _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "")
 

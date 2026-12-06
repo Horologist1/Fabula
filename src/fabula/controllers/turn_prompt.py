@@ -334,7 +334,8 @@ class TurnPrompt:
         if odd := self._odd_event(setup, state, i):
             guide += " " + odd
         return " ".join([f"Paso de la aventura ({i + 1}/{len(steps)}), {title}: {guide}{card} "
-                         "Llévalo con naturalidad, sin anunciarlo; el jugador puede desviarse y el mundo reacciona.",
+                         "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie; el mundo reacciona "
+                         "al jugador.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
@@ -589,7 +590,9 @@ class TurnPrompt:
         parts = [f"Ahora es: {state['momento']} (el tiempo solo avanza)." if state.get("momento") else ""]
         if deadline := state.get("plazo"):
             left = DEADLINE_TURNS - (state.get("turno", 0) + 1 - deadline["turno"])
-            if left > 0:
+            if deadline.get("nuevo"):  # puesto por Python al empezar la misión: el narrador lo trae a la historia
+                parts.append(f"Plazo de esta misión: {deadline['texto']} (que alguien lo ponga o se sepa ya).")
+            elif left > 0:
                 parts.append(f"Plazo en marcha: {deadline['texto']} (que se note que el tiempo corre).")
         return " ".join(p for p in parts if p)
 
@@ -634,7 +637,7 @@ class TurnPrompt:
         parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
-                                   facts.carried_line(facts.load(state)), facts.clues_line(state.get("halladas", [])),
+                                   facts.carried_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
                                    self._consequences_line(state)] if line]
         characters = story.characters.all()
         present = [c for c in self._in_scene(characters, state, text)

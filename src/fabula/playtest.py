@@ -148,6 +148,9 @@ def main(argv=None) -> int:
             text = player_turn(client, narrations[-1], PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][1],
                                f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono)
         started = time.time()
+        if store.get(conv.id) is None:  # borrada desde Fábula a mitad de prueba: se para con lo jugado
+            print("La partida de prueba ya no existe (¿se borró en Fábula?). Paro aquí.")
+            break
         reply = "".join(controller.send(conv.id, text) or [])
         analysis = controller.analyze_last(conv.id) or {}
         state = controller.story(conv.id).load_state()
@@ -162,9 +165,24 @@ def main(argv=None) -> int:
         print(f"Turno {n}/{args.turnos}: {rows[-1]['palabras']} palabras, pulso {rows[-1]['pulso']}, "
               f"paso {rows[-1]['paso']}, {rows[-1]['segundos']} s")
 
-    report = write_report(args, store.get(conv.id).title, rows, narrations, client.model)
-    print(f"\nInforme: {report}\nLa partida está guardada en Fábula: «{store.get(conv.id).title}».")
+    if not rows:
+        return 1
+    title = store.get(conv.id).title if store.get(conv.id) else "(borrada)"
+    report = write_report(args, title, rows, narrations, client.model)
+    print(f"\nInforme: {report}\nLa partida está guardada en Fábula: «{title}».")
     return 0
+
+
+def commit() -> str:
+    """El commit con el que se juega (para comparar informes); "?" si no es una copia de git."""
+    import subprocess
+    from pathlib import Path
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%h %s"], cwd=Path(__file__).parent, capture_output=True,
+                             text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "?"
+    return out[:80] or "?"
 
 
 def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str):
@@ -182,7 +200,7 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
     echoes = [r["n"] for r in rows if r.get("eco")]
     phrases = Counter(p for i in range(len(narrations)) for p in repeats.phrases(narrations[max(0, i - 5):i + 1]))
     lines = [f"# Partida de prueba: {title}", "",
-             f"Modelo: {model}. Narrador {args.narrador}, prosa {args.prosa}, intensidad {args.intensidad}, "
+             f"Modelo: {model}. Código: {commit()}. Narrador {args.narrador}, prosa {args.prosa}, intensidad {args.intensidad}, "
              f"ritmo {args.ritmo}, tono {args.tono}. {len(rows)} turnos, sin mecánicas.", "",
              "## Resumen", "",
              "- Longitud pedida → palabras medias: " + ", ".join(

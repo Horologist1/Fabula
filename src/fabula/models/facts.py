@@ -180,3 +180,57 @@ def clues_line(clues: list[str]) -> str:
         return ""
     return ("Lo que ya sabe el protagonista (no cambia; quien lo dijo lo sostiene). Antes de dar un dato nuevo, que "
             "la escena tire de uno de estos: " + "; ".join(c.rstrip(".") for c in clues) + ".")
+
+
+# Los objetos importantes de la escena, con cómo son la primera vez que se describen (state "objetos"). En las pruebas,
+# un esquema dibujado con carbón acababa siendo de bolígrafo, de tinta y de arcilla, y una puerta de hierro, de roble
+MAX_OBJECTS = 8
+ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas", "su", "sus", "tu", "tus", "mi", "mis"}
+
+
+def object_key(text: str) -> str:
+    """La palabra que nombra el objeto: la primera que no es artículo («la puerta de hierro» → puerta)."""
+    words = [w for w in re.findall(r"\w+", text.lower()) if w not in ARTICLES]
+    return words[0] if words else ""
+
+
+def add_objects(objects: list[str], new: list[str]) -> list[str]:
+    """La primera descripción manda: si el objeto ya está, no se cambia."""
+    kept = list(objects)
+    keys = {object_key(o) for o in kept}
+    for item in new:
+        if (key := object_key(item)) and key not in keys:
+            kept.append(item)
+            keys.add(key)
+    return kept[-MAX_OBJECTS:]
+
+
+def objects_line(objects: list[str]) -> str:
+    return ("Objetos ya descritos (no les cambies material, color ni forma): " + "; ".join(objects) + ".") \
+        if objects else ""
+
+
+# El momento del día solo avanza (en las pruebas, del anochecer se volvía al crepúsculo). Si el analista apunta uno
+# anterior del mismo día, se queda el que había; si cambia el día, vale el nuevo
+DAY_PARTS = ["madrugada", "amanecer", "alba", "mañana", "mediodía", "tarde", "atardecer", "crepúsculo", "ocaso",
+             "anochecer", "noche", "medianoche"]
+DAY_RANK = {"madrugada": 0, "amanecer": 1, "alba": 1, "mañana": 2, "mediodía": 3, "tarde": 4, "atardecer": 5,
+            "crepúsculo": 5, "ocaso": 5, "anochecer": 6, "noche": 7, "medianoche": 8}
+WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo", "mañana siguiente",
+            "al día siguiente", "otro día", "día después")
+
+
+def _rank(text: str) -> int | None:
+    found = [DAY_RANK[w] for w in DAY_PARTS if w in text.lower()]
+    return max(found) if found else None
+
+
+def later_moment(old: str, new: str) -> str:
+    if not old or not new:
+        return new or old
+    days_old = [d for d in WEEKDAYS if d in old.lower()]
+    days_new = [d for d in WEEKDAYS if d in new.lower()]
+    if days_new and days_new != days_old:
+        return new  # otro día
+    a, b = _rank(old), _rank(new)
+    return old if a is not None and b is not None and b < a else new

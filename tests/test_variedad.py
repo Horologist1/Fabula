@@ -384,3 +384,32 @@ def test_no_se_ve_el_trozo_que_copia_el_turno_anterior(tmp_path):
     while len(lines) > 1 and repeats.copies(lines[0], prev):
         lines = lines[1:]
     assert lines == ["Marta se ríe."]
+
+
+def test_la_salida_del_narrador_se_limpia_al_vuelo():
+    from fabula.models import repeats
+    prev = "Teyo dejó la herramienta sobre la mesa y te miró sin decir nada durante un buen rato largo."
+    text = prev + "\nMarta se ríe, ahorita mismo, del pendejo de Teyo.\n¿A quién recurrirías ahora, o seguirías presionando a Teyo?"
+    chunks = [text[i:i + 7] for i in range(0, len(text), 7)]
+    out = "".join(repeats.clean_stream(chunks, prev))
+    assert out.rstrip() == "Marta se ríe, ahora mismo, del idiota de Teyo."
+    said = "Marta te mira.\n«¿Vienes conmigo o te quedas, Sorina?»"
+    assert "".join(repeats.clean_stream([said])) == said  # la pregunta de un personaje se queda
+    assert "".join(repeats.clean_stream(["¿Irías al faro o al puerto?"])) == "¿Irías al faro o al puerto?"
+
+
+def test_objetos_y_hora_que_no_cambian():
+    from fabula.models import facts
+    objs = facts.add_objects([], ["el esquema dibujado con carbón", "una puerta de hierro macizo"])
+    objs = facts.add_objects(objs, ["El esquema en arcilla", "la lámpara de aceite"])
+    assert objs == ["el esquema dibujado con carbón", "una puerta de hierro macizo", "la lámpara de aceite"]
+    assert "no les cambies material" in facts.objects_line(objs)
+    assert facts.later_moment("martes, anochecer", "crepúsculo") == "martes, anochecer"
+    assert facts.later_moment("tarde", "noche cerrada") == "noche cerrada"
+    assert facts.later_moment("martes, noche", "miércoles, amanecer") == "miércoles, amanecer"
+
+
+def test_el_plazo_puesto_al_empezar_la_mision_se_presenta():
+    from fabula.controllers.turn_prompt import TurnPrompt
+    line = TurnPrompt._time_line({"turno": 3, "plazo": {"texto": "antes del amanecer", "turno": 4, "nuevo": True}})
+    assert "Plazo de esta misión: antes del amanecer" in line
