@@ -206,10 +206,9 @@ class Adventure:
             return None
         decks = state.get("mazos") or new_decks(self.rng)
         change = draw_vision(decks, self.rng)
-        # una tirada de actos nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
-        acts = {omens.SETUP_KEY.format(key): c["carta"] + (", invertida" if c["invertida"] else "")
-                for key, c in ((key, draw_vision(decks, self.rng)) for key in omens.STORY_CARDS)}
-        setup = setup | acts
+        # una tirada de la historia nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
+        setup = {k: v for k, v in setup.items() if not k.startswith(omens.SETUP_KEY.format("acto"))}
+        setup |= omens.draw_story({"duracion": setup.get("duracion", "")}, self.rng)
         spread = omens.stored(setup) + [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
                                         if key not in (ROMANCE_ROLE[0], "situacion")]
         characters = story.characters.all()
@@ -238,15 +237,14 @@ class Adventure:
         setup.pop("rotacion", None)
         setup.pop("estructura_ambiente", None)
         self._cast_next(story, characters, faces, world, setup)
-        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
+        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
                     "tejer", "repaso"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
-                  "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
-                                             step_faces(world, setup.get("duracion", ""))),
+                  "elementos": dealt,
                   "inicio_paso": state.get("turno", 0) + 1,
                   "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
         story.save_setup(setup | {"mundo": world})
@@ -255,7 +253,7 @@ class Adventure:
         messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
                     *(f"Se te cura: {conseq.label(h)}" for h in healed),
                     "**La tirada de esta aventura** · " + " · ".join(f"{c['titulo']}: {c['carta']}"
-                                                                    for c in omens.story_view(setup)),
+                                                                    for c in omens.spread_view(setup)),
                     f"**Nueva aventura** · {world['resumen']}" if world.get("resumen") else "**Nueva aventura**"]
         for m in messages:
             self.store.add_message(conversation_id, "tarot", m)

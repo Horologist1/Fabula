@@ -42,7 +42,18 @@ SETUP_FIELDS = {
     "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"), "estilo_retratos": (STORY, "Estilo de los retratos"),
-    # la tirada de la historia (omens.py): una carta por acto, «La Luna, invertida»
+    # la tirada de la historia (omens.py): una carta por mini-misión, «La Luna, invertida»
+    "carta_1": (STORY, "Carta 1 de la tirada"),
+    "carta_2": (STORY, "Carta 2 de la tirada"),
+    "carta_3": (STORY, "Carta 3 de la tirada"),
+    "carta_4": (STORY, "Carta 4 de la tirada"),
+    "carta_5": (STORY, "Carta 5 de la tirada"),
+    "carta_6": (STORY, "Carta 6 de la tirada"),
+    "carta_7": (STORY, "Carta 7 de la tirada"),
+    "carta_8": (STORY, "Carta 8 de la tirada"),
+    "carta_9": (STORY, "Carta 9 de la tirada"),
+    "carta_10": (STORY, "Carta 10 de la tirada"),
+    # partidas de antes: una carta por acto
     "carta_acto1": (STORY, "Carta del acto I"), "carta_acto2": (STORY, "Carta del acto II"),
     "carta_acto3": (STORY, "Carta del acto III"),
     "trama": (STORY, "Trama"),  # la decide Python al crear el mundo (ver plots.py); sin ella, Aventura

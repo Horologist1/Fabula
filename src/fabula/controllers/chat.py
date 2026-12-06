@@ -188,13 +188,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         with self._text_turn():  # tras el retrato que se esté pintando
             return describe_protagonist(self.client, setup)
 
-    def draw_story(self, current: dict, only: str = "") -> dict:
-        """La tirada de la historia (una carta por acto) del formulario, o una de sus cartas otra vez.
-        `current`: las que ya hay ({"carta_acto1": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
+    def draw_story(self, current: dict, only: int = 0) -> dict:
+        """La tirada de la historia del formulario (3, 5 o 10 cartas según current["duracion"]), o una carta otra vez.
+        `current`: las que ya hay ({"carta_1": …}). Devuelve {"cartas": {carta_*: …}, "tirada": vista}; las cartas
         viajan con el resto del formulario y se guardan con él."""
-        cards = {k: v for k, v in current.items() if k.startswith("carta_")}
-        cards |= omens.draw_story(cards, self.rng, only if only in omens.STORY_CARDS else "")
-        return {"cartas": cards, "tirada": omens.story_view(cards)}
+        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k == "duracion"}
+        cards |= omens.draw_story(cards, self.rng, only)
+        return {"cartas": {k: v for k, v in cards.items() if k != "duracion"}, "tirada": omens.spread_view(cards)}
 
     def cast_form(self, fields: list[str], minor: bool = False) -> list[dict]:
         """«Echar las cartas» en el formulario: una carta por cada opción sin tocar, que decide cuál sale."""
@@ -322,14 +322,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             character.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
             story.characters.save(character)
         # una carta boca abajo por cada paso de la aventura (menos «Después», que es juego libre); se revelan al llegar
-        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
+        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
         # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
         influence = [draw(decks, "numeros", self.rng, keep=True) for _ in range(INFLUENCE_MAX)]
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
                  "influencia": influence, "consecuencias": conseq.empty(),
                  # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
-                 "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
-                                            step_faces(world, setup.get("duracion", "")))}
+                 "elementos": dealt}
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))

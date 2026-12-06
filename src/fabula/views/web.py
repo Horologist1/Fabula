@@ -128,8 +128,8 @@ class StorySetup(BaseModel):
     narrador: Literal["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
     prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
-    elementos_modo: Literal["sorpresa", "elegir"] = "sorpresa"  # elementos de la historia (elements.py)
-    elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # con «elegir»
+    elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
+    elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
@@ -146,10 +146,17 @@ class StorySetup(BaseModel):
     # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
     nombre: str = Field(default="", max_length=60)
     pronombres: Literal["ella", "él", "elle"] = "ella"
-    # la tirada de la historia (omens.py): «La Luna, invertida»
-    carta_acto1: str = Field(default="", max_length=60)
-    carta_acto2: str = Field(default="", max_length=60)
-    carta_acto3: str = Field(default="", max_length=60)
+    # la tirada de la historia (omens.py): 3, 5 o 10 cartas según la duración, «La Luna, invertida»
+    carta_1: str = Field(default="", max_length=60)
+    carta_2: str = Field(default="", max_length=60)
+    carta_3: str = Field(default="", max_length=60)
+    carta_4: str = Field(default="", max_length=60)
+    carta_5: str = Field(default="", max_length=60)
+    carta_6: str = Field(default="", max_length=60)
+    carta_7: str = Field(default="", max_length=60)
+    carta_8: str = Field(default="", max_length=60)
+    carta_9: str = Field(default="", max_length=60)
+    carta_10: str = Field(default="", max_length=60)
     edad: str = Field(default="", max_length=40)  # aproximada («25 a 35 años»): los demás tienden a una parecida
     personalidad: str = Field(default="", max_length=40)  # la carta de su personalidad (persona.py)
     # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
@@ -189,16 +196,25 @@ def save_protagonist(conversation_id: int, pc: Protagonist):
 
 
 class StoryCard(BaseModel):
-    """La tirada de la historia del formulario: las cartas que ya hay y cuál se vuelve a tirar (vacío: las tres)."""
-    posicion: Literal["", "acto1", "acto2", "acto3"] = ""
-    carta_acto1: str = Field(default="", max_length=60)
-    carta_acto2: str = Field(default="", max_length=60)
-    carta_acto3: str = Field(default="", max_length=60)
+    """La tirada de la historia del formulario: la duración (decide cuántas cartas), las que ya hay y cuál se vuelve
+    a tirar (0: todas)."""
+    posicion: int = Field(default=0, ge=0, le=10)
+    duracion: Literal["", "corta", "media", "larga"] = ""
+    carta_1: str = Field(default="", max_length=60)
+    carta_2: str = Field(default="", max_length=60)
+    carta_3: str = Field(default="", max_length=60)
+    carta_4: str = Field(default="", max_length=60)
+    carta_5: str = Field(default="", max_length=60)
+    carta_6: str = Field(default="", max_length=60)
+    carta_7: str = Field(default="", max_length=60)
+    carta_8: str = Field(default="", max_length=60)
+    carta_9: str = Field(default="", max_length=60)
+    carta_10: str = Field(default="", max_length=60)
 
 
 @app.post("/tirada")
 def draw_story(card: StoryCard):
-    """La tirada de la historia (una carta por acto), en el formulario, antes de crear el mundo."""
+    """La tirada de la historia (una carta por mini-misión), en el formulario, antes de crear el mundo."""
     return controller.draw_story(card.model_dump(exclude={"posicion"}), card.posicion)
 
 

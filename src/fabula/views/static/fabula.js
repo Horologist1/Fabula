@@ -196,15 +196,19 @@ function showAges() {
   [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
 }
 $("age").addEventListener("change", showAges);
-// La tirada de tu historia (tres actos), al final del formulario, justo antes de «Crear mundo». Cada carta se puede volver a tirar;
-// las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
-let formStory = {};
+// La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
+// una por misión (Miguel). Las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
+let formStory = {}, formSpread = [];
 $("storyAgain").onclick = () => drawStory();
-async function drawStory() {  // las tres a la vez
+$("duration").addEventListener("change", () => drawStory());  // otra duración, otra tirada
+const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + (c.acto ? " (" + c.acto.split(" · ")[0] + ")" : ""),
+                             lectura: c.sentido + ". " + c.lectura });
+async function drawStory() {  // todas a la vez
   try {
-    const result = await (await api("POST", "/tirada", {})).json();
+    const result = await (await api("POST", "/tirada", { duracion: picked("duration", "media") })).json();
     formStory = result.cartas;
-    storyForm.querySelector("#storyCards").replaceChildren(cardRow(result.tirada));  // aunque el formulario ya no esté a la vista
+    formSpread = result.tirada.map(spreadCard);
+    storyForm.querySelector("#storyCards").replaceChildren(cardRow(formSpread));  // aunque el formulario ya no esté a la vista
   } catch (err) {
     storyForm.querySelector("#storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
   }
@@ -302,13 +306,9 @@ chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["e
 chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
 // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
 // servir la página (elements.NAMES), así solo se escribe en un sitio
-chips($("elementsMode"), "radio", "elementsMode", ["sorpresa", "elegir"], ["sorpresa"]);
 chips($("elementsPeople"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => ELEMENT_PEOPLE.includes(k)), []);
 chips($("elementsTwists"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => !ELEMENT_PEOPLE.includes(k)), []);
 $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
-const pickedElementsMode = () => picked("elementsMode", "sorpresa");
-const showElements = () => { $("elements").hidden = pickedElementsMode() !== "elegir"; };
-$("elementsMode").addEventListener("change", showElements);
 chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
 // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
@@ -330,6 +330,17 @@ function limitGenres() {  // pone al día el orden y, al llegar a MAX_GENRES, bl
   });
 }
 $("genres").addEventListener("change", limitGenres);
+// elementos marcados: como mucho 1 (corta), 2 (media) o 3 (larga), elements.MARKED_MAX; los demás los traen las cartas
+const MARKED_MAX = { corta: 1, media: 2, larga: 3 };
+function limitElements() {
+  const max = MARKED_MAX[picked("duration", "media")] || 2;
+  const boxes = [...storyForm.querySelectorAll('input[name="element"]')];
+  boxes.filter((i) => i.checked).slice(max).forEach((i) => { i.checked = false; });
+  const full = boxes.filter((i) => i.checked).length >= max;
+  boxes.forEach((i) => { i.disabled = full && !i.checked; });
+}
+$("elements").addEventListener("change", limitElements);
+$("duration").addEventListener("change", limitElements);
 $("genreOther").addEventListener("input", limitGenres);
 
 function showStorySetup(keepAnswers = false) {
@@ -339,18 +350,18 @@ function showStorySetup(keepAnswers = false) {
   if (!keepAnswers) {
     storyForm.reset();
     genreOrder = [];
-    formStory = {};
+    formStory = {}; formSpread = [];
     storyForm.querySelectorAll("details").forEach((d) => { d.open = false; });
   }
   limitGenres();
+  limitElements();
   limitSettings();
   showAges();
   showPortraitStyle();
-  if (!formStory.carta_acto1) drawStory();
+  if (!formStory.carta_1) drawStory();
   formStep = -1;
   markStep();
   showRegister();
-  showElements();
   showNarrator();
   showRomance();
   storyForm.hidden = false;
@@ -361,15 +372,16 @@ function showStorySetup(keepAnswers = false) {
 let formSnapshot = null;
 function snapshotForm() {
   formSnapshot = { fields: [...storyForm.elements].filter((e) => e.type !== "file").map((e) => [e, e.value, e.checked]),
-                   genreOrder: [...genreOrder], formStory: { ...formStory }, cards: [...$("storyCards").children] };
+                   genreOrder: [...genreOrder], formStory: { ...formStory }, formSpread: [...formSpread], cards: [...$("storyCards").children] };
 }
 function restoreForm() {
   if (!formSnapshot) return;
   for (const [e, value, checked] of formSnapshot.fields) { e.value = value; e.checked = checked; }
   genreOrder = [...formSnapshot.genreOrder];
   formStory = { ...formSnapshot.formStory };
+  formSpread = [...formSnapshot.formSpread];
   $("storyCards").replaceChildren(...formSnapshot.cards);
-  limitGenres(); limitSettings(); showAges(); showPortraitStyle(); showRegister(); showElements(); showNarrator(); showRomance();
+  limitGenres(); limitElements(); limitSettings(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
 }
 
 storyForm.addEventListener("submit", async (e) => {
@@ -383,9 +395,8 @@ storyForm.addEventListener("submit", async (e) => {
     narrador: picked("narrator", "clásico"),
     prosa: picked("prose", "equilibrada"),
     duracion: picked("duration", "media"),
-    elementos_modo: pickedElementsMode(),
-    elementos: pickedElementsMode() === "elegir"
-      ? [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value) : [],
+    elementos_modo: "tirada",
+    elementos: [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     concepto: $("concept").value.trim(),
     ...formStory,
     edad: $("age").value,
@@ -933,7 +944,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const cards = el("div", "recap-cards");
   const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
   if (mine.length) cards.append(el("h4", null, "Tus cartas"), cardRow(mine));
-  const story = lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
+  const story = formSpread.length ? formSpread : lastSpread.filter((c) => STORY_POSITIONS.includes(c.posicion));
   if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
   if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
   if (cards.children.length) inWorld("recap").append(cards);

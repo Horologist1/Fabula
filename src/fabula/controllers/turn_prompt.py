@@ -272,6 +272,25 @@ class TurnPrompt:
                                (state or {}).get("cartas_pasos", []), setup.get("duracion", ""),
                                setup.get("narrador", ""), setup.get("prosa", ""))
 
+    def _deal_steps(self, setup: dict, decks: dict, chosen: list[str]) -> tuple[list[dict], list[dict]]:
+        """Las cartas de los pasos (una boca abajo por paso, menos «Después») y los elementos de la historia. Con la
+        tirada de la historia (Miguel), cada mini-misión lleva la carta de su posición y el elemento que trae; en las
+        partidas de antes, los elementos se reparten con su propia carta."""
+        from fabula.models import elements, omens
+        from fabula.models.steps import step_faces
+        from fabula.models.tarot import draw_vision
+        kinds = self._kinds(setup)
+        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup)[:-1]]
+        cards = omens.spread(setup)
+        if not cards:
+            return steps, elements.deal(chosen, kinds, decks, self.rng,
+                                        step_faces(setup["mundo"], setup.get("duracion", "")))
+        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup)), kinds)
+        for e in dealt:  # una sola carta tiñe la misión: la de la tirada
+            if e["paso"] < len(steps):
+                steps[e["paso"]] = {"carta": e["carta"], "invertida": e["invertida"]}
+        return steps, dealt
+
     @staticmethod
     def _kinds(setup: dict) -> list[str]:
         """El tipo de cada paso (ver steps.adventure_kinds); vacío si no hay mundo."""

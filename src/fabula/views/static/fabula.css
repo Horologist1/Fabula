@@ -202,7 +202,7 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .elements-groups { display: grid; gap: 6px; }
 .elements-groups > small { color: var(--muted); font-weight: 600; }
 .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
-.tarot-row { display: flex; justify-content: center; gap: 22px; padding: 16px; }
+.tarot-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding: 16px; }
 .persona-pick { margin: 10px 0 14px; }
 .die-row { display: flex; gap: 6px; align-items: center; }
 .die-row input { flex: 1; }

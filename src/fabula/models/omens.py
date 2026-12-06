@@ -2,9 +2,9 @@
 
 1. «Echar las cartas» (formulario): cada opción que el jugador no ha tocado (trama, ambientación, tono, fantasía) sale
    de una carta. La carta decide la opción por su arcano y su palo, y su sentido explica por qué salió.
-2. La tirada de la historia (en el formulario): tres cartas, una por acto. La del acto I la lee el creador del mundo
-   (el mundo de partida y la misión) y la del acto III inspira el objetivo final; cada una se vuelve a leer al empezar
-   su acto, para escribir el objetivo de esa parte con lo vivido (steps.prepare_event). Se tiran las tres a la vez.
+2. La tirada de la historia (en el formulario): 3, 5 o 10 cartas según la duración, una por mini-misión. Tres de
+   ellas abren los actos: la del acto I la lee el creador del mundo y la del acto III inspira el objetivo final; cada
+   una se vuelve a leer al empezar su acto (steps.prepare_event). Cada carta trae además el elemento de su misión.
 """
 import random
 
@@ -82,7 +82,27 @@ def cast_form(fields: list[str], rng: random.Random, minor: bool = False, deck: 
     return out
 
 
-# --- 2. La tirada de la historia: tres cartas antes del mundo ---
+# --- 2. La tirada de la historia: una sola, al final del formulario, del tamaño de la aventura ---
+# (Miguel) La duración elige la tirada: corta, 3 cartas; media, cruz de 5; larga, cruz celta de 10. Cada carta es una
+# mini-misión, en orden: su posición dice qué papel tiene esa misión y la carta, qué elemento entra en ella
+# (elements.from_card; del derecho a favor, invertida en contra). Tres de ellas abren los actos.
+SPREADS = {
+    "corta": [("Planteamiento", "cómo empieza todo"), ("Nudo", "lo que lo complica"),
+              ("Desenlace", "cómo puede acabar")],
+    "media": [("Situación", "dónde estás al empezar"), ("Lo que se cruza", "el obstáculo que se interpone"),
+              ("Lo que te ayuda", "con qué o con quién cuentas"), ("Lo que viene", "lo que se acerca"),
+              ("Desenlace", "cómo puede acabar")],
+    "larga": [("Situación", "dónde estás al empezar"), ("Lo que se cruza", "el obstáculo que se interpone"),
+              ("La raíz", "de dónde viene el problema"), ("El pasado reciente", "lo que acaba de pasar y aún pesa"),
+              ("Lo que puedes lograr", "lo mejor que puede salir"), ("Lo que viene", "lo que se acerca"),
+              ("Tú", "cómo afrontas todo esto"), ("Tu entorno", "la gente y el lugar que te rodean"),
+              ("Esperanzas y miedos", "lo que deseas y lo que temes"), ("Desenlace", "cómo puede acabar")],
+}
+SPREAD_DEFAULT = "media"  # partidas sin duración
+MAX_CARDS = 10
+CARD_KEY = "carta_{}"  # en historia.md: «Carta 1 de la tirada: La Luna, invertida»
+# qué carta de la tirada abre cada acto (posición, desde 0)
+ACT_CARDS = {"corta": (0, 1, 2), "media": (0, 3, 4), "larga": (0, 5, 9)}
 STORY_CARDS = {
     "acto1": ("Acto I · Planteamiento", "el primer acto: el mundo de partida, la misión y el primer paso"),
     "acto2": ("Acto II · Nudo", "el segundo acto, que aún no ha llegado: no lo uses ahora, solo como rumbo lejano"),
@@ -90,38 +110,71 @@ STORY_CARDS = {
 }
 # qué acto empieza en cada parte de la aventura (las partes las separan el enlace, la revelación y la crisis)
 PART_ACTS = {1: "acto1", 2: "acto2", 3: "acto2", 4: "acto3"}
-SETUP_KEY = "carta_{}"  # en historia.md: «Carta del acto I: La Luna, invertida»
+SETUP_KEY = "carta_{}"  # partidas de antes: «Carta del acto I: La Luna, invertida» (carta_acto1…)
+
+
+def positions(setup: dict) -> list[tuple[str, str]]:
+    """Las posiciones de la tirada de esta partida, según su duración: [(nombre, qué significa)]."""
+    return SPREADS.get(setup.get("duracion", ""), SPREADS[SPREAD_DEFAULT])
+
+
+def _parse(text: str) -> dict:
+    name = text.removesuffix(", invertida")
+    return {"carta": name, "invertida": name != text}
+
+
+def spread(setup: dict) -> list[dict]:
+    """La tirada de la historia guardada: [{"n", "posicion", "sentido", "carta", "invertida"}], en orden."""
+    out = []
+    for i, (name, sense) in enumerate(positions(setup)):
+        text = setup.get(CARD_KEY.format(i + 1), "")
+        if text:
+            out.append({"n": i + 1, "posicion": name, "sentido": sense} | _parse(text))
+    return out
 
 
 def stored(setup: dict) -> list[dict]:
-    """Las cartas de la historia guardadas en el setup, como en una tirada: [{"posicion", "carta", "invertida"}]."""
-    cards = []
-    for key in STORY_CARDS:
-        text = setup.get(SETUP_KEY.format(key), "")
-        if text:
-            name = text.removesuffix(", invertida")
-            cards.append({"posicion": key, "carta": name, "invertida": name != text})
-    return cards
+    """Las cartas que abren los actos, como en una tirada: [{"posicion": "acto1", "carta", "invertida"}]. Salen de la
+    tirada de la historia; en las partidas de antes, de carta_acto1…3."""
+    cards = spread(setup)
+    if cards:
+        acts = ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT])
+        return [{"posicion": key, "carta": cards[i]["carta"], "invertida": cards[i]["invertida"]}
+                for key, i in zip(STORY_CARDS, acts) if i < len(cards)]
+    return [{"posicion": key} | _parse(setup[SETUP_KEY.format(key)])
+            for key in STORY_CARDS if setup.get(SETUP_KEY.format(key))]
 
 
-def draw_story(setup: dict, rng: random.Random, only: str = "") -> dict:
-    """Saca las tres cartas (o vuelve a sacar una, `only`) sin repetir las que ya están. Devuelve lo que hay que
-    guardar en el setup: {"carta_tema": "La Luna, invertida", …}."""
+def draw_story(setup: dict, rng: random.Random, only: int = 0) -> dict:
+    """Saca la tirada entera (o vuelve a sacar la carta `only`, desde 1) sin repetir cartas. Devuelve lo que hay que
+    guardar en el setup: {"carta_1": "La Luna, invertida", …, y vacías las que sobran de una tirada más larga}."""
     from fabula.models.tarot import VISIONS
-    current = {c["posicion"]: c for c in stored(setup)}
-    taken = {c["carta"] for k, c in current.items() if k != only}
+    count = len(positions(setup))
+    current = {c["n"]: c["carta"] for c in spread(setup)}
+    taken = {card for n, card in current.items() if n != only}
     result = {}
-    for key in STORY_CARDS:
-        if only and key != only and key in current:
-            continue
-        card = rng.choice([v for v in VISIONS if v not in taken])
-        taken.add(card)
-        result[SETUP_KEY.format(key)] = card + (", invertida" if rng.random() < 0.5 else "")
+    for n in range(1, MAX_CARDS + 1):
+        key = CARD_KEY.format(n)
+        if n > count:
+            result[key] = ""
+        elif not only or n == only or n not in current:
+            card = rng.choice([v for v in VISIONS if v not in taken])
+            taken.add(card)
+            result[key] = card + (", invertida" if rng.random() < 0.5 else "")
     return result
 
 
+def spread_view(setup: dict) -> list[dict]:
+    """Para la página: [{"n", "titulo", "carta", "lectura", "sentido", "acto"}], con el sentido de cada carta."""
+    acts = dict(zip(ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT]), STORY_CARDS))
+    return [{"n": c["n"], "posicion": f"t{c['n']}", "titulo": c["posicion"], "sentido": c["sentido"],
+             "carta": c["carta"] + (", invertida" if c["invertida"] else ""),
+             "acto": STORY_CARDS[acts[c["n"] - 1]][0] if c["n"] - 1 in acts else "",
+             "lectura": meaning(c["carta"], c["invertida"])} for c in spread(setup)]
+
+
 def story_view(setup: dict) -> list[dict]:
-    """Para la página: [{"posicion", "titulo", "carta", "lectura"}], con el sentido tradicional de cada carta."""
+    """Las cartas de los actos para la página: [{"posicion", "titulo", "carta", "lectura"}]."""
     return [{"posicion": c["posicion"], "titulo": STORY_CARDS[c["posicion"]][0],
              "carta": c["carta"] + (", invertida" if c["invertida"] else ""),
              "lectura": meaning(c["carta"], c["invertida"])} for c in stored(setup)]
@@ -149,14 +202,22 @@ def story_hint(position: str) -> str:
     return f" ({STORY_CARDS[position][1]})" if position in STORY_CARDS else ""
 
 
+def mission_lines(setup: dict, start: int, count: int) -> list[str]:
+    """Para pedir los lugares: qué posición de la tirada sigue cada mini-misión («situación (dónde estás…)»)."""
+    cards = spread(setup)
+    return [f"{c['posicion'].lower()} ({c['sentido']})" for c in cards[start:start + count]]
+
+
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.omens
     rng = random.Random(3)
     cast = cast_form(list(FIELDS), rng)
     assert [c["campo"] for c in cast] == list(FIELDS) and all(c["valor"] for c in cast)
     assert option_for("trama", "Los Enamorados", False, minor=True) == "Aventura"
-    saved = draw_story({}, rng)
-    assert len(saved) == 3 and len({v.removesuffix(", invertida") for v in saved.values()}) == 3
-    again = draw_story(saved, rng, only="acto2")
-    assert list(again) == ["carta_acto2"]
+    saved = draw_story({"duracion": "corta"}, rng) | {"duracion": "corta"}
+    assert len(spread(saved)) == 3
+    again = draw_story(saved, rng, only=2)
+    assert [k for k, v in again.items() if v] == ["carta_2"]
     assert act_card(saved, 4).startswith("Acto III") and act_card({}, 2) == ""
+    long = draw_story({"duracion": "larga"}, rng) | {"duracion": "larga"}
+    assert len(spread(long)) == 10 and stored(long)[1]["carta"] == spread(long)[5]["carta"]
     print("ok", label(stored(saved)[0]["carta"], stored(saved)[0]["invertida"]))

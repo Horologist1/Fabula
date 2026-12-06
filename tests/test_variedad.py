@@ -165,3 +165,51 @@ def test_cada_objetivo_lleva_su_porque_y_al_cambiar_de_paso_se_avisa(tmp_path):
     result = play(controller, conv.id, "Empieza")  # del prólogo a la primera mini-misión
     notes = [m["content"] for m in result["messages"] if m["role"] == "note"]
     assert "Ahora: Encender la vieja campana del valle." in notes and not any("Conseguido" in n for n in notes)
+
+
+def test_cada_carta_de_la_tirada_trae_el_elemento_de_su_mision():
+    """Miguel: la tirada depende de la duración y cada carta es una mini-misión con su elemento."""
+    from fabula.models import elements, omens
+    from fabula.models.tarot import VISIONS
+    assert all(elements.from_card(c) in elements.ELEMENTS and elements.from_card(c) != "fiesta" for c in VISIONS)
+    assert elements.from_card("El Ermitaño") == "mentor" and elements.from_card("Dos de Espadas") == "traicion"
+    setup = {"duracion": "larga"} | omens.draw_story({"duracion": "larga"}, random.Random(4))
+    cards = omens.spread(setup)
+    dealt = elements.from_spread(cards)
+    assert [e["n"] for e in dealt] == list(range(1, 11))
+    # lo marcado ocupa un hueco y se queda con la carta de ese hueco
+    marked = elements.from_spread(cards, ["fiesta"])
+    spot = next(e for e in marked if e.get("elegido"))
+    assert spot["clave"] == "fiesta" and spot["carta"] == cards[spot["n"] - 1]["carta"]
+    kinds = ["prologo"] + ["mision"] * 3 + ["suceso"] + ["mision"] * 7 + ["climax", "despues"]
+    placed = elements.deal_spread(dealt, kinds)
+    assert [e["paso"] for e in placed] == [i for i, k in enumerate(kinds) if k == "mision"]
+    assert sum(1 for e in placed if e.get("rostro")) <= 3
+    short = elements.deal_spread(dealt[:3], kinds)  # menos cartas que misiones: repartidas a lo largo
+    assert [e["paso"] for e in short] == [1, 6, 11]
+
+
+def test_la_carta_de_cada_mision_es_la_de_la_tirada(tmp_path):
+    from tests.test_chat import ARIA, WorldClient, analysis, make
+    from fabula.models import omens
+    client = WorldClient([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    cards = controller.draw_story({"duracion": "corta"})["cartas"]
+    assert controller.start_story(conv.id, ARIA | cards | {"duracion": "corta"})
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    setup, state = story.load_setup(), story.load_state()
+    kinds = controller._kinds(setup)
+    missions = [i for i, k in enumerate(kinds) if k == "mision"]
+    spread = omens.spread(setup)
+    assert [state["cartas_pasos"][i]["carta"] for i in missions] == [c["carta"] for c in spread]
+    assert [e["paso"] for e in state["elementos"]] == missions
+    from fabula.models.world import places_rule, ROLES
+    assert "y va de nudo (lo que lo complica)" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
+
+
+def test_los_elementos_marcados_tienen_tope_segun_la_duracion():
+    from fabula.models import elements
+    many = ["mentor", "rival", "fiesta", "dilema"]
+    assert [len(elements.marked({"duracion": d, "elementos": many})) for d in ("corta", "media", "larga")] == [1, 2, 3]

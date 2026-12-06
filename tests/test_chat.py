@@ -208,7 +208,8 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     assert not folder.exists()
 
 
-ARIA = {"concepto": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "", "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
+ARIA = {"concepto": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",
+        **{f"carta_{i}": "" for i in range(1, 11)}, "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
         "evitar": "arañas", "mecanicas": "sí", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
@@ -1015,7 +1016,7 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     assert setup["mundo"]["nombre"] == world_name and setup["mundo"]["mision"] == "Negociar el fin del peaje"
     assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state
     assert state["objetivo"] == "hablar con los pantaneros"
-    assert all(setup[f"carta_acto{i}"] for i in (1, 2, 3))  # una tirada de actos nueva para esta aventura
+    assert all(setup[f"carta_{i}"] for i in (1, 2, 3))  # una tirada de la historia nueva para esta aventura
     assert "- acto1 (el primer acto" in client.next_prompt and any("La tirada de esta aventura" in m for m in result["mensajes"])
     marks = [c for c in state["consecuencias"] if c]
     assert [m["texto"] for m in marks] == ["marcada"]  # la moderada se cura; la grave sigue
@@ -1431,17 +1432,20 @@ def test_las_cartas_de_las_tensiones_eligen_el_tipo_de_conflicto():
 
 
 def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
-    from fabula.models.omens import cast_form, STORY_CARDS
+    from fabula.models.omens import cast_form
     import random
     client = WorldClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    drawn = controller.draw_story({})
+    # su tamaño depende de la duración (Miguel): corta 3, media 5, larga 10
+    assert [len(controller.draw_story({"duracion": d})["tirada"]) for d in ("corta", "media", "larga")] == [3, 5, 10]
+    drawn = controller.draw_story({"duracion": "media"})
     first = drawn["tirada"]
-    assert [c["posicion"] for c in first] == list(STORY_CARDS) and all(c["lectura"] for c in first)
-    again = controller.draw_story(drawn["cartas"], "acto2")["tirada"]
-    assert again[0] == first[0] and again[2] == first[2]  # solo cambia la del acto II
-    assert controller.start_story(conv.id, ARIA | drawn["cartas"])  # viajan con el formulario
+    assert [c["titulo"] for c in first][:2] == ["Situación", "Lo que se cruza"] and all(c["lectura"] for c in first)
+    assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "", "Acto II · Nudo", "Acto III · Desenlace"]
+    again = controller.draw_story(drawn["cartas"] | {"duracion": "media"}, 2)["tirada"]
+    assert again[0] == first[0] and again[2] == first[2]  # solo cambia la segunda
+    assert controller.start_story(conv.id, ARIA | drawn["cartas"] | {"duracion": "media"})  # viajan con el formulario
     controller.create_world(conv.id)
     assert "- acto1 (el primer acto" in client.world_prompt
     assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
