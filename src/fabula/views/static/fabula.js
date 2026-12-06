@@ -878,6 +878,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   if (story.length) cards.append(el("h4", null, "La tirada de tu historia"), cardRow(story));
   if (lastSpread.length) cards.append(el("h4", null, "La tirada del mundo"), tarotTable(lastSpread));
   if (cards.children.length) inWorld("recap").append(cards);
+  inWorld("recap").append(rulesReminder(s));
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
     const img = el("img", "recap-portrait");
@@ -885,6 +886,28 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     img.alt = "Tu retrato";
     me.querySelector("h4").after(img);
   }
+}
+
+// Cómo se juega, en pocas líneas, justo antes de «Comenzar» (Miguel): solo las reglas que tiene esta partida
+function rulesReminder(s) {
+  const box = el("section", "recap-box rules");
+  const rule = (title, textLine) => { const li = el("li"); li.append(el("b", null, title + " "), textLine); return li; };
+  const list = el("ul");
+  list.append(
+    rule("Tú decides.", "Escribe lo que haces o dices; el narrador nunca habla ni actúa por ti."),
+    rule("Sin prisa.", "Puedes charlar y rolear: no todo tiene que avanzar, y eso no gasta la aventura."));
+  if (s.mecanicas === "sí") list.append(
+    rule("Pruebas.", "Si algo tiene riesgo, el mundo juega una carta y tú eliges una de tu mano. El triunfo es el "
+         + "palo de tu aptitud: si la tuya es de triunfo y la del mundo no, lo consigues sin coste; si las dos lo son "
+         + "(o ninguna), gana la más alta (el As vale 11) y lo consigues con un precio; si no, fallas."),
+    rule("Influencia.", "Cartas de reserva que puedes jugar en una prueba; se gastan y se recuperan pagando un precio."),
+    rule("Consecuencias.", "Seis casillas: las leves pasan pronto, las moderadas duran la aventura y las graves se "
+         + "quedan." + (s.muerte === "sí" ? " Si no queda hueco, puedes morir." : "")));
+  list.append(
+    rule("Lo que eliges vuelve.", "Las decisiones con coste regresan unos turnos después, a favor o en contra."),
+    rule("Se descubre jugando.", "Los personajes y sus secretos se revelan al conocerlos; «Ver secretos» lo enseña todo."));
+  box.append(el("h4", null, "Cómo se juega"), list);
+  return box;
 }
 
 // El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)

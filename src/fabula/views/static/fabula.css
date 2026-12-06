@@ -303,6 +303,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .recap-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 .recap-box dt { color: var(--muted); }
 .recap-box dd { margin: 0; }
+.recap-box.rules { margin-top: 14px; border-color: var(--accent); }
+.recap-box.rules ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; line-height: 1.45; }
+.recap-box.rules b { color: var(--accent); font-weight: 600; }
 .recap-painting { float: right; margin: 0; font-style: italic; color: var(--muted); }
 .recap-world-name { margin: 0; font-weight: 600; font-size: 1.1em; }
 .recap-world-sum { margin: 4px 0 0; font-style: italic; color: var(--muted); }
