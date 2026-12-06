@@ -839,7 +839,7 @@ def test_pronombres_del_interes_romantico(tmp_path):
     controller.create_world(conv.id)
     assert "sus pronombres son «elle»" in client.world_prompt
     nela = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
-    assert "Pronombres: elle" in nela.card("") and "; elle)" in nela.line()  # el narrador los recibe siempre
+    assert "elle" not in nela.card("") and "elle" not in nela.line()  # van una sola vez, en «Género fijo»
     assert next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")["pronombres"] == "elle"
 
 

@@ -521,7 +521,9 @@ class TurnPrompt:
             parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
         # el género de cada uno, fijo y junto (Miguel: el narrador cambiaba él/ella a mitad de historia): los que
         # tienen ficha y los que aún esperan la suya (han salido una vez y ya tienen género)
-        known = [(c.name, c.sections.get(PRONOUNS, "")) for c in characters] \
+        # (los de la escena primero, para que nunca se queden fuera del tope); es el único sitio donde van
+        listed = present + absent + [c for c in characters if all(c is not x for x in present + absent)]
+        known = [(c.name, c.sections.get(PRONOUNS, "")) for c in listed] \
             + [(p["nombre"], p.get("pronombres", "")) for p in state.get("pendientes", {}).values()]
         if genders := [f"{name} ({pron})" for name, pron in known if pron in GENDER_WORD][:12]:
             parts.append("Género fijo, sin cambiarlo nunca (concuerda todo con él): " + ", ".join(genders) + ".")

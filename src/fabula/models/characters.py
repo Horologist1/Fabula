@@ -134,7 +134,8 @@ class Character:
     def card(self, scene: str, feelings_text: str = "") -> str:
         """Ficha resumida para un personaje en escena. `feelings_text`: lo que siente, ya en palabras."""
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
-        for section, label in ((ROLE, "Papel"), (PRONOUNS, "Pronombres"), (LOOKS, "Aspecto"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
+        # los pronombres no van aquí: el narrador los recibe todos juntos en «Género fijo» (TurnPrompt._scene_message)
+        for section, label in ((ROLE, "Papel"), (LOOKS, "Aspecto"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
                                (CLASH, "Choca contigo")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
@@ -151,7 +152,7 @@ class Character:
     def line(self) -> str:
         """Una línea para un personaje fuera de escena."""
         first = self.description.splitlines()[0] if self.description else ""
-        tags = [self.sections[s] for s in (ROLE, PRONOUNS) if self.sections.get(s)]
+        tags = [self.sections[ROLE]] if self.sections.get(ROLE) else []  # el género va aparte, en «Género fijo»
         role = f" ({'; '.join(tags)})" if tags else ""
         return f"- {self.name}{role}" + (f": {first}" if first else "")
 
