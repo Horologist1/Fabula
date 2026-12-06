@@ -39,23 +39,23 @@
       <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
     </label>
     <section class="step-box">
-      <h3 class="step">Narrador <small>(cómo se cuenta)</small></h3>
+      <h3 class="step">Narrador y tono <small>(narrador: cómo se cuenta · tono: qué tipo de historia)</small></h3>
       <fieldset>
         <legend>Narrador</legend>
         <div class="genres" id="narrator"></div>
         <small id="narratorHelp"></small>
       </fieldset>
       <fieldset>
-        <legend>Tono <small>(qué tipo de problemas hay en la historia)</small></legend>
+        <legend>Tono <small>(qué tipo de cosas pasan: amable y con humor, drama, melancolía u oscuridad; cómo se cuenta lo decide el narrador)</small></legend>
         <div class="genres" id="register"></div>
         <small id="registerHelp"></small>
       </fieldset>
       <fieldset>
-        <legend>Prosa <small>(cómo escribe: frases cortas y sencillas o largas y descriptivas)</small></legend>
+        <legend>Prosa <small>(cuánto describe: directa va al grano; elaborada se recrea en los detalles)</small></legend>
         <div class="genres" id="prose"></div>
       </fieldset>
       <fieldset>
-        <legend>Intensidad <small>(cuánto se muestra de lo duro y lo íntimo: suave lo insinúa, intensa no suaviza nada)</small></legend>
+        <legend>Intensidad <small>(lo crudo que se cuenta la violencia, el miedo y lo íntimo · suave: pasa fuera de plano · media: se ve, sin recrearse · intensa: con detalle, sin suavizar)</small></legend>
         <div class="genres" id="intensity"></div>
       </fieldset>
       <label><span>Detalles y estilo</span>
@@ -66,12 +66,12 @@
     <section class="step-box">
       <h3 class="step">Historia <small>(qué pasa)</small></h3>
       <fieldset>
-        <legend>Trama <small>(obligatoria: qué mueve la historia; hasta 3, y la primera que marques es la que manda)</small></legend>
+        <legend>Trama <small>(obligatoria: de qué va la aventura, como misterio, venganza o romance; hasta 3, y la primera que marques es la principal)</small></legend>
         <div class="genres" id="genres"></div>
         <input type="text" id="genreOther" maxlength="40" placeholder="¿Otra? Escríbela: un exilio, una herencia, una apuesta…" aria-label="Otra trama">
       </fieldset>
       <fieldset>
-        <legend>Ambientación <small>(obligatoria: dónde y cuándo; hasta 2)</small></legend>
+        <legend>Ambientación <small>(obligatoria: dónde y en qué época pasa; hasta 2)</small></legend>
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
@@ -80,15 +80,15 @@
         <select id="age"><option>14 a 17 años</option><option>18 a 25 años</option><option selected>25 a 35 años</option><option>35 a 50 años</option><option>50 a 65 años</option><option>más de 65 años</option></select>
       </label>
       <fieldset>
-        <legend>Fantasía <small>(ninguna: mundo realista · contenida: un solo elemento fantástico, con reglas y un precio)</small></legend>
+        <legend>Fantasía <small>(cuánta magia o cosas imposibles hay · ninguna: mundo real · contenida: una sola cosa fantástica, rara y con un precio · equilibrada: varias, pero la vida diaria es normal · desbordante: lo fantástico está por todas partes)</small></legend>
         <div class="genres" id="fantasy"></div>
       </fieldset>
       <fieldset>
-        <legend>Ritmo <small>(cuántos turnos traen tensión y cuántos respiro; lo echa a suertes Fábula)</small></legend>
+        <legend>Ritmo <small>(cada cuánto llegan los problemas · tranquilo: más calma y charla · trepidante: problemas casi cada turno)</small></legend>
         <div class="genres" id="rhythm"></div>
       </fieldset>
       <fieldset>
-        <legend>Duración de la aventura <small>(corta: 3 misiones, unos 25 turnos · media: 5, unos 40 · larga: 10, unos 80)</small></legend>
+        <legend>Duración de la aventura <small>(corta: unos 25 turnos · media: unos 40 · larga: unos 80; al acabar puedes seguir con otra aventura)</small></legend>
         <div class="genres" id="duration"></div>
       </fieldset>
       <details class="machine">
@@ -100,7 +100,7 @@
       <div class="feature">
         <h4>Elementos y reglas del juego</h4>
         <fieldset>
-          <legend>Elementos de la historia <small>(piezas que dan forma a la aventura, cada una con su carta · los de personaje son uno de los rostros desde el principio; los giros se siembran en el mundo y estallan más adelante · sorpresa: Fábula elige unos pocos y no sabrás cuáles hasta que lleguen · elegir: marcas tú los que quieras)</small></legend>
+          <legend>Elementos de la historia <small>(piezas especiales de la aventura, como un mentor, una traición o un giro · sorpresa: Fábula elige unas pocas y no sabrás cuáles hasta que lleguen · elegir: marcas tú las que quieras)</small></legend>
           <div class="genres" id="elementsMode"></div>
           <div id="elements" class="elements-groups" hidden>
             <small>Personajes</small><div class="genres" id="elementsPeople"></div>
@@ -108,10 +108,10 @@
           </div>
         </fieldset>
         <label class="check"><input type="checkbox" id="mechanics" checked>
-          <span>Con mecánicas de juego <small>(pruebas con cartas cuando te arriesgas; desmárcalo si solo quieres narración)</small></span>
+          <span>Con mecánicas de juego <small>(cuando haces algo arriesgado, se resuelve con cartas; desmárcalo si solo quieres narración)</small></span>
         </label>
         <label class="check"><input type="checkbox" id="death">
-          <span>El protagonista puede morir <small>(si se llenan tus seis consecuencias, la historia acaba en un final dramático)</small></span>
+          <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
       </div>
       <label><span>Evitar</span>
@@ -197,7 +197,7 @@
         <span id="nameOptions"></span>
       </div>
       <div class="persona-pick" id="personaPick">
-        <h4>Tu carta <small>(tu personalidad de partida, de los Arcanos Mayores: pasa las cartas y quédate con una, o sácala al azar, que puede salir invertida; luego cambia con lo que hagas)</small></h4>
+        <h4>Tu carta <small>(tu forma de ser al empezar: pasa las cartas y elige una, o sácala al azar, que puede salir invertida; irá cambiando con lo que hagas)</small></h4>
         <div class="carousel">
           <button type="button" class="ghost" id="personaPrev" aria-label="Carta anterior">‹</button>
           <div id="pcPersona" class="persona-now"></div>

@@ -93,7 +93,17 @@ storyForm.querySelectorAll("legend > small, label.check span > small").forEach((
     const help = el("span", "help", "?");
     help.tabIndex = 0;
     help.setAttribute("aria-label", text);
-    help.append(el("span", "tip", text.charAt(0).toUpperCase() + text.slice(1)));
+    const tip = el("span", "tip");  // cada «·» es una línea: la idea arriba y cada opción debajo
+    const lines = text.split(" · ");
+    lines.forEach((line, n) => {
+      const row = el(n || lines.length === 1 ? "span" : "b", "tip-line", line.charAt(0).toUpperCase() + line.slice(1));
+      if (n) {  // «suave: pasa fuera de plano» → la opción en negrita
+        const [name, rest] = line.split(/: (.*)/s);
+        if (rest) row.replaceChildren(el("b", null, name.charAt(0).toUpperCase() + name.slice(1) + ": "), rest);
+      }
+      tip.append(row);
+    });
+    help.append(tip);
     help.addEventListener("mouseenter", () => placeTip(help));
     help.addEventListener("focus", () => placeTip(help));
     parent.insertBefore(help, small);
