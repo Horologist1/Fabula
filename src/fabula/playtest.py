@@ -179,7 +179,7 @@ def commit() -> str:
     from pathlib import Path
     try:
         out = subprocess.run(["git", "log", "-1", "--format=%h %s"], cwd=Path(__file__).parent, capture_output=True,
-                             text=True, timeout=10).stdout.strip()
+                             text=True, encoding="utf-8", errors="replace", timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return "?"
     return out[:80] or "?"

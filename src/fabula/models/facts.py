@@ -234,3 +234,10 @@ def later_moment(old: str, new: str) -> str:
         return new  # otro día
     a, b = _rank(old), _rank(new)
     return old if a is not None and b is not None and b < a else new
+
+
+def mentions(text: str, deadline: str) -> bool:
+    """Si la narración ya cuenta el plazo: sale alguna de sus palabras con peso («amanecer», «reunión», «días»)."""
+    key = ({w for w in _words(deadline) if len(w) >= 5 and w not in ("antes", "acabe", "mucho", "vuelva")}
+           or {w for w in _words(deadline) if len(w) >= 4})
+    return bool(key & _words(text))

@@ -413,3 +413,10 @@ def test_el_plazo_puesto_al_empezar_la_mision_se_presenta():
     from fabula.controllers.turn_prompt import TurnPrompt
     line = TurnPrompt._time_line({"turno": 3, "plazo": {"texto": "antes del amanecer", "turno": 4, "nuevo": True}})
     assert "Plazo de esta misión: antes del amanecer" in line
+
+
+def test_se_sabe_si_el_plazo_ya_se_ha_contado():
+    from fabula.models import facts
+    assert facts.mentions("Tienes hasta el amanecer, dice Tormo.", "antes del amanecer")
+    assert facts.mentions("Dos días, ni uno más.", "en dos días como mucho")
+    assert not facts.mentions("Isel rema.", "antes de la reunión de esta tarde")

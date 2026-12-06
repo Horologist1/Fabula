@@ -706,8 +706,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
         if event == "plazo":  # el plazo ya ha llegado y está narrado
             state.pop("plazo", None)
-        elif state.get("plazo", {}).get("nuevo"):  # el narrador ya lo ha presentado
-            state["plazo"].pop("nuevo")
+        elif state.get("plazo", {}).get("nuevo") and (facts.mentions("".join(reply), state["plazo"]["texto"])
+                                                      or state.get("turno", 0) + 1 - state["plazo"]["turno"] >= 2):
+            state["plazo"].pop("nuevo")  # el narrador ya lo ha presentado (si no, se le vuelve a pedir)
         if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
             state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
@@ -924,7 +925,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
         if analysis.deadline and not state.get("plazo"):  # el plazo del arranque, que antes se evaporaba
             state["plazo"] = {"texto": analysis.deadline, "turno": turn}
-        if analysis.moment:  # el día y la hora: el narrador los recibe y solo avanzan (facts.later_moment)
+        if analysis.moment and analysis.moment.lower() not in ("sin datos", "-"):  # el día y la hora: el narrador los recibe y solo avanzan (facts.later_moment)
             state["momento"] = facts.later_moment(state.get("momento", ""), analysis.moment)
         if analysis.objects:
             state["objetos"] = facts.add_objects(state.get("objetos", []), analysis.objects)
