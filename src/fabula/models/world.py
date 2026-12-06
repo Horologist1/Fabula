@@ -179,11 +179,11 @@ _TEXT = {"type": "string"}
 # los pronombres de cada personaje, aparte del aspecto: si el aspecto no lo dejaba claro, el retrato podía salir
 # del otro género
 PRONOUN_VALUES = ["ella", "él", "elle"]
-_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "oficio", "quien", "aspecto", "aparenta",
+_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "oficio", "contigo", "quien", "aspecto", "aparenta",
                                                                   "quiere", "oculta", "brujula")},
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
-           "required": ["nombre", "oficio", "quien", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
+           "required": ["nombre", "oficio", "contigo", "quien", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -246,7 +246,7 @@ Devuelve solo JSON:
 - rostro_aprovecha (su papel): {rostro_aprovecha}.
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
-{romance}- De cada rostro: nombre de pila con el estilo de nombres; oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); quien (quién es y su carácter de verdad: cómo es, \
+{romance}- De cada rostro: nombre de pila con el estilo de nombres; oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); contigo (qué tiene que ver con el protagonista al empezar, en menos de 8 palabras y sin desvelar su papel ni lo que oculta: «te debe un favor», «tu vecina de toda la vida»); quien (quién es y su carácter de verdad: cómo es, \
 cómo habla, una manía; menos de 20 palabras; ideas de manías: {quirks}; de formas de hablar: {speech}; ninguna repetida entre rostros); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
@@ -643,7 +643,7 @@ def _person(data, role: str) -> dict | None:
     person = {"nombre": name, "papel": role}
     if data.get("pronombres") in PRONOUN_VALUES:
         person["pronombres"] = data["pronombres"]
-    for key, words in (("oficio", 8), ("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40),
+    for key, words in (("oficio", 8), ("contigo", 10), ("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40),
                        ("brujula", 20)):
         if data.get(key):
             person[key] = _text(data[key], words)
@@ -1219,7 +1219,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
                          {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
             # de los rostros, quién es (lo mismo que su ficha): su papel, sus motivos y lo que oculta se descubren jugando
             # (Miguel: en el resumen, solo su lugar en el mundo; ni manías ni carácter)
-            "rostros": [{"nombre": p["nombre"], "quien": role_line(p),
+            "rostros": [{"nombre": p["nombre"], "quien": role_line(p), "contigo": p.get("contigo", ""),
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),

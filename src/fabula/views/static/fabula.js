@@ -678,15 +678,17 @@ async function savePlayerSheet() {
 // qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
 function worldView(m) {
   const box = el("div", "world-view");
+  // tres paneles numerados (Miguel): 1 el mundo, 2 quién importa, 3 tu aventura
+  let panels = 0;
   const section = (title, hint, ...children) => {
-    const s = el("section", "wv-block");
-    s.append(el("h4", null, title), hint && el("small", "wv-hint", hint), ...children.filter(Boolean));
+    const s = el("section", "wv-block wv-panel-" + ++panels), head = el("h4");
+    head.append(el("span", "wv-num", String(panels)), title);
+    s.append(head, hint && el("small", "wv-hint", hint), ...children.filter(Boolean));
     return s;
   };
   box.append(el("p", "wv-intro", "Este es el mundo de tu historia, creado a partir de tu tirada y de lo que elegiste. "
     + "Léelo con calma: si te gusta, acéptalo y crearás a tu personaje; si no, pide otro."));
   box.append(el("h3", "wv-name", m.nombre));
-  box.append(el("p", null, m.situacion));  // primero el mundo; tu historia (resumen), en «Tu aventura» (Miguel)
   const threats = el("div", "wv-threats");
   m.amenazas.forEach((a, n) => {
     const t = el("div", "wv-threat" + (n ? " later" : ""));
@@ -696,12 +698,14 @@ function worldView(m) {
     } else t.append(el("span", null, a.texto));
     threats.append(t);
   });
-  box.append(section("Qué está pasando", "", threats));
+  // primero el mundo; tu historia (el resumen), en «Tu aventura», cuando ya sabes quién es cada uno (Miguel)
+  box.append(section("El mundo", "", el("p", null, m.situacion), threats));
   const faces = el("div", "wv-faces");
   for (const f of m.rostros) {
     const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
     // quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
-    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "");
+    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "",
+                f.contigo ? el("small", "wv-with", "Contigo: " + f.contigo) : "");  // qué pinta en tu vida, sin secretos
     faces.append(card);
   }
   const loved = m.rostros.some((f) => f.romance);

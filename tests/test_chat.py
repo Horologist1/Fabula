@@ -1999,3 +1999,13 @@ def test_las_tramas_del_formulario_tienen_plantilla_fija():
     # las partidas de antes con la trama inventada por la IA la conservan
     old = {"trama": ["venganza"], "tramas_libres": {"venganza": plots.PLOTS["aventura"] | {"motor": "inventada"}}}
     assert plots.main(old)["motor"] == "inventada" and plots.main({"trama": ["venganza"]})["pasos"][0] == "La deuda"
+
+
+def test_los_rostros_dicen_que_tienen_que_ver_contigo():
+    from fabula.models.world import _PERSON, _person, world_card
+    assert "contigo" in _PERSON["required"]
+    face = _person({"nombre": "Oier", "oficio": "barquero", "contigo": "te debe un favor", "quien": "x"}, "rostro_cambia")
+    world = {"nombre": "B", "situacion": "s", "amenaza_vigente": "v", "amenaza_acecho": "a", "ubicacion": "u",
+             "objetivo": "o", "mision": "m", "localizaciones": []}
+    card = world_card(world, [face])
+    assert card["rostros"][0]["contigo"] == "te debe un favor" and "lugares" in card

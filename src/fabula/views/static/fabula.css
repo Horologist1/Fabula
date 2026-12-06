@@ -163,8 +163,12 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-threats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wv-threat { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bot); }
 .wv-threat b { color: var(--accent); }
-.wv-block { display: grid; gap: 8px; }
-.wv-block h4 { margin: 4px 0 0; font: 600 1rem "Fraunces", Georgia, serif; }
+.wv-block { display: grid; gap: 8px; padding: 14px 18px; border: 1px solid var(--line); border-left: 4px solid var(--panel, var(--accent)); border-radius: 12px; background: var(--bot); }
+.wv-block h4 { margin: 0; display: flex; align-items: center; gap: 8px; font: 600 1.1rem "Fraunces", Georgia, serif; }
+.wv-num { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--panel, var(--accent)); color: #fff; font: 700 .8rem system-ui; }
+.wv-panel-2 { --panel: #3a6fb0; } .wv-panel-3 { --panel: #3a9b6f; }
+.wv-block .wv-threat, .wv-block .wv-face { background: var(--bg); }
+.wv-face .wv-with { font-size: .78rem; }
 .wv-faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .wv-face { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
 .wv-face small { color: var(--muted); }
