@@ -3,7 +3,7 @@ import random
 
 from fabula.models import elements
 from fabula.models.tarot import new_decks
-from fabula.models.world import adventure_kinds
+from fabula.models.steps import adventure_kinds
 from tests.test_chat import ARIA, StoryClient, make
 from tests.test_nueve_preguntas import world
 

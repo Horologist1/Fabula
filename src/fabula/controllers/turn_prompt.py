@@ -18,10 +18,8 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, adventure_kinds, adventure_steps, aptitudes,
-                                 custom_feelings, definers, free_names, narrator_view, place_line,
-                                 kinds, player_line, scale_rule, titles, romance_wish,
-                                 DURATIONS)
+from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, definers, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.steps import adventure_kinds, adventure_steps
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -276,7 +274,7 @@ class TurnPrompt:
 
     @staticmethod
     def _kinds(setup: dict) -> list[str]:
-        """El tipo de cada paso (ver world.adventure_kinds); vacío si no hay mundo."""
+        """El tipo de cada paso (ver steps.adventure_kinds); vacío si no hay mundo."""
         return adventure_kinds(setup["mundo"], setup.get("duracion", "")) if setup.get("mundo") else []
 
     def _step_line(self, setup: dict, state: dict, pulse: str = "") -> str:

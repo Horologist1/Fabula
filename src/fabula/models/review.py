@@ -3,7 +3,7 @@
 En los turnos normales el narrador solo recibe lo que viene al caso (memory.py). Al cambiar de parte se hace al
 revés: se junta todo (resumen, pasos de la aventura, crónica, Diario, hilos, decisiones, fichas de los rostros, lo
 que han movido fuera de escena) y la IA escribe un **repaso** corto: hacia dónde va la historia, qué debe pesar en la
-parte nueva y dónde está cada rostro. Con ese repaso se planea la parte (world.prepare_event).
+parte nueva y dónde está cada rostro. Con ese repaso se planea la parte (steps.prepare_event).
 
 Si todo junto no cabe en lo que Gemma puede leer de una vez (BUDGET), se resume antes por trozos (CHUNK) y el repaso
 se hace sobre esos resúmenes. Lo más antiguo es lo primero que se condensa; lo de esta parte llega casi entero.

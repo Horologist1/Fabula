@@ -115,7 +115,7 @@ def choose(setup: dict, rng: random.Random) -> list[str]:
 def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random,
          faces: dict[int, str] | None = None) -> list[dict]:
     """Reparte los elementos por los pasos de la aventura y les da su carta. `kinds`: el tipo de cada paso
-    (world.adventure_kinds). Cada elemento va al tercio de la aventura que mejor le encaja, a un paso libre si queda;
+    (steps.adventure_kinds). Cada elemento va al tercio de la aventura que mejor le encaja, a un paso libre si queda;
     si hay más elementos que pasos, alguno comparte paso."""
     slots = [i for i, kind in enumerate(kinds) if kind in SLOT_KINDS]
     if not slots:

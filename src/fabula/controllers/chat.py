@@ -26,8 +26,8 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS,
                                             TurnPrompt)
-from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes,
-                                 card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, mission_index)
+from fabula.models.world import (world_card, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.steps import step_faces, step_goal, mission_index
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
@@ -987,7 +987,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         return f"{slots[i]['gravedad']} y {slots[i]['tipo']}" if i is not None and i < len(slots) and slots[i] else ""
 
     def _step_goal(self, setup: dict, state: dict, steps: list, i: int) -> str:
-        """Lo que el analista comprueba en el paso i (world.step_goal); "" en el último («Después»)."""
+        """Lo que el analista comprueba en el paso i (steps.step_goal); "" en el último («Después»)."""
         if i >= len(steps) - 1:
             return ""
         kinds = self._kinds(setup)

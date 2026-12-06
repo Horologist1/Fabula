@@ -10,7 +10,8 @@ from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
 from fabula.models import plot_types, review, romance
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
-from fabula.models.world import step_faces, new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS, mission_index, prepare_event
+from fabula.models.world import (new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
+from fabula.models.steps import step_faces, mission_index, prepare_event
 
 
 class Adventure:

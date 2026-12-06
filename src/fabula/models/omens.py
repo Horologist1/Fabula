@@ -4,7 +4,7 @@
    de una carta. La carta decide la opción por su arcano y su palo, y su sentido explica por qué salió.
 2. La tirada de la historia (en el formulario): tres cartas, una por acto. La del acto I la lee el creador del mundo
    (el mundo de partida y la misión) y la del acto III inspira el objetivo final; cada una se vuelve a leer al empezar
-   su acto, para escribir el objetivo de esa parte con lo vivido (world.prepare_event). Se tiran las tres a la vez.
+   su acto, para escribir el objetivo de esa parte con lo vivido (steps.prepare_event). Se tiran las tres a la vez.
 """
 import random
 

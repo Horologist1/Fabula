@@ -1116,7 +1116,8 @@ def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
 
 def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
     from fabula.controllers.chat import ChatController
-    from fabula.models.world import adventure_steps, parse
+    from fabula.models.world import parse
+    from fabula.models.steps import adventure_steps
     world, _ = parse(WORLD_JSON)
     cards = [{"carta": "As de Oros", "invertida": False}] * 2 + [{"carta": "Dos de Copas", "invertida": False},
                                                                   {"carta": "Rey de Espadas", "invertida": True}]
@@ -1446,7 +1447,8 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
 
 
 def test_la_carta_del_acto_llega_al_empezar_su_parte():
-    from fabula.models.world import parse, prepare_event
+    from fabula.models.world import parse
+    from fabula.models.steps import prepare_event
 
     class Capture(FakeClient):
         def chat_json(self, messages, schema, temperature=0, max_tokens=500):
@@ -1505,7 +1507,7 @@ def test_los_secundarios_nuevos_sacan_una_figura_del_tarot(tmp_path):
 
 
 def test_cada_mundo_abre_el_prologo_de_una_forma():
-    from fabula.models.world import opening
+    from fabula.models.steps import opening
     forms = {opening({"nombre": f"Mundo {i}", "ubicacion": "un puerto"}) for i in range(40)}
     assert len(forms) > 5 and opening({"nombre": "Grisal"}) == opening({"nombre": "Grisal"})
     bard = [opening({"nombre": f"Mundo {i}"}, "bardo") for i in range(40)]
@@ -1680,6 +1682,7 @@ def test_auditoria_creacion_sin_contradicciones_y_papeles_sin_destripar(tmp_path
 def test_cada_mundo_sortea_el_orden_de_los_rostros_y_la_revelacion(tmp_path):
     import random as r
     from fabula.models import world as w
+    from fabula.models.steps import adventure_kinds
     shapes = [w.new_shape("larga", r.Random(i)) for i in range(40)]
     assert len({s["rotacion"] for s in shapes}) >= 4 and {s["revelacion"] for s in shapes} == {"trama", "secreto", "cercano"}
     assert {int(s["revelacion_en"]) for s in shapes} <= {1, 2, 3, 4}  # en las largas, nunca pegada al enlace ni al giro
@@ -1693,7 +1696,7 @@ def test_cada_mundo_sortea_el_orden_de_los_rostros_y_la_revelacion(tmp_path):
     controller.create_world(conv.id)
     mundo = controller.story(conv.id).load_setup()["mundo"]
     assert set(mundo["rotacion"].split(",")) == set(w.FACE_ROTATION) and mundo["revelacion_en"].isdigit()
-    kinds = w.adventure_kinds(mundo, "media")
+    kinds = adventure_kinds(mundo, "media")
     assert kinds.count("suceso") == 3 and kinds.count("mision") == 5  # la forma cambia, el esqueleto no
 
 
@@ -1762,7 +1765,8 @@ def test_el_dado_del_personaje_trae_ideas_variadas():
 
 def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares():
     """Miguel: demasiadas menciones a lugares y dudas sobre cómo se da un objetivo por cumplido."""
-    from fabula.models.world import step_goal, narrator_view
+    from fabula.models.world import narrator_view
+    from fabula.models.steps import step_goal
     guide = "Viaje hasta La Abadía; por el camino, algo. Luego, escena allí. Objetivo: encontrar el badajo. En esta parte…"
     assert step_goal("La Abadía", guide, "mision") == "encontrar el badajo (en La Abadía)"
     assert step_goal("El giro", "Alguien te traiciona. Y más.", "suceso") == "que haya ocurrido esto: Alguien te traiciona"
@@ -1774,7 +1778,7 @@ def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares(
 
 def test_cuanto_se_describe_el_lugar_depende_del_narrador_y_la_prosa():
     """Miguel: según el narrador, más o menos descripción de dónde estamos al empezar."""
-    from fabula.models.world import place_detail, PLACE_DETAIL
+    from fabula.models.steps import place_detail, PLACE_DETAIL
     assert place_detail("bardo") == PLACE_DETAIL[2] and place_detail("romántico") == PLACE_DETAIL[0]
     assert place_detail("noir", "directa") == PLACE_DETAIL[0] and place_detail("", "elaborada") == PLACE_DETAIL[2]
     assert place_detail("bardo", "elaborada") == PLACE_DETAIL[2]
@@ -1806,7 +1810,7 @@ def test_el_interes_romantico_respeta_el_genero_pedido():
 
 def test_el_prologo_presenta_a_alguien_segun_el_narrador():
     """Miguel: la primera escena te soltaba sin nada; ahora presenta a alguien de tu vida, más o menos según la voz."""
-    from fabula.models.world import people_detail, PEOPLE_DETAIL, step_goal
+    from fabula.models.steps import people_detail, PEOPLE_DETAIL, step_goal
     assert people_detail("noir") == PEOPLE_DETAIL[0] and people_detail("romántico") == PEOPLE_DETAIL[2]
     assert people_detail("") == PEOPLE_DETAIL[1]
     assert step_goal("Prólogo", "Este turno, 160-220 palabras.", "prologo") == ""
@@ -1868,7 +1872,8 @@ def test_ideas_y_estructuras_propias_de_la_ambientacion():
 def test_la_forma_de_la_aventura_depende_de_lo_elegido():
     """Miguel: duración = complejidad, trama = grandes momentos, ambientación = un momento propio, ritmo = misiones."""
     import random
-    from fabula.models.world import new_shape, adventure_kinds, adventure_steps
+    from fabula.models.world import new_shape
+    from fabula.models.steps import adventure_kinds, adventure_steps
     from fabula.controllers.turn_prompt import step_turns
     base = {"nombre": "M", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b", "objetivo": "o",
             "motivo": "m", "ubicacion": "u", "mision": "mi", "rostro_mision": "", "rostros": [], "localizaciones": []}
@@ -1888,7 +1893,7 @@ def test_la_forma_de_la_aventura_depende_de_lo_elegido():
 
 def test_tipos_de_romance_cambian_la_trama_las_fases_y_los_finales():
     from fabula.models import plots, romance
-    from fabula.models.world import adventure_steps, adventure_kinds
+    from fabula.models.steps import adventure_steps, adventure_kinds
     assert romance.detect("mi ex de la universidad") == "segunda"
     assert romance.detect("mi peor enemiga") == "enemigos"
     assert romance.detect("alguien amable") == ""
@@ -1957,7 +1962,8 @@ def test_la_ambientacion_sortea_una_forma_que_pesa_en_los_pasos():
     import random
     from fabula.models import plots
     from fabula.models.ideas import SETTING_SEEDS
-    from fabula.models.world import new_shape, adventure_steps, adventure_kinds, setting_seeds
+    from fabula.models.world import new_shape, setting_seeds
+    from fabula.models.steps import adventure_steps, adventure_kinds
     rural = SETTING_SEEDS["rural"]["estructuras"]
     shape = new_shape("media", random.Random(1), {"ambientacion": ["Pueblo o vida rural"], "trama": ["terror"]})
     assert shape["estructura_ambiente"] in rural
