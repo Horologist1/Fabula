@@ -354,6 +354,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if free:
             first, rest = rumors.from_spread(spread)
             state["cartas_rumor"] = rest
+            if world.get("objetivo"):  # el gancho del arranque, como hilo (en las pruebas se olvidaba a los 6 turnos)
+                hilos[threads.OPEN].append(f"(Turno 0) {world['objetivo'].rstrip('. ')}"
+                                           + (f", porque {world['motivo'].rstrip('. ')}." if world.get("motivo") else "."))
             rumors.add(state, hilos, first, 0)
         threads.save(story.threads_path, hilos)  # «Otro mundo»: sin los hilos del anterior
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
@@ -735,6 +738,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["terminada"] = True
         if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
+        if event == "rumor" and (rumor := rumors.to_hear(state)):  # modo libre: el rumor ya ha llegado a la historia
+            rumors.heard(state, rumor, state.get("turno", 0) + 1)
         if event == "cierre":  # «Cerrar la historia»: tras el desenlace y el clímax, el epílogo (y se cierra)
             state["cierre"] = state.get("cierre", 0) + 1
             if state["cierre"] >= len(rumors.CLOSE_LINES):

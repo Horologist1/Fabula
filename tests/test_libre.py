@@ -36,14 +36,17 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     assert controller._kinds(setup) == ["prologo", "despues"] and state["elementos"] == []
     assert [r["quien"] for r in state["rumores"]] == ["Orsk", "Tieva", ""]
     assert [r["texto"] for r in result["mundo"]["rumores"]][0] == "Un barco llega sin tripulación"
-    assert threads.load(story.threads_path)[threads.OPEN][0].endswith("Rumor: Un barco llega sin tripulación (lo sabe Orsk).")
+    hilos = threads.load(story.threads_path)[threads.OPEN]
+    assert "conseguir aceite" in hilos[0]  # el gancho del arranque, como hilo: no se olvida
+    assert hilos[1].endswith("Rumor: Un barco llega sin tripulación (lo sabe Orsk).")
 
     play(controller, conv.id, "Empiezo")  # prólogo
     narrated = client.received[-3].content + client.received[-2].content
     assert "Misión:" not in "".join(m.content for m in client.received) and "Rumbo:" not in narrated
     state = story.load_state()
     assert state["paso"] == 1 and not state.get("fin_aventura")
-    out = play(controller, conv.id, "Busco a Orsk en el muelle")  # das con quien sabe más
+    out = play(controller, conv.id, "Busco a Orsk en el muelle")  # el rumor llega a la historia y das con quien sabe
+    assert "que llegue a oídos del protagonista" in "".join(m.content for m in client.received)
     assert any("Has dado con quien sabe más" in m["content"] for m in out["messages"])
     assert story.load_state()["rumores"][0]["estado"] == rumors.TASK
     assert controller._progress_view(setup, story.load_state()) is None

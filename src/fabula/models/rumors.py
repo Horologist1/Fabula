@@ -28,6 +28,11 @@ REVIEW_WORDS = 150   # largo del repaso del capítulo
 TAG = "Rumor: "
 RUMOR, TASK, DONE, COLD = "rumor", "encargo", "cerrado", "enfriado"
 WHO = " — lo sabe "
+SPREAD_EVERY = 3     # turnos entre un rumor que llega a oídos del protagonista y el siguiente
+# en las partidas de prueba, los rumores solo vivían como hilos y casi nunca salían en la narración: ahora el
+# director hace que lleguen (uno cada SPREAD_EVERY turnos), y hasta entonces no cuentan ni se enfrían
+HEAR_LINE = ("Suceso de este turno: que llegue a oídos del protagonista, de forma natural (alguien lo comenta, un "
+             "papel, una noticia, algo que ve), este rumor: {text}.{who} Sin empujarle a seguirlo.")
 
 # para el creador del mundo, en lugar de STORY_CARDS_RULE y CARDS_RULE (world.generate)
 CARDS_RULE = ("Modo libre: esta historia no tiene misión ni final; va donde la lleve el jugador. Saca de estas cartas "
@@ -40,9 +45,11 @@ CARDS_RULE = ("Modo libre: esta historia no tiene misión ni final; va donde la 
 CHAPTER_PROMPT = """Eres el director de una partida de rol narrada en modo libre{player}: no hay misión ni final, la \
 historia va donde la lleva el jugador. Termina el capítulo {n}. Lee TODA la memoria de la partida y responde:
 - repaso: en un máximo de {words} palabras, en frases claras: qué parece perseguir ahora el protagonista (por lo que \
-hace, no por lo que le pidan), qué hilos, promesas o decisiones pesan más, dónde está y qué quiere cada rostro, y si \
+hace, no por lo que le pidan), dónde está ahora y con quién (lo dice el apartado «Ahora mismo»: no lo deduzcas de \
+turnos anteriores), qué hilos, promesas o decisiones pesan más, dónde está y qué quiere cada rostro, y si \
 algo se contradice en la memoria (un nombre, un lugar, un hecho), cuál es la versión que vale: la más antigua, \
-salvo que el jugador la haya corregido en lo que tiene siempre presente.
+salvo que el jugador la haya corregido en lo que tiene siempre presente. Cuenta solo lo que pasó en la crónica: lo \
+que el mundo tenía preparado y no ha salido aún no ha pasado. Si algo choca de verdad, nómbralo.
 - persigue: lo que persigue ahora el protagonista, en una frase de menos de 15 palabras.
 - cierto: hasta {canon} hechos ya establecidos en la historia que no pueden contradecirse (quién es quién, cómo se llaman los lugares, relaciones, lo que ya ha pasado), cada uno en menos de 15 palabras. Estos ya eran ciertos: {known_canon}. No los repitas; añade solo los nuevos que importen.
 - rumores: {count} rumores nuevos que corren por el mundo, nacidos de lo que ha pasado (consecuencias, rostros que \
@@ -133,7 +140,7 @@ def add(state: dict, hilos: dict[str, list[str]], items: list[dict], turn: int) 
         if room <= 0 or not what or what.lower().rstrip(".…") in known:
             continue
         r = {"texto": what, "quien": _cut(item.get("quien", ""), 4).strip(" .") if item.get("quien") else "",
-             "estado": RUMOR, "turno": turn}
+             "estado": RUMOR, "turno": turn, "oido": False}
         r |= {k: item[k] for k in ("carta", "invertida") if k in item}
         r["hilo"] = thread_text(r)
         state.setdefault("rumores", []).append(r)
@@ -146,13 +153,37 @@ def add(state: dict, hilos: dict[str, list[str]], items: list[dict], turn: int) 
     return messages
 
 
+def to_hear(state: dict) -> dict | None:
+    """El rumor que toca que llegue a oídos del protagonista este turno (el más antiguo sin oír), o None."""
+    if state.get("turno", 0) + 1 - state.get("rumor_oido", -SPREAD_EVERY) < SPREAD_EVERY:
+        return None
+    return next((r for r in live(state) if not r.get("oido", True)), None)
+
+
+def hear_line(r: dict) -> str:
+    return HEAR_LINE.format(text=r["texto"].rstrip(".…"), who=f" Quien sabe más: {r['quien']}." if r.get("quien") else "")
+
+
+def heard(state: dict, r: dict, turn: int) -> None:
+    """El rumor ya está narrado: desde ahora cuenta (encargo, enfriarse)."""
+    r["oido"], r["turno"] = True, turn
+    state["rumor_oido"] = turn
+
+
 def sync(state: dict, hilos: dict[str, list[str]], present: list[str], turn: int) -> list[str]:
     """Tras el analista: un rumor cuyo hilo ya no está abierto, cerrado; si das con quien sabe más, encargo; si
-    nadie lo sigue en EXPIRES turnos, se enfría (y su hilo se cierra). Devuelve los mensajes."""
+    nadie lo sigue en EXPIRES turnos, se enfría (y su hilo se cierra). Devuelve los mensajes. Un rumor que aún no
+    ha llegado a la historia ni se cierra (el analista lo cerraba sin haberse oído: vuelve a abrirse) ni pasa a
+    encargo."""
     from fabula.models.characters import same_person
     open_texts = {threads.text_of(t) for t in hilos[threads.OPEN]}
     messages = []
     for r in live(state):
+        if not r.get("oido", True):
+            if r["hilo"] not in open_texts:  # cerrado sin haber salido: sigue abierto
+                hilos[threads.CLOSED] = [t for t in hilos[threads.CLOSED] if threads.text_of(t) != r["hilo"]]
+                hilos[threads.OPEN].append(f"(Turno {r.get('turno', turn)}) {r['hilo']}")
+            continue
         if r["hilo"] not in open_texts:
             r["estado"], r["fin"] = DONE, turn
             messages.append(f"**Rumor resuelto** · {r['texto'].rstrip('.…')}.")
@@ -253,8 +284,15 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.rum
     assert len(first) == 2 and rest == [{"carta": "El Loco", "invertida": False}]
     assert len(add(st, h, first, 1)) == 2 and len(h[threads.OPEN]) == 2
     assert add(st, h, first, 2) == []  # repetidos
+    assert sync(st, h, ["Brenn"], 2) == [] and to_hear(st) is st["rumores"][0]  # aún sin oír: no cuenta
+    heard(st, st["rumores"][0], 1)
+    heard(st, st["rumores"][1], 1)
     assert sync(st, h, ["Brenn"], 3)[0].startswith("**Has dado") and st["rumores"][0]["estado"] == TASK
     threads.update(h, [], [1], 4)
     assert sync(st, h, [], 4)[0].startswith("**Rumor resuelto") and st["rumores"][0]["estado"] == DONE
     assert sync(st, h, [], 1 + EXPIRES) == [] and st["rumores"][1]["estado"] == COLD and not h[threads.OPEN]
+    st2, h2 = {"turno": 0}, {threads.OPEN: [], threads.CLOSED: []}
+    add(st2, h2, [{"texto": "Algo"}], 0)
+    threads.update(h2, [], [1], 1)  # el analista lo cierra sin que se haya oído: vuelve
+    assert sync(st2, h2, [], 1) == [] and h2[threads.OPEN] and not h2[threads.CLOSED]
     print("ok")

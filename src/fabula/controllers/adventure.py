@@ -149,8 +149,16 @@ class Adventure:
                 ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
                 ("Los rostros", faces),
                 ("Fuera de escena", moves),
-                ("Rumores que corren", [threads.text_of(r["hilo"]) + f" ({r['estado']})" for r in rumors.live(state)]),
-                ("Dónde estamos", situation)]
+                ("Rumores que corren", [threads.text_of(r["hilo"]) + f" ({r['estado']}"
+                                        + ("" if r.get("oido", True) else ", aún no ha salido en la historia") + ")"
+                                        for r in rumors.live(state)]),
+                ("Dónde estamos", situation),
+                # lo último, para que el repaso no sitúe al protagonista donde estaba hace tres turnos (pruebas)
+                ("Ahora mismo (lo que vale para saber dónde está y con quién)", [
+                    f"Lugar: {state['lugar']}" if state.get("lugar") else "",
+                    "En escena: " + ", ".join(state.get("presentes", [])) if state.get("presentes") else "",
+                    f"Tema de la escena: {state['tema']}" if state.get("tema") else "",
+                    *[f"Último turno: {memory.without_turn(c)}" for c in chronicle[-3:]]])]
 
     @staticmethod
     def _act(kinds: list[str], step: int) -> str:

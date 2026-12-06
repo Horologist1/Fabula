@@ -486,6 +486,9 @@ class TurnPrompt:
         if moves and moves[-1]["paso"] == i and not moves[-1].get("contado"):
             who = CharacterBook.find(moves[-1]["nombre"], story.characters.all())
             return "movimiento", offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else "")
+        if (rumors.free(setup) and i >= 1 and pulse != "rol"  # modo libre: que los rumores lleguen a la historia
+                and (rumor := rumors.to_hear(state))):
+            return "rumor", rumors.hear_line(rumor)
         if pulse in ("retomar", "empuje"):
             return "", ""
         if pulse != "tension":
