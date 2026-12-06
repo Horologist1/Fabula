@@ -359,7 +359,8 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert controller.story(conv.id).load_setup()["trama"] == ["romance"]  # Dark romance → trama romántica, guardada
     shown = result["world"]
     assert "**Lo que os separa:**" in shown  # las etiquetas, según la trama
-    assert all(w in shown for w in ("Brumagris", "Orsk", "Tieva", "Bram", "Nela", "La niebla avanza", "recordar sus nombres"))
+    assert all(w in shown for w in ("Brumagris", "Orsk", "Tieva", "Bram", "Nela", "La niebla avanza"))
+    assert "recordar sus nombres" not in shown and "se descubre jugando" in shown  # lo que acecha, tapado
     assert "ya murió" not in shown and "alimenta la niebla" not in shown  # los secretos no se enseñan
 
     story = controller.story(conv.id)

@@ -1202,12 +1202,11 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
     lines = [f"### {world['nombre']}", *([f"*{world['resumen']}*", ""] if world.get("resumen") else []),
              world["situacion"], "",
              f"**{names['amenaza_vigente']}:** {world['amenaza_vigente']}", "",
-             f"**{names['amenaza_acecho']}:** {world['amenaza_acecho']}", "", "**Rostros**"]
+             f"**{names['amenaza_acecho']}:** se descubre jugando.", "", "**Rostros**"]
     for p in faces:  # quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
         lines.append(f"- **{p['nombre']}**" + (f": {role_line(p)}" if role_line(p) else ""))
     lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
-              *([f"**Objetivo final:** {world['objetivo_final']}", ""] if world.get("objetivo_final") else []),
               "**Lugares de la misión:** " + ", ".join(_place_names(world)), "",
               "*El narrador guarda un secreto sobre este mundo.*"]
     return "\n".join(lines)

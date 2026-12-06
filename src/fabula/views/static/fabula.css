@@ -180,6 +180,8 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-fold summary { cursor: pointer; font-weight: 600; }
 .wv-fold[open] { display: grid; gap: 6px; }
 .wv-debug summary { color: var(--muted); }
+.wv-debug-switch { margin-top: 1rem; }
+.wv-debug-switch > label { color: var(--muted); font-size: .85em; display: flex; gap: .4rem; align-items: center; }
 .wv-steps-wrap { overflow-x: auto; }
 .wv-steps { border-collapse: collapse; font-size: 0.8rem; width: 100%; }
 .wv-steps th, .wv-steps td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }

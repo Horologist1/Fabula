@@ -488,11 +488,15 @@ function showWorldProgress() {  // barra animada + segundos: así se ve que no s
 const SPREAD_SLOTS = { amenaza_acecho: "acecho", rostro_aprovecha: "aprovecha", situacion: "centro", rostro_cambia: "cambia",
                        rostro_acecho: "beneficia", interes_romantico: "romance", arranque: "arranque", mision: "mision" };
 const STORY_POSITIONS = ["acto1", "acto2", "acto3"];
+// lo que acecha y quien se beneficiaría: su lectura cuenta lo que el paso Mundo tapa, así que también va tapada
+const SPOILER_POSITIONS = ["amenaza_acecho", "rostro_acecho"];
 function tcard(c, extra = "") {  // una carta sobre la mesa, con su mensaje al pasar el ratón
   const [name, reversed] = cardOf(c.carta);
   const box = el("div", "tcard" + extra), tip = el("div", "ttip");
   box.tabIndex = 0;
-  tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), c.lectura ? el("span", null, c.lectura) : "");
+  const reading = !c.lectura ? "" : SPOILER_POSITIONS.includes(c.posicion)
+    ? el("span", null, "🔒 Se descubre jugando.") : el("span", null, c.lectura);
+  tip.append(el("b", null, c.titulo), el("em", null, c.carta.split(" — ")[0]), reading);
   box.append(tarotImg(name, reversed), el("small", null, c.titulo), tip);
   return box;
 }
@@ -679,10 +683,7 @@ function worldView(m) {
     const t = el("div", "wv-threat" + (n ? " later" : ""));
     t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("small", "wv-hint", n ? "Aún no ha estallado: irá asomando." : "Ya está pasando."));
     if (n) {  // lo que acecha es un spoiler: tapado hasta que lo pidas (Miguel)
-      const hidden = el("button", "link wv-spoiler", "Ver (spoiler)");
-      hidden.type = "button";
-      hidden.onclick = () => hidden.replaceWith(el("span", null, a.texto));
-      t.append(hidden);
+      t.append(spoiler(a.texto));
     } else t.append(el("span", null, a.texto));
     threats.append(t);
   });
@@ -704,13 +705,33 @@ function worldView(m) {
                         ["Por qué", up(m.motivo)],
                         ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")],
                         ["La meta final", up(m.objetivo_final)]])
-    if (v) list.append(el("dt", null, k), el("dd", null, v));
+    if (v) list.append(el("dt", null, k), el("dd", null, k === "La meta final" ? spoiler(v) : v));  // se descubre jugando
   const places = el("div", "wv-places");
   m.lugares.forEach((p) => places.append(el("span", null, p)));
   box.append(section("Tu aventura", "Así arranca y hacia dónde va.", list,
                      m.lugares.length && el("small", "wv-hint", "Lugares que visitarás, en orden:"), m.lugares.length && places));
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
-  box.append(structureFold());
+  box.append(debugSwitch());
+  return box;
+}
+
+// Un texto tapado hasta que lo pidas: lo que se descubre jugando (Miguel)
+function spoiler(text) {
+  const hidden = el("button", "link wv-spoiler", "Ver (spoiler)");
+  hidden.type = "button";
+  hidden.onclick = () => hidden.replaceWith(el("span", null, text));
+  return hidden;
+}
+
+// «Estructura de la historia» lo cuenta todo: solo sale con el modo depuración activado (se recuerda en este ordenador)
+function debugSwitch() {
+  const box = el("div", "wv-debug-switch"), label = el("label"), check = el("input");
+  check.type = "checkbox";
+  check.checked = localStorage.getItem("fabula-depurar") === "1";
+  label.append(check, " Modo depuración (enseña toda la estructura, con spoilers)");
+  const show = () => box.replaceChildren(label, ...(check.checked ? [structureFold()] : []));
+  check.onchange = () => { localStorage.setItem("fabula-depurar", check.checked ? "1" : "0"); show(); };
+  show();
   return box;
 }
 
