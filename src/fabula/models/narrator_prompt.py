@@ -28,7 +28,7 @@ tiene un motivo concreto oculta o miente, y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen \
 dueño; para alguien nuevo, usa uno de los nombres libres que recibas.
 - Coherencia con lo ocurrido y las fichas: el día y lo dicho no cambian.
-- Las complicaciones salen de la historia y de los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
+- Las complicaciones salen de la historia y los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una cosa nueva por turno y ningún \
 encargo suelto (lo que pidan al jugador sirve a su objetivo de ahora).
@@ -54,8 +54,8 @@ NARRATOR_STYLES = {
     # en pasado, como una crónica contada después (Miguel, 6 dic): la única voz que no va en presente
     "bardo": ("vocabulario de relato contado en voz alta, cálido y con algo de sabor antiguo (sin arcaísmos difíciles). "
               "Tono cercano, con humor y orgullo; épico solo en las hazañas y los momentos decisivos. En PASADO y siempre "
-              "en pasado (entraste, te miró, dijo), salvo en los diálogos, en segunda persona. Varía la primera palabra "
-              "de cada turno: no abras con una preposición (en, bajo, con, entre…) ni con «Y»."),
+              "en pasado (entraste, te miró, dijo), salvo en los diálogos, en segunda persona. Empieza cada turno "
+              "en orden natural, por quién hace qué o por lo que se oye; nunca con «Y»."),
     "cronista": ("vocabulario preciso y sobrio, de quien deja constancia: nombres exactos, cantidades, oficios, "
                  "costumbres; la hora, solo cuando cambie o importe. Tono contenido, con poca emoción en la voz: la "
                  "emoción está en lo que hacen y dicen los personajes. En presente."),
@@ -219,8 +219,7 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:
         parts.append(CONTINUITY)
-        parts.append(turn_shape(style, register, rng, shape).strip() + " No repitas frases ni datos del turno anterior: "
-                     "cambia la forma, no el hilo.")
+        parts.append(turn_shape(style, register, rng, shape).strip() + " Cambia la forma, no el hilo.")
         if avoid:  # lo que ya ha usado, con palabras concretas (repeats.py)
             parts.append(avoid)
         if closing:

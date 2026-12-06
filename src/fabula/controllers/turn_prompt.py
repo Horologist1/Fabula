@@ -41,6 +41,7 @@ COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
 RISE = 0.3               # cuánto sube la probabilidad de tensión del principio al final de la aventura
 DEADLINE_TURNS = 6       # turnos desde que se fija un plazo hasta que llega (en las pruebas, nunca llegaba)
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
+THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -500,9 +501,8 @@ class TurnPrompt:
             return ""
         ladder = [f"objetivo final de la aventura: {final}" if final else "",
                   f"objetivo de esta parte (parte {n}): {goal}" if goal else ""]
-        return ("Rumbo: " + " → ".join(x for x in ladder if x) + ". Lo que pase en la escena (problemas, "
-                "complicaciones, encargos, quien aparece) acerca o estorba este rumbo; si surge algo nuevo, átalo a "
-                "él: nada suelto.")
+        return ("Rumbo: " + " → ".join(x for x in ladder if x) + ". Lo que pase en la escena acerca o estorba "
+                "este rumbo; si surge algo nuevo, átalo a él: nada suelto.")
 
     def _ahead_line(self, setup: dict, state: dict) -> str:
         """En los turnos de tensión de una mini-misión, el rumbo de lo que viene (el siguiente gran momento), para
@@ -648,8 +648,13 @@ class TurnPrompt:
             parts.append(open_threads)
         if recalled := self._recall(story, state, scene, [c.name for c in present]):
             parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
-        if state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
+        if state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento, algo cambia
+            parts.append(f"La escena lleva {state['tema_turnos'] + 1} turnos igual: que alguien ceda, cambie de postura "
+                         "o actúe; nadie repite lo dicho.")
+        elif state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
             parts.append(f"Tema de la escena (sigue con él): {state['tema']}.")
+        if pulse == "empuje" and not state.get("plazo"):
+            parts.append("Si aún no hay plazo, que alguien ponga uno concreto (una hora, antes de que pase algo).")
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")

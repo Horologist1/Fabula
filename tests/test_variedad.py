@@ -69,7 +69,7 @@ def test_los_personajes_van_a_por_algo_y_el_bardo_no_abre_con_preposicion():
     assert "en presente" in NARRATOR_PROMPT
     first = STYLE_EXAMPLES["bardo"].split()[0].lower()
     assert first not in {"y", "en", "bajo", "con", "entre", "sobre", "tras", "desde"}
-    assert "no abras con una preposición" in NARRATOR_STYLES["bardo"]
+    assert "en orden natural" in NARRATOR_STYLES["bardo"]
 
 
 def test_la_longitud_cambia_con_lo_que_pasa(tmp_path):
@@ -357,3 +357,30 @@ def test_el_analista_apunta_pistas_plazo_y_momento():
 def test_una_escena_eterna_se_cierra_si_o_si():
     from fabula.controllers.turn_prompt import TurnPrompt, SCENE_TURNS
     assert "ciérrala en este turno" in TurnPrompt._ellipsis_line({"turnos_lugar": 2 * SCENE_TURNS}, "rol")
+
+
+def test_muletillas_en_los_dialogos_y_turno_copiado():
+    from fabula.models import repeats
+    turns = ["«Pues ya ves, Sorina», dice Marta.", "Marta suspira. «Pues ya ves… todo cambia».",
+             "«Pues ya ves», repite ella."]
+    assert "pues ya ves" in repeats.phrases(turns)
+    before = "El forastero sonrió, un gesto seco que no alcanzó sus ojos. «Busco la esencia de la calma», replicó."
+    assert repeats.copies(before, before) and not repeats.copies("Dejas caer el bolso y cantas fuerte.", before)
+    assert repeats.drop_copied([before, "Al dejar caer tu bolso, todos se callan."], before) == \
+        ["Al dejar caer tu bolso, todos se callan."]
+
+
+def test_ciudad_moderna_lleva_nombres_reales():
+    from fabula.models.world import realistic
+    assert realistic({"ambientacion": ["Ciudad moderna"]})
+    assert not realistic({"ambientacion": ["Ciudad moderna", "Fantasía urbana"]})
+
+
+def test_no_se_ve_el_trozo_que_copia_el_turno_anterior(tmp_path):
+    from fabula.models import repeats
+    prev = "Teyo dejó la herramienta sobre la mesa y te miró sin decir nada durante un buen rato largo."
+    held = prev + "\nMarta se ríe."
+    lines = held.split("\n")
+    while len(lines) > 1 and repeats.copies(lines[0], prev):
+        lines = lines[1:]
+    assert lines == ["Marta se ríe."]

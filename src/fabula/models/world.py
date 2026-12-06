@@ -510,7 +510,7 @@ ADULT_PLOT_WORDS = ("romance", "romántic", "dark", "erótic", "sensual", "sexo"
 # de hoy salía con Caelum, Belenus e Ivoris en un mundo llamado Hespera. Ahora, con una ambientación realista, nombres
 # reales del lugar y la época; con fantasía, ciencia ficción o un cuento, inventados como antes
 REAL_WORDS = ("contemporáne", "urban", "histór", "rural", "pueblo", "instituto", "universidad", "guerra", "actual",
-              "años ", "western", "noir")
+              "años ", "western", "noir", "modern", "ciudad")
 UNREAL_WORDS = ("fantas", "ciencia ficci", "sci-fi", "cuento", "hadas", "postapocal", "cyberpunk", "steampunk",
                 "espacial", "futur", "mitolog")
 NAMES = {

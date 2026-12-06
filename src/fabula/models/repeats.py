@@ -77,6 +77,17 @@ def phrases(texts: list[str]) -> list[str]:
             if any(w in names for w in gram) or not any(len(w) >= MIN_LENGTH and w not in COMMON for w in gram):
                 continue
             seen.setdefault(" ".join(gram), set()).add(i)
+    # en los diálogos, las muletillas de un personaje («pues ya ves», 8 veces en una partida): de palabras cortas,
+    # así que cuentan todas, pero solo si salen en tres turnos o más
+    spoken: dict[str, set[int]] = {}
+    for i, text in enumerate(texts):
+        for line in re.findall(r"«([^»]*)»|—([^—\n]*)", text):
+            words = [w.lower() for w in _words(" ".join(line))]
+            for j in range(len(words) - 2):
+                spoken.setdefault(" ".join(words[j:j + 3]), set()).add(i)
+    for g, turns in spoken.items():
+        if len(turns) >= 3:
+            seen[g] = seen.get(g, set()) | turns
     found = [g for g, turns in seen.items() if len(turns) >= 2]
     found.sort(key=lambda g: (-len(seen[g]), g))
     kept: list[str] = []
@@ -119,3 +130,26 @@ def echo_rule(player: str) -> str:
     narrador devolvía su frase casi palabra por palabra en vez de contar qué provoca."""
     return ("La frase del jugador ya está dicha: no la repitas ni la cites; cuenta cómo la dice y qué provoca."
             if SAID.search(player) else "")
+
+
+COPY_WORDS = 10      # palabras seguidas de su turno anterior que, al empezar el nuevo, ya son copiarlo
+
+
+def copies(paragraph: str, previous: str) -> bool:
+    """Si un párrafo repite su turno anterior (Gemma a veces vuelve a escribir el turno entero antes de seguir):
+    la mitad o más de sus tramos de COPY_WORDS palabras ya estaban allí."""
+    said = [w.lower() for w in _words(paragraph)]
+    if len(said) < COPY_WORDS or not previous:
+        return False
+    told = " " + " ".join(w.lower() for w in _words(previous)) + " "
+    spans = [" " + " ".join(said[i:i + COPY_WORDS]) + " " for i in range(len(said) - COPY_WORDS + 1)]
+    return sum(span in told for span in spans) * 2 >= len(spans)
+
+
+def drop_copied(paragraphs: list[str], previous: str) -> list[str]:
+    """Quita del principio del turno los párrafos que copian el turno anterior (solo del principio: más adelante,
+    una frase citada puede tener sentido)."""
+    i = 0
+    while i < len(paragraphs) - 1 and copies(paragraphs[i], previous):
+        i += 1
+    return paragraphs[i:]

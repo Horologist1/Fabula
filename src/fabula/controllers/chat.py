@@ -17,6 +17,7 @@ from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
 from fabula.models.tarot import draw, draw_vision, label, new_decks
 from fabula.models import facts
+from fabula.models import repeats
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
 from fabula.models import plot_types, romance, usage
@@ -32,6 +33,7 @@ from fabula.models.steps import step_faces, step_goal, mission_index
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
+HOLD_CHARS = 1200         # lo más que se retiene el principio del turno para ver si copia el anterior
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
 Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
@@ -676,9 +678,27 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         reply = []
         try:
             with self._text_turn(), self._measure(story, "narrador"):  # tras el retrato que se esté pintando
+                # el principio del turno se retiene hasta tener una línea entera: si copia el turno anterior (Gemma
+                # a veces lo reescribe entero antes de seguir), se quita sin que llegue a verse
+                previous, held = (recent[-1] if recent else ""), ""
                 for chunk in self.client.stream_chat(window):
-                    reply.append(chunk)
-                    yield chunk
+                    if held is None:
+                        reply.append(chunk)
+                        yield chunk
+                        continue
+                    held += chunk
+                    lines = held.lstrip("\n").split("\n")
+                    while len(lines) > 1 and repeats.copies(lines[0], previous):
+                        lines = lines[1:]
+                    held = "\n".join(lines)
+                    if (len(lines) > 1 and lines[0].strip()) or len(held) > HOLD_CHARS:
+                        held = held.lstrip("\n")
+                        reply.append(held)
+                        yield held
+                        held = None
+                if held:
+                    reply.append(held)
+                    yield held
         except OSError as e:  # URLError y los errores de Ollama o de la API son OSError
             yield f"\n\n*No puedo hablar con la IA: {e}*"
             return  # no se guarda nada: así no queda un turno sin respuesta
@@ -879,7 +899,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if analysis.new_threads or analysis.closed_threads:
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
             threads.save(story.threads_path, open_threads)
-        state["tema"] = analysis.theme or state.get("tema", "")
+        # cuántos turnos lleva la escena con lo mismo (en las pruebas con Gemma, 8-10 turnos con la misma exigencia)
+        theme = analysis.theme or state.get("tema", "")
+        state["tema_turnos"] = (state.get("tema_turnos", 0) + 1
+                                if theme and facts.same_item(theme, state.get("tema", "")) else 0)
+        state["tema"] = theme
         if aviso := state.pop("eco_aviso", ""):
             messages.append(("tarot", aviso))
         if analysis.clue:
@@ -918,9 +942,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["momento"] = analysis.moment
         state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
         place = analysis.place or state.get("lugar", "")  # turnos en el mismo sitio: para cerrar la escena a tiempo
-        # «el taller» y «taller de Greta» son el mismo sitio (con la comparación exacta, la cuenta nunca subía)
-        same = place.lower() == state.get("lugar", "").lower() or facts.same_item(place, state.get("lugar", ""))
+        # «el taller» y «taller de Greta» son el mismo sitio (con la comparación exacta, la cuenta nunca subía), y
+        # volver a uno de los últimos sitios no cuenta como cambiar de escena (taller → cobertizo → taller)
+        recent_places = state.get("lugares_recientes", [])
+        same = any(place.lower() == p.lower() or facts.same_item(place, p)
+                   for p in [state.get("lugar", "")] + recent_places if p)
         state["turnos_lugar"] = state.get("turnos_lugar", 0) + 1 if same else 0
+        if place and not any(place.lower() == p.lower() for p in recent_places):
+            state["lugares_recientes"] = (recent_places + [place])[-3:]
+        if not same:
+            state["lugares_recientes"] = [place]
         state["lugar"] = place
         visited = state.setdefault("visitados", [])  # para el panel de lugares
         if analysis.place and analysis.place.lower() not in map(str.lower, visited):
