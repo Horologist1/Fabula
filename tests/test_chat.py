@@ -1043,7 +1043,7 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
 
     def painter(jobs):
         for path, text, seed in jobs:
-            assert "Personaje:" in text and seed >= 0
+            assert "Appearance (in Spanish):" in text and seed >= 0
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"png")
             painted.append(path.name)
@@ -1412,8 +1412,8 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     controller.create_world(conv.id)
     assert "Nombres inventados, raros" in client.world_prompt
     ilo = Character("Ilo", "herrero", {LOOKS: "calvo"})
-    assert "Retrato en pintura" in portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]})
-    assert "Retrato de fantasía" in portraits.prompt(ilo, {"ambientacion": ["Fantasía"]})
+    assert portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]}).startswith("A character portrait in")
+    assert portraits.prompt(ilo, {"ambientacion": ["Fantasía"]}).startswith("A fantasy character portrait")
 
 
 def test_las_cartas_de_las_tensiones_eligen_el_tipo_de_conflicto():

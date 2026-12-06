@@ -1,15 +1,16 @@
 """Retratos de los personajes (PLAN.md, apartado 10). Python construye el prompt a partir de la ficha y de la
 historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
 
-- Un estilo para toda Fábula: retrato de fantasía romántica en pintura digital con textura de óleo impresionista
-  (cara pulida y semirrealista, ropa y fondo de pinceladas empastadas), sobre un fondo de un solo color.
-- El vestuario depende del tipo de historia (armaduras en fantasía, pastel en cozy…) y la intensidad decide cuánto
-  puede insinuar; la paleta, del ambiente (oscuro, cozy, ciencia ficción o neutro).
-- La figura sale del aspecto de la ficha; la expresión, de su carácter. Pose, luz y color propios de cada personaje.
-- Semilla al azar cada vez que se pinta: «Otro retrato» cambia cara, pose, luz y color. (Antes era fija por
-  personaje, para repetir la cara; en Fábula no hace falta y se repetían demasiado.)
-- El género va explícito, al principio, según sus pronombres: si el aspecto no lo dejaba claro, una mujer podía
-  salir pintada como un hombre.
+- El prompt va en inglés (el modelo lo entiende mucho mejor); el aspecto y el carácter, en castellano, como los
+  escribe la IA.
+- La técnica la elige el jugador (óleo por defecto). La ambientación decide cómo se ve el mundo (ropa, luz, fondo
+  borroso detrás): no es lo mismo cyberpunk que cozy. El tipo de historia y el tono, el ánimo de la luz y el color.
+- Todos con rasgos armoniosos; tu personaje y el interés romántico, guapos de verdad (si tu personaje es adulto).
+  Tu retrato lleva la edad del formulario.
+- Semilla al azar cada vez que se pinta: de ella salen encuadre, pose, luz, color, expresión y rasgos de la cara
+  (forma, ojos, nariz, pelo y piel, solo los que no diga el aspecto). La expresión sigue a su carácter.
+- El género va explícito, según sus pronombres: si el aspecto no lo dejaba claro, una mujer podía salir pintada
+  como un hombre.
 - Sin el nombre del personaje ni palabras como «carta» o «libro»: el modelo las dibuja. El marco y el nombre los
   pone la página. Con este modelo (CFG 1) las indicaciones negativas no sirven: se describe solo lo que se quiere.
 """
@@ -20,80 +21,171 @@ import re
 import sys
 import urllib.request
 
-from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character
-from fabula.models.world import COZY_WORDS, DARK_WORDS, realistic, story_text
+from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character, same_person
+from fabula.models.world import COZY_WORDS, DARK_WORDS, is_minor, realistic, story_text
 
-FRAMING = ("Retrato de medio cuerpo, de la cintura para arriba, en vertical, sobre un fondo liso de un solo color; "
-           "mirada intensa y expresión contenida.")
-# El estilo lo elige el jugador (todos los retratos salían con el mismo óleo, y hay quien los prefiere en manga o
-# en dibujos animados). Cada estilo es solo la técnica; lo común (rasgos, expresión, manos, fondo liso, sin texto)
-# va aparte, en COMMON, para todos. «{f}»: «de fantasía», salvo en las historias realistas
+# El prompt va en INGLÉS: el modelo (Z-Image Turbo, con Qwen como lector del texto) entiende mucho mejor el inglés, y
+# con un texto largo en castellano se quedaba con lo genérico y todos salían parecidos. Solo el aspecto y el carácter
+# del personaje van en castellano, tal como los escribe la IA de la partida (el lector de texto lo entiende).
+# Con CFG 1 no hay negativos: se describe solo lo que se quiere.
+
+# El estilo lo elige el jugador (todos salían con el mismo óleo, y hay quien los prefiere en manga o en dibujos
+# animados). Cada estilo es solo la técnica. «{f}»: «fantasy », salvo en las historias realistas
 ART_STYLES = {
-    "óleo": "Retrato{f} en pintura digital con textura de óleo impresionista: rostro semirrealista y muy cuidado "
-            "(piel con detalle, pecas o marcas según su edad, ojos claros y luminosos, labios definidos), y el resto "
-            "pintado suelto, con pinceladas cortas y empastadas de espátula. Tejidos con mucho detalle: terciopelo, "
-            "bordados, lino, cuero, metal o joyas, según quién es. Luz suave y difusa.",
-    "acuarela": "Retrato{f} en acuarela: manchas de color transparentes que se funden, bordes suaves, papel con "
-                "textura visible y trazos finos de tinta en los rasgos. Luz clara.",
-    "manga": "Retrato{f} en estilo manga y anime: líneas de tinta limpias, ojos grandes y expresivos, pelo en "
-             "mechones bien definidos, color plano con sombras de corte limpio (cel shading).",
-    # «serie de televisión, no anime»: sin esto salía casi igual que el manga
-    "dibujos animados": "Retrato{f} en estilo de dibujos animados occidentales, como una serie de televisión (no "
-                        "anime): cabeza grande, ojos sencillos, proporciones exageradas y divertidas, contorno grueso "
-                        "y colores planos y vivos.",
-    "cómic": "Retrato{f} en estilo de cómic: tinta negra contundente, sombras con tramado, colores planos y saturados, "
-             "como una viñeta de novela gráfica.",
-    "fotorrealista": "Retrato{f} fotorrealista, como una fotografía de estudio: piel con poros y detalle, ojos "
-                     "nítidos, profundidad de campo corta y luz de estudio.",
-    "libro infantil": "Retrato{f} como ilustración de libro infantil: lápices de colores y gouache, trazo suave, "
-                      "colores cálidos y expresión tierna.",
+    "óleo": "A {f}character portrait in digital painting with an impressionist oil texture: a polished, "
+            "semi-realistic face with detailed skin and luminous eyes, and loose, thick palette-knife brushstrokes on "
+            "the clothes and background. Richly detailed fabrics: velvet, embroidery, linen, leather, metal or jewels, "
+            "as fits who they are.",
+    "acuarela": "A {f}character portrait in watercolor: transparent washes of color that blend, soft edges, visible "
+                "paper texture and fine ink lines on the features.",
+    "manga": "A {f}character portrait in anime and manga style: clean ink lines, large expressive eyes, hair in "
+             "well-defined locks, flat colors with crisp cel shading.",
+    # «TV series, not anime»: sin esto salía casi igual que el manga
+    "dibujos animados": "A {f}character portrait in western TV cartoon style, not anime: big head, simple eyes, "
+                        "playful exaggerated proportions, thick outlines and bright flat colors.",
+    "cómic": "A {f}character portrait in comic book style: bold black ink, hatched shadows, flat saturated colors, "
+             "like a graphic novel panel.",
+    "fotorrealista": "A {f}character portrait, photorealistic, like a studio photograph: detailed skin texture, "
+                     "sharp eyes, shallow depth of field.",
+    "libro infantil": "A {f}character portrait as a children's book illustration: colored pencil and gouache, soft "
+                      "strokes, warm colors and a tender expression.",
 }
 DEFAULT_ART = "óleo"
-COMMON = ("Rasgos muy característicos (nariz, mandíbula, cejas, peinado propios). Su personalidad se ve en la "
-          "expresión, la mirada y el gesto de las manos, que están vacías o sujetan solo lo que menciona su aspecto. "
-          "Fondo de un solo color, liso, sin lugar, sin paisaje, sin objetos. Solo la ilustración: sin marco, sin "
-          "texto ni letras.")
-STYLE = ART_STYLES[DEFAULT_ART].format(f=" de fantasía") + " " + COMMON  # el de siempre
-# Lo que distingue a cada personaje además de su ficha: el modelo rápido repite composición si no se le pide otra.
-# Python elige una de cada lista con la semilla de esa pintada
-POSES = ["mirando de frente", "girado de tres cuartos hacia la izquierda", "girado de tres cuartos hacia la derecha",
-         "de perfil, mirando a un lado", "con la cabeza un poco inclinada", "visto ligeramente desde abajo"]
-LIGHTS = ["luz cálida a un lado", "contraluz con el borde iluminado", "luz fría desde arriba",
-          "luz dorada desde abajo", "luz gris y dura", "luz suave y difusa"]
-COLORS = ["carmesí", "verde salvia", "azul cobalto", "ocre dorado", "violeta", "turquesa", "naranja óxido",
-          "rosa ceniza", "azul pastel", "granate y oro"]
-# la paleta según el ambiente de la historia (solo color: nada de escena)
-TINTS = {
-    "oscuro": "Paleta apagada y sombría de granates, verdes oscuros, negros y oro viejo, sombras profundas.",
-    "cozy": "Paleta cálida y luminosa de tonos pastel, miel y verde suave.",
-    "scifi": "Paleta fría de azules, turquesas y plata, con un brillo metálico sutil.",
-    "neutro": "Paleta armónica de tierras, verdes y azules.",
-}
-SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax")
-# el vestuario según el tipo de historia (el primero que encaje); el oficio y el aspecto del personaje mandan
-WARDROBE = [
-    (SCIFI_WORDS, "Ropa de ciencia ficción: tejidos técnicos, uniformes, capas modernas y detalles metálicos."),
-    (("cozy", "slice of life", "acogedor", "costumbrista"),
-     "Ropa cómoda de colores pastel: punto, lino, delantales, pañuelos y bordados sencillos."),
-    (("histór",), "Ropa de la época de la historia, con tejidos y bordados de entonces."),
-    (("fantas", "hadas", "cuento", "aventura", "medieval", "épic"),
-     "Ropa de fantasía que encaje con su oficio: armadura o cota de malla solo si lucha o hace guardia; si no, cuero, "
-     "lana, capas, túnicas bordadas, vestidos de corte o ropajes de mago."),
+# Lo que hace atractivo a cualquiera (también a los malos y a los viejos): rasgos armoniosos, buena luz en la cara.
+# Antes nada lo pedía y salían caras toscas o desdibujadas
+APPEAL = ("Good-looking in their own way, with harmonious, well-proportioned features, expressive eyes and a "
+          "carefully rendered face.")
+# Tu personaje y el interés romántico, guapos de verdad (adultos: con un protagonista menor, solo APPEAL)
+BEAUTY = {"ella": "She is strikingly beautiful, with an elegant face and captivating eyes.",
+          "él": "He is strikingly handsome, with a well-defined face and captivating eyes.",
+          "elle": "They are strikingly attractive, with an elegant androgynous face and captivating eyes."}
+BEAUTY_DEFAULT = "Strikingly attractive, with an elegant face and captivating eyes."
+HANDS = "Their hands are empty or hold only what their appearance mentions. Just the illustration, without frame or lettering."
+
+# --- la ambientación manda en el aspecto: no es lo mismo cyberpunk que cozy ---
+# (palabras de la ambientación o del tipo de historia, cómo se ve ese mundo, qué se ve detrás, borroso)
+# El primero que encaje con cada ambientación elegida; como mucho, dos
+SETTING_LOOKS = [
+    (("cyberpunk",), "Cyberpunk world: neon magenta and cyan light on the face, techwear, synthetic fabrics, "
+                     "glowing accents and subtle cybernetic details.", "a rainy neon-lit city street at night"),
+    (("ciencia ficc", "espacial", "futur", "galax", "robot"),
+     "Science fiction world: sleek technical fabrics, uniforms and flight suits, clean metallic details, cool light.",
+     "the interior of a spaceship or a futuristic city"),
+    (("postapocal",), "Post-apocalyptic world: patched and layered worn clothes, scavenged gear, dust and scratches, "
+                      "harsh sunlight.", "ruins under a hazy sky"),
+    (("cuento", "hadas"), "Fairy-tale world: storybook charm, soft magical glow, whimsical details, "
+                          "embroidered cloaks and dresses.", "an enchanted forest with soft sparkles"),
+    (("fantas", "medieval", "épic"), "Fantasy world: medieval and magical attire, leather, wool, cloaks, embroidered "
+                                     "tunics or robes; armor only if they fight.", "an ancient stone hall or a misty forest"),
+    (("histór",), "Historical setting: period clothing with fabrics and embroidery of the era.",
+     "a period interior with candlelight"),
+    (("guerra",), "Wartime setting: military uniforms or practical worn civilian clothes, grit and fatigue.",
+     "a smoky battlefield or a field camp"),
+    (("instituto", "universidad"), "Modern school or university life: casual contemporary clothes, a youthful "
+                                   "everyday look.", "a school corridor or a campus in daylight"),
+    (("rural", "pueblo"), "Village and countryside life: practical rustic clothes, wool, linen, sun-kissed skin.",
+     "fields and stone houses in golden light"),
+    (("urbana", "contempor", "ciudad"), "Contemporary city: modern everyday clothes with personal style.",
+     "a city street with soft bokeh lights"),
 ]
-WARDROBE_DEFAULT = "Ropa propia de su oficio y de su mundo, con tejidos y detalles cuidados."
-# cuánto puede insinuar la ropa, según la intensidad de la historia. Lo sensual, solo para el interés romántico:
-# aplicado a todos, cada personaje de una historia intensa salía provocativo (y con ejemplos, los copiaba tal cual)
-# el modelo pinta a los chicos jóvenes con el pecho al aire: «torso cubierto» no bastaba; nombrar las prendas, sí
-COVERED = ("Viste varias capas: una camisa, blusa o túnica cerrada hasta el cuello y, encima, chaqueta, chaleco, capa "
-           "o abrigo, todo bien abrochado.")
-INTENSITY_LOOK = {"suave": f"Vestuario sin escotes ni transparencias. {COVERED}", "media": COVERED,
-                  "intensa": COVERED}
-# El interés romántico de una historia intensa: la misma ropa que los demás; lo atractivo, en la postura y la mirada.
-# Antes se le pedía «el torso y el vientre cubiertos; como mucho, un pequeño escote; lo sensual, en la postura»: con
-# CFG 1 no hay negaciones, y el modelo leía «torso», «vientre», «escote» y «sensual» y pintaba justo eso (salían
-# todos con la chaqueta abierta sobre el pecho desnudo). Nada de palabras del cuerpo aquí
-ROMANTIC_LOOK = COVERED + " Postura segura y mirada intensa."
-GENDER = {"ella": "Es una mujer.", "él": "Es un hombre.", "elle": "Es una persona no binaria, de aspecto andrógino."}
+SETTING_DEFAULT = ("Clothes that fit their trade and their world, with cared-for fabrics and details.",
+                   "a softly lit room")
+# el ánimo de la historia (tipo y tono): solo luz y color
+MOODS = {
+    "oscuro": "Moody, low-key lighting, deep shadows, muted desaturated colors with a touch of old gold.",
+    "cozy": "Warm, gentle, inviting light, soft pastel and honey tones, a cozy feeling.",
+    "scifi": "Cool blue, turquoise and silver tones with a subtle metallic sheen.",
+    "neutro": "Balanced, harmonious natural colors.",
+}
+TINTS = MOODS  # nombre antiguo
+SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax")
+COZY_LOOK = ("cozy", "slice of life", "acogedor", "costumbrista")
+
+
+def setting_looks(setup: dict) -> list[tuple[str, str]]:
+    """[(cómo se ve ese mundo, qué hay detrás)] de cada ambientación elegida (como mucho dos); si no hay ninguna que
+    se reconozca, del tipo de historia (una historia cozy, aunque no tenga ambientación)."""
+    found = []
+    texts = [s.lower() for s in (setup.get("ambientacion") or [])][:2] or [story_text(setup)]
+    for text in texts:
+        look = next(((look, bg) for words, look, bg in SETTING_LOOKS if any(w in text for w in words)), None)
+        if look and look not in found:
+            found.append(look)
+    if any(w in story_text(setup) for w in COZY_LOOK):
+        found.append(("Cozy slice-of-life feel: comfortable knitwear, linen, aprons and scarves in soft colors.",
+                      "a warm cottage interior with plants and lamplight"))
+    return found[:2] or [SETTING_DEFAULT]
+
+
+# --- variedad: lo que distingue a cada personaje además de su ficha (el modelo rápido repite cara y composición si
+# no se le pide otra). Python elige uno de cada lista con la semilla de esa pintada ---
+SHOTS = ["Waist-up portrait", "Chest-up portrait", "Waist-up portrait, slightly off-center",
+         "Close chest-up portrait"]
+POSES = ["facing the viewer", "turned three-quarters to the left", "turned three-quarters to the right",
+         "in profile, looking to the side", "head slightly tilted", "seen slightly from below",
+         "looking over the shoulder", "leaning slightly forward"]
+LIGHTS = ["warm side light", "rim backlight outlining the hair", "cool light from above", "golden light from below",
+          "soft window light", "soft diffuse light", "dramatic chiaroscuro light", "dappled light"]
+COLORS = ["crimson", "sage green", "cobalt blue", "golden ochre", "violet", "turquoise", "rust orange", "ash pink",
+          "pastel blue", "garnet and gold", "emerald", "plum", "teal and copper", "ivory and black"]
+# la expresión: la que pida su carácter; si no dice nada, una al azar (antes, todos «intensos y contenidos»)
+EXPRESSIONS = ["a faint confident smile", "a warm open smile", "a thoughtful faraway gaze", "a sly half-smile",
+               "a calm, serene look", "a curious look with a raised eyebrow", "a wistful, melancholic look",
+               "a playful grin", "a determined, focused look", "a gentle, kind look", "a proud, defiant look",
+               "an amused look"]
+# rasgos de la cara, solo si el aspecto no los dice (si dice «pelo», «piel»…, manda él)
+FACES = ["an oval face", "a heart-shaped face", "a square jaw", "high cheekbones", "a round, soft face",
+         "a long, angular face", "a strong chin", "a delicate face"]
+EYES = ["almond-shaped eyes", "large round eyes", "hooded eyes", "upturned eyes", "deep-set eyes",
+        "narrow, sharp eyes", "wide-set eyes"]
+NOSES = ["a straight nose", "an aquiline nose", "a small upturned nose", "a broad nose", "a freckled nose",
+         "a Roman nose"]
+HAIRS = ["cut short and wavy", "worn long and straight", "in tight curls", "in a braid", "in a messy undercut",
+         "at shoulder length", "tied back in a ponytail", "cropped short", "worn long and wavy", "in a bun"]
+HAIR_COLORS = ["black", "dark brown", "chestnut", "auburn", "copper red", "honey blonde", "ash blonde",
+               "silver-grey", "platinum"]
+SKINS = ["fair skin", "olive skin", "light brown skin", "deep brown skin", "pale freckled skin", "tanned skin",
+         "warm golden skin"]
+HAIR_WORDS = ("pelo", "cabell", "calv", "rapad", "trenza", "melena", "rizos", "coleta", "moño", "rubi", "pelirroj",
+              "moren", "canos", "flequillo")
+SKIN_WORDS = ("piel", "tez", "pecas", "bronce", "pálid", "tostad")
+
+
+def _pick(items: list, n: int, salt: int) -> str:
+    """Un elemento de la lista según la semilla `n` (cada lista con su sal, para que no vayan a la par)."""
+    return items[(n // salt) % len(items)] if salt else items[n % len(items)]
+
+
+def variation(n: int, looks: str = "") -> str:
+    """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
+    aspecto)."""
+    low = looks.lower()
+    face = [_pick(FACES, n, 3), _pick(EYES, n, 11), _pick(NOSES, n, 17)]
+    if not any(w in low for w in HAIR_WORDS):
+        face.append(f"{_pick(HAIR_COLORS, n, 29)} hair {_pick(HAIRS, n, 37)}")
+    if not any(w in low for w in SKIN_WORDS):
+        face.append(_pick(SKINS, n, 41))
+    return (f"{_pick(SHOTS, n, 5)}, {_pick(POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
+            f"{_pick(COLORS, n, 53)}. Facial features: {', '.join(face)}.")
+
+
+def tint(setup: dict) -> str:
+    """El ánimo de los retratos de una partida, según su tipo de historia, su tono y su intensidad."""
+    text = story_text(setup)
+    if any(w in text for w in SCIFI_WORDS):
+        return "scifi"
+    if any(w in text for w in DARK_WORDS) or setup.get("intensidad") == "intensa":
+        return "oscuro"
+    return "cozy" if any(w in text for w in COZY_WORDS) else "neutro"
+
+
+# cuánto puede insinuar la ropa. El modelo pinta a los chicos jóvenes con el pecho al aire y a las chicas con escote:
+# «torso cubierto» no bastaba; nombrar las prendas, sí. Nada de palabras del cuerpo (las pinta)
+COVERED = ("Dressed in several layers: a shirt, blouse or tunic closed up to the neck, and over it a jacket, vest, "
+           "cloak or coat, all fastened.")
+INTENSITY_LOOK = {"suave": f"Modest clothing. {COVERED}", "media": COVERED, "intensa": COVERED}
+ROMANTIC_LOOK = COVERED + " Confident posture and an intense gaze."
+GENDER = {"ella": "a woman", "él": "a man", "elle": "an androgynous non-binary person"}
 GENDER_EN = {"ella": "A woman.", "él": "A man.", "elle": "An androgynous non-binary person."}
 # lo que la IA escribe a veces en el aspecto y el motor pinta al pie de la letra (con CFG 1 no se puede negar)
 BARE = re.compile(r",?\s*\b(sin camisa|con el (pecho|torso) (descubierto|desnudo|al aire)|(pecho|torso) "
@@ -121,17 +213,6 @@ def dressed(looks: str) -> str:
 
 SIZE, STEPS = (704, 1056), 8  # 2:3 vertical. Z-Image Turbo: 8 pasos y CFG 1 bastan
 
-
-def tint(setup: dict) -> str:
-    """La paleta de los retratos de una partida, según su tipo de historia, su tono y su intensidad."""
-    text = story_text(setup)
-    if any(w in text for w in SCIFI_WORDS):
-        return "scifi"
-    if any(w in text for w in DARK_WORDS) or setup.get("intensidad") == "intensa":
-        return "oscuro"
-    return "cozy" if any(w in text for w in COZY_WORDS) else "neutro"
-
-
 # si el aspecto ya dice cómo viste, manda él: la regla general del vestuario lo pisaba (al campanero de túnica de
 # lana le ponía armadura). La intensidad solo matiza
 CLOTHING_WORDS = ("viste", "lleva", "ropa", "túnica", "traje", "abrigo", "chaqueta", "capa", "vestido", "camisa",
@@ -140,48 +221,88 @@ CLOTHING_WORDS = ("viste", "lleva", "ropa", "túnica", "traje", "abrigo", "chaqu
 
 
 def wardrobe(setup: dict, looks: str = "", romantic: bool = False) -> str:
-    """La regla del vestuario: según el tipo de historia (si el aspecto no dice cómo viste) y la intensidad."""
+    """La regla del vestuario: la de la ambientación (si el aspecto no dice cómo viste) y la intensidad."""
     intensity = INTENSITY_LOOK.get(setup.get("intensidad"), COVERED)
     if romantic and setup.get("intensidad") == "intensa":
         intensity = ROMANTIC_LOOK
-    text = story_text(setup)
-    clothes = next((rule for words, rule in WARDROBE if any(w in text for w in words)), WARDROBE_DEFAULT)
     if any(w in looks.lower() for w in CLOTHING_WORDS):  # lo que no diga el aspecto lo rellenaba con sus clichés
-        return f"Viste como dice su aspecto; para lo que no diga: {clothes} {intensity}".strip()
-    return f"{clothes} {intensity}".strip()
+        return f"Clothes as their appearance says. {intensity}"
+    return intensity
 
 
-def variation(n: int) -> str:
-    """«Composición: girado de tres cuartos…, luz cálida…, color dominante carmesí», según la semilla `n`."""
-    return (f"Composición: {POSES[n % len(POSES)]}, {LIGHTS[n // 7 % len(LIGHTS)]}, color dominante de su ropa y "
-            f"del fondo: {COLORS[n // 53 % len(COLORS)]}.")
+def age_words(age: str) -> str:
+    """La edad del formulario («18 a 25 años», «más de 65 años», «40») en inglés, para el retrato."""
+    nums = [int(x) for x in re.findall(r"\d+", age or "")]
+    if not nums:
+        return ""
+    if "más" in age.lower() or "mas " in age.lower():
+        return f"over {nums[0]} years old, elderly"
+    low = nums[0]
+    span = f"{nums[0]} to {nums[1]}" if len(nums) > 1 else str(nums[0])
+    stage = ("a teenager" if low < 18 else "a young adult" if low < 25 else "an adult" if low < 50
+             else "a mature adult")
+    return f"{stage}, about {span} years old"
+
+
+def subject(character: Character, setup: dict) -> str:
+    """«The character is a woman, a young adult, about 18 to 25 years old. She is strikingly beautiful…»."""
+    pron = character.sections.get(PRONOUNS, "")
+    hero = bool(setup.get("nombre")) and same_person(character.name, setup["nombre"])
+    romantic = "interés romántico" in character.sections.get(ROLE, "")
+    who = GENDER.get(pron, "")
+    if hero:  # tu edad, la del formulario: la ficha a veces no la decía y salías con otra
+        who = ", ".join(filter(None, [who, age_words(str(setup.get("edad", "")))]))
+    parts = [f"The character is {who}." if who else ""]
+    if (hero or romantic) and not is_minor(setup):
+        parts.append(BEAUTY.get(pron, BEAUTY_DEFAULT))
+    else:
+        parts.append(APPEAL)
+    return " ".join(filter(None, parts))
 
 
 def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
+    """El prompt del motor local, en inglés: estilo, mundo, ánimo, encuadre y rasgos, quién es y cómo viste."""
+    n = seed_value
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
     who = character.description
-    gender = GENDER.get(character.sections.get(PRONOUNS, ""), "")
     custom = (setup.get("estilo_retratos") or "").strip() not in ("", *ART_STYLES)  # su estilo, sin paleta nuestra
-    return " ".join(filter(None, [FRAMING, art_style(setup), COMMON, "" if custom else TINTS[tint(setup)],
-                                  variation(seed_value),
-                                  f"Personaje: {gender} {looks}".rstrip(". ") + ".",
-                                  f"Carácter: {who}." if who and who != looks else "",
-                                  wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, ""))]))
+    worlds = setting_looks(setup)
+    expression = (f"Their expression and gesture show their personality ({who.rstrip('.')}); for instance "
+                  f"{_pick(EXPRESSIONS, n, 13)}." if who and who != looks else
+                  f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
+    return " ".join(filter(None, [
+        art_style(setup), subject(character, setup), variation(n, looks),
+        f"Appearance (in Spanish): {looks.rstrip('. ')}.", expression,
+        " ".join(look for look, _ in worlds), "" if custom else MOODS[tint(setup)],
+        wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
+        f"Background: {worlds[0][1]}, softly blurred and painterly, so the character stands out.", HANDS]))
 
 
-def _fantasy(setup: dict, es: bool) -> str:
-    """«de fantasía» / «fantasy », salvo en las historias realistas (Madrid no es Eldoria)."""
-    return "" if realistic(setup) else (" de fantasía" if es else "fantasy ")
+FANTASY_LOOKS = ("Fantasy world", "Fairy-tale world")
+
+
+def _fantasy(setup: dict, es: bool = False) -> str:
+    """«fantasy », salvo en las historias realistas (Madrid no es Eldoria) y en las ambientaciones que no son de
+    fantasía (un retrato cyberpunk o de guerra no es «de fantasía»)."""
+    if realistic(setup):
+        return ""
+    looks = [look for look, bg in setting_looks(setup) if (look, bg) != SETTING_DEFAULT and not look.startswith("Cozy")]
+    if looks and not any(look.startswith(FANTASY_LOOKS) for look in looks):
+        return ""
+    return "fantasy "
 
 
 def art_style(setup: dict) -> str:
     """La técnica del retrato: la elegida en el formulario, la escrita por el jugador o el óleo de siempre."""
     chosen = (setup.get("estilo_retratos") or "").strip()
     if not chosen or chosen in ART_STYLES:
-        return ART_STYLES[chosen or DEFAULT_ART].format(f=_fantasy(setup, True))
-    # «manda sobre los colores»: con «grabado en blanco y negro», la paleta de la historia lo pintaba en color
-    return (f"Retrato{_fantasy(setup, True)} con este estilo: {chosen.rstrip('.')}. El estilo manda sobre los "
-            "colores y la paleta.")
+        return ART_STYLES[chosen or DEFAULT_ART].format(f=_fantasy(setup))
+    # «it rules the colors»: con «grabado en blanco y negro», la paleta de la historia lo pintaba en color
+    return (f"A {_fantasy(setup)}character portrait in this style: {chosen.rstrip('.')}. The style rules the colors "
+            "and the palette.")
+
+
+STYLE = art_style({})  # el de siempre
 
 
 def new_seed(rng=random) -> int:
@@ -239,12 +360,7 @@ def art_style_en(setup: dict) -> str:
     return f"Waist-up {_fantasy(setup, False)}portrait in this style: {_cut(chosen, 80)}" + BACKGROUND_EN
 TINTS_EN = {"oscuro": "Muted dark palette.", "cozy": "Warm pastel palette.", "scifi": "Cool blue and silver palette.",
             "neutro": "Earthy harmonious palette."}
-POSES_EN = ["facing front", "three-quarter view to the left", "three-quarter view to the right", "in profile",
-            "head slightly tilted", "seen slightly from below"]
-LIGHTS_EN = ["warm side light", "rim backlight", "cold light from above", "golden light from below",
-             "hard grey light", "soft diffuse light"]
-COLORS_EN = ["crimson", "sage green", "cobalt blue", "golden ochre", "violet", "turquoise", "rust orange",
-             "ash pink", "pastel blue", "garnet and gold"]
+POSES_EN, LIGHTS_EN, COLORS_EN = POSES, LIGHTS, COLORS  # los mismos que en local: misma composición
 # como con el motor local: FLUX, sin esto, ponía escotes a cualquier personaje femenino
 CLOTHES_EN = "Fully clothed in layers: buttoned shirt, high neckline, jacket or coat; chest covered."
 ROMANTIC_EN = CLOTHES_EN + " Confident pose."  # como en el local: sin «neckline», que lo pintaba
@@ -257,7 +373,9 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
     romantic = "interés romántico" in character.sections.get(ROLE, "") and setup.get("intensidad") == "intensa"
     head = " ".join([art_style_en(setup), TINTS_EN[tint(setup)],
                      f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
-                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.", ROMANTIC_EN if romantic else CLOTHES_EN,
+                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.",
+                     ", ".join(look.split(":")[0] for look, _ in setting_looks(setup)) + ".",
+                     ROMANTIC_EN if romantic else CLOTHES_EN,
                      GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]).strip()
     room = API_PROMPT_MAX - len(head) - 1
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
@@ -352,18 +470,4 @@ def paint_each(generate, jobs: list, stop=None) -> list:
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.portraits
     nela = Character("Nela", "cazadora de ecos orgullosa", {LOOKS: "mujer joven, trenza negra, capa verde"})
     dark = {"generos": ["Fantasía oscura"], "intensidad": "intensa"}
-    p = prompt(nela, dark)
-    assert "Nela" not in p and "trenza negra" in p and "orgullosa" in p and "sombría" in p
-    assert "Viste como dice su aspecto" in p and "sensual" not in p and "recatada" not in p
-    nela.sections[ROLE] = "interés romántico"
-    assert "Postura segura" in prompt(nela, dark) and "Postura segura" not in prompt(nela, dark | {"intensidad": "media"})
-    for word in ("torso", "vientre", "escote", "sensual"):  # el modelo pinta lo que se nombra
-        assert word not in prompt(nela, dark)
-    assert dressed("chaqueta de cuero y vaqueros").endswith("Debajo, una camisa cerrada hasta el cuello.")
-    assert dressed("chaleco táctico sobre una sudadera gris") == "chaleco táctico sobre una sudadera gris"
-    assert "solo si lucha" in prompt(Character("Ilo", "herrero", {LOOKS: "hombre de 40 años, calvo"}), dark)
-    assert "pastel" in wardrobe({"generos": ["Cozy / slice of life"], "intensidad": "suave"})
-    assert "sin escotes" in wardrobe({"generos": ["Cozy / slice of life"], "intensidad": "suave"})
-    assert tint({"generos": ["Cuento de hadas"]}) == "cozy" and tint({"generos": ["Ciencia ficción"]}) == "scifi"
-    assert "Composición:" in p and variation(1) != variation(53) and 0 <= new_seed() < 2 ** 31
-    print("ok")
+    print(prompt(nela, dark, new_seed()))

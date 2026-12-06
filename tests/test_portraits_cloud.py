@@ -3,7 +3,7 @@ import io
 import json
 
 from fabula.models import portraits
-from fabula.models.characters import LOOKS, ROLE, Character
+from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character
 from fabula.models.portraits import API_PROMPT_MAX, CloudPainter, short_prompt
 
 DARK = {"generos": ["Fantasía oscura"], "intensidad": "media"}
@@ -71,11 +71,11 @@ def test_el_retrato_dice_el_genero_y_tapa_el_torso():
     assert dressed("camisa abierta y botas, con el pecho descubierto") == "camisa cerrada y botas"
     ari = Character("Ari", "arquera", {LOOKS: "treinta años, pelo corto, camisa abierta", PRONOUNS: "ella"})
     local = prompt(ari, DARK)
-    assert "Personaje: Es una mujer. treinta años" in local and "camisa cerrada" in local
-    assert "todo bien abrochado" in local and "vientre" not in local
+    assert "The character is a woman." in local and "treinta años" in local and "camisa cerrada" in local
+    assert "all fastened" in local and "chest" not in local
     assert dressed("chaqueta de cuero y vaqueros").endswith("Debajo, una camisa cerrada hasta el cuello.")
     assert "A woman." in short_prompt(ari, DARK) and "A man." not in short_prompt(ari, DARK)
-    assert "Es un" not in prompt(Character("Ilo", "herrero", {LOOKS: "calvo"}), DARK)  # sin pronombres, como antes
+    assert "The character is" not in prompt(Character("Ilo", "herrero", {LOOKS: "calvo"}), DARK)  # sin pronombres, como antes
 
 
 def test_un_retrato_que_falla_no_deja_sin_retrato_a_los_demas(tmp_path):
@@ -114,13 +114,45 @@ def test_el_jugador_elige_el_estilo_de_los_retratos():
     from fabula.models.portraits import STYLE, prompt, short_prompt
     nela = Character("Nela", "cazadora", {LOOKS: "mujer joven, trenza negra"})
     fantasy = {"generos": ["Fantasía"], "ambientacion": ["Fantasía"]}
-    assert STYLE.split(" Rasgos")[0] in prompt(nela, fantasy)  # sin elegir: el óleo de siempre
+    assert prompt(nela, fantasy).startswith(STYLE)  # sin elegir: el óleo de siempre
     manga = prompt(nela, fantasy | {"estilo_retratos": "manga"})
-    assert "manga y anime" in manga and "óleo" not in manga and "Fondo de un solo color" in manga  # lo común, igual
+    assert "anime and manga" in manga and "oil" not in manga and "Background:" in manga  # lo común, igual
     assert "anime manga style" in short_prompt(nela, fantasy | {"estilo_retratos": "manga"})
     own = prompt(nela, fantasy | {"estilo_retratos": "grabado en blanco y negro"})
-    assert "con este estilo: grabado en blanco y negro." in own
+    assert "in this style: grabado en blanco y negro." in own
     assert "in this style: grabado en blanco y negro" in short_prompt(nela, fantasy | {"estilo_retratos": "grabado en blanco y negro"})
     city = {"generos": ["Terror"], "ambientacion": ["Contemporánea urbana"], "estilo_retratos": "cómic"}
-    assert "Retrato en estilo de cómic" in prompt(nela, city)  # realista: sin «de fantasía»
+    assert prompt(nela, city).startswith("A character portrait in comic book style")  # realista: sin «de fantasía»
     assert "Waist-up portrait, comic book style" in short_prompt(nela, city)
+
+
+def test_la_ambientacion_cambia_el_retrato():
+    """Miguel: «no es lo mismo cyberpunk que cozy»."""
+    ilo = Character("Ilo", "herrero", {LOOKS: "hombre de 40 años"})
+    punk = portraits.prompt(ilo, {"ambientacion": ["Cyberpunk"]}, 5)
+    cozy = portraits.prompt(ilo, {"generos": ["Cozy / slice of life"], "ambientacion": ["Pueblo o vida rural"]}, 5)
+    assert "neon" in punk and "fantasy" not in punk and "neon" not in cozy
+    assert "Cozy" in cozy and "countryside" in cozy and "cottage" not in punk
+    assert "Cyberpunk world" in short_prompt(ilo, {"ambientacion": ["Cyberpunk"]})
+
+
+def test_tu_retrato_lleva_tu_edad_y_los_principales_salen_guapos():
+    aria = Character("Aria", "ladrona", {LOOKS: "pelo corto", PRONOUNS: "ella"})
+    setup = {"nombre": "Aria", "edad": "35 a 50 años", "ambientacion": ["Fantasía"]}
+    mine = portraits.prompt(aria, setup)
+    assert "about 35 to 50 years old" in mine and "strikingly beautiful" in mine
+    assert "over 65 years old" in portraits.prompt(aria, setup | {"edad": "más de 65 años"})
+    teen = portraits.prompt(aria, setup | {"edad": "14 a 17 años"})
+    assert "a teenager" in teen and "strikingly" not in teen and "harmonious" in teen
+    ilo = Character("Ilo", "herrero", {LOOKS: "calvo", PRONOUNS: "él"})
+    assert "strikingly" not in portraits.prompt(ilo, setup) and "harmonious" in portraits.prompt(ilo, setup)
+    ilo.sections[ROLE] = "interés romántico"
+    assert "strikingly handsome" in portraits.prompt(ilo, setup) and "years old" not in portraits.prompt(ilo, setup)
+
+
+def test_cada_semilla_da_otra_cara_salvo_lo_que_diga_el_aspecto():
+    ilo = Character("Ilo", "herrero", {LOOKS: "hombre"})
+    faces = {portraits.variation(n) for n in range(0, 5000, 97)}
+    assert len(faces) > 40 and all(" hair " in f for f in faces)
+    assert " hair " not in portraits.variation(3, "pelo rizado y pelirrojo") and "skin" not in portraits.variation(3, "piel oscura")
+    assert portraits.prompt(ilo, {}, 1) != portraits.prompt(ilo, {}, 2)
