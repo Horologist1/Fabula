@@ -329,6 +329,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card-tip.on { opacity: 1; }
 .card-tip b { font: 600 0.95rem/1.25 "Fraunces", Georgia, serif; }
 .card-tip .kind { color: var(--accent); font-weight: 600; }
+.card-tip .tip-portrait { width: 64px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+/* nombres del relato con globo: personajes (p), lugares (l) y lo que llevas (o) */
+.msg .kw { cursor: help; border-bottom: 1px dotted var(--accent); color: inherit; font-weight: 600; outline: none; }
+.msg .kw:hover, .msg .kw:focus-visible { color: var(--accent); }
+.msg .kw.l { font-weight: inherit; font-style: italic; }
+.msg .kw.o { font-weight: inherit; border-bottom-style: dashed; }
 .card-tip .game { color: var(--muted); border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
 .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }
 .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }

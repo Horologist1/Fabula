@@ -25,6 +25,7 @@ function bubble(role, content) {
   div.className = "msg " + role;
   if (role === "user") div.textContent = content;  // textContent, nunca innerHTML: evita inyectar HTML
   else div.innerHTML = render(content);
+  if (role === "assistant") markNames(div);  // nombres de personajes, lugares y objetos conocidos, con su globo
   log.append(div);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -1787,6 +1788,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
       if (following) log.scrollTop = log.scrollHeight;
     }
+    markNames(out);
     refreshList();  // el título sale del primer mensaje y la partida sube arriba
     if (currentId !== id) {  // te has ido a otra partida: el análisis se hace igual, sin tocar la que tienes abierta
       await api("POST", "/conversations/" + id + "/analyze").catch(() => {});
@@ -2244,6 +2246,8 @@ async function renderSheets() {
     const data = await (await api("GET", "/conversations/" + currentId + "/sheets?spoilers=" + $("spoilers").checked)).json();
     sheetImages = hasImages(data);
     renderStage(data);
+    // los nombres resaltados del relato, siempre SIN spoilers aunque esté marcado «Ver secretos»
+    learnNames($("spoilers").checked ? await (await api("GET", "/conversations/" + currentId + "/sheets")).json() : data);
     if (!open) return;
     const body = sheetsTab === "personajes"
       ? [...(data.personajes.length ? data.personajes.map(characterCard)
@@ -2426,16 +2430,23 @@ function fillCardTip(host) {
   cardTip.replaceChildren(...lines);
   return true;
 }
-function showCardTip(host) {
-  if (!fillCardTip(host)) return;
+function hideCardTip() { cardTip.classList.remove("on"); }
+function tipFor(target) {  // una carta o un nombre resaltado del relato
+  const name = target?.closest?.(".kw");
+  if (name && fillNameTip(name)) return name;
+  const host = cardTipFor(target);
+  return host && fillCardTip(host) ? host : null;
+}
+function showTip(target) {
+  const host = tipFor(target);
+  if (!host) return hideCardTip();
   cardTip.classList.add("on");
   const r = host.getBoundingClientRect(), w = cardTip.offsetWidth, h = cardTip.offsetHeight;
   cardTip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
   cardTip.style.top = (r.top - h - 8 >= 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px";
 }
-function hideCardTip() { cardTip.classList.remove("on"); }
-document.addEventListener("mouseover", (e) => { const host = cardTipFor(e.target); host ? showCardTip(host) : hideCardTip(); });
-document.addEventListener("focusin", (e) => { const host = cardTipFor(e.target); host ? showCardTip(host) : hideCardTip(); });
+document.addEventListener("mouseover", (e) => showTip(e.target));
+document.addEventListener("focusin", (e) => showTip(e.target));
 document.addEventListener("focusout", hideCardTip);
 document.addEventListener("scroll", hideCardTip, true);
 function toggleSheets(open = $("sheets").hidden) {
@@ -2587,3 +2598,104 @@ $("imagesRemove").onclick = async () => {
   else $("imagesText").textContent = (await resp.json().catch(() => ({}))).detail || "No se pudo borrar.";
 };
 loadModel().catch(() => {});  // también mira los retratos (loadImages)
+
+// Nombres resaltados en el relato: personajes que ya conoces, lugares y lo que llevas. Al pasar el ratón, un globo
+// con lo que ya pone en tus fichas (nunca secretos: se leen siempre las fichas sin «Ver secretos»). Sin IA: sale de
+// las fichas de la partida, y se vuelve a marcar todo el relato cada vez que las fichas cambian.
+let names = { exact: null, loose: null, info: {} };
+const ARTICLE = /^(el|la|los|las|un|una|unos|unas|lo|tu|tus|su|sus|mi|mis)\s+/i;
+// nombres que también son órdenes («Mira», «Toma»): solo el nombre de pila, a principio de frase, no se marca
+const VERB_NAMES = new Set(["Mira", "Toma", "Anda", "Para", "Ven", "Oye", "Espera", "Calla", "Corre", "Sal", "Cuidado", "Vale"]);
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function wordsRe(terms, flags) {  // palabras enteras, también con tildes y eñes
+  const list = [...new Set(terms)].filter((t) => t.length >= 3).sort((a, b) => b.length - a.length);
+  return list.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + list.map(escapeRe).join("|") + ")(?![\\p{L}\\p{N}])", flags) : null;
+}
+function learnNames(data) {
+  const info = {}, exact = {}, loose = {};
+  const add = (map, term, key) => { term = (term || "").trim(); if (term.length >= 3 && !(term in map)) map[term] = key; };
+  const pc = data.protagonista;
+  if (pc?.nombre) {
+    info["pc"] = { titulo: pc.nombre, tipo: "Tú", lineas: [pc.quien] };
+    add(exact, pc.nombre, "pc");
+  }
+  const where = {};
+  for (const row of data.diario?.paradero || []) {
+    const [who, ...rest] = row.texto.split(": ");
+    where[who.trim()] = rest.join(": ");
+  }
+  const firsts = {};
+  for (const c of data.personajes || []) firsts[c.nombre.split(/\s+/)[0]] = (firsts[c.nombre.split(/\s+/)[0]] || 0) + 1;
+  for (const c of data.personajes || []) {
+    const key = "p:" + c.nombre;
+    info[key] = { titulo: c.nombre, tipo: c.papel ? "Personaje · " + c.papel : "Personaje",
+                  lineas: [c.descripcion, c.quiere && "Quiere: " + c.quiere,
+                           c.en_escena ? "Está aquí, contigo." : where[c.nombre] && "Dónde está: " + where[c.nombre]],
+                  retrato: c.retrato };
+    add(exact, c.nombre, key);
+    const first = c.nombre.split(/\s+/)[0];
+    if (first !== c.nombre && firsts[first] === 1 && !ARTICLE.test(first + " ")) add(exact, first, key);  // «Mira» por «Mira Valdés»
+  }
+  for (const p of data.lugares || []) {
+    const key = "l:" + p.nombre;
+    info[key] = { titulo: p.nombre, tipo: "Lugar", lineas: [p.descripcion,
+                  p.aqui ? "Estás aquí." : p.visitado ? "Ya has estado aquí." : "",
+                  p.objetivo && "Misión: " + p.objetivo] };
+    add(exact, p.nombre, key);
+    add(exact, p.nombre.replace(ARTICLE, ""), key);  // «el Faro Roto» también sin el artículo
+  }
+  for (const row of data.diario?.llevas || []) {
+    const key = "o:" + row.texto, thing = row.texto.replace(ARTICLE, "");
+    info[key] = { titulo: row.texto, tipo: "Lo llevas", lineas: [] };
+    add(loose, thing.toLowerCase(), key);
+    const head = thing.split(/\s+/)[0].toLowerCase();  // «la llave» por «llave de hierro oxidado»
+    if (head.length >= 4 && head !== thing.toLowerCase()) add(loose, head, key);
+  }
+  names = { exact: Object.keys(exact).length ? { re: wordsRe(Object.keys(exact), "gu"), keys: exact } : null,
+            loose: Object.keys(loose).length ? { re: wordsRe(Object.keys(loose), "giu"), keys: loose } : null, info };
+  log.querySelectorAll(".msg.assistant").forEach(markNames);
+}
+function markNames(root) {
+  root.querySelectorAll("span.kw").forEach((s) => s.replaceWith(s.textContent));  // desmarcar lo de antes
+  root.normalize();
+  for (const set of [names.exact, names.loose]) {
+    if (!set?.re) continue;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => n.parentElement.closest(".kw, a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.textContent, parts = [];
+      let at = 0;
+      for (const m of text.matchAll(set.re)) {
+        const key = set.keys[m[1]] ?? set.keys[m[1].toLowerCase()];
+        if (!key) continue;
+        const before = text.slice(0, m.index).trim() || node.previousSibling?.textContent?.trim() || "";
+        if (VERB_NAMES.has(m[1]) && names.info[key].titulo !== m[1] && (!before || /[.!?¡¿«»—:]$/.test(before))) continue;
+        parts.push(text.slice(at, m.index));
+        const span = el("span", "kw " + key[0], m[1]);
+        span.dataset.kw = key;
+        span.tabIndex = 0;
+        parts.push(span);
+        at = m.index + m[1].length;
+      }
+      if (!parts.length) continue;
+      parts.push(text.slice(at));
+      node.replaceWith(...parts.filter((p) => p !== ""));
+    }
+  }
+}
+function fillNameTip(span) {
+  const n = names.info[span.dataset.kw];
+  if (!n) return false;
+  const lines = [];
+  if (n.retrato && sheetImages) {
+    const img = el("img", "tip-portrait");
+    img.src = n.retrato;
+    img.alt = "";
+    lines.push(img);
+  }
+  lines.push(el("b", null, n.titulo), el("span", "kind", n.tipo), ...n.lineas.filter(Boolean).map((t) => el("span", null, t)));
+  cardTip.replaceChildren(...lines);
+  return true;
+}
