@@ -1602,7 +1602,7 @@ def test_mundo_sin_festivales_con_la_voz_del_narrador_y_rostros_sin_secretos():
     assert "vocabulario neutro" in world_voice({"narrador": "clásico"}) and "noir" in world_voice({"narrador": "noir"})
     world, faces = parse(WORLD_JSON)
     card = world_card(world, faces)
-    assert all(set(f) == {"nombre", "quien", "romance"} for f in card["rostros"])  # quién es, sin su papel ni sus motivos
+    assert all(set(f) == {"nombre", "quien", "contigo", "romance"} for f in card["rostros"])  # quién es, sin su papel ni sus motivos
     text = public_view(world, faces)
     for f in faces:
         assert f["papel"] not in text and (not f.get("oculta") or f["oculta"] not in text)
