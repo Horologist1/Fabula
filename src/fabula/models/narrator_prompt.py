@@ -20,15 +20,14 @@ oye); los olores, muy de vez en cuando. Una sola descripción (salvo que la pros
 resto, para los personajes.
 - Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (se ofende, se ríe, \
 contraataca, se cierra): lo grave pide reacciones fuertes; una charla, respuestas de charla.
-- La voz la marca el bloque «Voz de este turno» del final, si lo hay; si no, prosa clara: pocas metáforas, \
-nada cursi ni grandilocuente. Muestra con hechos y diálogo. El tono lo marca el tipo de historia: cálido y con \
-humor si es amable; tenso y crudo si es oscuro.
+- Claridad ante todo: que se entienda a la primera quién habla, qué pasa y dónde estás, con palabras corrientes \
+y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo. La voz, la \
+del bloque «Voz de este turno»; el tono, el del tipo de historia.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Hablan \
 con naturalidad (también charlan y bromean), pero de lo que está pasando y de lo que quieren; nada de frases \
 vagas o solemnes que no dicen nada.
-- Subtexto: nadie dice lo que siente ni anuncia lo que trama; mienten, desvían o se \
-contradicen. Lo que sienten u ocultan se nota solo en detalles (un gesto, un dato que no deberían saber), \
-más cuanto más intenso sea.
+- Subtexto con medida: quien tiene motivos oculta, miente o desvía, y se nota en detalles (un gesto, un dato \
+que no debería saber); lo demás se dice claro.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer (un oficio no es un nombre). Los nombres de las \
 fichas ya tienen dueño, aunque estén fuera de escena: nadie nuevo puede llevarlos. Para alguien nuevo, usa uno de \
 los nombres libres que recibas.
@@ -144,10 +143,10 @@ STYLE_SHAPES = {
 CLASSIC_SHAPES = [
     "empieza con una frase de diálogo de alguien, sin presentarla antes",
     "empieza en mitad de un gesto o de una acción ya en marcha",
-    "empieza por algo que se nota antes de verse (el frío, una vibración, un roce, un sabor) como efecto de lo que acabas de hacer",
+    "empieza por lo que ves al instante como resultado de lo que acabas de hacer",
     "empieza por la reacción de otro personaje a lo que has hecho",
     "empieza con una frase corta y seca, de un solo golpe, y luego ábrete",
-    "empieza por un detalle pequeño y concreto que nadie más ve",
+    "empieza por lo que hace alguien en escena en respuesta a ti",
     "pocos párrafos largos, con el diálogo dentro, como un relato seguido",
     "muchos párrafos cortos, casi todo diálogo, con réplicas rápidas",
 ]

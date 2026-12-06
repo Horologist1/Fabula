@@ -112,3 +112,9 @@ def test_ritmo_que_crece_respiro_tras_gran_momento_y_viajes_en_una_linea(tmp_pat
     after = kinds.index("climax") + 1  # lo que viene después de un gran momento
     controller.rng.random = lambda: 0.0  # el azar diría «tensión»
     assert controller._pulse(setup, {"paso": after, "pulso": ["", 0]}) == "respiro"
+
+
+def test_el_narrador_cuenta_claro():
+    from fabula.models.narrator_prompt import CLASSIC_SHAPES, NARRATOR_PROMPT
+    assert "que se entienda a la primera quién habla, qué pasa y dónde estás" in NARRATOR_PROMPT
+    assert not any("nadie más ve" in s or "antes de verse" in s for s in CLASSIC_SHAPES)
