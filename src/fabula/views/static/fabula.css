@@ -253,7 +253,7 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .playing-card.influence { border-style: double; border-width: 3px; }
 .suit { display: inline-flex; vertical-align: -0.15em; }
 .suit svg { width: 1.05em; height: 1.05em; }
-.story label.check { display: flex; gap: 8px; align-items: center; }
+.story label.check, .sheet-card label.check, label.check { display: flex; gap: 8px; align-items: center; }
 form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); max-width: calc(860px * var(--fs, 1)); width: 100%; margin: 0 auto; }
 #text { min-height: 5.5em; }
 textarea { flex: 1; resize: vertical; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bot); color: var(--fg); }
@@ -333,11 +333,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card-tip b { font: 600 0.95rem/1.25 "Fraunces", Georgia, serif; }
 .card-tip .kind { color: var(--accent); font-weight: 600; }
 .card-tip .tip-portrait { width: 64px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
-/* nombres del relato con globo: personajes (p), lugares (l) y lo que llevas (o) */
+/* nombres del relato con globo: personajes (p) y lugares (l) */
 .msg .kw { cursor: help; border-bottom: 1px dotted var(--accent); color: inherit; font-weight: 600; outline: none; }
 .msg .kw:hover, .msg .kw:focus-visible { color: var(--accent); }
 .msg .kw.l { font-weight: inherit; font-style: italic; }
-.msg .kw.o { font-weight: inherit; border-bottom-style: dashed; }
 .card-tip .game { color: var(--muted); border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
 .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }
 .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }

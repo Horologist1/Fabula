@@ -2307,7 +2307,17 @@ function voiceCards(now) {
     });
     return [el("span", "label", title), box, key === "narrador" && example];
   });
-  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status)];
+  const marks = el("label", "check");
+  const toggle = el("input");
+  toggle.type = "checkbox";
+  toggle.checked = namesOn;
+  toggle.onchange = () => {
+    namesOn = toggle.checked;
+    localStorage.setItem("fabula-nombres", namesOn ? "1" : "0");
+    log.querySelectorAll(".msg.assistant").forEach(markNames);
+  };
+  marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón por encima para ver su ficha)");
+  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
 }
 
 // Lo que tarda y gasta cada llamada a la IA en esta partida (media de las últimas), para saber qué recortar
@@ -2607,10 +2617,12 @@ $("imagesRemove").onclick = async () => {
 };
 loadModel().catch(() => {});  // también mira los retratos (loadImages)
 
-// Nombres resaltados en el relato: personajes que ya conoces, lugares y lo que llevas. Al pasar el ratón, un globo
-// con lo que ya pone en tus fichas (nunca secretos: se leen siempre las fichas sin «Ver secretos»). Sin IA: sale de
-// las fichas de la partida, y se vuelve a marcar todo el relato cada vez que las fichas cambian.
-let names = { exact: null, loose: null, info: {} };
+// Nombres resaltados en el relato: personajes que ya conoces y lugares, solo la primera vez que salen en cada turno.
+// Al pasar el ratón, un globo con lo que ya pone en tus fichas (nunca secretos: se leen siempre las fichas sin
+// «Ver secretos»). Sin IA: sale de las fichas de la partida, y se vuelve a marcar el relato cuando cambian.
+// Se apaga en la pestaña Narrador de las fichas (localStorage fabula-nombres).
+let names = { exact: null, info: {} };
+let namesOn = localStorage.getItem("fabula-nombres") !== "0";
 const ARTICLE = /^(el|la|los|las|un|una|unos|unas|lo|tu|tus|su|sus|mi|mis)\s+/i;
 // nombres que también son órdenes («Mira», «Toma»): solo el nombre de pila, a principio de frase, no se marca
 const VERB_NAMES = new Set(["Mira", "Toma", "Anda", "Para", "Ven", "Oye", "Espera", "Calla", "Corre", "Sal", "Cuidado", "Vale"]);
@@ -2620,7 +2632,7 @@ function wordsRe(terms, flags) {  // palabras enteras, también con tildes y eñ
   return list.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + list.map(escapeRe).join("|") + ")(?![\\p{L}\\p{N}])", flags) : null;
 }
 function learnNames(data) {
-  const info = {}, exact = {}, loose = {};
+  const info = {}, exact = {};
   const add = (map, term, key) => { term = (term || "").trim(); if (term.length >= 3 && !(term in map)) map[term] = key; };
   const pc = data.protagonista;
   if (pc?.nombre) {
@@ -2652,22 +2664,14 @@ function learnNames(data) {
     add(exact, p.nombre, key);
     add(exact, p.nombre.replace(ARTICLE, ""), key);  // «el Faro Roto» también sin el artículo
   }
-  for (const row of data.diario?.llevas || []) {
-    const key = "o:" + row.texto, thing = row.texto.replace(ARTICLE, "");
-    info[key] = { titulo: row.texto, tipo: "Lo llevas", lineas: [] };
-    add(loose, thing.toLowerCase(), key);
-    const head = thing.split(/\s+/)[0].toLowerCase();  // «la llave» por «llave de hierro oxidado»
-    if (head.length >= 4 && head !== thing.toLowerCase()) add(loose, head, key);
-  }
-  names = { exact: Object.keys(exact).length ? { re: wordsRe(Object.keys(exact), "gu"), keys: exact } : null,
-            loose: Object.keys(loose).length ? { re: wordsRe(Object.keys(loose), "giu"), keys: loose } : null, info };
+  names = { exact: Object.keys(exact).length ? { re: wordsRe(Object.keys(exact), "gu"), keys: exact } : null, info };
   log.querySelectorAll(".msg.assistant").forEach(markNames);
 }
 function markNames(root) {
   root.querySelectorAll("span.kw").forEach((s) => s.replaceWith(s.textContent));  // desmarcar lo de antes
   root.normalize();
-  for (const set of [names.exact, names.loose]) {
-    if (!set?.re) continue;
+  const set = names.exact, marked = new Set();  // cada nombre, una vez por turno
+  if (namesOn && set?.re) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => n.parentElement.closest(".kw, a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = [];
@@ -2676,10 +2680,11 @@ function markNames(root) {
       const text = node.textContent, parts = [];
       let at = 0;
       for (const m of text.matchAll(set.re)) {
-        const key = set.keys[m[1]] ?? set.keys[m[1].toLowerCase()];
-        if (!key) continue;
+        const key = set.keys[m[1]];
+        if (!key || marked.has(key)) continue;
         const before = text.slice(0, m.index).trim() || node.previousSibling?.textContent?.trim() || "";
         if (VERB_NAMES.has(m[1]) && names.info[key].titulo !== m[1] && (!before || /[.!?¡¿«»—:]$/.test(before))) continue;
+        marked.add(key);
         parts.push(text.slice(at, m.index));
         const span = el("span", "kw " + key[0], m[1]);
         span.dataset.kw = key;
