@@ -668,8 +668,13 @@ function worldView(m) {
   const threats = el("div", "wv-threats");
   m.amenazas.forEach((a, n) => {
     const t = el("div", "wv-threat" + (n ? " later" : ""));
-    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("small", "wv-hint", n ? "Aún no ha estallado: irá asomando." : "Ya está pasando."),
-             el("span", null, a.texto));
+    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("small", "wv-hint", n ? "Aún no ha estallado: irá asomando." : "Ya está pasando."));
+    if (n) {  // lo que acecha es un spoiler: tapado hasta que lo pidas (Miguel)
+      const hidden = el("button", "link wv-spoiler", "Ver (spoiler)");
+      hidden.type = "button";
+      hidden.onclick = () => hidden.replaceWith(el("span", null, a.texto));
+      t.append(hidden);
+    } else t.append(el("span", null, a.texto));
     threats.append(t);
   });
   box.append(section("Qué está pasando", "", threats));
@@ -684,9 +689,12 @@ function worldView(m) {
   box.append(section("Quién importa", "Las personas clave de tu historia. Lo que quieren y lo que ocultan lo irás "
     + "descubriendo jugando." + (loved ? " ♥: tu interés romántico." : ""), faces));
   const [where, ...firstGoal] = (m.inicio || "").split(": ");
+  const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Empiezas en", where], ["Lo primero", firstGoal.join(": ").replace(/^./, (c) => c.toUpperCase())], ["La misión", m.mision],
-                        ["La meta final", m.objetivo_final]])
+  for (const [k, v] of [["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
+                        ["Por qué", up(m.motivo)],
+                        ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")],
+                        ["La meta final", up(m.objetivo_final)]])
     if (v) list.append(el("dt", null, k), el("dd", null, v));
   const places = el("div", "wv-places");
   m.lugares.forEach((p) => places.append(el("span", null, p)));

@@ -1153,6 +1153,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "rostros": [{"nombre": p["nombre"], "quien": p.get("quien", ""),
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
+            "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
+            "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": world.get("rostro_mision", ""),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}
 
 
@@ -1232,6 +1234,16 @@ def place_detail(style: str = "", prose: str = "") -> str:
     return PLACE_DETAIL[max(0, min(level, len(PLACE_DETAIL) - 1))]
 
 
+# A quién tienes al lado en la primera escena: antes el prólogo te soltaba sin nadie presentado (Miguel)
+PEOPLE_DETAIL = ["quién es y qué es para ti, en una línea", "quién es, qué es para ti y un rasgo que lo defina",
+                 "quién es, qué es para ti, cómo es y cómo te trata, con un gesto suyo"]
+STYLE_PEOPLE = {"noir": 0, "cronista": 1, "bardo": 1, "acogedor": 2, "romántico": 2}
+
+
+def people_detail(style: str = "") -> str:
+    return PEOPLE_DETAIL[STYLE_PEOPLE.get(style, 1)]
+
+
 def opening(world: dict, style: str = "") -> str:
     """La forma de abrir el prólogo de este mundo: al azar entre mundos, siempre la misma para el mismo."""
     pool = STYLE_OPENINGS.get(style, []) * 2 + OPENINGS  # las del estilo, con más peso
@@ -1254,6 +1266,8 @@ def step_goal(title: str, guide: str, kind: str, happens: str = "") -> str:
     """Lo que el analista comprueba para dar el paso por cumplido, en una frase clara. Antes recibía la guía entera
     del narrador («Viaje hasta…; por el camino…; cobra protagonismo…»), y no sabía qué mirar (Miguel: «revisamos cómo
     funciona checkear objetivos»). Misión: su objetivo y su lugar; suceso o clímax: que haya ocurrido."""
+    if kind == "prologo":
+        return ""
     if kind == "mision":
         goal = guide.partition("Objetivo: ")[2].partition(".")[0].strip()
         if goal:
@@ -1295,8 +1309,9 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", f"Este turno, 120-160 palabras. Abre {opening(world, style)}; {place_detail(style, prose)}. Que se vea la vida de "
-                         f"{player or 'el protagonista'} en {world['ubicacion']} y cómo le toca esto: "
+    steps = [("Prólogo", f"Este turno, 160-220 palabras. Abre {opening(world, style)}; {place_detail(style, prose)}. Que se vea la vida de "
+                         f"{player or 'el protagonista'} en {world['ubicacion']}, con alguien de su vida diaria "
+                         f"(con nombre: {people_detail(style)}), y cómo le toca esto: "
                          f"{world['amenaza_vigente']} Termina con el arranque: {world['objetivo']} ({world['motivo']}).",
               "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "

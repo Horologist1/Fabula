@@ -1797,3 +1797,11 @@ def test_el_interes_romantico_respeta_el_genero_pedido():
     assert out["rostro_cambia"]["nombre"] == "Nilo" and out["rostro_cambia"]["pronombres"] == "él"
     assert out["situacion"] == "Nilo vigila el puerto."  # el nombre nuevo, en todo el mundo
     assert "Nombres de lugar variados" in places_rule({}, 3, roles)
+
+
+def test_el_prologo_presenta_a_alguien_segun_el_narrador():
+    """Miguel: la primera escena te soltaba sin nada; ahora presenta a alguien de tu vida, más o menos según la voz."""
+    from fabula.models.world import people_detail, PEOPLE_DETAIL, step_goal
+    assert people_detail("noir") == PEOPLE_DETAIL[0] and people_detail("romántico") == PEOPLE_DETAIL[2]
+    assert people_detail("") == PEOPLE_DETAIL[1]
+    assert step_goal("Prólogo", "Este turno, 160-220 palabras.", "prologo") == ""
