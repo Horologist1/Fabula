@@ -54,7 +54,7 @@ NARRATOR_STYLES = {
     # las reglas de arriba: segunda persona, longitud, subtexto, nada cursi ni grandilocuente fuera de lo permitido.
     "noir": ("frases cortas y secas, alguna de una sola palabra. Comparaciones duras y cotidianas, con humor "
              "amargo. Luz y sombra, cansancio, vicios y dinero en los detalles. Diálogos de doble filo: nadie es "
-             "del todo inocente y tú desconfías de todos. Sirve para cualquier época y lugar."),
+             "del todo inocente y la voz desconfía de todos. Seco no es confuso: siempre se sabe quién hace qué. Sirve para cualquier época y lugar."),
     "bardo": ("relato oral de taberna: cálido, con ritmo y algún guiño o broma al oyente, siempre en segunda "
               "persona. En las hazañas, los combates y los momentos decisivos, sube el tono a épico: frases amplias, "
               "imágenes grandes, el peso de la leyenda. Fuera de ellos, prosa clara y cercana. Varía la primera "
@@ -62,9 +62,9 @@ NARRATOR_STYLES = {
     "cronista": ("sobrio y preciso, como quien deja constancia de los hechos: datos concretos (distancias, nombres, "
                  "costumbres, precios, cifras); la hora, solo cuando cambie o importe. Poca emoción en la voz: la emoción "
                  "está en lo que hacen y "
-                 "dicen los personajes. Algún apunte de cómo esto pesará después, sin desvelar el futuro."),
+                 "dicen los personajes. De vez en cuando, un apunte de cómo esto pesará después, sin desvelar el futuro."),
     "acogedor": ("desenfadado y cálido. Pequeños placeres en los detalles (comida, refugio, compañía, manías), "
-                 "humor amable y personajes entrañables con manías. Los problemas importan, pero hay hueco para "
+                 "humor amable y personajes entrañables. Los problemas importan, pero hay hueco para "
                  "respirar y nadie es cruel sin motivo."),
     "romántico": ("el foco en las relaciones y la química: cercanía, roces, miradas que se sostienen o se apartan, "
                   "lo que se dice y lo que se calla. La atracción y la vulnerabilidad crecen poco a poco y con "
@@ -103,16 +103,16 @@ STYLE_EXAMPLES = {
 STYLE_SHAPES = {
     "noir": ["muchos párrafos cortos; alguno de una sola frase o una sola palabra. Empieza por un detalle sucio, no por "
              "el lugar",
-             "empieza con una réplica seca de alguien y deja que la escena se explique después; párrafos cortos",
+             "empieza con una réplica seca de alguien que reacciona a lo que has hecho; párrafos cortos",
              "un párrafo largo y cansado que se corta de golpe con una frase de una línea; luego, diálogo de doble filo",
              "empieza por lo que alguien esconde (las manos, un bolsillo, la mirada) y tira de ese hilo; frases cortas",
              "una comparación cínica abre el turno y el resto es acción seca, sin adornos",
-             "diálogo cruzado, casi sin acotaciones, y una sola línea de descripción al final"],
+             "diálogo rápido, con pocas acotaciones pero sin dudas de quién habla, y una sola línea de descripción al final"],
     "bardo": ["empieza dirigiéndote al oyente; dos o tres párrafos amplios, con ritmo de relato contado en voz alta",
               "empieza con una frase de leyenda sobre lo que acabas de hacer (sin desvelar el futuro) y sigue la escena",
               "empieza en plena acción, con brío, y suelta un guiño al oyente a mitad del turno",
               "empieza con una exageración épica sobre algo pequeño y bájala a la escena con humor",
-              "cuéntalo como si el oyente estuviera allí («imagina…») y luego deja hablar a los personajes",
+              "empieza por la cara o el gesto de alguien de la escena, contado con gracia, y deja hablar a los personajes",
               "un párrafo con mucho movimiento y otro corto y cálido cuando alguien habla"],
     "cronista": ["empieza por un hecho concreto de lo que acaba de pasar; párrafos ordenados, de los hechos a las personas, y "
                  "cierra con una línea sobria",
@@ -120,22 +120,22 @@ STYLE_SHAPES = {
                  "cuenta lo que acaba de pasar como hechos en orden y muestra cómo choca con una costumbre o una regla del lugar",
                  "empieza por un dato concreto (una cifra, un objeto, una norma) ligado a lo que acaba de pasar",
                  "frases medidas y precisas; el diálogo, breve y citado entre los hechos",
-                 "cuenta primero lo que hace la gente del lugar y después lo que te toca a ti"],
+                 "empieza por la consecuencia inmediata de lo que has hecho y luego quién reacciona y cómo"],
     "acogedor": ["empieza por algo pequeño y cercano (un gesto, una manía, comida); más diálogo que descripción, con "
                  "réplicas cortas",
-                 "empieza en mitad de una conversación ligera que se tuerce un poco",
+                 "sigue la conversación donde quedó, ligera, y que se tuerza un poco",
                  "empieza por lo que hace alguien con las manos (cocinar, arreglar, coser) mientras habla contigo",
                  "empieza por la reacción de alguien cercano, con cariño o con una broma",
                  "una escena pequeña: un rincón, una tarea compartida, una charla que va a algún sitio",
-                 "diálogo con humor amable y una frase cálida al cerrar cada párrafo"],
+                 "diálogo con humor amable y una frase cálida al final del turno"],
     "romántico": ["céntrate en un solo intercambio cercano: menos acción, más pausas, gestos y lo que no se dice; "
                   "párrafos cortos que se alargan cuando sube la tensión",
                   "empieza por la distancia entre dos personas (cuánta hay, quién la acorta) y deja el diálogo para "
                   "después",
                   "alterna réplicas breves con un único párrafo largo en el momento de más tensión",
                   "empieza por un gesto mínimo (un roce, una mirada que se aparta) y deja que crezca",
-                  "cuenta lo que siente el protagonista sin nombrarlo, por lo que hace su cuerpo",
-                  "diálogo que dice una cosa y quiere decir otra; párrafos cortos"],
+                  "cuenta lo que siente la otra persona por lo que hace su cuerpo, sin nombrarlo",
+                  "diálogo que dice una cosa y deja entrever otra (que se entienda); párrafos cortos"],
 }
 
 

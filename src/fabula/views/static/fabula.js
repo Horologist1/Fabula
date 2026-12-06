@@ -572,11 +572,11 @@ function withSuit(className, suit, text) {  // «[icono] texto»
   node.append(suitIcon(suit), " " + text);
   return node;
 }
-const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", buscas: "Lo que buscas" };
+const DEFINERS = { eres: "Quién eres", pesa: "Tu pasado", buscas: "Qué quieres" };
 const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
-  eres: "A qué te dedicas o qué sabes hacer: remiendo redes en el puerto",
-  pesa: "Algo de tu pasado que aún te duele: dejé a mi hermano en la cárcel",
-  buscas: "Lo que quieres conseguir: comprar una barca propia",
+  eres: "A qué te dedicas: soy pescadora en el puerto",
+  pesa: "De dónde vienes, cómo ha sido tu vida: crecí en una granja con mis abuelos",
+  buscas: "Qué quieres en la vida: tener una barca propia algún día",
   aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
 };
 const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador

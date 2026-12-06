@@ -226,7 +226,8 @@ class TurnPrompt:
         who = player_line(setup)
         if who == setup["nombre"]:
             who += " (invéntale un pasado acorde a la historia)"
-        lines.append(f"Protagonista (el jugador, a quien narras como «tú»): {who}. "
+        lines.append(f"Protagonista (el jugador, a quien narras como «tú»; su pasado y lo que quiere son contexto, "
+                     f"no trama): {who}. "
                      f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
                      f"y que los demás personajes le llamen por su nombre.")
         if character := persona.rule(setup, story.load_state().get("caracter", [])):
@@ -411,8 +412,6 @@ class TurnPrompt:
             return "movimiento", offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else "")
         if pulse in ("retomar", "empuje"):
             return "", ""
-        if test := self._past_test(setup, state):
-            return "prueba_pasado", test
         if pulse != "tension":
             return "", ""
         reveal, twist = self._landmarks(setup)

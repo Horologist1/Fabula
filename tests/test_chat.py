@@ -755,7 +755,7 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
         (0, ""), (1, "sobre todo con las manos"), (3, ""), (0, "")]
     play(controller, conv.id, "Empieza")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Lo que te pesa: Vendí a mi hermano" in setup_msg and "Aspecto: pelo rapado" in setup_msg
+    assert "Tu pasado: Vendí a mi hermano" in setup_msg and "Aspecto: pelo rapado" in setup_msg
     assert "Vigor" not in setup_msg  # las aptitudes son números: al narrador no le llegan
 
 
@@ -1363,7 +1363,7 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
     result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})
     assert [c["posicion"] for c in result["tirada"]] == ["pesa", "buscas"]  # lo escrito no saca carta
     assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa", "buscas": "frase de buscas"}
-    assert result["tirada"][0]["titulo"] == "Lo que te pesa" and result["tirada"][0]["lectura"] == "lectura de pesa"
+    assert result["tirada"][0]["titulo"] == "Tu pasado" and result["tirada"][0]["lectura"] == "lectura de pesa"
     assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0]
     assert len(story.load_state()["tirada_personaje"]) == 2  # se guarda para el resumen
 
@@ -1753,7 +1753,7 @@ def test_el_dado_del_personaje_trae_ideas_variadas():
     roll_definers(c, {"mundo": {"nombre": "M"}}, [{"posicion": "pesa", "carta": "La Torre", "invertida": False}],
                   {"eres": "cartógrafa", "pesa": "", "buscas": ""}, random.Random(3))
     assert "Ideas para pesa:" in c.prompt and "Ideas para eres" not in c.prompt and "inventa otras" in c.prompt
-    assert all(len(v) >= 34 for v in DEFINER_SEEDS.values())
+    assert all(len(v) >= 20 for v in DEFINER_SEEDS.values())
 
 
 def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares():

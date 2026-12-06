@@ -45,7 +45,9 @@ ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
 # Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases sencillas y concretas (las de «dos
 # caras» salían rarísimas, Miguel).
-DEFINERS = {"eres": "Lo que eres", "pesa": "Lo que te pesa", "buscas": "Lo que buscas"}
+# Contexto del protagonista (Miguel: «más general, que simplemente dé contexto a tu personaje»): a qué se dedica, de
+# dónde viene y qué quiere en la vida. Las claves (eres/pesa/buscas) y lo guardado en historia.md no cambian
+DEFINERS = {"eres": "Quién eres", "pesa": "Tu pasado", "buscas": "Qué quieres"}
 # Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
 # una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
 APTITUDE_POINTS, APTITUDE_MAX = 4, 3
@@ -1017,13 +1019,13 @@ def describe_protagonist(client, setup: dict) -> str:
 
 
 DEFINERS_PROMPT = """\
-Escribe quién es el protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada una \
-de sus tres frases. Frases sencillas en primera persona, de 4 a 12 palabras, dichas como las diría alguien normal: \
-concretas, sin metáforas, paradojas ni frases de póster, sin describir su aspecto ni nombrar las cartas. La carta \
-inspira el contenido, no el tono:
-- eres: a qué se dedica o qué sabe hacer («remiendo redes en el puerto»).
-- pesa: algo concreto de su pasado que aún le duele («dejé a mi hermano en la cárcel»).
-- buscas: lo que quiere conseguir («comprar una barca propia»).
+Escribe el contexto del protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada \
+una de sus tres frases. Contexto general, no trama: nada de secretos, traiciones, deudas ni giros. Frases \
+sencillas en primera persona, de 4 a 12 palabras, como las diría alguien normal: concretas, sin metáforas ni \
+frases de póster, sin describir su aspecto ni nombrar las cartas. La carta inspira el contenido, no el tono:
+- eres: a qué se dedica o cómo se gana la vida («soy pescadora en el puerto»).
+- pesa: de dónde viene y cómo ha sido su vida hasta ahora («crecí en una granja con mis abuelos»).
+- buscas: qué quiere en la vida, en general («tener una barca propia algún día»).
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
 {cards}{keep}{seeds}{language}"""

@@ -191,11 +191,10 @@ def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
         assert controller._event(story, setup, state, "") == ("", "")
         state["turnos_en_paso"] += 1
     event = controller._event(story, setup, state, "")
-    assert event[0] == "prueba_pasado"
+    assert event[0] != "prueba_pasado"  # tu pasado es contexto, no trama (Miguel, 6 dic): ya no se pone a prueba
     scene = controller._scene_message(story, state, "", "", event[1]).content
     assert "Brenn → Mira: le debe dinero" in scene
     assert "Arco de Brenn: persigue lo que quiere" in scene
-    assert "lo que le pesa al protagonista (Delaté a mi hermano)" in scene
     assert controller._past_test(setup, state | {"probado": [1]}) == ""  # una vez por parte
     assert controller._past_test(setup, state | {"turnos_en_paso": 0}) == ""
     assert controller._past_test(setup, state | {"turnos_en_paso": 3})  # si otro suceso le ganó, espera: no se pierde
