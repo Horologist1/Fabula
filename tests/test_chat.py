@@ -49,7 +49,7 @@ def test_el_modelo_recibe_prompt_e_historial(tmp_path):
     "".join(controller.send(conv.id, "primera"))
     "".join(controller.send(conv.id, "segunda"))
     assert [m.role for m in client.received] == ["system", "user", "assistant", "system", "user"]
-    assert "Longitud: unas 200 palabras" in client.received[-2].content  # la longitud, recordada justo antes de la acción
+    assert "Longitud: de 120 a 200 palabras" in client.received[-2].content  # la longitud, recordada justo antes de la acción
     assert client.received[0].content == "eres un narrador"
 
 

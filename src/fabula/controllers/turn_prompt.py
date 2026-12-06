@@ -120,9 +120,21 @@ class TurnPrompt:
         story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
         intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), INTENSITY)
         if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
-                                epilogue, closing, shape, repeats.note(list(recent))):
+                                epilogue, closing, shape, repeats.note(list(recent)),
+                                self._length(setup, state, pulse, text)):
             tail.append(Message("system", voice))
         return extra, tail, pulse, event
+
+    def _length(self, setup: dict, state: dict, pulse: str, text: str) -> str:
+        """Corta para una réplica rápida (rol, o una frase breve del jugador); larga en los grandes momentos y al
+        empezar; media en lo demás."""
+        kinds = self._kinds(setup)
+        i = state.get("paso", 0)
+        if self._beat(setup, state, pulse) == "pico" or (kinds and i < len(kinds) and kinds[i] == "prologo"):
+            return "larga"
+        if pulse == "rol" or (is_roleplay(text) and len(text.split()) <= 12):
+            return "corta"
+        return "media"
 
     def _beat(self, setup: dict, state: dict, pulse: str) -> str:
         """Cómo va la intensidad este turno: «pico» en los grandes momentos (suceso, clímax), «calma» en los

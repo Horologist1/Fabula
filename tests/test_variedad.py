@@ -70,3 +70,16 @@ def test_los_personajes_van_a_por_algo_y_el_bardo_no_abre_con_preposicion():
     first = STYLE_EXAMPLES["bardo"].split()[0].lower()
     assert first not in {"y", "en", "bajo", "con", "entre", "sobre", "tras", "desde"}
     assert "no abras con una preposición" in NARRATOR_STYLES["bardo"]
+
+
+def test_la_longitud_cambia_con_lo_que_pasa(tmp_path):
+    from fabula.models.world import parse
+    from tests.test_chat import WORLD_JSON
+    controller, _ = make(tmp_path, StoryClient([]))
+    setup = ARIA | {"mundo": parse(WORLD_JSON)[0]}
+    kinds = controller._kinds(setup)
+    mission = kinds.index("mision")
+    assert controller._length(setup, {"paso": 0}, "", "Empieza") == "larga"  # el prólogo
+    assert controller._length(setup, {"paso": mission}, "rol", "«¿Y tú quién eres?»") == "corta"
+    assert controller._length(setup, {"paso": mission}, "tension", "Abro la puerta y entro") == "media"
+    assert controller._length(setup, {"paso": kinds.index("suceso")}, "", "Sigo") == "larga"

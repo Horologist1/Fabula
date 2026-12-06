@@ -14,7 +14,7 @@ es el protagonista («tú») y decide qué hace.
 lo ocurrido antes. Nunca al protagonista por su nombre ni en tercera \
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
-- Narra lo que provoca su acción en unas 200 palabras, con el diálogo dentro (los párrafos, según la \
+- Narra lo que provoca su acción, con la longitud que se pide al final y con el diálogo dentro (los párrafos, según la \
 forma del turno que recibas al final): concreto, sin relleno, repeticiones ni moralejas. Los detalles, de un sentido distinto cada vez (casi siempre lo que se ve o se \
 oye); los olores, muy de vez en cuando. Una sola descripción (salvo que la prosa elegida pida más); el \
 resto, para los personajes.
@@ -218,11 +218,16 @@ CONTINUITY = ("Prioridad: lo que acaba de hacer o decir el jugador y lo ya ocurr
               "cartas se adaptan a eso. Arranca donde acabó tu turno anterior: lo que quedó en el aire se contesta "
               "antes que nada nuevo y quien estaba en escena sigue ahí.")
 
-LENGTH = "unas 200 palabras salvo que el paso pida otra, con reacciones vivas de los personajes"
+# La longitud cambia con lo que pasa (Miguel: «a veces cortas, a veces más largas»), como en una mesa de rol: una
+# réplica rápida se contesta rápido; llegar a un sitio o un gran momento pide detenerse (ver TurnPrompt._length)
+LENGTHS = {"corta": "corta, de 40 a 100 palabras: contesta a lo que dice o hace y devuélvele la palabra",
+           "media": "de 120 a 200 palabras",
+           "larga": "de 200 a 300 palabras: es un momento para detenerse"}
+LENGTH = LENGTHS["media"]
 
 
 def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False,
-                closing: str = "", shape: int | None = None, avoid: str = "") -> str:
+                closing: str = "", shape: int | None = None, avoid: str = "", length: str = "") -> str:
     """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
     prosa y su ejemplo), la intensidad, la forma del turno y la longitud. Antes iban arriba y abajo a la vez, y con
     dos versiones de lo mismo el modelo no sabía cuál seguir; abajo es donde más pesan (si no, tras unos turnos imita
@@ -250,5 +255,5 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
             parts.append(avoid)
         if closing:
             parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
-        parts.append(f"Longitud: {LENGTH}.")
+        parts.append(f"Longitud: {LENGTHS.get(length, LENGTH)}, salvo que el paso pida otra.")
     return " ".join(parts)
