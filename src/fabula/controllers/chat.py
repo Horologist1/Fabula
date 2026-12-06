@@ -277,6 +277,7 @@ class ChatController(TurnPrompt):
             setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
             shape = new_shape(setup.get("duracion", ""), self.rng, setup)  # y su forma: orden de rostros, revelación
             setup["rotacion"] = shape["rotacion"]
+            setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")  # el mundo se crea con ella
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
@@ -289,6 +290,7 @@ class ChatController(TurnPrompt):
             self.inventing.pop(conversation_id, None)
         world |= shape
         setup.pop("rotacion", None)  # vive en el mundo
+        setup.pop("estructura_ambiente", None)
         story.save_setup(setup | {"mundo": world})
         story.save_plots(setup["tramas_libres"])
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
@@ -366,6 +368,7 @@ class ChatController(TurnPrompt):
                 "revelacion": f"{world.get('revelacion', '') or 'de la trama'}, tras la mini-misión "
                               f"{world.get('revelacion_en', '') or 'de la mitad'} del acto II",
                 "partes": state.get("partes", {}),
+                "estructura_ambiente": world.get("estructura_ambiente", ""),
                 "trama_tipo": plot_types.name(plots.of(setup)[0], setup.get("trama_tipo", "")),
                 "romance": romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre", "")}
 
@@ -1422,6 +1425,7 @@ class ChatController(TurnPrompt):
         setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
         shape = new_shape(setup.get("duracion", ""), self.rng, setup)
         setup["rotacion"] = shape["rotacion"]
+        setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent(), seeded=chosen)
@@ -1429,6 +1433,7 @@ class ChatController(TurnPrompt):
             return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
         world |= shape
         setup.pop("rotacion", None)
+        setup.pop("estructura_ambiente", None)
         self._cast_next(story, characters, faces, world, setup)
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")

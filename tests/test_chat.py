@@ -1951,3 +1951,26 @@ def test_el_analista_no_reescribe_a_quien_ya_tiene_ficha():
     client = StoryClient([analysis()])
     analyze(client, "Hola", "Mira sonríe.", None)
     assert "tienen ficha" not in client.analyst_calls[-1]
+
+
+def test_la_ambientacion_sortea_una_forma_que_pesa_en_los_pasos():
+    import random
+    from fabula.models import plots
+    from fabula.models.ideas import SETTING_SEEDS
+    from fabula.models.world import new_shape, adventure_steps, adventure_kinds, setting_seeds
+    rural = SETTING_SEEDS["rural"]["estructuras"]
+    shape = new_shape("media", random.Random(1), {"ambientacion": ["Pueblo o vida rural"], "trama": ["terror"]})
+    assert shape["estructura_ambiente"] in rural
+    gangs = {new_shape("media", random.Random(i), {"ambientacion": ["Cyberpunk"], "trama": ["thriller"],
+                                                   "trama_tipo": "falso_culpable"}).get("estructura_ambiente")
+             for i in range(40)}
+    assert "el encargo que te convierte en el objetivo" in gangs
+    assert not new_shape("media", random.Random(1), {"ambientacion": ["Western"]}).get("estructura_ambiente")
+    assert "manda" in setting_seeds({"ambientacion": ["rural"], "estructura_ambiente": rural[0]}) and rural[0] in \
+        setting_seeds({"ambientacion": ["rural"], "estructura_ambiente": rural[0]})
+    world = {"ubicacion": "un pueblo", "amenaza_vigente": "x.", "amenaza_acecho": "la riada.", "objetivo": "ir",
+             "motivo": "porque sí", "rostro_mision": "Ana", "mision": "algo", "localizaciones": [], "rostros": [],
+             "forma": "2", "estructura_ambiente": rural[1]}
+    steps = adventure_steps(world, "Leo", "", plots.resolve({"trama": ["terror"]}), duration="corta")
+    events = [g for (t, g), k in zip(steps, adventure_kinds(world, "corta")) if k == "suceso"]
+    assert all(rural[1] in g for g in events)

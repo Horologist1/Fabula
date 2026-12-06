@@ -71,9 +71,9 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
                 "revelacion": "Tipo de revelación", "forma": "Forma", "segunda_en": "Segunda revelación tras la misión",
                 "segunda_revelacion": "Tipo de la segunda revelación", "subtrama": "Subtrama",
-                "momento_ambiente": "Momento de la ambientación"}
+                "momento_ambiente": "Momento de la ambientación", "estructura_ambiente": "Forma de la ambientación"}
 SHAPE_FIELDS = ("rotacion", "revelacion_en", "revelacion", "forma", "segunda_en", "segunda_revelacion", "subtrama",
-                "momento_ambiente")
+                "momento_ambiente", "estructura_ambiente")
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
                "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista",
                "nombres_libres": "Nombres libres (para la gente nueva)"}

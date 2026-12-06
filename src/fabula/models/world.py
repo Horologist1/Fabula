@@ -127,6 +127,13 @@ def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str,
     moments = [m for word, bag in SETTING_SEEDS.items() if word in text for m in bag.get("momentos", [])]
     if moments:
         shape["momento_ambiente"] = pick(moments)
+    # una de las estructuras de la ambientación manda en la forma (antes solo era una idea y la IA la ignoraba),
+    # salvo las que repiten la trama o su tipo (un «golpe» de cyberpunk en un thriller de golpe)
+    taken = " ".join([*plot_keys[:1], setup.get("trama_tipo", "")]).replace("_", " ")
+    frames = [e for word, bag in SETTING_SEEDS.items() if word in text for e in bag.get("estructuras", [])
+              if not any(w in e.lower() for w in taken.split() if len(w) > 3)]
+    if frames:
+        shape["estructura_ambiente"] = pick(frames)
     return shape
 
 
@@ -339,8 +346,10 @@ def setting_seeds(setup: dict, rng=random) -> str:
         return ""
     ideas_pool = [i for bag in bags for i in bag["ideas"]]
     shapes = [e for bag in bags for e in bag["estructuras"]]
+    frame = (f". La forma de esta historia (manda, a la escala de la trama): {setup['estructura_ambiente']}"
+             if setup.get("estructura_ambiente") else ". Una forma de historia que le va: " + shapes[rng.randrange(len(shapes))])
     return (" Propias de la ambientación (solo inspiración: varíalas o inventa otras): " + _sample(ideas_pool, 3, rng)
-            + ". Una forma de historia que le va: " + shapes[rng.randrange(len(shapes))] + ".")
+            + frame + ".")
 
 
 def feeling_seeds(rng=random) -> str:
@@ -1430,8 +1439,10 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             count += 1
 
     missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
-    steps.append((main["enlace"][0], fill(main["enlace"][1]), "suceso"))
     v2 = world.get("forma") == SHAPE_VERSION
+    frame = (f" Que empuje la forma de esta historia: {world['estructura_ambiente']}."
+             if v2 and world.get("estructura_ambiente") else "")
+    steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))
     spot = lambda key, default: min(int(world[key]), act2) if str(world.get(key, "")).isdigit() else default
     reveals = {}  # misiones del acto II que van antes → revelaciones que llegan ahí
     if not (v2 and duration == "corta"):  # la corta, lineal: sin revelación (forma 2)
@@ -1451,7 +1462,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             missions(1, "Cierra la subtrama antes del giro." if subplot and n == act2 - 1 else "", subplot)
     moment = (f" En esta ambientación, con el giro llega además: {world['momento_ambiente']}."
               if v2 and world.get("momento_ambiente") else "")
-    steps.append((main["pasos"][1], fill(main["giro"]) + moment + end_thread, "suceso"))
+    steps.append((main["pasos"][1], fill(main["giro"]) + moment + frame + end_thread, "suceso"))
     missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
                    f"{adversary or 'su adversario'}.")
     return steps + [climax, after]
