@@ -1096,6 +1096,7 @@ function newConversation() {
   setMechanics(false);
   goal = "";
   hintReady = false;
+  mission = "";
   hurts = [];
   clock = null;
   progress = null;
@@ -1118,6 +1119,7 @@ async function openConversation(id) {
   setMechanics(conv.mecanicas);
   goal = conv.objetivo || "";
   hintReady = !!conv.pista;
+  mission = conv.mision || "";
   hurts = (conv.consecuencias || []);
   clock = conv.reloj || null;
   progress = conv.progreso || null;
@@ -1402,6 +1404,7 @@ const trialBox = $("trial");
 let mechanics = false;
 let influence = [];
 function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
+let mission = "";  // la misión de la aventura: el objetivo de ahora es un paso de ella
 let hintReady = false;  // «Pedir pista»: tras varios turnos sin avanzar en la misión (sin contar la charla)
 let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
 function showGoal(text) { goal = text || ""; showInfluence(influence); }
@@ -1419,6 +1422,9 @@ function showInfluence(cards) {
     goalLine.append(el("b", null, "Objetivo actual: "), goal);
   }
   if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
+  if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
+    goalLine.append(el("small", "goal-why", " · es un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1)));
+  }
   if (goalLine && hintReady && !ended) {
     const ask = el("button", "hint-btn", "Pedir pista");
     ask.type = "button";
@@ -1820,7 +1826,8 @@ async function updateCharacters() {
     clock = result.reloj || null;
     progress = result.progreso || null;
     if (result.fin_aventura) showAdventureEnd();
-    hintReady = !!result.pista;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
+    hintReady = !!result.pista;
+    if (result.mision !== undefined) mission = result.mision;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
     if (result.objetivo !== undefined) showGoal(result.objetivo);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día

@@ -946,9 +946,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
         now = state.get("paso", 0)
         kinds_now = self._kinds(setup)
-        new_goal = self._step_goal(setup, state, steps, now) if now != step else ""
-        if " (en " in new_goal and now < len(kinds_now) and kinds_now[now] == "mision":
-            goal = new_goal.partition(" (en ")[0]
+        # en una misión, el objetivo es el del paso y no cambia hasta cumplirlo (Miguel: «me piden varios objetivos
+        # y no veo la relación»: antes el analista lo reescribía cada turno con lo que estuvieras haciendo)
+        step_now = self._step_goal(setup, state, steps, now) if now < len(steps) else ""
+        if now < len(kinds_now) and kinds_now[now] == "mision" and (" (en " in step_now or self._mission(setup)):
+            # sin objetivo propio (el encuentro con quien la propone), el objetivo es la misión misma
+            goal = step_now.partition(" (en ")[0] if " (en " in step_now else self._mission(setup)
             state["objetivo"] = goal[:1].upper() + goal[1:]
         else:
             state["objetivo"] = analysis.goal or self._goal(setup, state)
@@ -963,7 +966,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
-                "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state)}
+                "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state),
+                "mision": self._mission(setup)}
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 
@@ -993,6 +997,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         kinds = self._kinds(setup)
         return step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
                          state.get("momentos", {}).get(str(i), ""))
+
+    @staticmethod
+    def _mission(setup: dict) -> str:
+        """La misión de la aventura (la que se ve en la tarjeta del mundo): a qué sirve el objetivo de ahora."""
+        return ((setup.get("mundo") or {}).get("mision") or "").rstrip(". ")
+
+    def mission(self, conversation_id: int) -> str:
+        return self._mission(self.story(conversation_id).load_setup() or {})
 
     def hint_ready(self, conversation_id: int) -> bool:
         story = self.story(conversation_id)

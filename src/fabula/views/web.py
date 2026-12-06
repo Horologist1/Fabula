@@ -416,6 +416,7 @@ def get_conversation(conversation_id: int):
             "progreso": (controller.sheets(conversation_id) or {}).get("progreso"),
             "imagenes": controller.wants_portraits(conversation_id),
             "pista": controller.hint_ready(conversation_id),
+            "mision": controller.mission(conversation_id),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 

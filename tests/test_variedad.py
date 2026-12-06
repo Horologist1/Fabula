@@ -135,3 +135,17 @@ def test_pedir_pista_tras_rato_sin_avanzar(tmp_path):
     assert not controller._hint_ready(setup, {"paso": 0, "turnos_en_paso": 9})  # el prólogo no es una misión
     assert controller.hint(conv.id) == {"accion": "hola"}  # lo que propone la IA (aquí, «ho» + «la»)
     assert "Objetivo ahora" in client.received[0].content and "Plan de este paso" in client.received[0].content
+
+
+def test_en_una_mision_el_objetivo_no_salta_a_lo_que_hagas(tmp_path):
+    from tests.test_chat import WorldClient
+    client = WorldClient([analysis() | {"objetivo": "Comprar pan"}] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza")  # el prólogo dura un turno: ya en la primera mini-misión
+    result = play(controller, conv.id, "Compro pan")
+    state = controller.story(conv.id).load_state()
+    assert controller._kinds(controller.story(conv.id).load_setup())[state["paso"]] == "mision"
+    assert result["objetivo"] != "Comprar pan" and result["mision"]

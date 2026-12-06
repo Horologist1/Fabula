@@ -855,11 +855,13 @@ def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tm
     controller.create_world(conv.id)
     assert controller.sheets(conv.id)["objetivo"] == "conseguir aceite para el farol de casa"  # el del arranque
     assert controller.sheets(conv.id)["progreso"] == {"aventura": 1, "paso": 1, "total": 6}  # sin contar «Después»
-    assert play(controller, conv.id, "Empieza")["objetivo"] == "conseguir aceite para el farol de casa"  # sin cambios
+    # tras el prólogo, en el encuentro con quien la propone, el objetivo es la misión misma (Miguel, 6 dic: no
+    # saltar de objetivo con cada cosa que haces; antes el analista lo reescribía cada turno)
+    assert play(controller, conv.id, "Empieza")["objetivo"] == "Encender la vieja campana del valle"
     assert "cópialo: «conseguir aceite para el farol de casa»" in client.analyst_calls[-1]
-    assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encontrar el badajo en La Abadía"
+    assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encender la vieja campana del valle"
     play(controller, conv.id, "Sigo")
-    assert controller.sheets(conv.id)["objetivo"] == "Encontrar el badajo en La Abadía"  # se mantiene
+    assert controller.sheets(conv.id)["objetivo"] == "Encender la vieja campana del valle"  # se mantiene
     assert controller.sheets(conv.id)["progreso"]["paso"] == 2  # el prólogo duró un turno
 
 
