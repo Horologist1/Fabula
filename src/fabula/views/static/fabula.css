@@ -149,6 +149,10 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-places { display: flex; flex-wrap: wrap; gap: 6px; }
 .wv-places span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; }
 .wv-secret { color: var(--muted); font-size: 0.85rem; }
+.wv-intro { margin: 0 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--bot); font-size: 0.9rem; }
+.wv-hint { color: var(--muted); font-size: 0.8rem; }
+.wv-fold summary { cursor: pointer; font-weight: 600; }
+.wv-fold[open] { display: grid; gap: 6px; }
 @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
 .story-draw { display: grid; gap: 8px; }
 .elements-groups { display: grid; gap: 6px; }

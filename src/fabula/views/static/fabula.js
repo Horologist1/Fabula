@@ -523,9 +523,12 @@ function showSpread(result) {
   box.hidden = !result.tirada?.length;
   if (box.hidden) return;
   const story = result.tirada.filter((c) => STORY_POSITIONS.includes(c.posicion));
-  box.replaceChildren(el("h4", null, "La tirada"), el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
-                      ...(story.length ? [el("h4", null, "Tu historia"), cardRow(story), el("h4", null, "El mundo")] : []),
-                      tarotTable(result.tirada));
+  // plegada: es el «de dónde sale» el mundo, no lo que hace falta leer para entenderlo
+  const fold = el("details", "wv-fold"), sum = el("summary", null, "Ver las cartas que dieron forma a este mundo");
+  fold.append(sum, el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
+              ...(story.length ? [el("h4", null, "Tu historia"), cardRow(story), el("h4", null, "El mundo")] : []),
+              tarotTable(result.tirada));
+  box.replaceChildren(fold);
   if (result.prologo) {
     const line = el("span");
     line.append(el("span", "label", "Carta del prólogo:"), result.prologo);
@@ -648,20 +651,28 @@ async function savePlayerSheet() {
   await api("PUT", "/conversations/" + currentId + "/player", body);
 }
 
-// El mundo, ordenado: el lugar, lo que pasa, quién importa y tu aventura (lo mismo que public_view, sin el secreto)
+// El mundo, ordenado y en palabras de quien acaba de llegar (Miguel: «la parte de mundo no está nada clara»):
+// qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
 function worldView(m) {
   const box = el("div", "world-view");
-  const section = (title, ...children) => { const s = el("section", "wv-block"); s.append(el("h4", null, title), ...children); return s; };
+  const section = (title, hint, ...children) => {
+    const s = el("section", "wv-block");
+    s.append(el("h4", null, title), hint && el("small", "wv-hint", hint), ...children.filter(Boolean));
+    return s;
+  };
+  box.append(el("p", "wv-intro", "Este es el mundo de tu historia, creado a partir de tu tirada y de lo que elegiste. "
+    + "Léelo con calma: si te gusta, acéptalo y crearás a tu personaje; si no, pide otro."));
   box.append(el("h3", "wv-name", m.nombre));
   if (m.resumen) box.append(el("p", "wv-lead", m.resumen));
   box.append(el("p", null, m.situacion));
   const threats = el("div", "wv-threats");
   m.amenazas.forEach((a, n) => {
     const t = el("div", "wv-threat" + (n ? " later" : ""));
-    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("span", null, a.texto));
+    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("small", "wv-hint", n ? "Aún no ha estallado: irá asomando." : "Ya está pasando."),
+             el("span", null, a.texto));
     threats.append(t);
   });
-  box.append(threats);
+  box.append(section("Qué está pasando", "", threats));
   const faces = el("div", "wv-faces");
   for (const f of m.rostros) {
     const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
@@ -669,14 +680,19 @@ function worldView(m) {
     card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "")), f.quien ? el("span", null, f.quien) : "");
     faces.append(card);
   }
-  box.append(section("Rostros", faces));
+  const loved = m.rostros.some((f) => f.romance);
+  box.append(section("Quién importa", "Las personas clave de tu historia. Lo que quieren y lo que ocultan lo irás "
+    + "descubriendo jugando." + (loved ? " ♥: tu interés romántico." : ""), faces));
+  const [where, ...firstGoal] = (m.inicio || "").split(": ");
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Empiezas en", m.inicio], ["Misión", m.mision], ["Objetivo final", m.objetivo_final]])
+  for (const [k, v] of [["Empiezas en", where], ["Lo primero", firstGoal.join(": ").replace(/^./, (c) => c.toUpperCase())], ["La misión", m.mision],
+                        ["La meta final", m.objetivo_final]])
     if (v) list.append(el("dt", null, k), el("dd", null, v));
   const places = el("div", "wv-places");
   m.lugares.forEach((p) => places.append(el("span", null, p)));
-  box.append(section("Tu aventura", list, el("small", null, "Lugares de la misión"), places));
-  box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo."));
+  box.append(section("Tu aventura", "Así arranca y hacia dónde va.", list,
+                     m.lugares.length && el("small", "wv-hint", "Lugares que visitarás, en orden:"), m.lugares.length && places));
+  box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
   return box;
 }
 
@@ -747,6 +763,9 @@ function showPhase(next) {
   inWorld("recapStep").hidden = next !== "resumen";
   inWorld("worldAgain").hidden = next !== "mundo";
   inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
+  inWorld("worldBack").title = next === "mundo" ? "Vuelve a tus opciones (narrador, historia…) para cambiarlas" : "";
+  inWorld("worldAgain").title = "Otro mundo distinto, con las mismas opciones";
+  inWorld("worldGo").title = next === "mundo" ? "Te quedas con este mundo y pasas a crear tu personaje" : "";
   inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
                                      resumen: "Empezar historia" }[next];
   inWorld("worldGo").disabled = false;
