@@ -1761,3 +1761,11 @@ def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares(
     world = {"nombre": "M", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b", "estilo_nombres": "e",
              "mision": "m", "secreto": "x", "localizaciones": ["La Abadía: campanas | Objetivo: encontrar el badajo"]}
     assert "La Abadía" not in narrator_view(world)
+
+
+def test_cuanto_se_describe_el_lugar_depende_del_narrador_y_la_prosa():
+    """Miguel: según el narrador, más o menos descripción de dónde estamos al empezar."""
+    from fabula.models.world import place_detail, PLACE_DETAIL
+    assert place_detail("bardo") == PLACE_DETAIL[2] and place_detail("romántico") == PLACE_DETAIL[0]
+    assert place_detail("noir", "directa") == PLACE_DETAIL[0] and place_detail("", "elaborada") == PLACE_DETAIL[2]
+    assert place_detail("bardo", "elaborada") == PLACE_DETAIL[2]

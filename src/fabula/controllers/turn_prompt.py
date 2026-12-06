@@ -173,7 +173,7 @@ class TurnPrompt:
             return []
         return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
                                (state or {}).get("cartas_pasos", []), setup.get("duracion", ""),
-                               setup.get("narrador", ""))
+                               setup.get("narrador", ""), setup.get("prosa", ""))
 
     @staticmethod
     def _kinds(setup: dict) -> list[str]:
