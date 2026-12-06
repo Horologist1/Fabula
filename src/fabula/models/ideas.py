@@ -116,6 +116,18 @@ OBJECTIVE_VERBS = ["seguir", "esconder", "intercambiar", "vigilar", "falsificar"
                    "reparar", "robar", "proteger", "convencer", "rescatar", "descifrar", "entregar", "encontrar"]
 
 
+# Cómo se llaman los lugares: salían todos con la misma forma («El Muelle Mudo», «La Torre Quieta»…). Cada petición
+# sortea unas cuantas formas, solo como ideas (Miguel: «nombres de sitios podemos alternar un poco más»)
+PLACE_NAME_FORMS = [
+    "un nombre propio de una o dos palabras, sin artículo", "por quien lo fundó o lo lleva («Casa Ordás», «lo de Mirela»)",
+    "por lo que se hace allí («el Lavadero», «las Curtidurías»)", "un apodo de la gente («Donde Nadie Mira», «la Ratonera»)",
+    "con número o dirección («Muelle 7», «calle de la Sal, 12»)", "un nombre antiguo, en otra lengua del mundo",
+    "por algo que pasó allí («el Puente Quemado», «la Cuesta del Ahorcado»)", "corriente y sin adorno («el mercado viejo», «la escuela»)",
+    "por un rasgo de la tierra («Tres Pozos», «Barranco Hondo»)", "un nombre oficial largo que todos acortan",
+    "con nombre de santo, héroe o antepasado", "por su color o su material («la Casa Roja», «Piedras Negras»)",
+]
+
+
 def _sample(items: list[str], n: int, rng=random) -> str:
     return ", ".join(rng.sample(items, min(n, len(items))))
 

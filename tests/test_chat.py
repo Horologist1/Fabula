@@ -1773,3 +1773,27 @@ def test_cuanto_se_describe_el_lugar_depende_del_narrador_y_la_prosa():
     assert place_detail("bardo") == PLACE_DETAIL[2] and place_detail("romántico") == PLACE_DETAIL[0]
     assert place_detail("noir", "directa") == PLACE_DETAIL[0] and place_detail("", "elaborada") == PLACE_DETAIL[2]
     assert place_detail("bardo", "elaborada") == PLACE_DETAIL[2]
+
+
+def test_el_interes_romantico_respeta_el_genero_pedido():
+    """Miguel: «que respete el género del love interest»: se comprueba en código, no solo se pide."""
+    from fabula.models.world import respect_romance_gender, wanted_pronouns, places_rule
+    assert wanted_pronouns({"interes": "una señora mayor con genio"}) == "ella"
+    assert wanted_pronouns({"interes": "un chico tímido"}) == "él" and wanted_pronouns({"interes": "alguien listo"}) == ""
+    assert wanted_pronouns({"interes": "una chica", "interes_pronombres": "elle"}) == "elle"
+    roles = {"rostro_aprovecha": "a", "rostro_acecho": "b", "rostro_cambia": "c"}
+    data = {"interes_romantico": "rostro_cambia", "estilo_nombres": "cortos",
+            "rostro_aprovecha": {"nombre": "Lena", "pronombres": "ella"},
+            "rostro_acecho": {"nombre": "Bram", "pronombres": "él"},
+            "rostro_cambia": {"nombre": "Nela", "pronombres": "ella"}, "situacion": "Nela vigila el puerto."}
+    out = respect_romance_gender(None, data, {"interes": "un hombre serio"}, roles)
+    assert out["interes_romantico"] == "rostro_acecho"  # otro rostro ya era como se pedía
+
+    class C:
+        def chat_json(self, *a, **k):
+            return {"nombre": "Nilo", "aspecto": "hombre joven", "pronombres": "él"}
+    data["rostro_acecho"]["pronombres"] = "ella"
+    out = respect_romance_gender(C(), data, {"interes_pronombres": "él"}, roles)
+    assert out["rostro_cambia"]["nombre"] == "Nilo" and out["rostro_cambia"]["pronombres"] == "él"
+    assert out["situacion"] == "Nilo vigila el puerto."  # el nombre nuevo, en todo el mundo
+    assert "Nombres de lugar variados" in places_rule({}, 3, roles)

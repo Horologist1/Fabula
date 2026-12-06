@@ -10,6 +10,7 @@ Para que no salga siempre lo mismo (los modelos pequeños tiran de tópicos):
 - se prohíben los nombres y palabras más gastados por las IA (BANNED_NAMES, BANNED_WORDS).
 """
 import inspect
+import json
 import random
 import re
 import zlib
@@ -19,7 +20,7 @@ from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -115,6 +116,11 @@ def face_name(world: dict, roles: dict[str, str], key: str) -> str:
     return next((r.partition(":")[0].strip() for r in world.get("rostros", []) if role and r.endswith(role)), "")
 
 
+def place_names_rule(rng=random) -> str:
+    return (" Nombres de lugar variados entre sí: cada uno con una forma distinta (ideas: "
+            + _sample(PLACE_NAME_FORMS, 3, rng) + ") y sin repetir palabra clave (Faro, Torre, Muelle…) entre ellos.")
+
+
 def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     goals = f"objetivo (qué hay que conseguir allí: {objectives(plots.main(setup)['objetivos'])})"
@@ -122,7 +128,7 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
             "aparta un obstáculo): nada de encargos sueltos. Lugares variados y propios de la ambientación (ideas solo "
             f"como inspiración, adáptalas o inventa otros: {_sample(PLACE_SEEDS, 4)}); nada de tabernas ni posadas de "
-            "relleno, salvo que la historia lo pida.")
+            "relleno, salvo que la historia lo pida." + place_names_rule())
     duration = setup.get("duracion")
     if duration not in DURATIONS:
         return text
@@ -695,6 +701,54 @@ def _similar(a: str, b: str) -> bool:
     return bool(words_a and words_b) and len(words_a & words_b) >= 0.6 * min(len(words_a), len(words_b))
 
 
+# El género del interés romántico (Miguel: «que respete el género del love interest»). Antes solo se pedía en el
+# prompt, y si Gemma escribía otro, se quedaba. Ahora se comprueba: el selector manda y, si no, lo que haya escrito
+WANTED_GENDER = {
+    "ella": ("chica", "mujer", "muchacha", "señora", "dama", "novia", "princesa", "reina"),
+    "él": ("chico", "hombre", "muchacho", "señor", "caballero", "novio", "príncipe", "rey", "varón"),
+    "elle": ("no binaria", "no binario", "no binarie", "elle"),
+}
+
+
+def wanted_pronouns(setup: dict) -> str:
+    """Los pronombres que pide el jugador para el interés romántico: el selector o, si no, lo que escribió."""
+    if setup.get("interes_pronombres") in WANTED_GENDER:
+        return setup["interes_pronombres"]
+    text = f" {setup.get('interes', '').lower()} "
+    hits = [p for p, words in WANTED_GENDER.items() if any(re.search(rf"\b{re.escape(w)}(e?s)?\b", text) for w in words)]
+    return hits[0] if len(hits) == 1 else ""
+
+
+REGENDER_PROMPT = """Reescribe este personaje de una historia para que sea {who} (pronombres «{pron}»), con un nombre nuevo de ese género y con este estilo: {style}. Cambia solo lo necesario para el género (nombre, aspecto, concordancias) y conserva su papel, lo que quiere y lo que oculta. Devuelve solo JSON con los mismos campos.
+{person}
+{language}"""
+WHO = {"ella": "una mujer", "él": "un hombre", "elle": "una persona no binaria"}
+
+
+def respect_romance_gender(client, data: dict, setup: dict, roles: dict[str, str]) -> dict:
+    """Si el rostro elegido como interés romántico no tiene el género pedido: otro de los rostros que sí lo tenga o,
+    si ninguno, se reescribe ese rostro en una llamada corta (y su nombre nuevo se cambia en todo el mundo)."""
+    pron, loved = wanted_pronouns(setup), data.get(ROMANCE_ROLE[0])
+    person = data.get(loved) if isinstance(loved, str) else None
+    if not pron or not isinstance(person, dict) or person.get("pronombres") == pron:
+        return data
+    for key in roles:
+        other = data.get(key)
+        if key != loved and isinstance(other, dict) and other.get("pronombres") == pron:
+            return data | {ROMANCE_ROLE[0]: key}
+    prompt = REGENDER_PROMPT.format(who=WHO[pron], pron=pron, style=data.get("estilo_nombres", ""),
+                                    person=json.dumps(person, ensure_ascii=False), language=LANGUAGE)
+    try:
+        new = client.chat_json([Message("user", prompt)], _PERSON, temperature=0.7, max_tokens=400)
+    except (OSError, ValueError):
+        new = None
+    if not isinstance(new, dict) or not str(new.get("nombre", "")).strip():
+        return data | {loved: person | {"pronombres": pron}}
+    old_name, new_name = str(person.get("nombre", "")).strip(), _text(new.get("nombre", ""), 5)
+    data = _replace_names(data, {old_name: new_name}) if old_name and new_name else data
+    return data | {loved: person | {k: v for k, v in new.items() if k in person} | {"nombre": new_name, "pronombres": pron}}
+
+
 def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
     """Respuesta del modelo → (mundo, rostros). Los rostros se guardan como fichas de personaje.
     `roles`: el papel de cada rostro, que depende de la trama."""
@@ -787,6 +841,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
                             temperature=0.8, max_tokens=WORLD_TOKENS, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
+    if romance:
+        data = respect_romance_gender(client, data, setup, plots.main(setup)["roles"])
     world, faces = parse(data, plots.main(setup)["roles"])
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
