@@ -83,3 +83,17 @@ def test_la_longitud_cambia_con_lo_que_pasa(tmp_path):
     assert controller._length(setup, {"paso": mission}, "rol", "«¿Y tú quién eres?»") == "corta"
     assert controller._length(setup, {"paso": mission}, "tension", "Abro la puerta y entro") == "media"
     assert controller._length(setup, {"paso": kinds.index("suceso")}, "", "Sigo") == "larga"
+
+
+def test_mesa_de_rol_contesta_quien_toca_elipsis_y_recuerdos():
+    from fabula.controllers.turn_prompt import TurnPrompt
+    from fabula.models.characters import Character
+    mira, bram = Character("Mira", "", {}), Character("Bram", "", {})
+    assert TurnPrompt._addressee_line([mira, bram], "«Mira, ¿vienes?»", "rol") == "Contesta Mira; los demás, como mucho, un gesto."
+    assert TurnPrompt._addressee_line([mira], "«Hola»", "rol") == ""  # sola, no hace falta
+    assert TurnPrompt._addressee_line([mira, bram], "Ataco a Bram", "") == ""
+    assert "elipsis" in TurnPrompt._ellipsis_line({"turnos_lugar": 5}, "tension")
+    assert TurnPrompt._ellipsis_line({"turnos_lugar": 5}, "rol") == "" and TurnPrompt._ellipsis_line({}, "") == ""
+    mira.add_memory("(Turno 1) Le salvaste del puerto.")
+    assert TurnPrompt._memory_line({"turno": 3}, [mira]) and not TurnPrompt._memory_line({"turno": 4}, [mira])
+    assert not TurnPrompt._memory_line({"turno": 3}, [bram])

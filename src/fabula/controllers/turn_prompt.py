@@ -33,6 +33,8 @@ MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al s
 PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
 COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
+SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
+RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
@@ -323,6 +325,32 @@ class TurnPrompt:
         return arcs.test_line(kind, defs[kind].rstrip(".")) if defs.get(kind) else ""
 
     @staticmethod
+    def _addressee_line(present: list[Character], text: str, pulse: str) -> str:
+        """Si hablas con alguien, contesta esa persona (como en una mesa de rol), sin que intervengan todos."""
+        if len(present) < 2 or not is_roleplay(text):
+            return ""
+        named = [c.name for c in present if mentioned(c.name, text)]
+        who = named[0] if len(named) == 1 else ""
+        if not who:
+            return "Contesta a quien habla el jugador; los demás, como mucho, un gesto."
+        return f"Contesta {who}; los demás, como mucho, un gesto."
+
+    @staticmethod
+    def _ellipsis_line(state: dict, pulse: str) -> str:
+        """Una escena que ya ha dado de sí se cierra con una elipsis, salvo que el jugador esté roleando a gusto."""
+        if pulse == "rol" or state.get("turnos_lugar", 0) < SCENE_TURNS:
+            return ""
+        return "La escena ya ha dado de sí: si el jugador no la alarga, ciérrala con una elipsis («Al anochecer…») y sigue."
+
+    @staticmethod
+    def _memory_line(state: dict, present: list[Character]) -> str:
+        """De vez en cuando, que alguien saque de pasada algo que hiciste o dijiste antes (de sus «Recuerda»)."""
+        turn = state.get("turno", 0) + 1
+        if turn % RECALL_EVERY or not any(c.memories for c in present):
+            return ""
+        return "Que alguien saque de pasada algo que el jugador hizo o dijo antes."
+
+    @staticmethod
     def _purpose_line(state: dict, present: list[Character]) -> str:
         """Qué hace aquí cada uno (Miguel: «hablan mucho pero no tiene sentido, es humo»): que persigan lo que
         quieren (su «Quiere», ya en la ficha) y que lo que dicen apunte al tema de la escena o a tu objetivo ahora."""
@@ -513,6 +541,8 @@ class TurnPrompt:
             parts.append("Entre ellos: " + "; ".join(links) + ".")
         if present and (purpose := self._purpose_line(state, present)):
             parts.append(purpose)
+        parts += [line for line in [self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
+                                    self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))

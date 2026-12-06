@@ -1026,7 +1026,9 @@ class ChatController(TurnPrompt):
                 story.characters.save(c)
         state["presentes"] = [c.name for c in present]
         state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
-        state["lugar"] = analysis.place or state.get("lugar", "")
+        place = analysis.place or state.get("lugar", "")  # turnos en el mismo sitio: para cerrar la escena a tiempo
+        state["turnos_lugar"] = state.get("turnos_lugar", 0) + 1 if place.lower() == state.get("lugar", "").lower() else 0
+        state["lugar"] = place
         visited = state.setdefault("visitados", [])  # para el panel de lugares
         if analysis.place and analysis.place.lower() not in map(str.lower, visited):
             visited.append(analysis.place)
