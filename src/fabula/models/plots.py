@@ -19,7 +19,7 @@ En los textos, {romance} es el nombre del interés romántico y {acecho}, la ame
 """
 import json
 
-from fabula.models import elements, plot_types, romance
+from fabula.models import elements, plot_types, plots_more, romance
 from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
@@ -238,6 +238,8 @@ PLOTS = {
         "tension": "un contratiempo pequeño y con gracia, o un roce entre vecinos",
     },
 }
+PLOTS |= plots_more.MORE  # las tramas del formulario que antes inventaba la IA (venganza, golpe…)
+
 # un arcano mayor en un paso: un giro, sea cual sea la trama
 MAJOR_ROAD = ("un giro a favor: alguien de la historia hace un movimiento inesperado o asoma parte del secreto",
               "un giro en contra: alguien de la historia hace su jugada a tus espaldas")
@@ -261,7 +263,9 @@ def detect(genres: list[str], romance: bool = False) -> list[str]:
     found = []
     for genre in genres:
         g = genre.lower()
-        key = next((k for k, p in PLOTS.items() if any(w in g for w in p["palabras"])), None)
+        # la palabra más larga manda: «Intriga política» es intriga, no thriller (que también dice «intriga»)
+        hits = [(len(w), k) for k, p in PLOTS.items() for w in p["palabras"] if w in g]
+        key = max(hits, key=lambda h: h[0])[1] if hits else None
         if not key and not any(w in g for w in AMBIENT_WORDS):
             key = free_key(genre)
         if key and key not in found:
@@ -281,7 +285,7 @@ def resolve(setup: dict) -> list[dict]:
     """Las plantillas de las tramas de la partida: la primera manda; las demás son hilos.
     Los papeles de los rostros sorteados para esta partida (setup "papeles", ver deal_roles) mandan sobre los de la trama."""
     free = setup.get("tramas_libres") or {}
-    plots = [PLOTS.get(k) or free[k] for k in of(setup)]
+    plots = [free.get(k) or PLOTS[k] for k in of(setup)]  # las inventadas de partidas de antes («venganza») mandan
     if setup.get("trama_tipo"):  # el tipo de la trama principal de este mundo (plot_types.py)
         plots[0] = plot_types.overlay(plots[0], of(setup)[0], setup["trama_tipo"])
     if setup.get("romance_tipo"):  # el tipo de romance de la partida (romance.py) cambia su plantilla
@@ -443,7 +447,7 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.plo
     assert detect(["Misterio"], romance=True) == ["misterio", "romance"]
     assert of({}) == ["aventura"] and of({"trama": ["romance", "inventada"]}) == ["romance"]
     assert detect(["Venganza", "Romance"]) == ["venganza", "romance"]
-    assert detect(["Golpe, o atraco"]) == ["golpe o atraco"]
+    assert detect(["Golpe, o atraco"]) == ["golpe"] and detect(["Un exilio"]) == ["un exilio"]
     free = build({"motor": "ajustar cuentas", "roles": {"rostro_aprovecha": "tu interés romántico"},
                   "pasos": ["a", "b"]}, "Venganza", PLOTS["aventura"])
     assert free["motor"] == "ajustar cuentas" and free["pasos"] == PLOTS["aventura"]["pasos"]

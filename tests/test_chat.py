@@ -308,18 +308,18 @@ def test_una_trama_sin_plantilla_la_inventa_la_ia_y_se_guarda(tmp_path):
     controller, _ = make(tmp_path, client)
     client.controller = controller
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"generos": ["Venganza", "Misterio"], "ambientacion": ["Pueblo o vida rural"],
+    controller.start_story(conv.id, ARIA | {"generos": ["Un exilio", "Misterio"], "ambientacion": ["Pueblo o vida rural"],
                                             "registro": "melancolico", "fantasia": "ninguna"})
     result = controller.create_world(conv.id)
-    assert "Trama: venganza" in client.plot_prompt and "melancólica" in client.plot_prompt
-    assert list(client.inventing.values()) == ["venganza"]  # la página avisa de que se está inventando la trama
+    assert "Trama: un exilio" in client.plot_prompt and "melancólica" in client.plot_prompt
+    assert list(client.inventing.values()) == ["un exilio"]  # la página avisa de que se está inventando la trama
     assert controller.plot_status(conv.id) is None  # y deja de hacerlo al terminar
-    assert "TRAMA: venganza, ajustar cuentas" in client.world_prompt  # el mundo se crea ya con la trama inventada
+    assert "TRAMA: un exilio, ajustar cuentas" in client.world_prompt  # el mundo se crea ya con la trama inventada
     assert "Pueblo o vida rural" in client.world_prompt and "Sin fantasía" in client.world_prompt
     assert "**La deuda de sangre:**" in result["world"]
     setup = controller.story(conv.id).load_setup()
-    assert setup["trama"] == ["venganza", "misterio"] and setup["registro"] == "melancolico"
-    plot = setup["tramas_libres"]["venganza"]
+    assert setup["trama"] == ["un exilio", "misterio"] and setup["registro"] == "melancolico"
+    plot = setup["tramas_libres"]["un exilio"]
     assert plot["pasos"] == ["La herida", "El plan", "El precio"]  # leída de trama.json
     assert plot["roles"]["rostro_aprovecha"] == PLOTS["aventura"]["roles"]["rostro_aprovecha"]  # el rol que no valía
     assert plot["camino"]["Copas"] == list(PLOTS["aventura"]["camino"]["Copas"])  # lo que faltaba, de la base
@@ -333,9 +333,9 @@ def test_un_hilo_sin_plantilla_no_gasta_una_llamada(tmp_path):
     client = WorldClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"generos": ["Misterio", "Competición"]})
+    controller.start_story(conv.id, ARIA | {"generos": ["Misterio", "Una apuesta"]})
     controller.create_world(conv.id)  # WorldClient no sabe inventar tramas: si lo intentara, fallaría
-    assert "Con un hilo de competición" in client.world_prompt
+    assert "Con un hilo de una apuesta" in client.world_prompt
 
 
 def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
@@ -1974,3 +1974,21 @@ def test_la_ambientacion_sortea_una_forma_que_pesa_en_los_pasos():
     steps = adventure_steps(world, "Leo", "", plots.resolve({"trama": ["terror"]}), duration="corta")
     events = [g for (t, g), k in zip(steps, adventure_kinds(world, "corta")) if k == "suceso"]
     assert all(rural[1] in g for g in events)
+
+
+def test_las_tramas_del_formulario_tienen_plantilla_fija():
+    from fabula.models import plots
+    from fabula.models.plots_more import MORE
+    labels = ["Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"]
+    assert [plots.detect([g])[0] for g in labels] == list(MORE)
+    assert plots.detect(["Thriller"]) == ["thriller"] and plots.detect(["Un exilio"]) == ["un exilio"]
+    shape = set(plots.PLOTS["aventura"])
+    for key, p in MORE.items():
+        assert set(p) == shape, key
+        assert set(p["camino"]) == set(p["fallo"]) == {"Copas", "Espadas", "Bastos", "Oros"} and len(p["pasos"]) == 3
+        assert set(p["roles"]) == set(plots.PLOTS["aventura"]["roles"])
+        assert "{acecho}" in p["giro"] and "{acecho}" in p["enlace"][1] and "{adversario}" in p["revelacion"][1]
+        assert not any(w in str(p).lower() for w in ("fiesta", "festival", "verbena"))
+    # las partidas de antes con la trama inventada por la IA la conservan
+    old = {"trama": ["venganza"], "tramas_libres": {"venganza": plots.PLOTS["aventura"] | {"motor": "inventada"}}}
+    assert plots.main(old)["motor"] == "inventada" and plots.main({"trama": ["venganza"]})["pasos"][0] == "La deuda"
