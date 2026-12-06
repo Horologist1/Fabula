@@ -250,7 +250,7 @@ def test_los_recursos_de_cada_voz_solo_con_intensidad_intensa():
 
 def test_el_narrador_cuenta_con_peso_lo_que_hace_el_protagonista():
     from fabula.models.narrator_prompt import NARRATOR_PROMPT
-    assert "Cuenta primero lo que hace el protagonista, tal como lo escribió el jugador" in NARRATOR_PROMPT
+    assert "Cuenta primero lo que hace el protagonista, como lo escribió el jugador (sin copiar sus frases)" in NARRATOR_PROMPT
     assert "No le añadas" in NARRATOR_PROMPT  # sin inventarle actos
 
 
@@ -285,3 +285,34 @@ def test_el_globo_de_un_nombre_dice_quien_es_y_que_es_para_ti(tmp_path):
 def test_las_ideas_escritas_a_mano_llegan_al_mundo_y_siguen_pesando():
     from fabula.models.world import premise
     assert "un duelo al amanecer" in premise({"ideas": "un duelo al amanecer"})
+
+
+def test_avisa_de_frases_que_vuelven_y_de_copiar_al_jugador():
+    from fabula.models import repeats
+    turns = ["Mira tarda en responder. Fuera llueve.", "El tabernero cuenta monedas.",
+             "Bram tarda en responder y se rasca la barba."]
+    assert "tarda en responder" in repeats.phrases(turns)
+    assert "«tarda en responder»" in repeats.note(turns)
+    assert repeats.echoed("«No pienso volver a esa casa sin ti»", "—No pienso volver a esa casa sin ti —repites.")
+    assert not repeats.echoed("«No pienso volver»", "Bram se encoge de hombros.")
+    assert repeats.echo_rule("«Hola, Bram»") and not repeats.echo_rule("Abro la puerta.")
+
+
+def test_lugares_y_genero_del_protagonista_fijos():
+    from fabula.controllers.turn_prompt import fixed_places
+    world = {"localizaciones": ["Valdeza: un pueblo de pescadores | Objetivo: x", "El Faro: viejo"]}
+    assert fixed_places(world, ["La Lonja", "Valdeza"]) == ["Valdeza", "El Faro", "La Lonja"]
+
+
+def test_la_charla_no_atasca_el_paso_para_siempre():
+    import random
+    from fabula.controllers.turn_prompt import TurnPrompt, step_turns
+    tp = TurnPrompt.__new__(TurnPrompt)
+    tp.rng = random.Random(1)
+    setup = {"mundo": {}}
+    tp._kinds = lambda s: ["prologo", "mision", "mision"]
+    most = step_turns(setup)[1]
+    calm = {"paso": 1, "turno": 3, "inicio_paso": 2, "turnos_en_paso": 0}
+    assert tp._pulse(setup, calm, None, "«¿Qué tal estás, Bram?»") == "rol"
+    stuck = calm | {"turno": 2 + most}
+    assert tp._pulse(setup, stuck, None, "«¿Qué tal estás, Bram?»") == "empuje"

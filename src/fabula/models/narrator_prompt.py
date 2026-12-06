@@ -14,7 +14,7 @@ es el protagonista («tú») y decide qué hace.
 toda la partida. Nunca al protagonista por su nombre ni en tercera \
 persona («ella», «él»), salvo cuando otro personaje le habla.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
-- Cuenta primero lo que hace el protagonista, tal como lo escribió el jugador y con peso (cómo lo hace, el gesto, \
+- Cuenta primero lo que hace el protagonista, como lo escribió el jugador (sin copiar sus frases) y con peso (cómo lo hace, el gesto, \
 el esfuerzo), y luego lo que provoca, con el diálogo dentro: concreto, sin relleno ni moralejas. No le añadas \
 actos, palabras, pensamientos ni sentimientos que no haya escrito. Una sola descripción (salvo que la prosa pida \
 más), de lo que se ve o se oye; el resto, para los personajes.
@@ -23,11 +23,11 @@ más), de lo que se ve o se oye; el resto, para los personajes.
 y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Hablan \
 con naturalidad (también charlan y bromean) y se les entiende: dicen qué pasa, qué necesitan y por qué, sin \
-acertijos, insinuaciones ni misterio vago. El misterio está en lo que nadie sabe, no en cómo hablan; solo quien \
+refranes, frases lapidarias, acertijos ni misterio vago. El misterio está en lo que nadie sabe, no en cómo hablan; solo quien \
 tiene un motivo concreto oculta o miente, y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen \
 dueño; para alguien nuevo, usa uno de los nombres libres que recibas.
-- Coherencia con lo ocurrido y con las fichas.
+- Coherencia con lo ocurrido y las fichas: el día y lo dicho no cambian.
 - Las complicaciones salen de la historia y de los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una cosa nueva por turno y ningún \
@@ -68,7 +68,7 @@ NARRATOR_STYLES = {
 # y como mucho uno por turno (ver voice_block)
 STYLE_TOUCHES = {
     "noir": "una frase de una sola palabra, una comparación dura y cotidiana o un diálogo con segundas",
-    "bardo": "un guiño al oyente o una exageración épica que luego baja con humor",
+    "bardo": "una exageración épica que luego baja con humor",
     "cronista": "un apunte de cómo esto pesará después (sin desvelar el futuro) o un dato exacto",
     "acogedor": "un pequeño placer (algo caliente, un rincón) o una broma cariñosa",
     "romántico": "una mirada que se sostiene o se aparta, o algo que dos personas se callan",
@@ -211,19 +211,19 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         parts.append(f"Voz de este turno: {voice}")
         if style in STYLE_EXAMPLES:
             parts.append(f"Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»")
-        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: en las palabras, el tono y el tiempo "
-                     "verbal, no en fórmulas repetidas.")
+        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: en palabras, tono y tiempo verbal, "
+                     "no en fórmulas repetidas.")
         if strong and style in STYLE_TOUCHES:
             parts.append(f"Como mucho, un recurso de esta voz, distinto del anterior: {STYLE_TOUCHES[style]}.")
     if intensity:
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:
         parts.append(CONTINUITY)
-        parts.append(turn_shape(style, register, rng, shape).strip() + " No repitas frases, imágenes ni datos del turno "
-                     "anterior (la hora, el tiempo): cambia la forma, no el hilo.")
+        parts.append(turn_shape(style, register, rng, shape).strip() + " No repitas frases ni datos del turno anterior: "
+                     "cambia la forma, no el hilo.")
         if avoid:  # lo que ya ha usado, con palabras concretas (repeats.py)
             parts.append(avoid)
         if closing:
             parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
-        parts.append(f"Longitud: {LENGTHS.get(length, LENGTH)}, salvo que el paso pida otra.")
+        parts.append(f"Longitud: {LENGTHS.get(length, LENGTH)}; no te pases.")
     return " ".join(parts)

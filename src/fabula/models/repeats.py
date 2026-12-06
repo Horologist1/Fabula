@@ -10,6 +10,9 @@ TURNS = 3            # turnos del narrador que se miran
 OPENING_WORDS = 4    # palabras del arranque que se le enseñan
 MAX_WORDS = 6        # palabras repetidas que se le dicen, como mucho
 MIN_LENGTH = 5       # las más cortas casi nunca son una imagen (y son de relleno)
+PHRASE_TURNS = 6     # para las frases hechas se mira más atrás: vuelven cada pocos turnos («tarda en responder»)
+MAX_PHRASES = 3
+ECHO_WORDS = 5       # palabras seguidas del jugador que, copiadas en la narración, ya son repetirle
 
 # palabras largas que no son imagen ni muletilla: repetirlas es normal
 COMMON = set("""
@@ -62,9 +65,38 @@ def repeated(texts: list[str]) -> list[str]:
     return found[:MAX_WORDS]
 
 
+def phrases(texts: list[str]) -> list[str]:
+    """Frases de tres palabras que salen en dos o más turnos (las muletillas: «tarda en responder», «se muerde el
+    labio», «una risa corta»). Al menos una palabra de la frase ha de ser de las que cuentan (no solo «que no se»)."""
+    names = _proper(texts)
+    seen: dict[str, set[int]] = {}
+    for i, text in enumerate(texts):
+        words = [w.lower() for w in _words(re.sub(r"«[^»]*»|—[^—\n]*", " ", text))]  # sin los diálogos
+        for j in range(len(words) - 2):
+            gram = words[j:j + 3]
+            if any(w in names for w in gram) or not any(len(w) >= MIN_LENGTH and w not in COMMON for w in gram):
+                continue
+            seen.setdefault(" ".join(gram), set()).add(i)
+    found = [g for g, turns in seen.items() if len(turns) >= 2]
+    found.sort(key=lambda g: (-len(seen[g]), g))
+    kept: list[str] = []
+    for g in found:  # «tarda en responder» y «en responder cuando» son la misma muletilla
+        if not any(len(set(g.split()) & set(k.split())) >= 2 for k in kept):
+            kept.append(g)
+    return kept[:MAX_PHRASES]
+
+
+def echoed(player: str, narration: str) -> bool:
+    """Si la narración copia ECHO_WORDS palabras seguidas de lo que escribió el jugador."""
+    said = [w.lower() for w in _words(player)]
+    told = " " + " ".join(w.lower() for w in _words(narration)) + " "
+    return any(" " + " ".join(said[i:i + ECHO_WORDS]) + " " in told for i in range(len(said) - ECHO_WORDS + 1))
+
+
 def note(texts: list[str]) -> str:
     """«Ya usado en tus últimos turnos…» para los últimos turnos del narrador, o "" si no hay nada que avisar."""
-    texts = [t for t in texts if t.strip()][-TURNS:]
+    texts = [t for t in texts if t.strip()]
+    older, texts = texts[-PHRASE_TURNS:], texts[-TURNS:]
     if not texts:
         return ""
     parts = []
@@ -74,4 +106,16 @@ def note(texts: list[str]) -> str:
     words = repeated(texts)
     if words:
         parts.append("no uses " + ", ".join(words) + " (ni sus sinónimos de siempre): busca otra imagen")
+    if said := phrases(older):
+        parts.append("ni repitas " + ", ".join(f"«{p}»" for p in said))
     return ("Ya usado en tus últimos turnos: " + "; ".join(parts) + ".") if parts else ""
+
+
+SAID = re.compile(r"«[^»]+»|\"[^\"]+\"|—\s*\w")
+
+
+def echo_rule(player: str) -> str:
+    """Si el jugador ha dicho algo (entre «» o con raya), que el narrador no se lo repita: en las pruebas, el
+    narrador devolvía su frase casi palabra por palabra en vez de contar qué provoca."""
+    return ("La frase del jugador ya está dicha: no la repitas ni la cites; cuenta cómo la dice y qué provoca."
+            if SAID.search(player) else "")

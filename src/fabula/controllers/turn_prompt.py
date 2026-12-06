@@ -110,6 +110,16 @@ def just_talk(text: str) -> bool:
 
 
 GENDER_WORD = ("ella", "él", "elle")
+PC_AGREE = {"ella": "quieta", "él": "quieto", "elle": "quiete"}  # con un ejemplo, se nota más
+MAX_PLACES = 8
+
+
+def fixed_places(world: dict | None, visited: list[str]) -> list[str]:
+    """Los nombres de lugar que ya existen (los del mundo y los visitados), para que no cambien de un turno a otro
+    (en las pruebas, Valdeza acababa siendo Vallese)."""
+    names = [e.partition(":")[0].partition("|")[0].strip() for e in (world or {}).get("localizaciones", [])]
+    names += [v.strip() for v in reversed(visited)]
+    return list(dict.fromkeys(n for n in names if n))[:MAX_PLACES]
 
 
 class TurnPrompt:
@@ -150,7 +160,8 @@ class TurnPrompt:
         story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
         intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), INTENSITY)
         if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
-                                epilogue, closing, shape, repeats.note(list(recent)),
+                                epilogue, closing, shape,
+                                " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
                                 self._length(setup, state, pulse, text), setup.get("intensidad") == "intensa"):
             tail.append(Message("system", voice))
         return extra, tail, pulse, event
@@ -535,9 +546,12 @@ class TurnPrompt:
             return "prueba_suave" if last == "tension" and streak >= max_tension else ""
         if self._echo(setup, state):  # la decisión que vuelve ya es el suceso del turno
             return ""
-        if is_roleplay(text):  # charla o rol: se le acompaña, sin empujar ni complicar
+        most = step_turns(setup)[1]
+        stalled = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - PUSH_TURNS
+                                           or self._step_age(state) >= most)  # charlas incluidas
+        if is_roleplay(text) and not stalled:  # charla o rol: se le acompaña, sin empujar ni complicar
             return "rol"
-        if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= step_turns(setup)[1] - PUSH_TURNS:
+        if stalled:
             return "empuje"
         if kinds[i] == "mision" and not state.get("turnos_en_paso") and setup.get("ritmo") in ("tranquilo", "trepidante"):
             return "respiro" if setup["ritmo"] == "tranquilo" else "tension"  # cómo arranca cada misión
@@ -552,6 +566,11 @@ class TurnPrompt:
                 and self._comeback(story, state):
             return "retomar"
         return "tension" if self.rng.random() < self._rising(chance, i, len(kinds)) else "respiro"
+
+    @staticmethod
+    def _step_age(state: dict) -> int:
+        """Turnos que lleva el paso, contando también los de charla (que no gastan turnos_en_paso)."""
+        return state.get("turno", 0) + 1 - state.get("inicio_paso", 1)
 
     @staticmethod
     def _rising(chance: float, i: int, n: int) -> float:
@@ -628,8 +647,14 @@ class TurnPrompt:
         listed = present + absent + [c for c in characters if all(c is not x for x in present + absent)]
         known = [(c.name, c.sections.get(PRONOUNS, "")) for c in listed] \
             + [(p["nombre"], p.get("pronombres", "")) for p in state.get("pendientes", {}).values()]
-        if genders := [f"{name} ({pron})" for name, pron in known if pron in GENDER_WORD][:12]:
-            parts.append("Género fijo, sin cambiarlo nunca (concuerda todo con él): " + ", ".join(genders) + ".")
+        # el protagonista, el primero (en las pruebas, «te quedas quieto» para una protagonista) y cada nombre de una
+        # sola persona (salía el mismo nombre para el herrero y para el boticario)
+        me = setup.get("pronombres", "")
+        mine = [f"tú ({me}: {PC_AGREE[me]})"] if me in PC_AGREE else []
+        if genders := mine + [f"{name} ({pron})" for name, pron in known if pron in GENDER_WORD][:12]:
+            parts.append("Género fijo (concuerda todo con él) y un nombre por persona: " + ", ".join(genders) + ".")
+        if places := fixed_places(setup.get("mundo"), state.get("visitados", [])):
+            parts.append("Lugares (sin cambiarles el nombre): " + ", ".join(places) + ".")
         spare = free_names(setup.get("mundo"), [c.name for c in characters]
                            + [p["nombre"] for p in state.get("pendientes", {}).values()])
         if spare:

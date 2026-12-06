@@ -24,7 +24,7 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
-from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS,
+from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS,
                                             TurnPrompt)
 from fabula.models.world import (world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index
@@ -663,7 +663,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if state.get("tejer") is not None:  # la pausa entre partes no se hizo (la página no la pidió): se hace ahora
             self.weave(conversation.id)
             state = story.load_state()
-        recent = [m.content for m in conversation.turns() if m.role == "assistant"][-3:]  # para no repetirse
+        recent = [m.content for m in conversation.turns() if m.role == "assistant"][-6:]  # para no repetirse
         if mismatch := self._mismatch(conversation, story, state, text):
             state["no_cuadra_ahora"] = mismatch  # solo para este turno (TurnPrompt._scene_message)
         extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling, recent)
@@ -922,7 +922,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
                 done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
             else:
-                done = (analysis.step_done and in_step >= least) or in_step >= most
+                # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
+                # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
+                done = ((analysis.step_done and in_step >= least) or in_step >= most
+                        or self._step_age(state) >= most + PUSH_TURNS)
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
                 if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca (en el terror, el doble)

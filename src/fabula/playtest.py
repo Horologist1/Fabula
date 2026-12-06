@@ -33,28 +33,52 @@ PLAYER_MOVES = [
 ]
 
 PLAYER_PROMPT = """\
-Juegas una partida de rol como el protagonista. Lee lo último que ha narrado el narrador y escribe SOLO lo que \
-haces o dices ahora, en primera persona y en presente, en una o dos frases cortas. Sin explicaciones ni comillas \
-alrededor de todo. Esta vez: {move}
+Juegas una partida de rol como el protagonista: {me}. Es una historia de {kind}, en tono {tone}: juega acorde \
+con eso. Lee lo último que ha narrado el narrador y escribe SOLO lo que haces o dices ahora, en primera persona y \
+en presente, en una o dos frases cortas, concordando con tu género. Usa solo lo que ya ha salido en la historia: \
+no inventes objetos que no llevas, personas ni hechos. Sin explicaciones ni comillas alrededor de todo. \
+Esta vez: {move}
 Lo último que ha narrado:
 {last}"""
 
 PAST = re.compile(r"\b\w+(?:aba|abas|aban|ía|ías|ían|ó|ió|aste|iste|aron|ieron)\b", re.IGNORECASE)  # pretéritos, a ojo
-NOT_PAST = {"día", "días", "tía", "tías", "mía", "mías", "vía", "todavía", "compañía", "alegría", "energía", "magia",
+# palabras en -ía que no son verbos (y, tras un artículo o posesivo, ninguna lo es: «la policía», «su manía»)
+NOT_PAST = {"policía", "cafetería", "panadería", "economía", "batería", "galería", "fantasía", "geografía",
+            "manía", "armonía", "simpatía", "valentía", "ironía", "cobardía", "rebeldía", "lotería", "mayoría",
+            "minoría", "biología", "brujería", "herrería", "tontería", "ría", "osadía", "hechicería", "travesía",
+            "jauría", "rebeldía", "letanía", "dinastía", "categoría", "pastelería", "librería", "joyería",
+            "frutería", "carnicería", "artillería", "caballería", "porquería", "compañías", "alegrías",
+            "adiós", "dominó", "sofá"} | {"día", "días", "tía", "tías", "mía", "mías", "vía", "todavía", "compañía", "alegría", "energía", "magia",
             "sabiduría", "melodía", "lejanía", "cercanía", "guía", "frío", "río", "tío", "lío", "envío", "desafío"}
 QUOTED = re.compile(r"«[^»]*»|—[^\n—]*(?:—|$)")
 
 
+ARTICLE = re.compile(r"\b(?:la|las|una|unas|su|sus|esa|esas|esta|estas|mi|mis|tu|tus|aquella|nuestra|toda)\s+$",
+                     re.IGNORECASE)
+
+
+def _name_or_noun(text: str, m: re.Match) -> bool:
+    """Un nombre (María, con mayúscula a mitad de frase) o un nombre en -ía tras artículo («la policía»)."""
+    before = text[:m.start()].rstrip()
+    if m.group()[0].isupper() and before and before[-1] not in ".!?:":
+        return True
+    return m.group().lower().endswith(("ía", "ías")) and bool(ARTICLE.search(text[:m.start()]))
+
+
 def past_ratio(text: str) -> float:
-    """Qué parte de los verbos en pasado está fuera de los diálogos (a ojo: terminaciones típicas)."""
+    """Qué parte de los verbos en pasado está fuera de los diálogos (a ojo: terminaciones típicas, sin los nombres
+    en -ía ni lo que va tras un artículo, que daban falsos avisos)."""
     narration = QUOTED.sub(" ", text)
     words = len(narration.split()) or 1
-    found = [w for w in PAST.findall(narration) if w.lower() not in NOT_PAST]
+    found = [m.group() for m in PAST.finditer(narration) if m.group().lower() not in NOT_PAST
+             and not _name_or_noun(narration, m)]
     return len(found) / words
 
 
-def player_turn(client, last: str, move: str) -> str:
-    text = "".join(client.stream_chat([Message("user", PLAYER_PROMPT.format(move=move, last=last[-1500:]))]))
+def player_turn(client, last: str, move: str, me: str = "la protagonista", kind: str = "aventura",
+                tone: str = "neutro") -> str:
+    prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone)
+    text = "".join(client.stream_chat([Message("user", prompt)]))
     return " ".join(text.strip().strip('"').split())[:300] or "Miro a mi alrededor."
 
 
@@ -121,7 +145,8 @@ def main(argv=None) -> int:
     for n in range(1, args.turnos + 1):
         kind = "inicio" if n == 1 else PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][0]
         if n > 1:
-            text = player_turn(client, narrations[-1], PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][1])
+            text = player_turn(client, narrations[-1], PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][1],
+                               f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono)
         started = time.time()
         reply = "".join(controller.send(conv.id, text) or [])
         analysis = controller.analyze_last(conv.id) or {}
@@ -130,6 +155,7 @@ def main(argv=None) -> int:
         rows.append({"n": n, "tipo": kind, "jugador": text, "pulso": seen.get("pulso", ""),
                      "longitud": seen.get("longitud", ""), "palabras": len(reply.split()),
                      "arranque": repeats.opening(reply), "pasado": past_ratio(reply),
+                     "eco": repeats.echoed(text, reply),
                      "paso": state.get("paso", 0), "tema": state.get("tema", ""), "lugar": state.get("lugar", ""),
                      "aviso": seen.get("aviso", ""), "segundos": round(time.time() - started),
                      "notas": [m["content"] for m in analysis.get("mensajes", []) if m.get("role") == "tarot"]})
@@ -153,6 +179,8 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
     pulses = Counter(r["pulso"] for r in rows)
     steps = [r["n"] for a, r in zip(rows, rows[1:]) if r["paso"] != a["paso"]]
     past = [r["n"] for r in rows if r["pasado"] > 0.04]
+    echoes = [r["n"] for r in rows if r.get("eco")]
+    phrases = Counter(p for i in range(len(narrations)) for p in repeats.phrases(narrations[max(0, i - 5):i + 1]))
     lines = [f"# Partida de prueba: {title}", "",
              f"Modelo: {model}. Narrador {args.narrador}, prosa {args.prosa}, intensidad {args.intensidad}, "
              f"ritmo {args.ritmo}, tono {args.tono}. {len(rows)} turnos, sin mecánicas.", "",
@@ -162,8 +190,13 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
              "- Primera palabra más repetida: " + ", ".join(f"«{w}» ×{c}" for w, c in openings.most_common(5)),
              "- Palabras que más vuelven (en 3 turnos seguidos): " + ", ".join(
                  f"{w} ×{c}" for w, c in words.most_common(10)),
+             "- Frases que vuelven (en 6 turnos seguidos): " + ", ".join(
+                 f"«{p}» ×{c}" for p, c in phrases.most_common(8)),
+             "- Turnos que copian 5 palabras seguidas del jugador: " + (", ".join(map(str, echoes)) or "ninguno"),
              "- Pulsos: " + ", ".join(f"{k} ×{v}" for k, v in pulses.most_common()),
              "- La aventura avanza de paso en los turnos: " + (", ".join(map(str, steps)) or "ninguno"),
+             ("- Turnos casi sin pasado (el bardo cuenta en pasado): " + (", ".join(
+                 str(r["n"]) for r in rows if r["pasado"] < 0.02) or "ninguno")) if args.narrador == "bardo" else
              "- Turnos con mucho pasado fuera de los diálogos (¿se salta el presente?): " + (
                  ", ".join(map(str, past)) or "ninguno"),
              f"- Tiempo medio por turno: {sum(r['segundos'] for r in rows) // max(len(rows), 1)} s", "",

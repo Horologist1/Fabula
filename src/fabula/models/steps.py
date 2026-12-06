@@ -27,7 +27,7 @@ OPENINGS = [
 # las del estilo de narrador elegido se suman a las generales: un noir no abre como un bardo
 STYLE_OPENINGS = {
     "noir": ["con un detalle sucio o cansado del lugar, antes que nada", "con una réplica seca de alguien que no se fía"],
-    "bardo": ["dirigiéndote al oyente, como quien empieza un cuento en una taberna",
+    "bardo": ["como quien empieza a contar algo que vivió, con el lugar y el día en que empezó todo",
               "con una frase de leyenda que promete más de lo que cuenta"],
     "cronista": ["con un dato preciso del lugar (cuántos viven allí, de qué viven, qué se paga)", "con una costumbre del lugar que hoy se rompe"],
     "acogedor": ["con un pequeño ritual cotidiano (el desayuno, abrir la tienda, una visita de siempre)",
