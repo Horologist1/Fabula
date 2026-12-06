@@ -26,7 +26,7 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS,
                                             TurnPrompt)
-from fabula.models.world import (world_card, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index
 
 
@@ -287,6 +287,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if wants_romance(setup):
                 setup["romance_tipo"] = romance.choose(setup, self.rng)
             setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
+            setup["edades_rostros"] = face_ages(setup, self.rng)  # y edades: dos cerca de la tuya, uno libre
             shape = new_shape(setup.get("duracion", ""), self.rng, setup)  # y su forma: orden de rostros, revelación
             setup["rotacion"] = shape["rotacion"]
             setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")  # el mundo se crea con ella

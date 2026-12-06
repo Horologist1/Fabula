@@ -84,7 +84,7 @@ def main(argv=None) -> int:
     rng = random.Random()
     setup = web.StorySetup(generos=[args.trama], ambientacion=[args.ambientacion], registro=args.tono,
                            narrador=args.narrador, prosa=args.prosa, intensidad=args.intensidad, ritmo=args.ritmo,
-                           mecanicas="no", imagenes="no", edad="25 a 35 años").model_dump()
+                           mecanicas="no", imagenes="no", edad="25 a 30 años").model_dump()
     setup |= controller.draw_story(setup)["cartas"]
     conv = controller.create()
     controller.start_story(conv.id, setup)
@@ -94,7 +94,7 @@ def main(argv=None) -> int:
         print("No se pudo crear el mundo:", (world or {}).get("error"))
         return 1
     names = controller.suggest_names(setup, conv.id) or ["Lía"]
-    controller.save_protagonist(conv.id, names[0], "ella", "", "25 a 35 años", persona.draw(rng))
+    controller.save_protagonist(conv.id, names[0], "ella", "", "25 a 30 años", persona.draw(rng))
     store = controller.store
 
     # se apunta lo que recibe el narrador en cada turno (pulso y longitud pedida), sin tocar nada

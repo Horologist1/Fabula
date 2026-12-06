@@ -252,3 +252,18 @@ def test_el_narrador_cuenta_con_peso_lo_que_hace_el_protagonista():
     from fabula.models.narrator_prompt import NARRATOR_PROMPT
     assert "Cuenta primero lo que hace el protagonista, tal como lo escribió el jugador" in NARRATOR_PROMPT
     assert "No le añadas" in NARRATOR_PROMPT  # sin inventarle actos
+
+
+def test_edades_en_franjas_de_cinco_y_rostros_con_edad():
+    from fabula.models.world import AGE_BANDS, face_ages, age_rule, ROLES
+    assert "25 a 30 años" in AGE_BANDS and "20 a 25 años" in AGE_BANDS
+    for seed in range(20):
+        ages = face_ages({"edad": "25 a 30 años"}, random.Random(seed))
+        assert set(ages) == set(ROLES)
+        near = [a for a in ages.values() if a in ("20 a 25 años", "25 a 30 años", "30 a 35 años")]
+        assert len(near) >= 2 and "14 a 17 años" not in ages.values()  # dos cerca de ti, nunca un menor
+    mentor = face_ages({"edad": "20 a 25 años", "papeles": {k: "te enseña lo que sabe" for k in ROLES}}, random.Random(1))
+    assert all(AGE_BANDS.index(a) >= 4 for a in mentor.values())  # el papel de mentor pide más edad
+    minor = face_ages({"edad": "14 a 17 años"}, random.Random(2))
+    assert list(minor.values()).count("14 a 17 años") == 2
+    assert "Edad de cada rostro: rostro_" in age_rule({"edad": "25 a 30 años", "edades_rostros": ages})

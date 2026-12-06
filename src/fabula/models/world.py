@@ -416,13 +416,49 @@ RACE_RULE = ("Todos los personajes son humanos, salvo que el jugador pida otra r
              "la idea de la historia o en lo que escriba): entonces respétalo.")
 
 
+# Las franjas de edad del formulario (Miguel: más finas, de cinco en cinco). Las de los rostros salen de aquí
+AGE_BANDS = ["14 a 17 años", "18 a 20 años", "20 a 25 años", "25 a 30 años", "30 a 35 años", "35 a 40 años",
+             "40 a 50 años", "50 a 60 años", "60 a 70 años", "más de 70 años"]
+AGE_DEFAULT = "25 a 30 años"
+OLDER_ROLE_WORDS = ("enseña", "mentor", "consej", "patriarc", "matriarc", "padre", "madre", "tutor", "maestr", "viej")
+
+
+def face_ages(setup: dict, rng) -> dict[str, str]:
+    """La franja de edad de cada rostro, sorteada en Python (Miguel: «¿cómo hacemos para los NPC?»): dos cerca del
+    protagonista (su franja o la de al lado: entre ellos puede estar el interés romántico) y uno libre, mayor si su
+    papel lo pide (un mentor). Con protagonista menor, dos de su edad y un adulto. {} si su edad no es una franja."""
+    age = setup.get("edad", "")
+    if age not in AGE_BANDS:
+        return {}
+    i = AGE_BANDS.index(age)
+    keys = list(ROLES)
+    rng.shuffle(keys)
+    roles = setup.get("papeles") or {}
+    near = lambda: AGE_BANDS[max(1 if i else 0, min(len(AGE_BANDS) - 1, i + rng.choice((-1, 0, 0, 1))))]
+    if i == 0:  # menor: amigos o rivales de su edad, y un adulto con papel secundario
+        return {keys[0]: age, keys[1]: age, keys[2]: rng.choice(AGE_BANDS[5:8])}
+    ages = {}
+    for n, key in enumerate(keys):
+        older = any(w in roles.get(key, "").lower() for w in OLDER_ROLE_WORDS)
+        if older:
+            ages[key] = AGE_BANDS[min(len(AGE_BANDS) - 1, i + rng.choice((2, 3)))]
+        elif n < 2:
+            ages[key] = near()
+        else:
+            ages[key] = AGE_BANDS[max(1, min(len(AGE_BANDS) - 1, i + rng.choice((-2, -1, 1, 2, 3))))]
+    return ages
+
+
 def age_rule(setup: dict) -> str:
-    """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos."""
+    """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos.
+    Con setup["edades_rostros"] (face_ages), la edad de cada rostro va dicha."""
+    faces = setup.get("edades_rostros") or {}
+    told = (" Edad de cada rostro: " + "; ".join(f"{k}, {v}" for k, v in faces.items()) + ".") if faces else ""
     if is_minor(setup):
-        return MINOR_RULE + " " + RACE_RULE
+        return MINOR_RULE + told + " " + RACE_RULE
     return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
-            "(una mentora, un patriarca). Cualquier personaje con romance, atracción o coqueteo es adulto. "
-            + RACE_RULE)
+            "(una mentora, un patriarca); los nuevos, variados." + told + " Cualquier personaje con romance, atracción "
+            "o coqueteo es adulto y de una edad cercana a la del protagonista. " + RACE_RULE)
 
 
 def romance_wish(setup: dict) -> str:

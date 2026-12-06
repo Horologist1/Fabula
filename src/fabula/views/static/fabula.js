@@ -1129,12 +1129,12 @@ function resetCreator() {
   // nada del mundo, la ficha ni el resumen de la creación anterior
   for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
   for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
-  inWorld("pcAge").value = "25 a 35 años";
+  inWorld("pcAge").value = "25 a 30 años";
   $("stage").hidden = $("stageToggle").hidden = true;
   $("stageCards").replaceChildren();
   stageChoice = null;  // otra partida: el panel de escena vuelve a decidir solo
   inWorld("pcName").value = inWorld("pcWho").value = "";
-  inWorld("pcAge").value = "25 a 35 años";
+  inWorld("pcAge").value = "25 a 30 años";
   showPersona(randomPersona());  // cada partida nueva empieza en una carta distinta
   personaPicked = false;
   showPcPortrait("");
