@@ -730,7 +730,7 @@ function structureFold() {
     fold.dataset.loaded = "1";
     const facts = el("dl", "wv-adventure");
     for (const [k, v] of [["Meta final", d.objetivo_final], ["Secreto", d.secreto], ["Lo que acecha", d.amenaza_acecho],
-                          ["Revelación", d.revelacion], ["Tipo de romance", d.romance], ["Actos", d.actos.filter(Boolean).join(" · ")],
+                          ["Revelación", d.revelacion], ["Tipo de trama", d.trama_tipo], ["Tipo de romance", d.romance], ["Actos", d.actos.filter(Boolean).join(" · ")],
                           ["Rostros y papeles", d.papeles.join(" · ")]])
       if (v) facts.append(el("dt", null, k), el("dd", null, v));
     const table = el("table", "wv-steps");

@@ -1921,3 +1921,23 @@ def test_la_charla_no_llama_al_arbitro_pero_mentir_si(tmp_path):
     assert len(client.analyst_calls) == calls  # una charla: sin llamada a la IA
     controller.judge(conv.id, "«Soy su prima», miento al guardia")
     assert len(client.analyst_calls) == calls + 1  # mentir sí puede tener riesgo
+
+
+def test_cada_trama_tiene_tipos_que_cambian_su_arco():
+    import random
+    from fabula.models import plot_types, plots
+    assert plot_types.detect("misterio", "una niña desapareció en el bosque") == "desaparicion"
+    assert plot_types.detect("cozy", "salvar la librería del pueblo") == "salvar"
+    for key, kinds in plot_types.TYPES.items():
+        assert key in plots.PLOTS and len(kinds) >= 5
+        for t in kinds.values():
+            assert all(t[f] for f in plot_types.FIELDS)
+            assert "{acecho}" in t["giro"] and "{adversario}" in t["revelacion"][1]
+            assert not any("{" in t[f] for f in ("vigente", "acecho", "tension", "actitud"))
+            assert not any(w in str(t).lower() for w in ("fiesta", "festival", "verbena"))
+    main = plots.main({"trama": ["terror"], "trama_tipo": "caza"})
+    assert main["tipo"] == "Algo caza" and "presa" in main["giro"]
+    assert plots.main({"trama": ["terror"]}).get("tipo") is None
+    rng = random.Random(3)
+    assert {plot_types.choose("thriller", {}, rng, avoid="topo") for _ in range(30)} <= set(plot_types.TYPES["thriller"]) - {"topo"}
+    assert plot_types.choose("venganza", {}, rng) == ""

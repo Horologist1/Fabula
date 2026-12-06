@@ -50,6 +50,7 @@ SETUP_FIELDS = {
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"), "romance": (STORY, "Romance"),
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
+    "trama_tipo": (STORY, "Tipo de trama"),  # plot_types.TYPES: de «¿De qué va tu historia?» o al azar
     "romance_tipo": (STORY, "Tipo de romance"),  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
@@ -141,8 +142,9 @@ class Story:
                  for key, (sec, label) in SETUP_FIELDS.items()}
         for key in ("generos", "ambientacion", "trama", "elementos"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
-        if not setup["romance_tipo"]:  # solo en las partidas con tipo de romance (romance.py)
-            del setup["romance_tipo"]
+        for key in ("romance_tipo", "trama_tipo"):  # solo en las partidas con tipo (romance.py, plot_types.py)
+            if not setup[key]:
+                del setup[key]
         story_fields = sections.get(STORY, empty)["fields"]
         if roles := {key: story_fields[label.lower()] for key, label in ROLE_FIELDS.items() if story_fields.get(label.lower())}:
             setup["papeles"] = roles  # solo en los mundos con papeles sorteados

@@ -20,7 +20,7 @@ from fabula.models import trial
 from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
-from fabula.models import review, romance
+from fabula.models import plot_types, review, romance
 from fabula.models.used_names import UsedNames
 from fabula.controllers.turn_prompt import (just_talk, CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
@@ -270,6 +270,7 @@ class ChatController(TurnPrompt):
                 self.inventing[conversation_id] = setup["trama"][0]
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
+            setup["trama_tipo"] = plot_types.choose(setup["trama"][0], setup, self.rng)  # mundo nuevo: tipo de trama nuevo
             setup.pop("romance_tipo", None)  # mundo nuevo: tipo de romance nuevo (o el que delate «interés romántico»)
             if wants_romance(setup):
                 setup["romance_tipo"] = romance.choose(setup, self.rng)
@@ -365,6 +366,7 @@ class ChatController(TurnPrompt):
                 "revelacion": f"{world.get('revelacion', '') or 'de la trama'}, tras la mini-misión "
                               f"{world.get('revelacion_en', '') or 'de la mitad'} del acto II",
                 "partes": state.get("partes", {}),
+                "trama_tipo": plot_types.name(plots.of(setup)[0], setup.get("trama_tipo", "")),
                 "romance": romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre", "")}
 
     @staticmethod
@@ -1412,6 +1414,8 @@ class ChatController(TurnPrompt):
             told.append(fixed)
         # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
         chosen = elements.choose(setup, self.rng)
+        main_key = plots.of(setup)[0]  # aventura nueva, tipo de trama nuevo (sin repetir el anterior al azar)
+        setup["trama_tipo"] = plot_types.choose(main_key, setup, self.rng, avoid=setup.get("trama_tipo", ""))
         if wants_romance(setup) and not setup.get("romance_tipo"):  # el romance sigue siendo del mismo tipo
             setup["romance_tipo"] = romance.choose(setup, self.rng)
         setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)

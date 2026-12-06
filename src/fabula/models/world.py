@@ -114,6 +114,8 @@ def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str,
     plot_keys = [k for k in (setup.get("trama") or []) if isinstance(k, str)]
     if setup.get("romance_tipo") and plot_keys[:1] == ["romance"]:  # su tipo trae su propia revelación (romance.py)
         shape["revelacion"] = "trama"
+    elif setup.get("trama_tipo") and shape["revelacion"] != "trama" and rng.randrange(2):  # la del tipo, más a menudo
+        shape["revelacion"] = "trama"
     if duration == "larga" or (duration == "media" and plot_keys[:1] and plot_keys[0] in TWO_REVEALS):
         first = int(shape["revelacion_en"])
         others = [n for n in range(act2 + 1) if n != first] or [first]
