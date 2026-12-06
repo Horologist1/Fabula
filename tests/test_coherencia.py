@@ -41,7 +41,7 @@ def test_los_ganchos_de_cierre_van_en_un_solo_sitio(tmp_path):
 
 def test_las_formas_del_turno_no_piden_olores():
     shapes = CLASSIC_SHAPES + [s for group in STYLE_SHAPES.values() for s in group]
-    assert not [s for s in shapes if "olor" in s]  # el prompt dice «los olores, muy de vez en cuando»
+    assert not [s for s in shapes if "olor" in s]  # el prompt pide detalles de lo que se ve o se oye
 
 
 def test_la_prosa_no_decide_el_largo_de_las_frases():

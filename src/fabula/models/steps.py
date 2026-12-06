@@ -132,7 +132,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
                          f"{world['amenaza_vigente']} Termina con el arranque: {world['objetivo']} ({world['motivo']}).",
               "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
-               f"{world['mision']}.{meet}")
+               f"{world['mision']}. Que lo diga claro: qué pasa, qué necesita del protagonista y por qué.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
     endings = (" Finales posibles según lo vivido (decisiones, cómo le has tratado): " + "; ".join(main["finales"]) + "."
                if main.get("finales") and romance_name else "")

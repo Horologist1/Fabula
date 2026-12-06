@@ -65,7 +65,7 @@ def test_los_personajes_van_a_por_algo_y_el_bardo_no_abre_con_preposicion():
     from fabula.models.narrator_prompt import NARRATOR_PROMPT, NARRATOR_STYLES, STYLE_EXAMPLES
     line = TurnPrompt._purpose_line({"tema": "Mira explica por qué huyó."}, [])
     assert "habla desde lo que quiere" in line and "«Mira explica por qué huyó»" in line
-    assert "de lo que está pasando y de lo que quieren" in NARRATOR_PROMPT
+    assert "dicen qué pasa, qué necesitan y por qué" in NARRATOR_PROMPT
     assert "en presente" in NARRATOR_PROMPT
     first = STYLE_EXAMPLES["bardo"].split()[0].lower()
     assert first not in {"y", "en", "bajo", "con", "entre", "sobre", "tras", "desde"}

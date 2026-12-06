@@ -1146,8 +1146,8 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     voice = client.received[-2].content
-    assert "Voz de este turno: narrador noir" in voice and "doble filo" in voice and "Prosa directa" in voice
-    assert "doble filo" not in setup_msg and "Prosa directa" not in setup_msg  # una sola vez por turno
+    assert "Voz de este turno: narrador noir" in voice and "con segundas" in voice and "Prosa directa" in voice
+    assert "con segundas" not in setup_msg and "Prosa directa" not in setup_msg  # una sola vez por turno
     assert "Sin romance" not in setup_msg
 
 
