@@ -762,3 +762,10 @@ Ideas sacadas de otros juegos con máster IA (Old Greg's Tavern, Friends & Fable
 - **Juez antes de narrar**: mira si lo que intenta el jugador da por hecho algo que contradice los hechos («no lleva ninguna llave»). Con mecánicas va dentro de la llamada del árbitro (sin espera de más). Sin mecánicas es una llamada corta, solo si la acción nombra a alguien que no está en escena o usa algo («saco», «le doy», «mi»…), `facts.worth_checking`. El narrador recibe lo que no cuadra junto a la escena y cuenta lo que pasa de verdad.
 - El mundo pide 200 tokens más de respuesta (`WORLD_TOKENS` 3700) por la brújula.
 - Sin probar con Gemma real: solo tests (`tests/test_hechos.py`). `test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta` falla a veces también sin estos cambios (sorteo).
+
+## Orden del controlador y llamadas a la IA (2026-12-06)
+
+Miguel pidió ordenar la estructura y gastar menos llamadas por turno.
+- `ChatController` (controllers/chat.py) hereda de varias piezas, cada una en su archivo: `TurnPrompt` (turn_prompt.py, lo que recibe el narrador), `Trials` (trials.py, árbitro, juez de hechos, pruebas, consecuencias, Influencia), `Painting` (painting.py, retratos) y `Adventure` (adventure.py, la pausa entre partes, preparar lo que viene, terminar u otra aventura). Solo se ha movido código: todas comparten `self` y el estado. Un método nuevo va en la pieza de su tema.
+- Por turno: árbitro (solo con mecánicas y si no es charla: `turn_prompt.just_talk`, que deja pasar al árbitro mentir, convencer, amenazar…), narrador y analista; el resumen, cada pocos turnos. Con charla sin árbitro, lo que no cuadre lo mira el juez de hechos solo si la acción nombra a alguien ausente o usa algo (`facts.worth_checking`).
+- El analista no reescribe quién es, aspecto ni qué quiere de quien ya tiene ficha con aspecto y pronombres: no se usaban.

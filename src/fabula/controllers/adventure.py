@@ -1,0 +1,288 @@
+"""La aventura por partes: la pausa entre partes (tejer), preparar lo que viene, el progreso, terminar u otra
+aventura.
+ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
+
+from fabula.models.characters import COMPASS, HIDES, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
+from fabula.models import feelings as feel
+from fabula.models.story import Story
+from fabula.models.tarot import draw_vision, label, new_decks
+from fabula.models import consequences as conseq
+from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
+from fabula.models import plot_types, review, romance
+from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
+from fabula.models.world import step_faces, new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS, mission_index, prepare_event
+
+
+class Adventure:
+    """Parte de ChatController (ver la cabecera del archivo)."""
+
+    def weave(self, conversation_id: int) -> dict | None:
+        """La pausa al llegar a un gran momento («La historia se está tejiendo…»). Si empieza una parte nueva, la IA
+        lee antes TODA la memoria (review.py) y escribe un repaso; con él se planea la parte (_prepare_missions).
+        None si la partida no existe; sin mensajes si no había nada pendiente."""
+        if self.store.get(conversation_id) is None:
+            return None
+        story = self.story(conversation_id)
+        with self._analysis_lock, self._text_turn():
+            return self._weave(conversation_id, story)
+
+    def _weave(self, conversation_id: int, story: Story) -> dict:
+        state = story.load_state()
+        step = state.pop("tejer", None)
+        setup = story.load_setup() or {}
+        kinds = self._kinds(setup)
+        if step is None or not setup.get("mundo") or step >= len(kinds):
+            story.save_state(state)
+            return {"mensajes": []}
+        new_part = kinds[step] == "suceso"
+        summary = ""
+        if new_part:
+            n = kinds[:step + 1].count("suceso") + 1
+            try:
+                with self._measure(story, "repaso"):
+                    summary = review.review(self.client, self._memory_sections(story, setup, state), n - 1,
+                                            setup.get("nombre", ""))
+            except (OSError, ValueError):
+                summary = ""  # sin repaso se planea como antes: con lo último que ha pasado
+            if summary:
+                state["repaso"] = summary
+        setup = self._prepare_missions(story, setup, step, state, summary)
+        messages = []
+        if new_part:
+            n, goal = self._part(setup, state)
+            messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")))
+        story.save_state(state)
+        for role, content in messages:
+            self.store.add_message(conversation_id, role, content)
+        return {"mensajes": [{"role": role, "content": content} for role, content in messages],
+                "objetivo": state.get("objetivo") or self._goal(setup, state)}
+
+    def _memory_sections(self, story: Story, setup: dict, state: dict) -> list[tuple[str, list[str]]]:
+        """Toda la memoria de la partida, por apartados, para el repaso entre partes. Lo archivado en el Diario no
+        entra (el jugador lo ha apartado). De lo más antiguo a lo más reciente: si hay que condensar, se condensa
+        antes lo antiguo."""
+        world = setup.get("mundo") or {}
+        diary = memory.load(story.diary_path)
+        archived = {memory.without_turn(a) for a in diary[memory.ARCHIVE]}
+        chronicle = [c for c in story.load_chronicle() if memory.without_turn(c) not in archived]
+        n, goal = self._part(setup, state)
+        hilos = threads.load(story.threads_path)
+        faces = []
+        for c in story.characters.all():
+            if not c.sections.get(ROLE):
+                continue
+            bits = [f"papel: {c.sections[ROLE]}"]
+            if c.sections.get(WANTS):
+                bits.append(f"quiere: {c.sections[WANTS]}")
+            if c.sections.get(arcs.LINKS):
+                bits.append("lazos: " + " ".join(c.sections[arcs.LINKS].split()))
+            last = state.get("ultimo_turno_visto", {}).get(c.name)
+            bits.append(f"visto por última vez en el turno {last}" if last else "aún no ha salido en escena")
+            bits += [memory.without_turn(m) for m in c.memories[-3:]]
+            faces.append(f"{c.name}: " + "; ".join(" ".join(str(b).split()) for b in bits))
+        moves = [f"{m['nombre']} movió ficha fuera de escena ({'le salió bien' if not m.get('invertida') else 'se le torció'})"
+                 for m in state.get("movimientos", [])]
+        situation = [f"Objetivo final: {world['objetivo_final']}" if world.get("objetivo_final") else "",
+                     f"Objetivo de la parte {n}, que termina: {goal}" if goal else "",
+                     f"Secreto del mundo (el protagonista ha visto {state.get('pistas', 0)} pistas): {world['secreto']}"
+                     if world.get("secreto") else "",
+                     offscreen.threat_line(state.get("amenaza", 0))]
+        return [("Lo que pasó hace tiempo (resumen)", story.load_summary()),
+                ("Los pasos de la aventura", story.load_log()),
+                ("Crónica, turno a turno", chronicle),
+                ("Lo que el jugador quiere tener siempre presente", diary[memory.ALWAYS]),
+                ("Hilos abiertos", [threads.text_of(t) for t in hilos[threads.OPEN]]),
+                ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
+                ("Los rostros", faces),
+                ("Fuera de escena", moves),
+                ("Dónde estamos", situation)]
+
+    @staticmethod
+    def _act(kinds: list[str], step: int) -> str:
+        """«Acto II · » para las mini-misiones de las 9Qs (según los sucesos que van antes); "" en lo demás."""
+        if step >= len(kinds) or kinds[step] != "mision" or "climax" not in kinds or kinds.count("suceso") < 3:
+            return ""
+        before = kinds[:step].count("suceso")
+        return ("Acto I · ", "Acto II · ", "Acto II · ", "Acto III · ")[min(before, 3)]
+
+    def _log_step(self, story: Story, state: dict, setup: dict, steps: list, kinds: list[str], step: int,
+                  turn: int) -> None:
+        """Apunta en aventura.md cómo terminó el paso: lo que la crónica recogió mientras duraba (sin llamar a la IA)."""
+        since = state.get("inicio_paso", 0)
+        facts = [line.partition(") ")[2] for line in story.load_chronicle()
+                 if line.startswith("(Turno ") and since <= int(line[7:].partition(")")[0] or 0) <= turn]
+        result = " ".join(facts[-3:]) or "pasó sin nada destacado."
+        story.add_log(state.get("aventura", 1), f"{self._act(kinds, step)}{steps[step][0]}: {result}")
+
+    def _prepare_missions(self, story: Story, setup: dict, step: int, state: dict | None = None,
+                          summary: str = "") -> dict:
+        """Al llegar a un gran momento (lo que mueve el mundo o el clímax), con lo que ya ha pasado: la IA concreta
+        cómo ocurre ese momento en esta historia (se guarda en state["momentos"], si llega `state`) y prepara los
+        lugares de las mini-misiones que vienen detrás (hasta el siguiente suceso o el clímax). Una sola llamada.
+        Si la IA falla, el narrador sigue con la plantilla e improvisa los lugares."""
+        kinds, world = self._kinds(setup), setup["mundo"]
+        missing, first = 0, 0
+        if setup.get("duracion") in DURATIONS:
+            after = kinds[step + 1:]
+            coming = next((i for i, k in enumerate(after) if k != "mision"), len(after))
+            start = mission_index(kinds, step + 1)
+            missing = max(0, start + coming - len(world.get("localizaciones", []))) if coming else 0
+            first = start + coming - missing
+        steps = self._steps(setup, state)
+        event = steps[step] if state is not None and step < len(steps) else ()
+        if not missing and not event:
+            return setup
+        moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
+        told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        if summary:  # el repaso de toda la memoria (la pausa entre partes): va primero, es lo que más pesa
+            told.insert(0, f"Repaso de toda la historia hasta aquí: {summary}")
+        pending = threads.load(story.threads_path)[threads.OPEN]
+        if pending:
+            told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
+        if state is not None and (chosen := decisions.story_line(state.get("decisiones", []))):
+            told.append(chosen)
+        if state is not None:
+            told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
+        if fixed := memory.always_line(memory.load(story.diary_path)):
+            told.append(fixed)
+        part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
+        try:
+            act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
+            with self._measure(story, "parte"):
+                new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
+                                             self.used_names.recent(), event, part, act)
+        except (OSError, ValueError):
+            return setup
+        if happens:
+            state.setdefault("momentos", {})[str(step)] = happens
+        if part:
+            n = kinds[:step + 1].count("suceso") + 1
+            if part.get("cierre"):
+                story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
+            if part.get("objetivo"):
+                state.setdefault("partes", {})[str(n)] = part["objetivo"]
+        if not new:
+            return setup
+        # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
+        world = world | {"localizaciones": world.get("localizaciones", [])[:first] + new}
+        setup = setup | {"mundo": world}
+        story.save_setup(setup)
+        self.used_names.add(*(p.partition(":")[0] for p in new))
+        return setup
+
+    def _progress_view(self, setup: dict, state: dict) -> dict | None:
+        """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
+        {"aventura", "terminada": True}. None si la partida no tiene pasos."""
+        steps = self._steps(setup)
+        if not steps:
+            return None
+        i, n = min(state.get("paso", 0), len(steps) - 1), state.get("aventura", 1)
+        return {"aventura": n, "terminada": True} if i == len(steps) - 1 else {"aventura": n, "paso": i + 1,
+                                                                             "total": len(steps) - 1}
+
+    def _clock_view(self, setup: dict, state: dict) -> dict | None:
+        clock = self._climax_clock(setup, state)
+        return {"valor": clock, "total": CLIMAX_CLOCK} if clock is not None else None
+
+    def end_story(self, conversation_id: int) -> bool:
+        """«Terminar aquí»: el próximo turno, el narrador cuenta el epílogo y la partida se cierra."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        if not state.pop("fin_aventura", False) or self.store.get(conversation_id) is None:
+            return False
+        state["final"] = "epilogo"
+        story.save_state(state)
+        return True
+
+    def next_adventure(self, conversation_id: int) -> dict | None:
+        """«Otra aventura»: una carta decide qué cambia en el mundo y una tirada nueva trae amenazas, misión,
+        lugares y pasos nuevos, con el mismo mundo y los mismos personajes. Devuelve {"mensajes"} o {"error"}."""
+        story = self.story(conversation_id)
+        setup, state = story.load_setup(), story.load_state()
+        if not setup or not setup.get("mundo") or not state.get("fin_aventura") or self.store.get(conversation_id) is None:
+            return None
+        decks = state.get("mazos") or new_decks(self.rng)
+        change = draw_vision(decks, self.rng)
+        # una tirada de actos nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
+        acts = {omens.SETUP_KEY.format(key): c["carta"] + (", invertida" if c["invertida"] else "")
+                for key, c in ((key, draw_vision(decks, self.rng)) for key in omens.STORY_CARDS)}
+        setup = setup | acts
+        spread = omens.stored(setup) + [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
+                                        if key not in (ROMANCE_ROLE[0], "situacion")]
+        characters = story.characters.all()
+        people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
+        told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
+        if chosen := decisions.story_line(state.get("decisiones", [])):
+            told.append(chosen)
+        if fixed := memory.always_line(memory.load(story.diary_path)):
+            told.append(fixed)
+        # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
+        chosen = elements.choose(setup, self.rng)
+        main_key = plots.of(setup)[0]  # aventura nueva, tipo de trama nuevo (sin repetir el anterior al azar)
+        setup["trama_tipo"] = plot_types.choose(main_key, setup, self.rng, avoid=setup.get("trama_tipo", ""))
+        if wants_romance(setup) and not setup.get("romance_tipo"):  # el romance sigue siendo del mismo tipo
+            setup["romance_tipo"] = romance.choose(setup, self.rng)
+        setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
+        shape = new_shape(setup.get("duracion", ""), self.rng, setup)
+        setup["rotacion"] = shape["rotacion"]
+        setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")
+        try:
+            world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
+                                                  self.used_names.recent(), seeded=chosen)
+        except (OSError, ValueError) as e:
+            return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
+        world |= shape
+        setup.pop("rotacion", None)
+        setup.pop("estructura_ambiente", None)
+        self._cast_next(story, characters, faces, world, setup)
+        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
+        healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
+                  + conseq.heal(state.get("consecuencias") or [], "leve"))
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
+                    "tejer", "repaso"):
+            state.pop(key, None)
+        state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
+                  "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
+                                             step_faces(world, setup.get("duracion", ""))),
+                  "inicio_paso": state.get("turno", 0) + 1,
+                  "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
+        story.save_setup(setup | {"mundo": world})
+        story.save_state(state)
+        self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
+        messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
+                    *(f"Se te cura: {conseq.label(h)}" for h in healed),
+                    "**La tirada de esta aventura** · " + " · ".join(f"{c['titulo']}: {c['carta']}"
+                                                                    for c in omens.story_view(setup)),
+                    f"**Nueva aventura** · {world['resumen']}" if world.get("resumen") else "**Nueva aventura**"]
+        for m in messages:
+            self.store.add_message(conversation_id, "tarot", m)
+        return {"mensajes": messages, "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
+                "progreso": self._progress_view(setup | {"mundo": world}, state)}
+
+    @staticmethod
+    def _cast_next(story: Story, characters: list[Character], faces: list[dict], world: dict, setup: dict) -> None:
+        """Los rostros de la nueva aventura: los que ya existían cambian de papel (el interés romántico lo sigue
+        siendo); los nuevos nacen con su ficha. Los que no tienen papel en esta aventura se quedan sin él."""
+        romance = ROMANCE_ROLE[1]
+        roles = {}
+        for face in faces:
+            known = CharacterBook.find(face["nombre"], characters)
+            if known is None:
+                known = Character(face["nombre"], face.get("quien", ""), {THOUGHTS: "", MEMORIES: ""}
+                                  | ({PRONOUNS: face["pronombres"]} if face.get("pronombres") else {}))
+                known.set_feelings(dict(feel.START) | {name: feel.CUSTOM_START for name, _ in custom_feelings(world)})
+                characters.append(known)
+            roles[known.name] = face
+        for c in characters:
+            was_romantic = c.sections.get(ROLE, "").endswith(romance)
+            face = roles.get(c.name)
+            role = face["papel"] if face else ""
+            if was_romantic:
+                role = f"{role} y {romance}" if role else romance
+            c.sections[ROLE] = role
+            if face:
+                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta"), (COMPASS, "brujula")):
+                    if face.get(key):
+                        c.sections[section] = face[key]
+            story.characters.save(c)
+        world["rostros"] = [f"{c.name}: {c.sections[ROLE]}" for c in characters if c.sections.get(ROLE)]

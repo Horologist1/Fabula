@@ -1,0 +1,197 @@
+"""Las pruebas con cartas: el árbitro, el juez de hechos, repartir, jugar, consecuencias e Influencia
+(ver models/trial.py).
+ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
+
+from fabula.models.conversation import Conversation
+from fabula.models.story import Story
+from fabula.models.tarot import discard, draw, new_decks
+from fabula.models import trial
+from fabula.models import facts
+from fabula.models import consequences as conseq
+from fabula.models import offscreen
+from fabula.controllers.turn_prompt import just_talk, CLIMAX_CLOCK
+from fabula.models.world import APTITUDES, aptitudes
+
+INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
+
+
+class Trials:
+    """Parte de ChatController (ver la cabecera del archivo)."""
+
+    def judge(self, conversation_id: int, text: str, forced: bool = False) -> dict | None:
+        """El árbitro mira si lo que intenta el jugador tiene riesgo. None si la partida no existe.
+        Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo."""
+        conversation, setup = self.store.get(conversation_id), self.story(conversation_id).load_setup()
+        if conversation is None or setup is None:
+            return None
+        apt = aptitudes(setup.get("mundo"))
+        if setup.get("mecanicas") == "no" or not apt:
+            return {"riesgo": False}
+        if not forced and just_talk(text):  # charla sin acción ni engaño: sin riesgo y sin gastar una llamada
+            return {"riesgo": False}  # lo que no cuadre lo mira _mismatch, como sin mecánicas
+        turns = conversation.turns()
+        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
+        story = self.story(conversation_id)
+        try:
+            with self._text_turn(), self._measure(story, "arbitro"):
+                verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
+                    setup, story.load_state()) is not None, self._facts_text(story, story.load_state()))
+        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
+            return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
+        # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
+        state = story.load_state()
+        state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
+        story.save_state(state)
+        return verdict
+
+    def _facts_text(self, story: Story, state: dict) -> str:
+        """Los hechos para el juez (facts.py): lo que llevas, quién está en escena, dónde están los demás, los muertos."""
+        return facts.summary(facts.load(state), state.get("presentes", []))
+
+    def _mismatch(self, conversation: Conversation, story: Story, state: dict, text: str) -> str:
+        """Lo que la acción da por hecho y no es así, o «». Con mecánicas lo dice el árbitro en su misma llamada;
+        sin ellas, el juez solo se llama si la acción nombra a alguien que no está o usa algo (facts.worth_checking)."""
+        judged = state.pop("no_cuadra", None)
+        if isinstance(judged, dict) and judged.get("texto") == text:
+            return judged.get("motivo", "")
+        if self.has_mechanics(conversation.id) and not just_talk(text):  # el árbitro no llegó a mirarla
+            return ""  # (falló, o se forzó la prueba); si era charla, no se le preguntó: se sigue como sin mecánicas
+        known = facts.load(state)
+        absent = [c.name for c in story.characters.all() if c.name not in state.get("presentes", [])]
+        if not facts.worth_checking(text, known, absent):
+            return ""
+        turns = conversation.turns()
+        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        try:
+            with self._text_turn(), self._measure(story, "juez"):
+                return facts.check(self.client, text, self._facts_text(story, state), scene)
+        except (OSError, ValueError):  # sin juez se narra igual
+            return ""
+
+    def has_mechanics(self, conversation_id: int) -> bool:
+        """Si la partida juega con pruebas: con mecánicas elegidas y con aptitudes (las antiguas no las tienen)."""
+        setup = self.story(conversation_id).load_setup() or {}
+        return setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo")))
+
+    def start_trial(self, conversation_id: int, suit: str, difficulty: str, burdened: bool = False) -> dict | None:
+        """Reparte una prueba: tu mano (puntos en la aptitud + 2; una menos si te estorba una consecuencia)
+        y la carta que juega el mundo."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if setup is None or self.store.get(conversation_id) is None:
+            return None
+        state = story.load_state()
+        decks = state.get("mazos") or new_decks(self.rng)
+        old = state.get("prueba")
+        if old and "resultado" not in old:  # una prueba abandonada (p. ej. al recargar): sus cartas vuelven al descarte
+            discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
+        points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
+        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
+        state["mazos"] = decks
+        story.save_state(state)
+        t = state["prueba"]
+        return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
+                "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened}
+
+    def play_card(self, conversation_id: int, card: str) -> dict | None:
+        """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
+        "influencia", "consecuencias"}, o None si no hay prueba o la carta no es tuya.
+        Un fallo deja una consecuencia, más grave cuanto más pierdas."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        t = state.get("prueba")
+        influence = state.get("influencia", [])
+        if not t or "resultado" in t or self.store.get(conversation_id) is None:
+            return None
+        if card in t["mano"]:
+            t["resultado"] = trial.play(state["mazos"], t, card)
+            spent = ""
+        elif card in influence:
+            t["resultado"] = trial.resolve(card, t["mundo"], t["palo"])
+            influence.remove(card)
+            discard(state["mazos"], "numeros", t["mano"] + t["robadas_mundo"] + [card])
+            spent = " (de tu Influencia)"
+        else:
+            return None
+        t["jugada"] = card
+        message = (f"**Prueba de {APTITUDES[t['palo']]}** ({t['dificultad']}) · juegas *{card}*{spent} "
+                   f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
+        self.store.add_message(conversation_id, "tarot", message)
+        messages = [message]
+        if t["resultado"] == "fallo":
+            state["amenaza"] = offscreen.advance(state.get("amenaza", 0))  # cada fallo acerca lo que acecha
+            gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card))
+            messages += self._add_consequence(conversation_id, state, t, gravity)
+        elif t["resultado"] == "total":
+            messages += self._advance_clock(conversation_id, state, t, 2)
+        story.save_state(state)
+        return self._trial_update(t, messages, state)
+
+    def choose(self, conversation_id: int, choice: str) -> dict | None:
+        """Tras un éxito con complicación: «precio» (lo consigues, con una consecuencia leve) o «retirarse»."""
+        story = self.story(conversation_id)
+        state = story.load_state()
+        t = state.get("prueba")
+        if not t or t.get("resultado") != "complicacion" or "eleccion" in t or choice not in ("precio", "retirarse"):
+            return None
+        t["eleccion"] = choice
+        messages = (self._add_consequence(conversation_id, state, t, "leve") + self._advance_clock(
+            conversation_id, state, t, 1)) if choice == "precio" else []
+        story.save_state(state)
+        return self._trial_update(t, messages, state)
+
+    def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
+        return {"resultado": t["resultado"], "mensajes": [m for m in messages if m],
+                "influencia": state.get("influencia", []), "consecuencias": self._consequences_view(state),
+                "final": bool(state.get("final"))}
+
+    def _add_consequence(self, conversation_id: int, state: dict, t: dict, gravity: str) -> list[str]:
+        """Apunta la consecuencia de la prueba (su tipo sale de la aptitud) y devuelve los avisos del chat.
+        Recibir una consecuencia devuelve una carta de Influencia. Con la muerte activada, puede ser el final."""
+        setup = self.story(conversation_id).load_setup() or {}
+        slots = state.setdefault("consecuencias", conseq.empty())
+        slot, dead = conseq.add(slots, gravity, conseq.KIND[t["palo"]], setup.get("muerte") == "sí",
+                                state.get("turno", 0) + 1)  # el turno que se va a narrar
+        if dead:
+            state["final"] = "muerte"
+        if slot is None:
+            t["consecuencia"] = {"final": True}
+            message = "**Es demasiado.** No te quedan fuerzas: la historia llega a su final."
+        else:
+            entry = slots[slot]
+            t["consecuencia"] = {"gravedad": entry["gravedad"], "tipo": entry["tipo"], "final": dead}
+            state["consecuencia_pendiente"] = slot  # el analista le pondrá nombre al leer la narración
+            message = f"**Consecuencia {entry['gravedad']}** ({entry['tipo']})" + (
+                " · **es la última: la historia llega a su final**" if dead else "")
+        self.store.add_message(conversation_id, "tarot", message)
+        return [message, self._recover_influence(conversation_id, state)]
+
+    def _advance_clock(self, conversation_id: int, state: dict, t: dict, amount: int) -> list[str]:
+        """En el clímax, un éxito llena casillas del reloj; al llenarse, el clímax se resuelve."""
+        clock = self._climax_clock(self.story(conversation_id).load_setup() or {}, state)
+        if clock is None or state.get("climax_resuelto"):
+            return []
+        state["reloj"] = min(CLIMAX_CLOCK, clock + amount)
+        dots = "●" * state["reloj"] + "○" * (CLIMAX_CLOCK - state["reloj"])
+        message = f"**Reloj del clímax** {dots}"
+        if state["reloj"] >= CLIMAX_CLOCK:
+            state["climax_resuelto"] = t["climax_resuelto"] = True
+            message += " · **¡lo consigues!**"
+        self.store.add_message(conversation_id, "tarot", message)
+        return [message]
+
+    @staticmethod
+    def _consequences_view(state: dict) -> list[dict | None]:
+        return [dict(e, etiqueta=conseq.label(e)) if e else None
+                for e in state.get("consecuencias") or conseq.empty()]
+
+    def _recover_influence(self, conversation_id: int, state: dict) -> str:
+        """Roba una carta de Influencia, sin pasar de INFLUENCE_MAX, y lo avisa en el chat. Devuelve el aviso."""
+        influence = state.setdefault("influencia", [])
+        if len(influence) >= INFLUENCE_MAX or "mazos" not in state:
+            return ""
+        influence.append(draw(state["mazos"], "numeros", self.rng, keep=True))
+        message = f"Recuperas una carta de Influencia: *{influence[-1]}*"
+        self.store.add_message(conversation_id, "tarot", message)
+        return message

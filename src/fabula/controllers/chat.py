@@ -1,5 +1,4 @@
 import contextlib
-import inspect
 import random
 import shutil
 import threading
@@ -16,17 +15,19 @@ from fabula.models import feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
-from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
-from fabula.models import trial
+from fabula.models.tarot import draw, draw_vision, label, new_decks
 from fabula.models import facts
 from fabula.models import consequences as conseq
-from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
-from fabula.models import plot_types, review, romance, usage
+from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
+from fabula.models import plot_types, romance, usage
 from fabula.models.used_names import UsedNames
-from fabula.controllers.turn_prompt import (just_talk, CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
-                                            SUMMARY_SENT, TurnPrompt)
-from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
-                                 card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
+from fabula.controllers.adventure import Adventure
+from fabula.controllers.painting import PROTAGONIST_FILE, Painting
+from fabula.controllers.trials import INFLUENCE_MAX, Trials
+from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS,
+                                            TurnPrompt)
+from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes,
+                                 card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, mission_index)
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
@@ -46,7 +47,6 @@ Dónde está: {place}. En escena: {present}. Tema de la escena: {theme}
 Lo último que ha pasado:
 {last}
 {language}"""
-INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
 CLIMAX_TURN_LIMIT = 20   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
@@ -55,13 +55,10 @@ KNOWN_AFTER = 3  # escenas con un rostro para que su ficha diga lo que quiere y 
 WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
 SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
               "una IA de internet: pulsa «Cambiar» junto al modelo y elige «En internet, con tu clave».")
-PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún personaje se llama así por slug
-PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
-IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
 EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 
 
-class ChatController(TurnPrompt):
+class ChatController(Trials, Painting, Adventure, TurnPrompt):
     """Coordina la Vista con los modelos: partidas guardadas, sus fichas de personajes y el cliente de Ollama.
 
     Cada turno tiene dos pasos:
@@ -694,93 +691,15 @@ class ChatController(TurnPrompt):
 
     # --- retratos de los personajes (ver models/portraits.py e image_setup.py) ---
 
-    @staticmethod
-    def _portraits_dir(story: Story) -> Path:
-        return story.folder / "imagenes"
 
-    def _portrait_path(self, story: Story, character: Character) -> Path:
-        return self._portraits_dir(story) / f"{slug(character.name)}.png"
 
-    def _portrait_url(self, conversation_id: int, story: Story, character: Character | None,
-                      path: Path | None = None) -> str:
-        path = path or self._portrait_path(story, character)
-        if not path.exists():
-            return ""
-        return f"/conversations/{int(conversation_id)}/retratos/{path.name}?v={int(path.stat().st_mtime)}"
 
-    def portrait_file(self, conversation_id: int, filename: str) -> Path | None:
-        path = self._portraits_dir(self.story(conversation_id)) / filename
-        return path if path.is_file() else None
 
-    def wants_portraits(self, conversation_id: int) -> bool:
-        setup = self.story(conversation_id).load_setup() or {}
-        return bool(self.painter) and setup.get("imagenes") == "sí"
 
-    def paint_portraits(self, conversation_id: int) -> dict | None:
-        """Pinta los retratos que falten (rostros recién creados, personajes nuevos) en una sola tanda: saca a Gemma
-        de la tarjeta, arranca el motor, pinta y lo para. Devuelve {"pintados": [nombres]} o {"error"}."""
-        story = self.story(conversation_id)
-        setup = story.load_setup()
-        if setup is None or self.store.get(conversation_id) is None:
-            return None
-        if not self.wants_portraits(conversation_id):
-            return {"pintados": []}
-        targets = [(c, self._portrait_path(story, c)) for c in story.characters.all()]
-        if setup.get("nombre"):  # también el tuyo, en la misma tanda (cada tanda arranca y para el motor)
-            targets.insert(0, (self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE))
-        missing = [(c, path) for c, path in targets if not path.exists()]
-        if not missing:
-            return {"pintados": []}
-        error = self._paint(story, setup, [c for c, _ in missing], [path for _, path in missing])
-        # si el narrador cortó la tanda, solo cuentan los que se pintaron; el resto, en la siguiente
-        done = [(c, path) for c, path in missing if path.exists()]
-        result = {"pintados": [c.name for c, _ in done], "faltan": len(missing) - len(done)}
-        mine = next((path for c, path in done if path.name == PROTAGONIST_FILE), None)
-        if mine:
-            result["protagonista"] = self._portrait_url(conversation_id, story, None, mine)
-        return result | ({"error": error} if error else {})
 
-    def repaint_portrait(self, conversation_id: int, name: str) -> dict | None:
-        """«Repintar»: otra semilla al azar (otra cara y otra composición), con lo que diga ahora su ficha
-        (si se ha editado el aspecto, cuenta). None si no existe el personaje; {"error"} si no se pudo."""
-        story = self.story(conversation_id)
-        setup = story.load_setup()
-        target = self._portrait_target(story, setup, name) if setup else None
-        if target is None or not self.painter:  # con un pintor basta: la protagonista se pinta aunque la partida no
-            return None
-        character, path = target
-        error = self._paint(story, setup, [character], [path])
-        return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
-    @staticmethod
-    def _protagonist(setup: dict) -> Character:
-        """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
-        who = definers(setup).get("eres") or setup.get("quien", "")
-        # sin aspecto en la ficha, su descripción del formulario (puede que hable de su aspecto)
-        sections = {LOOKS: setup.get("aspecto") or setup.get("quien", ""), PRONOUNS: setup.get("pronombres", "")}
-        return Character(setup.get("nombre") or "Protagonista", who, {k: v for k, v in sections.items() if v})
 
-    def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:
-        """(personaje, archivo de su retrato) para ese nombre; la protagonista va en «protagonista.png»."""
-        if setup.get("nombre") and same_person(name, setup["nombre"]):
-            return self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE
-        character = CharacterBook.find(name, story.characters.all())
-        return (character, self._portrait_path(story, character)) if character else None
 
-    def set_portrait(self, conversation_id: int, name: str, image: bytes) -> dict | None:
-        """«Poner imagen»: el jugador pone su propio retrato (de internet o dibujado por él), sin IA de imágenes.
-        Sustituye al que hubiera. None si no existe el personaje; {"error"} si no es una imagen."""
-        story = self.story(conversation_id)
-        setup = story.load_setup()
-        target = self._portrait_target(story, setup, name) if setup else None
-        if target is None:
-            return None
-        if len(image) > PORTRAIT_MAX_BYTES or not image.startswith(IMAGE_SIGNATURES):
-            return {"error": "Esa imagen no vale: tiene que ser PNG, JPG, WEBP o GIF, de menos de 8 MB."}
-        character, path = target
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(image)  # se llama .png aunque sea JPG, como los de Infomaniak: el navegador lo reconoce igual
-        return {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
     @contextlib.contextmanager
     def _measure(self, story: Story, kind: str):
@@ -821,205 +740,20 @@ class ChatController(TurnPrompt):
     def _text_wants_gpu(self) -> bool:
         return self._text_waiters > 0
 
-    def _paint(self, story: Story, setup: dict, characters: list[Character], paths: list[Path] | None = None) -> str:
-        """Pinta una tanda (sacando antes a Gemma de la tarjeta). Devuelve el error, o "" si ha ido bien."""
-        build = getattr(self.painter, "prompt", portraits.prompt)  # los retratos en internet llevan su prompt corto
-        paths = paths or [self._portrait_path(story, c) for c in characters]
-        seeds = [portraits.new_seed(self.rng) for _ in characters]  # cada pintada, otra: más variedad
-        jobs = [(path, build(c, setup, n), n) for c, path, n in zip(characters, paths, seeds)]
-        with self._gpu_lock:
-            if self._text_wants_gpu():  # el narrador va primero: esta tanda, después
-                return ""
-            try:
-                if hasattr(self.client, "unload") and self.client.model:
-                    self.client.unload()
-                if "stop" in inspect.signature(self.painter).parameters:
-                    self.painter(jobs, stop=self._text_wants_gpu)
-                else:
-                    self.painter(jobs)
-            except (OSError, ValueError) as e:
-                return f"No se pudieron pintar los retratos: {e}"
-        return ""
 
     # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
 
-    def judge(self, conversation_id: int, text: str, forced: bool = False) -> dict | None:
-        """El árbitro mira si lo que intenta el jugador tiene riesgo. None si la partida no existe.
-        Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo."""
-        conversation, setup = self.store.get(conversation_id), self.story(conversation_id).load_setup()
-        if conversation is None or setup is None:
-            return None
-        apt = aptitudes(setup.get("mundo"))
-        if setup.get("mecanicas") == "no" or not apt:
-            return {"riesgo": False}
-        if not forced and just_talk(text):  # charla sin acción ni engaño: sin riesgo y sin gastar una llamada
-            return {"riesgo": False}  # lo que no cuadre lo mira _mismatch, como sin mecánicas
-        turns = conversation.turns()
-        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
-        burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
-        story = self.story(conversation_id)
-        try:
-            with self._text_turn(), self._measure(story, "arbitro"):
-                verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
-                    setup, story.load_state()) is not None, self._facts_text(story, story.load_state()))
-        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
-            return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
-        # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
-        state = story.load_state()
-        state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
-        story.save_state(state)
-        return verdict
 
-    def _facts_text(self, story: Story, state: dict) -> str:
-        """Los hechos para el juez (facts.py): lo que llevas, quién está en escena, dónde están los demás, los muertos."""
-        return facts.summary(facts.load(state), state.get("presentes", []))
 
-    def _mismatch(self, conversation: Conversation, story: Story, state: dict, text: str) -> str:
-        """Lo que la acción da por hecho y no es así, o «». Con mecánicas lo dice el árbitro en su misma llamada;
-        sin ellas, el juez solo se llama si la acción nombra a alguien que no está o usa algo (facts.worth_checking)."""
-        judged = state.pop("no_cuadra", None)
-        if isinstance(judged, dict) and judged.get("texto") == text:
-            return judged.get("motivo", "")
-        if self.has_mechanics(conversation.id) and not just_talk(text):  # el árbitro no llegó a mirarla
-            return ""  # (falló, o se forzó la prueba); si era charla, no se le preguntó: se sigue como sin mecánicas
-        known = facts.load(state)
-        absent = [c.name for c in story.characters.all() if c.name not in state.get("presentes", [])]
-        if not facts.worth_checking(text, known, absent):
-            return ""
-        turns = conversation.turns()
-        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
-        try:
-            with self._text_turn(), self._measure(story, "juez"):
-                return facts.check(self.client, text, self._facts_text(story, state), scene)
-        except (OSError, ValueError):  # sin juez se narra igual
-            return ""
 
-    def has_mechanics(self, conversation_id: int) -> bool:
-        """Si la partida juega con pruebas: con mecánicas elegidas y con aptitudes (las antiguas no las tienen)."""
-        setup = self.story(conversation_id).load_setup() or {}
-        return setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo")))
 
-    def start_trial(self, conversation_id: int, suit: str, difficulty: str, burdened: bool = False) -> dict | None:
-        """Reparte una prueba: tu mano (puntos en la aptitud + 2; una menos si te estorba una consecuencia)
-        y la carta que juega el mundo."""
-        story = self.story(conversation_id)
-        setup = story.load_setup()
-        if setup is None or self.store.get(conversation_id) is None:
-            return None
-        state = story.load_state()
-        decks = state.get("mazos") or new_decks(self.rng)
-        old = state.get("prueba")
-        if old and "resultado" not in old:  # una prueba abandonada (p. ej. al recargar): sus cartas vuelven al descarte
-            discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
-        points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
-        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
-        state["mazos"] = decks
-        story.save_state(state)
-        t = state["prueba"]
-        return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
-                "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened}
 
-    def play_card(self, conversation_id: int, card: str) -> dict | None:
-        """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
-        "influencia", "consecuencias"}, o None si no hay prueba o la carta no es tuya.
-        Un fallo deja una consecuencia, más grave cuanto más pierdas."""
-        story = self.story(conversation_id)
-        state = story.load_state()
-        t = state.get("prueba")
-        influence = state.get("influencia", [])
-        if not t or "resultado" in t or self.store.get(conversation_id) is None:
-            return None
-        if card in t["mano"]:
-            t["resultado"] = trial.play(state["mazos"], t, card)
-            spent = ""
-        elif card in influence:
-            t["resultado"] = trial.resolve(card, t["mundo"], t["palo"])
-            influence.remove(card)
-            discard(state["mazos"], "numeros", t["mano"] + t["robadas_mundo"] + [card])
-            spent = " (de tu Influencia)"
-        else:
-            return None
-        t["jugada"] = card
-        message = (f"**Prueba de {APTITUDES[t['palo']]}** ({t['dificultad']}) · juegas *{card}*{spent} "
-                   f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
-        self.store.add_message(conversation_id, "tarot", message)
-        messages = [message]
-        if t["resultado"] == "fallo":
-            state["amenaza"] = offscreen.advance(state.get("amenaza", 0))  # cada fallo acerca lo que acecha
-            gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card))
-            messages += self._add_consequence(conversation_id, state, t, gravity)
-        elif t["resultado"] == "total":
-            messages += self._advance_clock(conversation_id, state, t, 2)
-        story.save_state(state)
-        return self._trial_update(t, messages, state)
 
-    def choose(self, conversation_id: int, choice: str) -> dict | None:
-        """Tras un éxito con complicación: «precio» (lo consigues, con una consecuencia leve) o «retirarse»."""
-        story = self.story(conversation_id)
-        state = story.load_state()
-        t = state.get("prueba")
-        if not t or t.get("resultado") != "complicacion" or "eleccion" in t or choice not in ("precio", "retirarse"):
-            return None
-        t["eleccion"] = choice
-        messages = (self._add_consequence(conversation_id, state, t, "leve") + self._advance_clock(
-            conversation_id, state, t, 1)) if choice == "precio" else []
-        story.save_state(state)
-        return self._trial_update(t, messages, state)
 
-    def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
-        return {"resultado": t["resultado"], "mensajes": [m for m in messages if m],
-                "influencia": state.get("influencia", []), "consecuencias": self._consequences_view(state),
-                "final": bool(state.get("final"))}
 
-    def _add_consequence(self, conversation_id: int, state: dict, t: dict, gravity: str) -> list[str]:
-        """Apunta la consecuencia de la prueba (su tipo sale de la aptitud) y devuelve los avisos del chat.
-        Recibir una consecuencia devuelve una carta de Influencia. Con la muerte activada, puede ser el final."""
-        setup = self.story(conversation_id).load_setup() or {}
-        slots = state.setdefault("consecuencias", conseq.empty())
-        slot, dead = conseq.add(slots, gravity, conseq.KIND[t["palo"]], setup.get("muerte") == "sí",
-                                state.get("turno", 0) + 1)  # el turno que se va a narrar
-        if dead:
-            state["final"] = "muerte"
-        if slot is None:
-            t["consecuencia"] = {"final": True}
-            message = "**Es demasiado.** No te quedan fuerzas: la historia llega a su final."
-        else:
-            entry = slots[slot]
-            t["consecuencia"] = {"gravedad": entry["gravedad"], "tipo": entry["tipo"], "final": dead}
-            state["consecuencia_pendiente"] = slot  # el analista le pondrá nombre al leer la narración
-            message = f"**Consecuencia {entry['gravedad']}** ({entry['tipo']})" + (
-                " · **es la última: la historia llega a su final**" if dead else "")
-        self.store.add_message(conversation_id, "tarot", message)
-        return [message, self._recover_influence(conversation_id, state)]
 
-    def _advance_clock(self, conversation_id: int, state: dict, t: dict, amount: int) -> list[str]:
-        """En el clímax, un éxito llena casillas del reloj; al llenarse, el clímax se resuelve."""
-        clock = self._climax_clock(self.story(conversation_id).load_setup() or {}, state)
-        if clock is None or state.get("climax_resuelto"):
-            return []
-        state["reloj"] = min(CLIMAX_CLOCK, clock + amount)
-        dots = "●" * state["reloj"] + "○" * (CLIMAX_CLOCK - state["reloj"])
-        message = f"**Reloj del clímax** {dots}"
-        if state["reloj"] >= CLIMAX_CLOCK:
-            state["climax_resuelto"] = t["climax_resuelto"] = True
-            message += " · **¡lo consigues!**"
-        self.store.add_message(conversation_id, "tarot", message)
-        return [message]
 
-    @staticmethod
-    def _consequences_view(state: dict) -> list[dict | None]:
-        return [dict(e, etiqueta=conseq.label(e)) if e else None
-                for e in state.get("consecuencias") or conseq.empty()]
 
-    def _recover_influence(self, conversation_id: int, state: dict) -> str:
-        """Roba una carta de Influencia, sin pasar de INFLUENCE_MAX, y lo avisa en el chat. Devuelve el aviso."""
-        influence = state.setdefault("influencia", [])
-        if len(influence) >= INFLUENCE_MAX or "mazos" not in state:
-            return ""
-        influence.append(draw(state["mazos"], "numeros", self.rng, keep=True))
-        message = f"Recuperas una carta de Influencia: *{influence[-1]}*"
-        self.store.add_message(conversation_id, "tarot", message)
-        return message
 
     # --- paso 2: analizar y actualizar las fichas ---
 
@@ -1233,278 +967,18 @@ class ChatController(TurnPrompt):
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 
-    def weave(self, conversation_id: int) -> dict | None:
-        """La pausa al llegar a un gran momento («La historia se está tejiendo…»). Si empieza una parte nueva, la IA
-        lee antes TODA la memoria (review.py) y escribe un repaso; con él se planea la parte (_prepare_missions).
-        None si la partida no existe; sin mensajes si no había nada pendiente."""
-        if self.store.get(conversation_id) is None:
-            return None
-        story = self.story(conversation_id)
-        with self._analysis_lock, self._text_turn():
-            return self._weave(conversation_id, story)
 
-    def _weave(self, conversation_id: int, story: Story) -> dict:
-        state = story.load_state()
-        step = state.pop("tejer", None)
-        setup = story.load_setup() or {}
-        kinds = self._kinds(setup)
-        if step is None or not setup.get("mundo") or step >= len(kinds):
-            story.save_state(state)
-            return {"mensajes": []}
-        new_part = kinds[step] == "suceso"
-        summary = ""
-        if new_part:
-            n = kinds[:step + 1].count("suceso") + 1
-            try:
-                with self._measure(story, "repaso"):
-                    summary = review.review(self.client, self._memory_sections(story, setup, state), n - 1,
-                                            setup.get("nombre", ""))
-            except (OSError, ValueError):
-                summary = ""  # sin repaso se planea como antes: con lo último que ha pasado
-            if summary:
-                state["repaso"] = summary
-        setup = self._prepare_missions(story, setup, step, state, summary)
-        messages = []
-        if new_part:
-            n, goal = self._part(setup, state)
-            messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")))
-        story.save_state(state)
-        for role, content in messages:
-            self.store.add_message(conversation_id, role, content)
-        return {"mensajes": [{"role": role, "content": content} for role, content in messages],
-                "objetivo": state.get("objetivo") or self._goal(setup, state)}
 
-    def _memory_sections(self, story: Story, setup: dict, state: dict) -> list[tuple[str, list[str]]]:
-        """Toda la memoria de la partida, por apartados, para el repaso entre partes. Lo archivado en el Diario no
-        entra (el jugador lo ha apartado). De lo más antiguo a lo más reciente: si hay que condensar, se condensa
-        antes lo antiguo."""
-        world = setup.get("mundo") or {}
-        diary = memory.load(story.diary_path)
-        archived = {memory.without_turn(a) for a in diary[memory.ARCHIVE]}
-        chronicle = [c for c in story.load_chronicle() if memory.without_turn(c) not in archived]
-        n, goal = self._part(setup, state)
-        hilos = threads.load(story.threads_path)
-        faces = []
-        for c in story.characters.all():
-            if not c.sections.get(ROLE):
-                continue
-            bits = [f"papel: {c.sections[ROLE]}"]
-            if c.sections.get(WANTS):
-                bits.append(f"quiere: {c.sections[WANTS]}")
-            if c.sections.get(arcs.LINKS):
-                bits.append("lazos: " + " ".join(c.sections[arcs.LINKS].split()))
-            last = state.get("ultimo_turno_visto", {}).get(c.name)
-            bits.append(f"visto por última vez en el turno {last}" if last else "aún no ha salido en escena")
-            bits += [memory.without_turn(m) for m in c.memories[-3:]]
-            faces.append(f"{c.name}: " + "; ".join(" ".join(str(b).split()) for b in bits))
-        moves = [f"{m['nombre']} movió ficha fuera de escena ({'le salió bien' if not m.get('invertida') else 'se le torció'})"
-                 for m in state.get("movimientos", [])]
-        situation = [f"Objetivo final: {world['objetivo_final']}" if world.get("objetivo_final") else "",
-                     f"Objetivo de la parte {n}, que termina: {goal}" if goal else "",
-                     f"Secreto del mundo (el protagonista ha visto {state.get('pistas', 0)} pistas): {world['secreto']}"
-                     if world.get("secreto") else "",
-                     offscreen.threat_line(state.get("amenaza", 0))]
-        return [("Lo que pasó hace tiempo (resumen)", story.load_summary()),
-                ("Los pasos de la aventura", story.load_log()),
-                ("Crónica, turno a turno", chronicle),
-                ("Lo que el jugador quiere tener siempre presente", diary[memory.ALWAYS]),
-                ("Hilos abiertos", [threads.text_of(t) for t in hilos[threads.OPEN]]),
-                ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
-                ("Los rostros", faces),
-                ("Fuera de escena", moves),
-                ("Dónde estamos", situation)]
 
-    @staticmethod
-    def _act(kinds: list[str], step: int) -> str:
-        """«Acto II · » para las mini-misiones de las 9Qs (según los sucesos que van antes); "" en lo demás."""
-        if step >= len(kinds) or kinds[step] != "mision" or "climax" not in kinds or kinds.count("suceso") < 3:
-            return ""
-        before = kinds[:step].count("suceso")
-        return ("Acto I · ", "Acto II · ", "Acto II · ", "Acto III · ")[min(before, 3)]
 
-    def _log_step(self, story: Story, state: dict, setup: dict, steps: list, kinds: list[str], step: int,
-                  turn: int) -> None:
-        """Apunta en aventura.md cómo terminó el paso: lo que la crónica recogió mientras duraba (sin llamar a la IA)."""
-        since = state.get("inicio_paso", 0)
-        facts = [line.partition(") ")[2] for line in story.load_chronicle()
-                 if line.startswith("(Turno ") and since <= int(line[7:].partition(")")[0] or 0) <= turn]
-        result = " ".join(facts[-3:]) or "pasó sin nada destacado."
-        story.add_log(state.get("aventura", 1), f"{self._act(kinds, step)}{steps[step][0]}: {result}")
 
-    def _prepare_missions(self, story: Story, setup: dict, step: int, state: dict | None = None,
-                          summary: str = "") -> dict:
-        """Al llegar a un gran momento (lo que mueve el mundo o el clímax), con lo que ya ha pasado: la IA concreta
-        cómo ocurre ese momento en esta historia (se guarda en state["momentos"], si llega `state`) y prepara los
-        lugares de las mini-misiones que vienen detrás (hasta el siguiente suceso o el clímax). Una sola llamada.
-        Si la IA falla, el narrador sigue con la plantilla e improvisa los lugares."""
-        kinds, world = self._kinds(setup), setup["mundo"]
-        missing, first = 0, 0
-        if setup.get("duracion") in DURATIONS:
-            after = kinds[step + 1:]
-            coming = next((i for i, k in enumerate(after) if k != "mision"), len(after))
-            start = mission_index(kinds, step + 1)
-            missing = max(0, start + coming - len(world.get("localizaciones", []))) if coming else 0
-            first = start + coming - missing
-        steps = self._steps(setup, state)
-        event = steps[step] if state is not None and step < len(steps) else ()
-        if not missing and not event:
-            return setup
-        moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
-        told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
-        if summary:  # el repaso de toda la memoria (la pausa entre partes): va primero, es lo que más pesa
-            told.insert(0, f"Repaso de toda la historia hasta aquí: {summary}")
-        pending = threads.load(story.threads_path)[threads.OPEN]
-        if pending:
-            told.append("Hilos que siguen abiertos: " + " ".join(threads.text_of(t) for t in pending))
-        if state is not None and (chosen := decisions.story_line(state.get("decisiones", []))):
-            told.append(chosen)
-        if state is not None:
-            told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
-        if fixed := memory.always_line(memory.load(story.diary_path)):
-            told.append(fixed)
-        part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
-        try:
-            act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
-            with self._measure(story, "parte"):
-                new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                             self.used_names.recent(), event, part, act)
-        except (OSError, ValueError):
-            return setup
-        if happens:
-            state.setdefault("momentos", {})[str(step)] = happens
-        if part:
-            n = kinds[:step + 1].count("suceso") + 1
-            if part.get("cierre"):
-                story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
-            if part.get("objetivo"):
-                state.setdefault("partes", {})[str(n)] = part["objetivo"]
-        if not new:
-            return setup
-        # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
-        world = world | {"localizaciones": world.get("localizaciones", [])[:first] + new}
-        setup = setup | {"mundo": world}
-        story.save_setup(setup)
-        self.used_names.add(*(p.partition(":")[0] for p in new))
-        return setup
 
-    def _progress_view(self, setup: dict, state: dict) -> dict | None:
-        """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
-        {"aventura", "terminada": True}. None si la partida no tiene pasos."""
-        steps = self._steps(setup)
-        if not steps:
-            return None
-        i, n = min(state.get("paso", 0), len(steps) - 1), state.get("aventura", 1)
-        return {"aventura": n, "terminada": True} if i == len(steps) - 1 else {"aventura": n, "paso": i + 1,
-                                                                             "total": len(steps) - 1}
 
-    def _clock_view(self, setup: dict, state: dict) -> dict | None:
-        clock = self._climax_clock(setup, state)
-        return {"valor": clock, "total": CLIMAX_CLOCK} if clock is not None else None
 
     # --- tras el clímax: terminar aquí u otra aventura en el mismo mundo ---
 
-    def end_story(self, conversation_id: int) -> bool:
-        """«Terminar aquí»: el próximo turno, el narrador cuenta el epílogo y la partida se cierra."""
-        story = self.story(conversation_id)
-        state = story.load_state()
-        if not state.pop("fin_aventura", False) or self.store.get(conversation_id) is None:
-            return False
-        state["final"] = "epilogo"
-        story.save_state(state)
-        return True
 
-    def next_adventure(self, conversation_id: int) -> dict | None:
-        """«Otra aventura»: una carta decide qué cambia en el mundo y una tirada nueva trae amenazas, misión,
-        lugares y pasos nuevos, con el mismo mundo y los mismos personajes. Devuelve {"mensajes"} o {"error"}."""
-        story = self.story(conversation_id)
-        setup, state = story.load_setup(), story.load_state()
-        if not setup or not setup.get("mundo") or not state.get("fin_aventura") or self.store.get(conversation_id) is None:
-            return None
-        decks = state.get("mazos") or new_decks(self.rng)
-        change = draw_vision(decks, self.rng)
-        # una tirada de actos nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
-        acts = {omens.SETUP_KEY.format(key): c["carta"] + (", invertida" if c["invertida"] else "")
-                for key, c in ((key, draw_vision(decks, self.rng)) for key in omens.STORY_CARDS)}
-        setup = setup | acts
-        spread = omens.stored(setup) + [{"posicion": key} | draw_vision(decks, self.rng) for key in POSITIONS
-                                        if key not in (ROMANCE_ROLE[0], "situacion")]
-        characters = story.characters.all()
-        people = [f"{c.name} ({c.sections[ROLE]})" if c.sections.get(ROLE) else c.name for c in characters]
-        told = story.load_summary()[-SUMMARY_SENT:] + story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
-        if chosen := decisions.story_line(state.get("decisiones", [])):
-            told.append(chosen)
-        if fixed := memory.always_line(memory.load(story.diary_path)):
-            told.append(fixed)
-        # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
-        chosen = elements.choose(setup, self.rng)
-        main_key = plots.of(setup)[0]  # aventura nueva, tipo de trama nuevo (sin repetir el anterior al azar)
-        setup["trama_tipo"] = plot_types.choose(main_key, setup, self.rng, avoid=setup.get("trama_tipo", ""))
-        if wants_romance(setup) and not setup.get("romance_tipo"):  # el romance sigue siendo del mismo tipo
-            setup["romance_tipo"] = romance.choose(setup, self.rng)
-        setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
-        shape = new_shape(setup.get("duracion", ""), self.rng, setup)
-        setup["rotacion"] = shape["rotacion"]
-        setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")
-        try:
-            world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
-                                                  self.used_names.recent(), seeded=chosen)
-        except (OSError, ValueError) as e:
-            return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
-        world |= shape
-        setup.pop("rotacion", None)
-        setup.pop("estructura_ambiente", None)
-        self._cast_next(story, characters, faces, world, setup)
-        steps = [draw_vision(decks, self.rng) for _ in self._steps(setup | {"mundo": world})[:-1]]
-        healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
-                  + conseq.heal(state.get("consecuencias") or [], "leve"))
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
-                    "tejer", "repaso"):
-            state.pop(key, None)
-        state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
-                  "elementos": elements.deal(chosen, self._kinds(setup | {"mundo": world}), decks, self.rng,
-                                             step_faces(world, setup.get("duracion", ""))),
-                  "inicio_paso": state.get("turno", 0) + 1,
-                  "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
-        story.save_setup(setup | {"mundo": world})
-        story.save_state(state)
-        self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
-        messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
-                    *(f"Se te cura: {conseq.label(h)}" for h in healed),
-                    "**La tirada de esta aventura** · " + " · ".join(f"{c['titulo']}: {c['carta']}"
-                                                                    for c in omens.story_view(setup)),
-                    f"**Nueva aventura** · {world['resumen']}" if world.get("resumen") else "**Nueva aventura**"]
-        for m in messages:
-            self.store.add_message(conversation_id, "tarot", m)
-        return {"mensajes": messages, "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
-                "progreso": self._progress_view(setup | {"mundo": world}, state)}
 
-    @staticmethod
-    def _cast_next(story: Story, characters: list[Character], faces: list[dict], world: dict, setup: dict) -> None:
-        """Los rostros de la nueva aventura: los que ya existían cambian de papel (el interés romántico lo sigue
-        siendo); los nuevos nacen con su ficha. Los que no tienen papel en esta aventura se quedan sin él."""
-        romance = ROMANCE_ROLE[1]
-        roles = {}
-        for face in faces:
-            known = CharacterBook.find(face["nombre"], characters)
-            if known is None:
-                known = Character(face["nombre"], face.get("quien", ""), {THOUGHTS: "", MEMORIES: ""}
-                                  | ({PRONOUNS: face["pronombres"]} if face.get("pronombres") else {}))
-                known.set_feelings(dict(feel.START) | {name: feel.CUSTOM_START for name, _ in custom_feelings(world)})
-                characters.append(known)
-            roles[known.name] = face
-        for c in characters:
-            was_romantic = c.sections.get(ROLE, "").endswith(romance)
-            face = roles.get(c.name)
-            role = face["papel"] if face else ""
-            if was_romantic:
-                role = f"{role} y {romance}" if role else romance
-            c.sections[ROLE] = role
-            if face:
-                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta"), (COMPASS, "brujula")):
-                    if face.get(key):
-                        c.sections[section] = face[key]
-            story.characters.save(c)
-        world["rostros"] = [f"{c.name}: {c.sections[ROLE]}" for c in characters if c.sections.get(ROLE)]
 
     @staticmethod
     def _pending_consequence(state: dict) -> str:
