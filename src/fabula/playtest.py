@@ -36,7 +36,8 @@ PLAYER_PROMPT = """\
 Juegas una partida de rol como el protagonista: {me}. Es una historia de {kind}, en tono {tone}: juega acorde \
 con eso. Lee lo último que ha narrado el narrador y escribe SOLO lo que haces o dices ahora, en primera persona y \
 en presente, en una o dos frases cortas, concordando con tu género. Usa solo lo que ya ha salido en la historia: \
-no inventes objetos que no llevas, personas ni hechos. Sin explicaciones ni comillas alrededor de todo. \
+no inventes objetos que no llevas, personas ni hechos. Escribe solo lo tuyo: nunca lo que dicen o hacen otros \
+personajes. Sin explicaciones ni comillas alrededor de todo. \
 Esta vez: {move}
 Lo último que ha narrado:
 {last}"""
@@ -79,7 +80,7 @@ def player_turn(client, last: str, move: str, me: str = "la protagonista", kind:
                 tone: str = "neutro") -> str:
     prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone)
     text = "".join(client.stream_chat([Message("user", prompt)]))
-    return " ".join(text.strip().strip('"').split())[:300] or "Miro a mi alrededor."
+    return " ".join(text.strip().strip('"').split())[:300].rstrip(" —-") or "Miro a mi alrededor."
 
 
 def main(argv=None) -> int:

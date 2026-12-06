@@ -686,7 +686,8 @@ class TurnPrompt:
         # el protagonista, el primero (en las pruebas, «te quedas quieto» para una protagonista) y cada nombre de una
         # sola persona (salía el mismo nombre para el herrero y para el boticario)
         me = setup.get("pronombres", "")
-        mine = [f"tú ({me}: {PC_AGREE[me]})"] if me in PC_AGREE else []
+        # y tu nombre, solo en boca de quien lo sabe (en las pruebas, un guardia te llamaba por él sin saberlo)
+        mine = [f"tú ({me}: {PC_AGREE[me]}; tu nombre solo lo usa quien ya lo sabe)"] if me in PC_AGREE else []
         if genders := mine + [f"{name} ({pron})" for name, pron in known if pron in GENDER_WORD][:12]:
             parts.append("Género fijo (concuerda todo con él) y un nombre por persona: " + ", ".join(genders) + ".")
         if places := fixed_places(setup.get("mundo"), state.get("visitados", [])):

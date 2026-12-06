@@ -113,7 +113,11 @@ def note(texts: list[str]) -> str:
     parts = []
     openings = [o for o in dict.fromkeys(opening(t) for t in texts) if o]
     if openings:
-        parts.append("no empieces como " + ", ".join(f"«{o}…»" for o in openings))
+        # y la primera palabra, si se repite (en las pruebas, 10 de 20 turnos empezaban por «El…»)
+        firsts = Counter(o.split()[0].lower() for o in openings)
+        again = [w for w, n in firsts.items() if n >= 2]
+        parts.append("no empieces como " + ", ".join(f"«{o}…»" for o in openings)
+                     + (" ni por «" + "», «".join(again) + "»" if again else ""))
     words = repeated(texts)
     if words:
         parts.append("no uses " + ", ".join(words) + " (ni sus sinónimos de siempre): busca otra imagen")

@@ -420,3 +420,9 @@ def test_se_sabe_si_el_plazo_ya_se_ha_contado():
     assert facts.mentions("Tienes hasta el amanecer, dice Tormo.", "antes del amanecer")
     assert facts.mentions("Dos días, ni uno más.", "en dos días como mucho")
     assert not facts.mentions("Isel rema.", "antes de la reunión de esta tarde")
+
+
+def test_avisa_si_los_turnos_empiezan_por_la_misma_palabra():
+    from fabula.models import repeats
+    note = repeats.note(["El guardia joven tiembla.", "El canoso parpadea.", "Isel se ríe."])
+    assert "ni por «el»" in note
