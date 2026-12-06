@@ -1515,6 +1515,7 @@ async function refreshInfluence(announce = false) {  // announce: avisar en el c
 function showTrial(...children) {  // la prueba ocupa el sitio de la caja de escribir (la fila de encima, no)
   form.hidden = true;
   trialBox.hidden = false;
+  trialBox.classList.remove("resolving");
   trialBox.replaceChildren(...children.filter(Boolean));
   log.scrollTop = log.scrollHeight;
 }
@@ -1522,6 +1523,7 @@ function hideTrial() {
   if (trialBox.hidden) return;
   trialBox.hidden = true;
   trialBox.replaceChildren();
+  trialBox.classList.remove("resolving");
   form.hidden = false;
   showInfluence(influence);
   text.focus();
@@ -1550,6 +1552,25 @@ function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7»
   c.append(tarotImg(name), pip, el("small", null, name));
   c.querySelectorAll("[title]").forEach((n) => n.removeAttribute("title"));  // sin el globo del navegador encima
   return c;
+}
+// lo mismo que trial.resolve (models/trial.py): qué sale si juegas `mine` contra la del mundo
+const CARD_WORTH = { As: 11, Dos: 2, Tres: 3, Cuatro: 4, Cinco: 5, Seis: 6, Siete: 7, Ocho: 8, Nueve: 9, Diez: 10 };
+function cardOutcome(mine, world, trump) {
+  const [rm, sm] = mine.split(" de "), [rw, sw] = world.split(" de ");
+  if (sm === trump && sw !== trump) return "total";
+  if ((sm === trump) === (sw === trump) && CARD_WORTH[rm] >= CARD_WORTH[rw]) return "complicacion";
+  return "fallo";
+}
+const OUTCOME_WORDS = { total: "Éxito", complicacion: "Con precio", fallo: "Fallo" };
+const OUTCOME_TIPS = { total: "Si la juegas: éxito total.", complicacion: "Si la juegas: lo consigues, pero con complicación.",
+                       fallo: "Si la juegas: fallo." };
+function markOutcome(card, name, world, trump, i) {  // color y palabra de lo que saldría; --i, para repartirlas una a una
+  const result = cardOutcome(name, world, trump);
+  card.classList.add("out-" + result);
+  card.dataset.outcome = result;
+  card.style.setProperty("--i", i);
+  card.append(el("span", "outcome", OUTCOME_WORDS[result]));
+  return card;
 }
 function handGroup(label, cards) {  // «Tu mano» encima de sus cartas: así la fila cabe y las cartas se encogen
   const group = el("div", "hand-group"), row = el("div", "hand-cards");
@@ -1599,14 +1620,15 @@ async function startTrial(question, verdict) {
   }
   const world = playingCard(t.mundo, t.palo, "world");
   world.disabled = true;
-  const mine = t.mano.map((name) => {
-    const c = playingCard(name, t.palo);
-    c.onclick = () => playCard(question, name);
+  world.style.setProperty("--i", 0);
+  const mine = t.mano.map((name, i) => {
+    const c = markOutcome(playingCard(name, t.palo), name, t.mundo, t.palo, i + 1);
+    c.onclick = () => playCard(question, name, c);
     return c;
   });
-  const spare = (t.influencia || []).map((name) => {
-    const c = playingCard(name, t.palo, "influence");
-    c.onclick = () => playCard(question, name);
+  const spare = (t.influencia || []).map((name, i) => {
+    const c = markOutcome(playingCard(name, t.palo, "influence"), name, t.mundo, t.palo, t.mano.length + i + 1);
+    c.onclick = () => playCard(question, name, c);
     return c;
   });
   const row = el("div", "hand");
@@ -1718,12 +1740,24 @@ function endStory() {
   bubble("note", "La historia ha terminado. Puedes releerla, consultar las fichas o empezar una nueva partida.");
 }
 
-async function playCard(question, name) {
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+async function playCard(question, name, chosen) {
   trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  // tu carta sale al encuentro de la del mundo; las demás se apagan (mientras, se resuelve la prueba)
+  const world = trialBox.querySelector(".playing-card.world");
+  if (chosen && world) {
+    const from = chosen.getBoundingClientRect(), to = world.getBoundingClientRect();
+    chosen.style.setProperty("--dx", (to.right + 10 - from.left) + "px");
+    chosen.style.setProperty("--dy", (to.top - from.top) + "px");
+    trialBox.classList.add("resolving");
+    chosen.classList.add("chosen");
+  }
+  const pause = new Promise((ok) => setTimeout(ok, chosen && !calm.matches ? 900 : 0));
   let r;
   try {
-    r = await (await api("POST", "/conversations/" + currentId + "/trial/play", { carta: name })).json();
+    [r] = await Promise.all([(await api("POST", "/conversations/" + currentId + "/trial/play", { carta: name })).json(), pause]);
   } catch (err) {
+    trialBox.classList.remove("resolving");
     bubble("note", "No se pudo jugar la carta (" + err.message + ").");
     hideTrial();
     text.value = question;
@@ -2375,7 +2409,8 @@ function fillCardTip(host) {
         : ", y no es de triunfo: una de triunfo le gana del todo; otra igual o más alta, con complicación.");
     } else {
       game.textContent = "Vale " + worth + (suit === trump ? ". Es de triunfo (" + trump + ")." : ". No es de triunfo.")
-        + (host.classList.contains("influence") ? " Influencia: si la juegas, la gastas." : "");
+        + (host.classList.contains("influence") ? " Influencia: si la juegas, la gastas." : "")
+        + (host.dataset.outcome ? " " + OUTCOME_TIPS[host.dataset.outcome] : "");
     }
     lines.push(game);
   } else if (host.classList.contains("influence")) {

@@ -120,7 +120,25 @@ button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
 .playing-card .pip { font-size: 1.25rem; font-weight: 600; white-space: nowrap; }
 .playing-card small { color: var(--muted); font-size: 0.6875rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 @container (max-width: 4.6em) { .playing-card small { display: none; } .playing-card .pip { font-size: 1rem; } }
-.playing-card.trump { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* triunfo: filete y brillo dorados, para verlas de un vistazo */
+.playing-card.trump { border-color: #c9a227; box-shadow: inset 0 0 0 1px #c9a227, 0 0 10px #e8c54766; background-image: linear-gradient(160deg, #fff7d633, transparent 45%); }
+.playing-card.trump .pip { color: #a8820f; }
+:root[data-theme="dark"] .playing-card.trump .pip { color: #e8c547; }
+/* lo que saldría con cada carta: una franja de color y una palabra (verde éxito, ámbar con precio, rojo fallo) */
+.playing-card { position: relative; overflow: hidden; }
+.playing-card .outcome { justify-self: stretch; margin: 2px -6px -6px; padding: 2px 0; font-size: 0.6875rem; font-weight: 600; text-align: center; color: #fff; }
+.playing-card.out-total .outcome { background: #2f8a4c; }
+.playing-card.out-complicacion .outcome { background: #c98a14; }
+.playing-card.out-fallo .outcome { background: #b8423b; }
+/* reparto: las cartas llegan una a una */
+#trial .playing-card { animation: deal .35s ease-out backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes deal { from { opacity: 0; transform: translateY(18px) rotate(-4deg); } }
+/* al jugar: tu carta va junto a la del mundo y las demás se apagan */
+#trial.resolving .playing-card:not(.chosen):not(.world) { opacity: .25; transition: opacity .3s; }
+#trial .playing-card.chosen { z-index: 3; overflow: visible; animation: play .7s ease-in-out forwards; }
+@keyframes play { 50% { transform: translate(calc(var(--dx) * .5), calc(var(--dy) - 30px)) rotateY(90deg); }
+                  to { transform: translate(var(--dx), var(--dy)); box-shadow: 0 8px 20px #0005; } }
+@media (prefers-reduced-motion: reduce) { #trial .playing-card, #trial .playing-card.chosen { animation: none; } }
 .playing-card.world { border-style: dashed; cursor: default; }
 .playing-card .tarot-img { width: 100%; }
 /* las cartas del tarot: la baraja Rider-Waite-Smith de 1909 (dominio público, en static/cartas); invertidas, giradas */
@@ -237,6 +255,7 @@ button:hover { filter: brightness(.95); }
 button.ghost { padding: 6px 12px; }
 .name-roll, #nameOptions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button:disabled { opacity: .5; cursor: wait; }
+#trial .playing-card.world:disabled, #trial .playing-card.chosen:disabled { opacity: 1; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* formulario de nueva historia: género y protagonista */
