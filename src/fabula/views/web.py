@@ -529,6 +529,14 @@ def end_story(conversation_id: int):
     return {"ok": True}
 
 
+@app.post("/conversations/{conversation_id}/cerrar")
+def close_story(conversation_id: int):
+    """Modo libre, «Cerrar la historia»: desenlace y clímax con lo que más pesa, y luego el epílogo."""
+    if not controller.close_story(conversation_id):
+        raise HTTPException(409, "Esta historia no se puede cerrar ahora")
+    return {"ok": True}
+
+
 @app.post("/conversations/{conversation_id}/next")
 def next_adventure(conversation_id: int):
     """Tras el clímax, «Otra aventura» en el mismo mundo y con los mismos personajes."""

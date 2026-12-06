@@ -61,3 +61,57 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     play(controller, conv.id, "Voy a la Abadía")
     scene = "".join(m.content for m in client.received)
     assert "Repaso del capítulo anterior" in scene and "Lo que persigue ahora el protagonista" in scene
+
+
+class IdeasClient(FreeClient):
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "qué podría hacer" in messages[0].content:
+            return {"sigue": "Voy al muelle a ver el barco", "travesura": "Toco la campana a medianoche",
+                    "pasado": "Le cuento a Orsk lo de mi hermano"}
+        if "Termina el capítulo" in messages[0].content:
+            data = super().chat_json(messages, schema, temperature, max_tokens)
+            self.canon_prompt = messages[0].content
+            return data | {"cierto": ["El barco se llama la Garza", "Orsk es primo de Tieva"]}
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+def free_game(tmp_path, client):
+    controller, store = make(tmp_path, client)
+    client.controller = controller
+    conv = controller.create()
+    cards = controller.draw_story({"duracion": "corta"})["cartas"]
+    controller.start_story(conv.id, ARIA | cards | {"duracion": "corta", "libre": "sí", "elementos_modo": "tirada"})
+    controller.create_world(conv.id)
+    return controller, conv, controller.story(conv.id)
+
+
+def test_lo_que_es_cierto_ideas_y_cerrar_la_historia(tmp_path):
+    client = IdeasClient([analysis()] * 30)
+    controller, conv, story = free_game(tmp_path, client)
+    assert not controller.close_story(conv.id)  # aún en el prólogo
+    play(controller, conv.id, "Empiezo")
+    assert controller.hint_ready(conv.id)  # «¿Qué podría hacer?», siempre en el modo libre
+    assert controller.hint(conv.id)["ideas"][1] == "Toco la campana a medianoche"
+    for i in range(rumors.CHAPTER_TURNS - 1):
+        play(controller, conv.id, f"Sigo {i}")
+    controller.weave(conv.id)
+    state = story.load_state()
+    assert state["cierto"] == ["El barco se llama la Garza", "Orsk es primo de Tieva"]
+    # el jugador corrige: lo suyo manda, y lo que ya era cierto se queda en el siguiente capítulo
+    diary = controller.diary_action(conv.id, "cierto", 0, "corregir", "El barco se llama la Grulla")
+    assert diary["cierto"][0]["texto"] == "El barco se llama la Grulla"
+    assert rumors.merge_canon(["El barco se llama la Grulla"], ["el barco se llama la grulla", "Nuevo"]) == [
+        "El barco se llama la Grulla", "Nuevo"]
+    play(controller, conv.id, "Pregunto por el barco")
+    assert "Ya es cierto en esta historia (no lo contradigas): El barco se llama la Grulla." in "".join(
+        m.content for m in client.received)
+
+    assert controller.close_story(conv.id) and not controller.close_story(conv.id)
+    play(controller, conv.id, "Voy a por Orsk")
+    assert "Este turno empieza el desenlace" in "".join(m.content for m in client.received)
+    play(controller, conv.id, "Le planto cara")
+    assert "Clímax del cierre" in "".join(m.content for m in client.received)
+    state = story.load_state()
+    assert state["final"] == "epilogo" and "cierre" not in state
+    play(controller, conv.id, "Me despido")
+    assert "epílogo" in "".join(m.content for m in client.received) and story.load_state()["terminada"]

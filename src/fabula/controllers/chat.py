@@ -28,7 +28,7 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS,
                                             TurnPrompt)
-from fabula.models.world import (world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index
 
 
@@ -538,6 +538,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         moments = [{"i": i, "texto": memory.without_turn(t)} for i, t in enumerate(story.load_chronicle())
                    if memory.without_turn(t).lower() not in archived]
         return {"siempre": rows(diary[memory.ALWAYS]), "hilos": rows([threads.text_of(t) for t in hilos[threads.OPEN]]),
+                "cierto": rows(state.get("cierto", [])),  # modo libre: lo que ya no puede contradecirse
                 "decisiones": rows([d["texto"] for d in state.get("decisiones", [])]), "momentos": moments[::-1],
                 "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
                 "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15],
@@ -553,7 +554,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     DIARY_ACTIONS = {"siempre": ("añadir", "corregir", "quitar"), "hilos": ("fijar", "corregir", "archivar"),
                      "decisiones": ("corregir",), "momentos": ("fijar", "corregir", "archivar"),
                      "resumen": ("corregir",), "archivo": ("recuperar",), "resueltos": ("recuperar",),
-                     "llevas": ("añadir", "corregir", "quitar"), "paradero": ("quitar",)}
+                     "llevas": ("añadir", "corregir", "quitar"), "paradero": ("quitar",),
+                     "cierto": ("añadir", "corregir", "quitar")}
 
     def diary_action(self, conversation_id: int, section: str, index: int, action: str, text: str = "") -> dict | None:
         """Lo que el jugador hace en el Diario: fijar (pasa a «siempre presente»), corregir el texto, archivar (deja
@@ -567,6 +569,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             return None
         if section in ("llevas", "paradero"):
             return self._facts_action(story, section, index, action, text)
+        if section == "cierto":
+            return self._canon_action(story, index, action, text)
         with self._analysis_lock:  # que no choque con el analista, que también escribe estos archivos
             state, diary, hilos = story.load_state(), memory.load(story.diary_path), threads.load(story.threads_path)
             chronicle, summary = story.load_chronicle(), story.load_summary()
@@ -605,6 +609,22 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 story.save_summary(summary)
             if section == "decisiones":
                 story.save_state(state)
+            return self._diary_view(story, state)
+
+    def _canon_action(self, story: Story, index: int, action: str, text: str) -> dict | None:
+        """«Lo que es cierto» (modo libre): el jugador añade, corrige o quita un hecho; lo suyo manda."""
+        with self._analysis_lock:
+            state = story.load_state()
+            items = state.setdefault("cierto", [])
+            if action == "añadir":
+                items.append(text)
+            elif not 0 <= index < len(items):
+                return None
+            elif action == "corregir":
+                items[index] = text
+            else:
+                items.pop(index)
+            story.save_state(state)
             return self._diary_view(story, state)
 
     def _facts_action(self, story: Story, section: str, index: int, action: str, text: str) -> dict | None:
@@ -715,6 +735,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["terminada"] = True
         if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
+        if event == "cierre":  # «Cerrar la historia»: tras el desenlace y el clímax, el epílogo (y se cierra)
+            state["cierre"] = state.get("cierre", 0) + 1
+            if state["cierre"] >= len(rumors.CLOSE_LINES):
+                state.pop("cierre")
+                state["final"] = "epilogo"
         if event == "plazo":  # el plazo ya ha llegado y está narrado
             state.pop("plazo", None)
         elif state.get("plazo", {}).get("nuevo") and (facts.mentions("".join(reply), state["plazo"]["texto"])
@@ -1017,7 +1042,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                              if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
-        if free and state.get("paso", 0) > 0 and rumors.chapter_due(state):  # modo libre: cierre de capítulo
+        if free and state.get("paso", 0) > 0 and "cierre" not in state and not state.get("final") \
+                and rumors.chapter_due(state):  # modo libre: cierre de capítulo
             state["tejer"] = len(steps) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
         now = state.get("paso", 0)
@@ -1092,7 +1118,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         return self._hint_ready(story.load_setup() or {}, story.load_state())
 
     def _hint_ready(self, setup: dict, state: dict) -> bool:
-        """¿Se ofrece «Pedir pista»? En una misión, tras HINT_AFTER turnos sin avanzar (charlar no cuenta)."""
+        """¿Se ofrece «Pedir pista»? En una misión, tras HINT_AFTER turnos sin avanzar (charlar no cuenta). En el modo
+        libre, «¿Qué podría hacer?», siempre que se esté jugando."""
+        if rumors.free(setup):
+            return state.get("paso", 0) >= 1 and not state.get("final") and not state.get("terminada")
         kinds = self._kinds(setup)
         i = state.get("paso", 0)
         return bool(kinds) and i < len(kinds) and kinds[i] == "mision" \
@@ -1109,6 +1138,17 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         steps = self._steps(setup, state)
         if not steps:
             return {"error": "Esta partida no tiene objetivo ahora."}
+        if rumors.free(setup):  # modo libre: tres ideas en vez de una acción hacia un objetivo
+            hilos = threads.load(story.threads_path)
+            try:
+                with self._text_turn(), self._measure(story, "pista"):
+                    found = rumors.ideas(self.client, self._goal(setup, state),
+                                         [threads.text_of(t) for t in hilos[threads.OPEN]][:6], player_line(setup),
+                                         state.get("lugar", ""), state.get("presentes", []),
+                                         "\n".join(m.content for m in conversation.turns()[-4:])[-2000:])
+            except (OSError, ValueError) as e:
+                return {"error": f"No se pudieron pedir ideas: {e}"}
+            return {"ideas": found} if found else {"error": "La IA no ha propuesto nada."}
         i = min(state.get("paso", 0), len(steps) - 1)
         last = "\n".join(m.content for m in conversation.turns()[-4:])[-2000:]
         prompt = HINT_PROMPT.format(goal=self._goal(setup, state) or "seguir la historia",

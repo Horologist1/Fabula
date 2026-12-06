@@ -44,19 +44,42 @@ hace, no por lo que le pidan), qué hilos, promesas o decisiones pesan más, dó
 algo se contradice en la memoria (un nombre, un lugar, un hecho), cuál es la versión que vale: la más antigua, \
 salvo que el jugador la haya corregido en lo que tiene siempre presente.
 - persigue: lo que persigue ahora el protagonista, en una frase de menos de 15 palabras.
+- cierto: hasta {canon} hechos ya establecidos en la historia que no pueden contradecirse (quién es quién, cómo se llaman los lugares, relaciones, lo que ya ha pasado), cada uno en menos de 15 palabras. Estos ya eran ciertos: {known_canon}. No los repitas; añade solo los nuevos que importen.
 - rumores: {count} rumores nuevos que corren por el mundo, nacidos de lo que ha pasado (consecuencias, rostros que \
 mueven ficha, hilos sueltos) y de estas cartas, sin nombrarlas: {cards}. Cada uno: texto (lo que se oye, menos de 20 \
 palabras, concreto) y quien (quién sabe más: un rostro o alguien nuevo). Distintos de los que ya corren: {known}.
 No inventes hechos que no estén en la memoria. {language}
 
-Responde en JSON: {{"repaso": "...", "persigue": "...", "rumores": [{{"texto": "...", "quien": "..."}}]}}"""
+Responde en JSON: {{"repaso": "...", "persigue": "...", "cierto": ["..."], "rumores": [{{"texto": "...", "quien": "..."}}]}}"""
+
+IDEAS_PROMPT = """Eres el director de una partida de rol en modo libre (sin misión: el jugador decide adónde va la historia). El jugador pregunta qué podría hacer. Propón tres ideas distintas, como las escribiría él (primera persona, presente, una frase concreta, con el sitio o la persona que hace falta):
+- sigue: seguir uno de los rumores o de lo que ha quedado abierto.
+- travesura: algo atrevido o divertido que agite la escena.
+- pasado: algo que tire de quién es el protagonista o de su pasado.
+Que encajen con lo que ya ha pasado, sin desvelar secretos.
+Lo que persigue ahora: {goal}
+Rumores y asuntos abiertos: {open}
+Quién es: {player}
+Dónde está: {place}. En escena: {present}
+Lo último que ha pasado:
+{last}
+{language}
+Responde en JSON: {{"sigue": "...", "travesura": "...", "pasado": "..."}}"""
+
+CLOSE_LINES = (
+    "El jugador ha pedido cerrar la historia. Este turno empieza el desenlace: que converja lo que más pesa ({weights}) "
+    "y quede planteado el momento decisivo, sin resolverlo aún.",
+    "Clímax del cierre: lo decisivo se resuelve según lo que haga el jugador, con sus consecuencias; que no quede "
+    "abierto lo que más pesaba ({weights}).",
+)
+CANON_MAX = 14       # «Lo que es cierto»: hechos que el narrador no puede contradecir
 
 _TEXT = {"type": "string"}
 _SCHEMA = {"type": "object", "properties": {
-    "repaso": _TEXT, "persigue": _TEXT,
+    "repaso": _TEXT, "persigue": _TEXT, "cierto": {"type": "array", "items": _TEXT},
     "rumores": {"type": "array", "items": {"type": "object", "properties": {"texto": _TEXT, "quien": _TEXT},
                                            "required": ["texto", "quien"]}}},
-    "required": ["repaso", "persigue", "rumores"]}
+    "required": ["repaso", "persigue", "cierto", "rumores"]}
 
 
 def free(setup: dict | None) -> bool:
@@ -155,12 +178,13 @@ def chapter_due(state: dict) -> bool:
 
 
 def chapter(client, text: str, n: int, cards: list[str], known: list[str], player: str = "",
-            count: int = PER_CHAPTER) -> dict:
+            count: int = PER_CHAPTER, canon: list[str] = ()) -> dict:
     """El repaso del capítulo `n` sobre toda la memoria (`text`, ya ajustada con review.fit) y `count` rumores
     nuevos. {"repaso", "persigue", "rumores": [{"texto", "quien"}]}. Lanza OSError o ValueError si la IA falla."""
     system = CHAPTER_PROMPT.format(player=f" (protagonista: {player})" if player else "", n=n, words=REVIEW_WORDS,
                                    count=count, cards="; ".join(cards) or "ninguna",
-                                   known="; ".join(known) or "ninguno", language=LANGUAGE)
+                                   known="; ".join(known) or "ninguno", language=LANGUAGE,
+                                   canon=max(3, CANON_MAX - len(canon)), known_canon="; ".join(canon) or "ninguno")
     data = client.chat_json([Message("system", system), Message("user", text)], _SCHEMA, temperature=0.4,
                             max_tokens=700)
     if not isinstance(data, dict):
@@ -168,12 +192,50 @@ def chapter(client, text: str, n: int, cards: list[str], known: list[str], playe
     items = [i for i in data.get("rumores") or [] if isinstance(i, dict)] if isinstance(data.get("rumores"), list) else []
     return {"repaso": _cut(data.get("repaso", ""), REVIEW_WORDS + 20),
             "persigue": _cut(data.get("persigue", ""), 18).rstrip("."),
+            "cierto": [_cut(c, 18) for c in data.get("cierto") or [] if isinstance(c, str) and c.strip()]
+            if isinstance(data.get("cierto"), list) else [],
             "rumores": [{"texto": str(i.get("texto", "")), "quien": str(i.get("quien", ""))} for i in items][:count]}
 
 
+def merge_canon(old: list[str], new: list[str]) -> list[str]:
+    """Lo que ya era cierto se queda (si algo choca, vale lo más antiguo); lo nuevo se añade sin repetir."""
+    seen = {c.lower().rstrip(".…") for c in old}
+    out = list(old)
+    for c in new:
+        key = c.lower().rstrip(".…")
+        if key and key not in seen:
+            out.append(c)
+            seen.add(key)
+    return out[:CANON_MAX]
+
+
+def close_line(state: dict, hilos: dict[str, list[str]]) -> str:
+    """Lo que recibe el narrador en cada turno de «Cerrar la historia» (state "cierre": 0 desenlace, 1 clímax)."""
+    weights = [f"lo que persigue: {state['objetivo'].rstrip('.')}"] if state.get("objetivo") else []
+    weights += [r["texto"].rstrip(".…") for r in live(state) if r["estado"] == TASK]
+    weights += [threads.text_of(t).rstrip(".") for t in hilos[threads.OPEN] if not threads.text_of(t).startswith(TAG)][:3]
+    return CLOSE_LINES[min(state.get("cierre", 0), 1)].format(weights="; ".join(weights[:5]) or "lo vivido")
+
+
+def ideas(client, goal: str, open_items: list[str], player: str, place: str, present: list[str], last: str) -> list[str]:
+    """«¿Qué podría hacer?»: tres ideas (seguir un rumor, una travesura, tirar del pasado). Lanza OSError/ValueError."""
+    prompt = IDEAS_PROMPT.format(goal=goal or "aún nada concreto", open="; ".join(open_items) or "ninguno",
+                                 player=player or "-", place=place or "-", present=", ".join(present) or "nadie",
+                                 last=last or "-", language=LANGUAGE)
+    schema = {"type": "object", "properties": {k: _TEXT for k in ("sigue", "travesura", "pasado")},
+              "required": ["sigue", "travesura", "pasado"]}
+    data = client.chat_json([Message("user", prompt)], schema, temperature=0.7, max_tokens=300)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    return [t for t in (_cut(data.get(k, ""), 30).strip('"«» ') for k in ("sigue", "travesura", "pasado")) if t]
+
+
 def narrator_line(state: dict) -> str:
-    """El rumbo en modo libre: lo que persigue el protagonista y el repaso del último capítulo."""
+    """El rumbo en modo libre: lo que persigue el protagonista, lo que ya es cierto y el repaso del último capítulo."""
     parts = []
+    if state.get("cierto"):
+        parts.append("Ya es cierto en esta historia (no lo contradigas): " + " ".join(
+            c if c[-1] in ".!?…" else c + "." for c in state["cierto"]))
     if state.get("objetivo"):
         parts.append(f"Lo que persigue ahora el protagonista (por lo que hace): {state['objetivo'].rstrip('.')}.")
     if state.get("capitulo_repaso"):

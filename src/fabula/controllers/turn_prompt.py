@@ -474,6 +474,8 @@ class TurnPrompt:
             return "", ""
         if self._odd_event(setup, state, state.get("paso", 0)):  # lo extraño del acto I ya es lo nuevo del turno
             return "", ""
+        if "cierre" in state:  # modo libre, «Cerrar la historia»: el desenlace y el clímax mandan (rumors.py)
+            return "cierre", rumors.close_line(state, threads.load(story.threads_path))
         if (deadline := state.get("plazo")) and state.get("turno", 0) + 1 - deadline["turno"] >= DEADLINE_TURNS:
             return "plazo", (f"Suceso de este turno: llega el plazo ({deadline['texto']}). Que pase lo anunciado, con "
                              "sus consecuencias, haya llegado a tiempo el protagonista o no.")
@@ -569,7 +571,8 @@ class TurnPrompt:
         i = state.get("paso", 0)
         chance, max_tension, max_calm = RHYTHM.get(setup.get("ritmo"), RHYTHM["equilibrado"])
         last, streak = state.get("pulso") or ["", 0]
-        if not kinds or i >= len(kinds) or kinds[i] in ("prologo", "suceso", "climax") or state.get("final"):
+        if not kinds or i >= len(kinds) or kinds[i] in ("prologo", "suceso", "climax") or state.get("final") \
+                or "cierre" in state:  # el cierre del modo libre ya es un gran momento
             return ""
         if "resultado" in state.get("prueba", {}):  # la prueba ya trae tensión; si ya hubo de sobra, sin más
             return "prueba_suave" if last == "tension" and streak >= max_tension else ""

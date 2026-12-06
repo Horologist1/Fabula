@@ -80,12 +80,15 @@ class Adventure:
                 text = review.fit(self.client, review.digest(self._memory_sections(story, setup, state)),
                                   setup.get("nombre", ""))
                 out = rumors.chapter(self.client, text, n, [label(c["carta"], c["invertida"]) for c in cards],
-                                     [r["texto"] for r in rumors.live(state)], setup.get("nombre", ""), count)
+                                     [r["texto"] for r in rumors.live(state)], setup.get("nombre", ""), count,
+                                     state.get("cierto", []))
         except (OSError, ValueError):
             pass
         state |= {"capitulo": n, "capitulo_turno": turn}
         if out.get("repaso"):
             state["capitulo_repaso"] = out["repaso"]
+        if out.get("cierto"):  # «Lo que es cierto»: lo que ya había se queda; si algo choca, vale lo más antiguo
+            state["cierto"] = rumors.merge_canon(state.get("cierto", []), out["cierto"])
         if out.get("persigue"):
             state["objetivo"] = out["persigue"][:1].upper() + out["persigue"][1:]
         items = [r | {"carta": c["carta"], "invertida": c["invertida"]} for r, c in zip(out.get("rumores", []), cards)]
@@ -235,6 +238,19 @@ class Adventure:
     def _clock_view(self, setup: dict, state: dict) -> dict | None:
         clock = self._climax_clock(setup, state)
         return {"valor": clock, "total": CLIMAX_CLOCK} if clock is not None else None
+
+    def close_story(self, conversation_id: int) -> bool:
+        """«Cerrar la historia» (modo libre): dos turnos más, el desenlace con lo que más pesa y el clímax, y luego el
+        epílogo; después la partida se cierra (como «Terminar aquí»). False si no es una partida libre en juego."""
+        story = self.story(conversation_id)
+        setup, state = story.load_setup() or {}, story.load_state()
+        if (self.store.get(conversation_id) is None or not rumors.free(setup) or state.get("paso", 0) < 1
+                or "cierre" in state or state.get("final") or state.get("terminada")):
+            return False
+        state["cierre"] = 0
+        state.pop("tejer", None)  # ya no hace falta cerrar capítulo
+        story.save_state(state)
+        return True
 
     def end_story(self, conversation_id: int) -> bool:
         """«Terminar aquí»: el próximo turno, el narrador cuenta el epílogo y la partida se cierra."""

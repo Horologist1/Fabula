@@ -1460,20 +1460,38 @@ function showInfluence(cards) {
   const creating = [storyForm, worldCard].some((n) => n.isConnected && !n.hidden);
   box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || creating;
   let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
-  if (goal) {
+  if (goal || (freeGame && hintReady)) {  // modo libre: aunque aún no persigas nada, sus botones
     goalLine = el("span", "goal");
-    goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), goal);
+    if (goal) goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), goal);
   }
   if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
   if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
     goalLine.append(el("small", "goal-why", " · es un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1)));
   }
   if (goalLine && hintReady && !ended) {
-    const ask = el("button", "hint-btn", "Pedir pista");
+    const ask = el("button", "hint-btn", freeGame ? "¿Qué podría hacer?" : "Pedir pista");
     ask.type = "button";
-    ask.title = "Llevas un rato sin avanzar: te propone una acción en la caja de escribir (la mandas o la cambias)";
+    ask.title = freeGame ? "Tres ideas: seguir un rumor, una travesura o algo de tu pasado (eliges y la cambias si quieres)"
+                         : "Llevas un rato sin avanzar: te propone una acción en la caja de escribir (la mandas o la cambias)";
     ask.onclick = askHint;
     goalLine.append(" ", ask);
+    if (freeGame) {  // modo libre: cuando quieras un final, desenlace y clímax con lo que más pesa, y el epílogo
+      const close = el("button", "hint-btn", "Cerrar la historia");
+      close.type = "button";
+      close.title = "Dos turnos más (desenlace y clímax con lo que más pesa) y el epílogo";
+      close.onclick = closeStory;
+      goalLine.append(" ", close);
+    }
+  }
+  if (goalLine && freeIdeas.length && !ended) {  // las tres ideas de «¿Qué podría hacer?»: una pulsación la escribe
+    const box = el("span", "free-ideas");
+    for (const idea of freeIdeas) {
+      const b = el("button", "link", idea);
+      b.type = "button";
+      b.onclick = () => { text.value = idea; text.focus(); freeIdeas = []; showInfluence(influence); };
+      box.append(b);
+    }
+    goalLine.append(box);
   }
   const chips = withCards ? [el("span", null, "Tu Influencia:"), ...influence.map((name) => {
     const [rank, , suit] = name.split(" ");
@@ -1516,6 +1534,7 @@ async function askHint(event) {
     const r = await (await api("POST", "/conversations/" + id + "/pista")).json();
     if (currentId !== id) return;
     if (r.error) bubble("note", r.error);
+    if (r.ideas) { freeIdeas = r.ideas; showInfluence(influence); }  // modo libre: tres ideas para elegir
     if (r.accion) {  // la acción propuesta, en tu caja de escribir: la mandas tal cual o la cambias
       text.value = r.accion;
       text.focus();
@@ -1527,7 +1546,19 @@ async function askHint(event) {
     bubble("note", "No se pudo pedir la pista (" + err.message + ").");
   } finally {
     button.disabled = false;
-    button.textContent = "Pedir pista";
+    button.textContent = freeGame ? "¿Qué podría hacer?" : "Pedir pista";
+  }
+}
+let freeIdeas = [];
+async function closeStory() {  // modo libre: «Cerrar la historia»
+  if (!confirm("¿Cerrar la historia? Serán dos turnos más (desenlace y clímax) y el epílogo.")) return;
+  try {
+    await api("POST", "/conversations/" + currentId + "/cerrar");
+    hintReady = false; freeIdeas = [];
+    showInfluence(influence);
+    bubble("note", "La historia va hacia su final: escribe qué haces y llegarán el desenlace, el clímax y el epílogo.");
+  } catch (err) {
+    bubble("note", "No se pudo cerrar la historia (" + err.message + ").");
   }
 }
 async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
@@ -2271,7 +2302,17 @@ function historyCards(data) {
   add.onkeydown = (e) => { if (e.key === "Enter" && add.value.trim()) diaryDo("siempre", -1, "añadir", add.value); };
   pinned.append(add);
   pinned.classList.add("diary");
-  const cards = [pinned,
+  let canon = null;  // modo libre: lo que ya no puede contradecirse (se escribe al cerrar cada capítulo)
+  if (data.libre) {
+    canon = card(el("h3", null, "Lo que es cierto"),
+      el("p", "hint", "Lo que ya ha quedado fijado en tu historia: el narrador no puede contradecirlo. Se completa al cerrar cada capítulo; corrige o quita lo que no sea así."));
+    if ((d.cierto || []).length) canon.append(diaryList("cierto", d.cierto, ["corregir", "quitar"]));
+    const addCanon = el("input");
+    addCanon.placeholder = "Añadir algo que ya es cierto…";
+    addCanon.onkeydown = (e) => { if (e.key === "Enter" && addCanon.value.trim()) diaryDo("cierto", -1, "añadir", addCanon.value); };
+    canon.append(addCanon);
+  }
+  const cards = [pinned, canon,
     diaryCard("Hilos abiertos", "Lo pendiente. Llega al narrador cuando viene al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
     carriedCard(d.llevas || []),
     diaryCard("Dónde están", "Dónde se vio por última vez a cada uno. Quita lo que no sea así.", "paradero", d.paradero || [], ["quitar"], true),
