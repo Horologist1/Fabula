@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, COMPASS, HIDES, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
@@ -322,6 +322,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 sections[COMPASS] = face["brujula"]
             if face.get("aspecto"):
                 sections[LOOKS] = face["aspecto"]
+            if face.get("oficio"):
+                sections[JOB] = face["oficio"]
+            if face.get("contigo"):
+                sections[FOR_YOU] = face["contigo"]
             if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):  # los elige el jugador
                 sections[PRONOUNS] = setup["interes_pronombres"]
             elif face.get("pronombres"):
@@ -465,6 +469,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 continue
             known = spoilers or not role or seen.get(c.name, 0) >= KNOWN_AFTER
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
+                     "oficio": c.sections.get(JOB, ""), "para_ti": c.sections.get(FOR_YOU, ""),
                      # su papel cuenta sus motivos (o su traición): solo con «Ver secretos»; que es tu interés romántico, sí
                      "papel": role if spoilers else (ROMANCE_ROLE[1] if role.endswith(ROMANCE_ROLE[1]) else ""), "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, "") if known else "",
                      "lazos": c._items(arcs.LINKS), "choque": c.sections.get(CLASH, "") if known else "", "brujula": c.sections.get(COMPASS, "") if known else "", "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,

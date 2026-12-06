@@ -267,3 +267,16 @@ def test_edades_en_franjas_de_cinco_y_rostros_con_edad():
     minor = face_ages({"edad": "14 a 17 años"}, random.Random(2))
     assert list(minor.values()).count("14 a 17 años") == 2
     assert "Edad de cada rostro: rostro_" in age_rule({"edad": "25 a 30 años", "edades_rostros": ages})
+
+
+def test_el_globo_de_un_nombre_dice_quien_es_y_que_es_para_ti(tmp_path):
+    """Miguel: al pasar por un nombre, contexto (oficio y qué es para ti), no sus manías."""
+    from tests.test_chat import ARIA, WorldClient, analysis, make
+    controller, _ = make(tmp_path, WorldClient([analysis()]))
+    conv = controller.create()
+    assert controller.start_story(conv.id, ARIA)
+    from fabula.models.characters import Character, JOB, FOR_YOU
+    story = controller.story(conv.id)
+    story.characters.save(Character("Nela", "farera; habla sola y silba", {JOB: "farera del puerto", FOR_YOU: "te debe un favor"}))
+    sheet = next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")
+    assert sheet["oficio"] == "farera del puerto" and sheet["para_ti"] == "te debe un favor"

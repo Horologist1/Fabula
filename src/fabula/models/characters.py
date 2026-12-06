@@ -31,6 +31,9 @@ SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y 
 PROFILE = "Perfil"   # secundarios: su figura del tarot («Reina de Espadas»), ver cast.py
 COMPASS = "Brújula"  # lo que aprueba y lo que no soporta: juzga tus actos con ella (rostros; ver facts.py)
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
+# quién es, en corto, para el globo de su nombre en el relato (Miguel: contexto, no manías): su oficio y qué es para ti.
+# Solo para la página: el narrador no lo recibe (ya tiene la descripción y el papel)
+JOB, FOR_YOU = "Oficio", "Para ti"
 
 
 def slug(name: str) -> str:

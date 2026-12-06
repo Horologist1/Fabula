@@ -2,7 +2,7 @@
 aventura.
 ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
 
-from fabula.models.characters import COMPASS, HIDES, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
+from fabula.models.characters import COMPASS, FOR_YOU, HIDES, JOB, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
 from fabula.models import feelings as feel
 from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
@@ -282,7 +282,8 @@ class Adventure:
                 role = f"{role} y {romance}" if role else romance
             c.sections[ROLE] = role
             if face:
-                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta"), (COMPASS, "brujula")):
+                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta"), (COMPASS, "brujula"),
+                                     (JOB, "oficio"), (FOR_YOU, "contigo")):
                     if face.get(key):
                         c.sections[section] = face[key]
             story.characters.save(c)

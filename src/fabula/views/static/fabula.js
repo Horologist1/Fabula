@@ -2663,8 +2663,10 @@ function learnNames(data) {
   for (const c of data.personajes || []) firsts[c.nombre.split(/\s+/)[0]] = (firsts[c.nombre.split(/\s+/)[0]] || 0) + 1;
   for (const c of data.personajes || []) {
     const key = "p:" + c.nombre;
+    // quién es, para tener contexto (Miguel): su oficio y qué es para ti; sus manías y lo que quiere, en su ficha
+    const who = c.oficio || (c.descripcion || "").split(/(?<=[.;])\s/)[0];
     info[key] = { titulo: c.nombre, tipo: c.papel ? "Personaje · " + c.papel : "Personaje",
-                  lineas: [c.descripcion, c.quiere && "Quiere: " + c.quiere,
+                  lineas: [who, c.para_ti && "Para ti: " + c.para_ti,
                            c.en_escena ? "Está aquí, contigo." : where[c.nombre] && "Dónde está: " + where[c.nombre]],
                   retrato: c.retrato };
     add(exact, c.nombre, key);
