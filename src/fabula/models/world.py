@@ -1375,9 +1375,9 @@ STYLE_OPENINGS = {
 # Cuánto se describe el lugar al empezar y al llegar a uno nuevo, según el narrador (idea de Miguel); la prosa lo
 # mueve un punto: directa, uno menos; elaborada, uno más
 PLACE_DETAIL = [
-    "del lugar, solo una o dos pinceladas y enseguida a la acción",
-    "sitúa el lugar en dos o tres frases antes de la acción",
-    "dedica un párrafo entero a pintar el lugar (cómo es, quién anda por allí, qué se oye) antes de la acción",
+    "del lugar, una o dos pinceladas",
+    "sitúa el lugar en dos o tres frases",
+    "un párrafo entero para pintar el lugar",
 ]
 STYLE_DETAIL = {"noir": 1, "bardo": 2, "cronista": 1, "acogedor": 1, "romántico": 0}
 
