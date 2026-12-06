@@ -353,7 +353,9 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
         "rostro_aprovecha", "rostro_acecho", "rostro_cambia"]
     assert "siempre uno de los tres" in client.world_prompt and "adulto" in client.world_prompt
 
-    assert "TRAMA: romance" in client.world_prompt and "lo que separa al protagonista" in client.world_prompt
+    from fabula.models import romance
+    assert "TRAMA: romance" in client.world_prompt  # con su tipo de romance (romance.py): lo que os separa es el suyo
+    assert any(t["vigente"].replace("{romance}", "el interés romántico") in client.world_prompt for t in romance.TYPES.values())
     assert controller.story(conv.id).load_setup()["trama"] == ["romance"]  # Dark romance → trama romántica, guardada
     shown = result["world"]
     assert "**Lo que os separa:**" in shown  # las etiquetas, según la trama
@@ -1881,3 +1883,26 @@ def test_la_forma_de_la_aventura_depende_de_lo_elegido():
     mystery = new_shape("media", rng, {"trama": ["misterio"]})
     assert "segunda_revelacion" in mystery and "segunda_revelacion" not in new_shape("media", rng, {"trama": ["cozy"]})
     assert step_turns({"ritmo": "tranquilo"})[0] > step_turns({"ritmo": "trepidante"})[0]
+
+
+def test_tipos_de_romance_cambian_la_trama_las_fases_y_los_finales():
+    from fabula.models import plots, romance
+    from fabula.models.world import adventure_steps, adventure_kinds
+    assert romance.detect("mi ex de la universidad") == "segunda"
+    assert romance.detect("mi peor enemiga") == "enemigos"
+    assert romance.detect("alguien amable") == ""
+    setup = {"trama": ["romance"], "romance_tipo": "fingido"}
+    main = plots.main(setup)
+    assert main["tipo"] == "Trato fingido" and "trato" in main["giro"]
+    assert "{romance}" not in main["vigente"] + main["acecho"] + main["actitud"]
+    assert plots.main({"trama": ["romance"]}).get("tipo") is None  # partidas de antes: la plantilla de siempre
+    world = {"ubicacion": "un pueblo", "amenaza_vigente": "x.", "amenaza_acecho": "la boda.", "objetivo": "ir",
+             "motivo": "porque sí", "rostro_mision": "Ana", "mision": "algo", "objetivo_final": "ser feliz",
+             "localizaciones": ["Plaza: una plaza | Objetivo: hablar"], "rostros": []}
+    steps = adventure_steps(world, "Leo", "Ana", plots.resolve(setup), duration="corta")
+    kinds = adventure_kinds(world, "corta")
+    missions = [g for (t, g), k in zip(steps, kinds) if k == "mision"]
+    assert "Vínculo con Ana: chispa" in missions[0]
+    climax = next(g for (t, g), k in zip(steps, kinds) if k == "climax")
+    assert "Finales posibles" in climax and "agridulce" in climax and "Ana" in climax
+    assert not any("Vínculo" in g for g in adventure_steps(world, "Leo", "", plots.resolve(setup), duration="corta"))

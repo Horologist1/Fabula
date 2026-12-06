@@ -17,7 +17,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import elements, persona, omens, plots
+from fabula.models import elements, persona, omens, plots, romance
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, SUBPLOT_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
@@ -112,6 +112,8 @@ def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str,
     shape = {"rotacion": ",".join(order), "revelacion_en": str(pick(spots)),
              "revelacion": pick(["trama", "trama", *REVELATIONS]), "forma": SHAPE_VERSION}
     plot_keys = [k for k in (setup.get("trama") or []) if isinstance(k, str)]
+    if setup.get("romance_tipo") and plot_keys[:1] == ["romance"]:  # su tipo trae su propia revelación (romance.py)
+        shape["revelacion"] = "trama"
     if duration == "larga" or (duration == "media" and plot_keys[:1] and plot_keys[0] in TWO_REVEALS):
         first = int(shape["revelacion_en"])
         others = [n for n in range(act2 + 1) if n != first] or [first]
@@ -1371,8 +1373,14 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
                f"{world['mision']}.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
-    climax = (main["pasos"][2], fill(main["climax"]) + final + end_thread + ending_hint(world) + " Cuando se resuelva, cierra la historia "
+    endings = (" Finales posibles según lo vivido (decisiones, cómo le has tratado): " + "; ".join(main["finales"]) + "."
+               if main.get("finales") and romance_name else "")
+    climax = (main["pasos"][2], fill(main["climax"]) + final + endings + end_thread + ending_hint(world) + " Cuando se resuelva, cierra la historia "
                                                                             "con sus consecuencias.", "climax")
+    # el vínculo por fases en las misiones antes del giro (tipos de romance, romance.py)
+    loving = next((p for p in [main, *threads] if p.get("fases")), None) if romance_name else None
+    bond = lambda i, total: (f" Vínculo con {romance_name}: {romance.phase(i, total)}."
+                             if loving and i < total else "")
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
@@ -1387,7 +1395,8 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             name, _, rest = entry.partition(":")
             goal = rest.partition("| Objetivo:")[2].strip()
             steps.append((name.strip(), f"Viaje hasta {name.strip()}; por el camino, {road(len(steps))}. Luego, escena "
-                                        "allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread, "mision"))
+                                        "allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread
+                          + bond(len(steps) - 2, len(places)), "mision"))
         return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
 
     act1, act2, act3 = DURATIONS[duration]
@@ -1409,7 +1418,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
                 title = f"Misión {i + 1}"
                 guide = (f"Una nueva parte de la misión, en un lugar nuevo y con un objetivo que acerque al final; por "
                          f"el camino, {road(len(steps))}.")
-            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + extra_all
+            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + extra_all + bond(i, act1 + act2)
             if k == n - 1 and extra_last:
                 guide += " " + extra_last
             steps.append((title, guide, "mision"))

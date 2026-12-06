@@ -19,7 +19,7 @@ En los textos, {romance} es el nombre del interés romántico y {acecho}, la ame
 """
 import json
 
-from fabula.models import elements
+from fabula.models import elements, romance
 from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
@@ -282,6 +282,8 @@ def resolve(setup: dict) -> list[dict]:
     Los papeles de los rostros sorteados para esta partida (setup "papeles", ver deal_roles) mandan sobre los de la trama."""
     free = setup.get("tramas_libres") or {}
     plots = [PLOTS.get(k) or free[k] for k in of(setup)]
+    if setup.get("romance_tipo"):  # el tipo de romance de la partida (romance.py) cambia su plantilla
+        plots = [romance.overlay(p, setup["romance_tipo"]) if "romance" in p.get("palabras", ()) else p for p in plots]
     if setup.get("papeles"):
         plots[0] = dict(plots[0], roles=plots[0]["roles"] | {k: v for k, v in setup["papeles"].items() if k in plots[0]["roles"]})
     return plots
