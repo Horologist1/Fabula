@@ -159,3 +159,24 @@ def narrator_line(mismatch: str) -> str:
     """Para el narrador, junto a la acción: lo que el jugador da por hecho y no es así."""
     return (f"Lo que intenta el protagonista no cuadra con lo ocurrido: {mismatch.rstrip('.')}. Narra lo que pasa de "
             "verdad (lo intenta y no puede, o se da cuenta de que no es así), sin dárselo por bueno.")
+
+
+# Las pistas que ya ha descubierto el jugador (state "halladas"). En las pruebas, una pista cambiaba de sentido de un
+# turno a otro (una testigo contaba tres versiones) y los secundarios soltaban una nueva a cada pregunta, como un
+# oráculo: así el narrador las ve fijas y retoma estas antes de inventar otra
+MAX_CLUES = 8
+
+
+def add_clues(clues: list[str], new: list[str]) -> list[str]:
+    kept = list(clues)
+    for clue in new:
+        if not any(len(_words(clue) & _words(old)) >= max(3, len(_words(clue)) // 2) for old in kept):
+            kept.append(clue)
+    return kept[-MAX_CLUES:]
+
+
+def clues_line(clues: list[str]) -> str:
+    if not clues:
+        return ""
+    return ("Lo que ya sabe el protagonista (no cambia; quien lo dijo lo sostiene). Antes de dar un dato nuevo, que "
+            "la escena tire de uno de estos: " + "; ".join(c.rstrip(".") for c in clues) + ".")

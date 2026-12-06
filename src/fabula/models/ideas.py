@@ -179,12 +179,10 @@ ODD_SEEDS = ["un objeto que aparece donde no estaba", "alguien que te saluda por
              "alguien que lleva tu misma prenda", "una puerta que antes no estaba"]
 
 
-CLOSING_SEEDS = ["una pregunta directa al protagonista", "una confesión a medias", "algo que alguien no debería saber",
-                 "un objeto que cambia de manos", "una decisión urgente", "una mirada que dice demasiado",
-                 "una noticia a medias", "un silencio incómodo", "una oferta", "una amenaza velada",
-                 "una pista que no encaja", "alguien que se marcha", "una herida que se nota ahora",
-                 "un plazo que se acorta", "una broma que deja de serlo", "una promesa que alguien pide",
-                 "un nombre que nadie esperaba oír", "un gesto amable que desarma"]
+CLOSING_SEEDS = ["una pregunta directa al protagonista", "una confesión a medias", "un objeto que cambia de manos",
+                 "una decisión urgente", "una mirada que dice demasiado", "una noticia a medias", "un silencio incómodo",
+                 "una oferta", "una amenaza velada", "alguien que se marcha", "una herida que se nota ahora",
+                 "una broma que deja de serlo", "una promesa que alguien pide", "un gesto amable que desarma"]
 
 
 ENDING_SEEDS = ["agridulce: se gana, pero algo se pierde", "a un precio que se pagará después",

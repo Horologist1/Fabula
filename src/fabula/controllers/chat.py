@@ -700,6 +700,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["terminada"] = True
         if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
             state.setdefault("probado", []).append(self._part(setup_now, state)[0])
+        if event == "plazo":  # el plazo ya ha llegado y está narrado
+            state.pop("plazo", None)
+        if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
+            state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
             state["movimientos"][-1]["contado"] = True
         if event == "eco" and (echo := self._echo(setup_now, state)):  # la decisión que volvía ya está narrada
@@ -841,7 +845,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    threads.for_analyst(open_threads), persona.line(setup),
                                    (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
                                    [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
-                                   [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)])
+                                   [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)],
+                                   (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -905,9 +910,17 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                        [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead])
         for name in analysis.dead:
             messages.append(("note", f"Ha muerto: **{canon(name)}**"))
+        if analysis.clues:
+            state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
+        if analysis.deadline and not state.get("plazo"):  # el plazo del arranque, que antes se evaporaba
+            state["plazo"] = {"texto": analysis.deadline, "turno": turn}
+        if analysis.moment:  # el día y la hora: el narrador los recibe y solo avanzan
+            state["momento"] = analysis.moment
         state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
         place = analysis.place or state.get("lugar", "")  # turnos en el mismo sitio: para cerrar la escena a tiempo
-        state["turnos_lugar"] = state.get("turnos_lugar", 0) + 1 if place.lower() == state.get("lugar", "").lower() else 0
+        # «el taller» y «taller de Greta» son el mismo sitio (con la comparación exacta, la cuenta nunca subía)
+        same = place.lower() == state.get("lugar", "").lower() or facts.same_item(place, state.get("lugar", ""))
+        state["turnos_lugar"] = state.get("turnos_lugar", 0) + 1 if same else 0
         state["lugar"] = place
         visited = state.setdefault("visitados", [])  # para el panel de lugares
         if analysis.place and analysis.place.lower() not in map(str.lower, visited):

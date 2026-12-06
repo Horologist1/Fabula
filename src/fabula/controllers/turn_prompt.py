@@ -39,6 +39,8 @@ PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuj
 COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
 RISE = 0.3               # cuánto sube la probabilidad de tensión del principio al final de la aventura
+DEADLINE_TURNS = 6       # turnos desde que se fija un plazo hasta que llega (en las pruebas, nunca llegaba)
+OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -405,7 +407,11 @@ class TurnPrompt:
     @staticmethod
     def _ellipsis_line(state: dict, pulse: str) -> str:
         """Una escena que ya ha dado de sí se cierra con una elipsis, salvo que el jugador esté roleando a gusto."""
-        if pulse == "rol" or state.get("turnos_lugar", 0) < SCENE_TURNS:
+        here = state.get("turnos_lugar", 0)
+        if here >= 2 * SCENE_TURNS:  # en las pruebas, 20 turnos en el mismo taller: ya no se pregunta
+            return ("Lleváis demasiado en esta escena: ciérrala en este turno con una elipsis o un cambio de lugar "
+                    "hacia lo que persigue el protagonista.")
+        if pulse == "rol" or here < SCENE_TURNS:
             return ""
         return "La escena ya ha dado de sí: si el jugador no la alarga, ciérrala con una elipsis («Al anochecer…») y sigue."
 
@@ -455,6 +461,9 @@ class TurnPrompt:
             return "", ""
         if self._odd_event(setup, state, state.get("paso", 0)):  # lo extraño del acto I ya es lo nuevo del turno
             return "", ""
+        if (deadline := state.get("plazo")) and state.get("turno", 0) + 1 - deadline["turno"] >= DEADLINE_TURNS:
+            return "plazo", (f"Suceso de este turno: llega el plazo ({deadline['texto']}). Que pase lo anunciado, con "
+                             "sus consecuencias, haya llegado a tiempo el protagonista o no.")
         if echo := self._echo(setup, state):
             return "eco", decisions.narrator_line(echo)
         i = state.get("paso", 0)
@@ -467,6 +476,12 @@ class TurnPrompt:
         if pulse != "tension":
             return "", ""
         reveal, twist = self._landmarks(setup)
+        kinds = self._kinds(setup)
+        # en las pruebas, en 20 turnos nadie se oponía al jugador: todo era investigar y charlar. Una vez por misión,
+        # lo que amenaza (o quien lo sirve) actúa en escena
+        if (i < len(kinds) and kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= OPPOSE_AFTER
+                and state.get("opuesto") != i and (threat := (setup.get("mundo") or {}).get("amenaza_vigente"))):
+            return "oposicion", offscreen.oppose_line(threat)
         if i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED and (setup.get("mundo") or {}).get("secreto"):
             return "pista", offscreen.CLUE_LINE
         if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
@@ -568,6 +583,17 @@ class TurnPrompt:
         return "tension" if self.rng.random() < self._rising(chance, i, len(kinds)) else "respiro"
 
     @staticmethod
+    def _time_line(state: dict) -> str:
+        """El día y la hora, y el plazo que corre: en las pruebas, los días de la semana saltaban y el plazo del
+        arranque no volvía a salir."""
+        parts = [f"Ahora es: {state['momento']} (el tiempo solo avanza)." if state.get("momento") else ""]
+        if deadline := state.get("plazo"):
+            left = DEADLINE_TURNS - (state.get("turno", 0) + 1 - deadline["turno"])
+            if left > 0:
+                parts.append(f"Plazo en marcha: {deadline['texto']} (que se note que el tiempo corre).")
+        return " ".join(p for p in parts if p)
+
+    @staticmethod
     def _step_age(state: dict) -> int:
         """Turnos que lleva el paso, contando también los de charla (que no gastan turnos_en_paso)."""
         return state.get("turno", 0) + 1 - state.get("inicio_paso", 1)
@@ -607,7 +633,9 @@ class TurnPrompt:
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
-                                   facts.carried_line(facts.load(state)), self._consequences_line(state)] if line]
+                                   self._time_line(state),
+                                   facts.carried_line(facts.load(state)), facts.clues_line(state.get("halladas", [])),
+                                   self._consequences_line(state)] if line]
         characters = story.characters.all()
         present = [c for c in self._in_scene(characters, state, text)
                    if not facts.is_dead(facts.load(state), c.name)][:MAX_PRESENT]

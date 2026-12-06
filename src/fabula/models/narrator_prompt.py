@@ -18,7 +18,7 @@ persona («ella», «él»), salvo cuando otro personaje le habla.
 el esfuerzo), y luego lo que provoca, con el diálogo dentro: concreto, sin relleno ni moralejas. No le añadas \
 actos, palabras, pensamientos ni sentimientos que no haya escrito. Una sola descripción (salvo que la prosa pida \
 más), de lo que se ve o se oye; el resto, para los personajes.
-- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa: lo grave, fuertes; una charla, de charla.
+- Reacciones vivas, según el carácter de cada uno y a la medida de lo que pasa (una charla, de charla).
 - Claridad ante todo: que se entienda a la primera quién habla, qué pasa y dónde estás, con palabras corrientes \
 y frases sin enredos (el misterio, en la historia, no en cómo se cuenta). Muestra con hechos y diálogo.
 - Lo importante son los personajes: carácter, deseos, memoria. La confianza se gana y se pierde poco a poco. Hablan \
@@ -224,6 +224,6 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         if avoid:  # lo que ya ha usado, con palabras concretas (repeats.py)
             parts.append(avoid)
         if closing:
-            parts.append(f"Para cerrar el turno, por ejemplo: {closing}.")
+            parts.append(f"Para cerrar el turno, por ejemplo (sin abrir otro asunto): {closing}.")
         parts.append(f"Longitud: {LENGTHS.get(length, LENGTH)}; no te pases.")
     return " ".join(parts)

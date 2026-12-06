@@ -57,10 +57,13 @@ SCHEMA = {
         "se_van": {"type": "array", "items": {"type": "object", "properties": {
             "nombre": {"type": "string"}, "a_donde": {"type": "string"}}, "required": ["nombre", "a_donde"]}},
         "mueren": {"type": "array", "items": {"type": "string"}},
+        "pistas": {"type": "array", "items": {"type": "string"}},
+        "plazo": {"type": "string"},
+        "momento": {"type": "string"},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos", "consigues", "pierdes", "se_van", "mueren"],
+                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "plazo", "momento"],
 }
 
 PROMPT = """\
@@ -106,6 +109,11 @@ mismo nombre. Casi siempre [].
 - se_van: personajes con nombre que se marchan de la escena en este turno, y a_donde (pocas palabras, o "" si no \
 se sabe). Casi siempre [].
 - mueren: nombres de los personajes que mueren en este turno, sin duda. Casi siempre [].
+- pistas: datos nuevos que el jugador descubre (lo que ve, oye o le cuentan y le sirve para lo que busca), una \
+frase cada uno con quién lo dijo o dónde estaba. Como mucho dos; casi siempre [].
+- plazo: {deadline}
+- momento: el día y la hora en que acaba la escena, en pocas palabras («martes, al anochecer»), según la narración; \
+si no lo dice, «{moment}».
 {language}
 """
 
@@ -152,6 +160,9 @@ class Analysis:
     lost: list[str] = field(default_factory=list)        # objetos que pierde, gasta o entrega
     left: list[tuple[str, str]] = field(default_factory=list)  # (nombre, adónde) de quien se va de la escena
     dead: list[str] = field(default_factory=list)        # quien muere en este turno
+    clues: list[str] = field(default_factory=list)       # datos que descubre el jugador: ya no cambian (state "halladas")
+    deadline: str = ""                   # un plazo nuevo para lo que busca el jugador (state "plazo")
+    moment: str = ""                     # día y hora al acabar la escena (state "momento")
 
 
 def _clean_name(value) -> str:
@@ -202,7 +213,10 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                      for l in (data.get("se_van") or [])[:4] if isinstance(l, dict)]
                     if isinstance(data.get("se_van"), list) else [],
                     [n for n in (_clean_name(x) for x in (data.get("mueren") or [])[:3] if isinstance(x, str)) if n]
-                    if isinstance(data.get("mueren"), list) else [])
+                    if isinstance(data.get("mueren"), list) else [],
+                    _strings(data.get("pistas"), CHRONICLE_WORDS, 2),
+                    _cut(data.get("plazo") or "", 12).rstrip(".") if isinstance(data.get("plazo"), str) else "",
+                    _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "")
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -216,7 +230,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
-            compasses: list[tuple[str, str]] = (), known: list[str] = ()) -> Analysis:
+            compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
+            moment: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -228,6 +243,10 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
                            step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
+                           deadline=(f"ya hay uno en marcha («{deadline}»): \"\" salvo que cambie." if deadline else
+                                     "si en este turno queda fijado un plazo para lo que busca el jugador (una hora, "
+                                     "un día, antes de que pase algo), dilo en menos de 10 palabras; si no, \"\"."),
+                           moment=moment or "sin datos",
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            carried=carried or "nada que conste",
                            # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos
@@ -249,7 +268,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
-    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=950)
+    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=1050)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data, thinker)

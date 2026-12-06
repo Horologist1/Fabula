@@ -1733,7 +1733,7 @@ def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
     prompt = client.world_prompt
     assert "ideas de manías" in prompt and "Por ejemplo, del tipo" in prompt and "Para lo que se avecina" in prompt
     assert "solo ideas: varíalas" in prompt  # las bolsas son inspiración, no obligación
-    assert "Para cerrar el turno, por ejemplo" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
+    assert "Para cerrar el turno, por ejemplo (sin abrir otro asunto)" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
     assert "Un final posible" in w.ending_hint({"nombre": "Cendal"})
     from fabula.models import ideas as bags
     pools = bags.QUIRK_SEEDS + bags.SECRET_SEEDS + bags.THREAT_SEEDS + bags.ODD_SEEDS + bags.CLOSING_SEEDS + bags.ENDING_SEEDS

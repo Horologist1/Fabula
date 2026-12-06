@@ -316,3 +316,44 @@ def test_la_charla_no_atasca_el_paso_para_siempre():
     assert tp._pulse(setup, calm, None, "«¿Qué tal estás, Bram?»") == "rol"
     stuck = calm | {"turno": 2 + most}
     assert tp._pulse(setup, stuck, None, "«¿Qué tal estás, Bram?»") == "empuje"
+
+
+def test_pistas_fijas_sin_repetir():
+    from fabula.models import facts
+    clues = facts.add_clues([], ["Iria vio a un hombre cojo junto al faro"])
+    clues = facts.add_clues(clues, ["Iria vio un hombre cojo cerca del faro", "La cuerda estaba cortada a cuchillo"])
+    assert len(clues) == 2 and "no cambia" in facts.clues_line(clues)
+
+
+def test_el_plazo_llega_y_la_amenaza_actua_en_escena():
+    import random
+    from types import SimpleNamespace
+    from fabula.controllers.turn_prompt import TurnPrompt, DEADLINE_TURNS
+    tp = TurnPrompt.__new__(TurnPrompt)
+    tp.rng = random.Random(1)
+    tp._kinds = lambda s: ["prologo", "mision", "mision", "climax"]
+    tp._odd_event = lambda *a: ""
+    tp._echo = lambda *a: None
+    tp._landmarks = lambda s: (0, 0)
+    tp._ahead_line = lambda *a: ""
+    story = SimpleNamespace(characters=SimpleNamespace(all=lambda: []))
+    setup = {"mundo": {"amenaza_vigente": "La niebla avanza."}}
+    state = {"paso": 1, "turno": 9, "plazo": {"texto": "antes del amanecer", "turno": 10 - DEADLINE_TURNS}}
+    assert tp._event(story, setup, state, "")[0] == "plazo"
+    state = {"paso": 1, "turno": 9, "turnos_en_paso": 3}
+    assert tp._event(story, setup, state, "tension")[0] == "oposicion"
+    assert tp._event(story, setup, state | {"opuesto": 1}, "tension")[0] != "oposicion"
+    assert "Plazo en marcha" in tp._time_line({"turno": 2, "plazo": {"texto": "al mediodía", "turno": 2},
+                                              "momento": "martes, 7:12"})
+
+
+def test_el_analista_apunta_pistas_plazo_y_momento():
+    from fabula.models.analyst import parse
+    a = parse({"pistas": ["Tasca dice que la USB se borra a mediodía"], "plazo": "a mediodía",
+               "momento": "lunes, 7:12"}, None)
+    assert a.clues and a.deadline == "a mediodía" and a.moment == "lunes, 7:12"
+
+
+def test_una_escena_eterna_se_cierra_si_o_si():
+    from fabula.controllers.turn_prompt import TurnPrompt, SCENE_TURNS
+    assert "ciérrala en este turno" in TurnPrompt._ellipsis_line({"turnos_lugar": 2 * SCENE_TURNS}, "rol")

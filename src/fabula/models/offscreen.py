@@ -28,6 +28,11 @@ def threat_line(value: int) -> str:
             "sin que estalle todavía.")
 
 
+def oppose_line(threat: str) -> str:
+    return (f"Suceso de este turno: alguien de parte de lo que amenaza ({threat.rstrip('.')}) se opone al "
+            "protagonista en escena: le cierra el paso, le quita algo o se le adelanta.")
+
+
 def advance(value: int, amount: int = 1) -> int:
     return min(THREAT_SLOTS, max(0, value + amount))
 
