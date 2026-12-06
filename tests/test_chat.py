@@ -1819,3 +1819,11 @@ def test_estructura_de_la_historia_para_depurar(tmp_path):
     assert s["pasos"][0]["titulo"] == "Prólogo" and s["pasos"][0]["actual"] and s["secreto"]
     assert any(p["tipo"] == "mision" and p["rostro"] for p in s["pasos"]) and s["papeles"]
     assert s["pasos"][-1]["parte"] > 1
+
+
+def test_raza_solo_si_se_pide_y_rostros_por_su_oficio():
+    """Miguel: todos humanos salvo que lo pida; en el paso Mundo, de los rostros solo su lugar en el mundo."""
+    from fabula.models.world import age_rule, role_line, RACE_RULE
+    assert RACE_RULE in age_rule({"edad": "25 a 35 años"}) and RACE_RULE in age_rule({"edad": "14 a 17 años"})
+    assert role_line({"oficio": "farera del puerto", "quien": "farera; habla sola"}) == "farera del puerto"
+    assert role_line({"quien": "contrabandista viejo, se rasca la barba"}) == "contrabandista viejo"

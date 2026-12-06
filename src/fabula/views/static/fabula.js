@@ -574,9 +574,9 @@ function withSuit(className, suit, text) {  // «[icono] texto»
 }
 const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", buscas: "Lo que buscas" };
 const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
-  eres: "Tu oficio o tu don: contrabandista de los muelles, conozco cada escondite… y cada guardia me conoce a mí",
-  pesa: "Tu pasado o tu herida: delaté a mi hermano para salvarme",
-  buscas: "Tu deseo: comprar mi libertad antes del invierno",
+  eres: "A qué te dedicas o qué sabes hacer: remiendo redes en el puerto",
+  pesa: "Algo de tu pasado que aún te duele: dejé a mi hermano en la cárcel",
+  buscas: "Lo que quieres conseguir: comprar una barca propia",
   aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
 };
 const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador
@@ -585,10 +585,13 @@ const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escrib
   Empatía: "Carisma, persuasión… ¿tu especialidad? (opcional)",
   Saber: "Conocimientos prácticos, oficio… ¿tu especialidad? (opcional)",
 };
+// La carta de personalidad vive en «Tu forma de ser» cuando hay ficha; si no, vuelve a su sitio (antes de la ficha)
+const personaPick = inWorld("personaPick");
+const personaHome = () => inWorld("playerSheet").before(personaPick);
 function showPlayerSheet(sheet) {
   const box = inWorld("playerSheet");
   box.hidden = !sheet?.aptitudes?.length;
-  if (box.hidden) return;
+  if (box.hidden) return personaHome();
   const grid = el("div", "aptitudes"), left = el("small", "points-left");
   const points = [];
   for (const a of sheet.aptitudes) {
@@ -635,9 +638,15 @@ function showPlayerSheet(sheet) {
   const describe = el("button", "ghost", "Proponer descripción");
   describe.type = "button";
   describe.onclick = () => proposeLooks(describe);
-  box.replaceChildren(el("h4", null, "Tu ficha"), el("small", null, "Fábula te propone quién eres según este mundo: cámbialo a tu gusto. "
+  // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
+  const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
+  being.append(el("h4", null, "Tu forma de ser"),
+               el("small", null, "Quién eres por dentro: tu carta y tres frases. Escríbelas a tu manera o tira el dado ⚄."),
+               personaPick, ...defs.slice(0, 3), pcSpread);
+  stats.append(el("h4", null, "Tu ficha"), el("small", null, "Tus puntos para las pruebas y tu aspecto. "
                                   + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
-    grid, left, ...defs.slice(0, 3), pcSpread, ...defs.slice(3), describe);
+               grid, left, ...defs.slice(3), describe);
+  box.replaceChildren(being, stats);
   count();
 }
 
@@ -1020,6 +1029,7 @@ inWorld("worldGo").onclick = async () => {
 // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
 function resetCreator() {
   lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = [];
+  personaHome();  // antes de vaciar la ficha: la carta de personalidad no se puede perder con ella
   // nada del mundo, la ficha ni el resumen de la creación anterior
   for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
   for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;

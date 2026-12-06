@@ -454,3 +454,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* la pausa entre partes: «La historia se está tejiendo…» */
 .weaving { font-style: italic; animation: weaving 1.6s ease-in-out infinite alternate; }
 @keyframes weaving { from { opacity: .45; } to { opacity: 1; } }
+
+/* «Tu personaje»: tu forma de ser y tu ficha, en dos cajas separadas */
+#playerSheet { gap: 14px; }
+.sheet-box { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bot); }
+.sheet-box h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }

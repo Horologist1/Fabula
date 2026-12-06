@@ -43,7 +43,8 @@ ROLES = {
 }
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
-# Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases cortas con dos caras.
+# Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases sencillas y concretas (las de «dos
+# caras» salían rarísimas, Miguel).
 DEFINERS = {"eres": "Lo que eres", "pesa": "Lo que te pesa", "buscas": "Lo que buscas"}
 # Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
 # una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
@@ -142,11 +143,11 @@ _TEXT = {"type": "string"}
 # los pronombres de cada personaje, aparte del aspecto: si el aspecto no lo dejaba claro, el retrato podía salir
 # del otro género
 PRONOUN_VALUES = ["ella", "él", "elle"]
-_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "quien", "aspecto", "aparenta", "quiere",
-                                                                  "oculta")},
+_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "oficio", "quien", "aspecto", "aparenta",
+                                                                  "quiere", "oculta")},
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
-           "required": ["nombre", "quien", "aspecto", "aparenta", "quiere", "oculta", "pronombres"]}
+           "required": ["nombre", "oficio", "quien", "aspecto", "aparenta", "quiere", "oculta", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -209,7 +210,7 @@ Devuelve solo JSON:
 - rostro_aprovecha (su papel): {rostro_aprovecha}.
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
-{romance}- De cada rostro: nombre de pila con el estilo de nombres; quien (quién es y su carácter de verdad: cómo es, \
+{romance}- De cada rostro: nombre de pila con el estilo de nombres; oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); quien (quién es y su carácter de verdad: cómo es, \
 cómo habla, una manía; menos de 20 palabras; ideas de manías: {quirks}; de formas de hablar: {speech}; ninguna repetida entre rostros); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (solo «ella», «él» o «elle»).
@@ -220,7 +221,7 @@ quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (s
 - objetivo_final: {final}
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
-- definidores: tres frases cortas en primera persona, cada una con dos caras (lo que le ayuda también le complica), sin describir su aspecto: eres (su oficio o su don), pesa (su pasado o su herida), buscas (su deseo). Si el protagonista ya los tiene, cópialos.
+- definidores: tres frases sencillas en primera persona, de 4 a 12 palabras, dichas como las diría alguien normal (sin metáforas, paradojas ni frases de póster), sin describir su aspecto: eres (a qué se dedica o qué sabe hacer: «remiendo redes en el puerto»), pesa (algo concreto de su pasado: «dejé a mi hermano en la cárcel») y buscas (lo que quiere conseguir: «comprar una barca propia»). Si el protagonista ya los tiene, cópialos.
 - nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después (mitad de mujer, mitad de \
 hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
@@ -352,12 +353,19 @@ def age_of(setup: dict) -> str:
     return setup.get("edad") or "adulto joven"
 
 
+# Raza: todos humanos salvo que el jugador pida otra cosa (Miguel eligió «solo si lo pido»). Las criaturas de la
+# fantasía (monstruos, espíritus) siguen saliendo como amenazas; esto es sobre quién es cada personaje
+RACE_RULE = ("Todos los personajes son humanos, salvo que el jugador pida otra raza o pueblo (para su personaje, en "
+             "la idea de la historia o en lo que escriba): entonces respétalo.")
+
+
 def age_rule(setup: dict) -> str:
     """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos."""
     if is_minor(setup):
-        return MINOR_RULE
+        return MINOR_RULE + " " + RACE_RULE
     return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
-            "(una mentora, un patriarca). Cualquier personaje con romance, atracción o coqueteo es adulto.")
+            "(una mentora, un patriarca). Cualquier personaje con romance, atracción o coqueteo es adulto. "
+            + RACE_RULE)
 
 
 def romance_wish(setup: dict) -> str:
@@ -582,7 +590,7 @@ def _person(data, role: str) -> dict | None:
     person = {"nombre": name, "papel": role}
     if data.get("pronombres") in PRONOUN_VALUES:
         person["pronombres"] = data["pronombres"]
-    for key, words in (("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
+    for key, words in (("oficio", 8), ("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
         if data.get(key):
             person[key] = _text(data[key], words)
     if person.get("quien"):  # «él; un comerciante…»: los pronombres colados al principio, fuera
@@ -997,11 +1005,12 @@ def describe_protagonist(client, setup: dict) -> str:
 
 DEFINERS_PROMPT = """\
 Escribe quién es el protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada una \
-de sus tres frases. Frases cortas en primera persona (menos de 18 palabras), cada una con dos caras (lo que le ayuda \
-también le complica), sin describir su aspecto ni nombrar las cartas:
-- eres: su oficio o su don.
-- pesa: su pasado o su herida.
-- buscas: su deseo.
+de sus tres frases. Frases sencillas en primera persona, de 4 a 12 palabras, dichas como las diría alguien normal: \
+concretas, sin metáforas, paradojas ni frases de póster, sin describir su aspecto ni nombrar las cartas. La carta \
+inspira el contenido, no el tono:
+- eres: a qué se dedica o qué sabe hacer («remiendo redes en el puerto»).
+- pesa: algo concreto de su pasado que aún le duele («dejé a mi hermano en la cárcel»).
+- buscas: lo que quiere conseguir («comprar una barca propia»).
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
 {cards}{keep}{seeds}{language}"""
@@ -1127,6 +1136,12 @@ def _place_names(world: dict) -> list[str]:
     return [p.partition(":")[0].strip() for p in world.get("localizaciones", [])]
 
 
+def role_line(face: dict) -> str:
+    """Qué es en el mundo, para el paso Mundo: su oficio, sin manías ni carácter (Miguel). Los mundos de antes no lo
+    tienen: lo primero de «quien», hasta la primera coma o punto y coma."""
+    return face.get("oficio") or re.split(r"[;,.:]", face.get("quien", ""), maxsplit=1)[0].strip()
+
+
 def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS) -> str:
     """El mundo en Markdown para enseñarlo al jugador: sin el secreto ni lo que ocultan los rostros.
     `names`: cómo se llama cada parte según la trama (ver titles)."""
@@ -1135,7 +1150,7 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
              f"**{names['amenaza_vigente']}:** {world['amenaza_vigente']}", "",
              f"**{names['amenaza_acecho']}:** {world['amenaza_acecho']}", "", "**Rostros**"]
     for p in faces:  # quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
-        lines.append(f"- **{p['nombre']}**" + (f": {p['quien']}" if p.get("quien") else ""))
+        lines.append(f"- **{p['nombre']}**" + (f": {role_line(p)}" if role_line(p) else ""))
     lines += ["", f"**Empiezas en** {world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "",
               f"**Misión:** {world['mision']}", "",
               *([f"**Objetivo final:** {world['objetivo_final']}", ""] if world.get("objetivo_final") else []),
@@ -1150,7 +1165,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]},
                          {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
             # de los rostros, quién es (lo mismo que su ficha): su papel, sus motivos y lo que oculta se descubren jugando
-            "rostros": [{"nombre": p["nombre"], "quien": p.get("quien", ""),
+            # (Miguel: en el resumen, solo su lugar en el mundo; ni manías ni carácter)
+            "rostros": [{"nombre": p["nombre"], "quien": role_line(p),
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
