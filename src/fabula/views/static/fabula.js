@@ -1887,7 +1887,7 @@ function worldCards(data) {
       mine.append(tarotImg(...cardOf(p.personalidad.carta)), text);
     }
     // tus datos de juego en una ficha y tu personalidad (carta y las tres frases) en otra, aparte (Miguel)
-    cards.push(card(playerPortrait(p), h, el("span", "label", "Tu personaje"), p.quien && el("p", null, p.quien),
+    cards.push(card(playerPortrait(p), el("span", "label", "Tu personaje"), h, p.quien && el("p", null, p.quien),
       field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
