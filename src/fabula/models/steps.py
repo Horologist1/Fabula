@@ -283,8 +283,8 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         **names_fields(setup))
-    place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo")},
-             "required": ["nombre", "descripcion", "objetivo"]}
+    place = {"type": "object", "properties": {k: _TEXT for k in ("nombre", "descripcion", "objetivo", "porque")},
+             "required": ["nombre", "descripcion", "objetivo", "porque"]}
     properties = {"localizaciones": {"type": "array", "items": place}} | ({"momento": _TEXT} if event else {})
     if event and part is not None:
         properties |= {"cierre": _TEXT, "objetivo_parte": _TEXT}

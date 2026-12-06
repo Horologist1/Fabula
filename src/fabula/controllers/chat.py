@@ -948,6 +948,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         kinds_now = self._kinds(setup)
         # en una misión, el objetivo es el del paso y no cambia hasta cumplirlo (Miguel: «me piden varios objetivos
         # y no veo la relación»: antes el analista lo reescribía cada turno con lo que estuvieras haciendo)
+        before = state.get("objetivo") or self._goal(setup, state)
         step_now = self._step_goal(setup, state, steps, now) if now < len(steps) else ""
         if now < len(kinds_now) and kinds_now[now] == "mision" and (" (en " in step_now or self._mission(setup)):
             # sin objetivo propio (el encuentro con quien la propone), el objetivo es la misión misma
@@ -955,6 +956,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["objetivo"] = goal[:1].upper() + goal[1:]
         else:
             state["objetivo"] = analysis.goal or self._goal(setup, state)
+        if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
+            # al cambiar de paso, qué has conseguido y qué toca ahora (y por qué), para que se vea la cadena
+            done_line = f"Conseguido: {before.split(', porque')[0].rstrip('. ')}. " if step < len(kinds_now) and kinds_now[step] == "mision" else ""
+            messages.append(("note", f"{done_line}Ahora: {state['objetivo'].rstrip('. ')}."))
         # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
         # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
         for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):

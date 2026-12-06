@@ -149,3 +149,19 @@ def test_en_una_mision_el_objetivo_no_salta_a_lo_que_hagas(tmp_path):
     state = controller.story(conv.id).load_state()
     assert controller._kinds(controller.story(conv.id).load_setup())[state["paso"]] == "mision"
     assert result["objetivo"] != "Comprar pan" and result["mision"]
+
+
+def test_cada_objetivo_lleva_su_porque_y_al_cambiar_de_paso_se_avisa(tmp_path):
+    from fabula.models.world import _places
+    from tests.test_chat import WorldClient
+    line = _places([{"nombre": "La Abadía", "descripcion": "ruinas", "objetivo": "Recuperar el badajo.",
+                     "porque": "Porque sin él la campana no suena."}])[0]
+    assert line.endswith("| Objetivo: Recuperar el badajo, porque sin él la campana no suena")
+    client = WorldClient([analysis()] * 3)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    result = play(controller, conv.id, "Empieza")  # del prólogo a la primera mini-misión
+    notes = [m["content"] for m in result["messages"] if m["role"] == "note"]
+    assert "Ahora: Encender la vieja campana del valle." in notes and not any("Conseguido" in n for n in notes)

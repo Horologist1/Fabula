@@ -163,7 +163,8 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
     goals = f"objetivo (qué hay que conseguir allí: {objectives(plots.main(setup)['objetivos'])})"
     text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion (lo que se ve, menos de 15 palabras) "
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
-            "aparta un obstáculo): nada de encargos sueltos. Lugares variados y propios de la ambientación (ideas solo "
+            "aparta un obstáculo): nada de encargos sueltos. En porque, por qué ese objetivo acerca a la misión, en "
+            "menos de 12 palabras y sin desvelar secretos («sin el badajo la campana no suena»). Lugares variados y propios de la ambientación (ideas solo "
             f"como inspiración, adáptalas o inventa otros: {_sample(PLACE_SEEDS, 4)}); nada de tabernas ni posadas de "
             "relleno, salvo que la historia lo pida." + place_names_rule())
     duration = setup.get("duracion")
@@ -199,7 +200,8 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
         "mision": {"type": "object", "properties": {"descripcion": _TEXT, "rostro": _TEXT},
                    "required": ["descripcion", "rostro"]},
         "localizaciones": {"type": "array", "items": {"type": "object", "properties": {
-            k: _TEXT for k in ("nombre", "descripcion", "objetivo")}, "required": ["nombre", "descripcion", "objetivo"]}},
+            k: _TEXT for k in ("nombre", "descripcion", "objetivo", "porque")},
+            "required": ["nombre", "descripcion", "objetivo", "porque"]}},
         "secreto": _TEXT,
         "objetivo_final": _TEXT,
         "resumen": _TEXT,
@@ -661,7 +663,10 @@ def _places(items, limit: int = 3) -> list[str]:
         seen.add(name.lower())
         line = f"{name}: {_text(item.get('descripcion', ''), 20)}".rstrip(": .")
         if item.get("objetivo"):
-            line += f" | Objetivo: {_text(item['objetivo'], 15)}"
+            line += f" | Objetivo: {_text(item['objetivo'], 15).rstrip('. ')}"
+            if why := _text(item.get("porque", ""), 14).rstrip(". ").replace(".", ","):
+                # el porqué va con el objetivo (Miguel: «no veo la relación entre cada cosa»): se lee junto en la barra
+                line += ", porque " + re.sub(r"^porque\s+", "", why, flags=re.IGNORECASE)
         out.append(line)
         if len(out) == limit:
             break
