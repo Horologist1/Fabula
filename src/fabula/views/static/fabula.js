@@ -1443,7 +1443,7 @@ function showInfluence(cards) {
   if (goalLine && hintReady && !ended) {
     const ask = el("button", "hint-btn", "Pedir pista");
     ask.type = "button";
-    ask.title = "Llevas un rato sin avanzar: una pista corta, sin gastar turno";
+    ask.title = "Llevas un rato sin avanzar: te propone una acción en la caja de escribir (la mandas o la cambias)";
     ask.onclick = askHint;
     goalLine.append(" ", ask);
   }
@@ -1487,8 +1487,14 @@ async function askHint(event) {
   try {
     const r = await (await api("POST", "/conversations/" + id + "/pista")).json();
     if (currentId !== id) return;
-    bubble("note", r.pista ? "Pista: " + r.pista : r.error);
-    if (r.pista) { hintReady = false; showInfluence(influence); }
+    if (r.error) bubble("note", r.error);
+    if (r.accion) {  // la acción propuesta, en tu caja de escribir: la mandas tal cual o la cambias
+      text.value = r.accion;
+      text.focus();
+      text.setSelectionRange(text.value.length, text.value.length);
+      hintReady = false;
+      showInfluence(influence);
+    }
   } catch (err) {
     bubble("note", "No se pudo pedir la pista (" + err.message + ").");
   } finally {

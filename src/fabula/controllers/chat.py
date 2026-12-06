@@ -31,10 +31,10 @@ SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
-Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide una pista. Dale UNA pista breve \
-(una o dos frases, en segunda persona y en presente) sobre qué podría hacer o a quién acudir para conseguir su \
-objetivo, a partir de lo que ya ha pasado. Que suene a la historia, sin revelar secretos ni giros y sin hacerlo \
-por él. Solo la pista, sin explicaciones.
+Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe UNA acción que \
+podría hacer ahora para acercarse a su objetivo, como la escribiría el propio jugador: en primera persona y en \
+presente, una sola frase corta («Le pregunto a Mira dónde guardan la llave»). Que salga de lo que ya ha pasado y de \
+quien está en escena, sin revelar secretos ni giros. Solo la acción, sin comillas ni explicaciones.
 Objetivo ahora: {goal}
 Se cumple si: {check}
 Dónde está: {place}. Tema de la escena: {theme}
@@ -1415,8 +1415,8 @@ class ChatController(TurnPrompt):
             and state.get("turnos_en_paso", 0) >= HINT_AFTER and not state.get("final")
 
     def hint(self, conversation_id: int) -> dict | None:
-        """«Pedir pista»: una o dos frases para avanzar hacia el objetivo, sin gastar un turno de narración.
-        None si la partida no existe; {"pista"} o {"error"}."""
+        """«Pedir pista»: una acción propuesta para avanzar hacia el objetivo, que el jugador manda o edita (va a su
+        caja de escribir; no gasta turno). None si la partida no existe; {"accion"} o {"error"}."""
         conversation = self.store.get(conversation_id)
         if conversation is None:
             return None
@@ -1437,7 +1437,7 @@ class ChatController(TurnPrompt):
         except OSError as e:
             return {"error": f"No se pudo pedir la pista: {e}"}
         text = " ".join(text.split()).strip('"«» ')
-        return {"pista": text} if text else {"error": "La IA no ha dado ninguna pista."}
+        return {"accion": text} if text else {"error": "La IA no ha propuesto nada."}
 
     @staticmethod
     def _goal(setup: dict, state: dict) -> str:
