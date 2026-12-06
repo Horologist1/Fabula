@@ -169,6 +169,10 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 /* los colores de la app (Miguel): acento, el dorado de las fichas y el de los botones */
 .wv-panel-2 { --panel: #c9a227; } .wv-panel-3 { --panel: var(--btn); }
 .wv-panel-3 .wv-num { color: var(--btn-fg); }
+.wv-panel-4 { --panel: var(--muted); }
+.wv-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.wv-act { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+.wv-act-card { color: var(--accent); font-weight: 600; font-size: .9rem; }
 .wv-block .wv-threat, .wv-block .wv-face { background: var(--bg); }
 .wv-face .wv-with { font-size: .78rem; }
 .wv-faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }

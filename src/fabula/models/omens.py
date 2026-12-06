@@ -134,6 +134,16 @@ def act_card(setup: dict, part: int) -> str:
     return f"{STORY_CARDS[key][0]}: {label(card['carta'], card['invertida'])}" if card else ""
 
 
+def act_start(setup: dict, part: int) -> str:
+    """«Acto II · Nudo, con La Luna, invertida» si la parte `part` abre un acto (2 y 4; la 1 ya se vio al crear el
+    mundo); "" si no abre ninguno o no hay tirada. Para enseñar en la partida qué carta toma el relevo (Miguel)."""
+    key = PART_ACTS.get(part)
+    if part < 2 or not key or key == PART_ACTS.get(part - 1):
+        return ""
+    card = next((c for c in stored(setup) if c["posicion"] == key), None)
+    return f"{STORY_CARDS[key][0]}, con {card['carta']}" + (", invertida" if card["invertida"] else "") if card else ""
+
+
 def story_hint(position: str) -> str:
     """Qué significa la posición, para el creador del mundo («tema (de qué trata en el fondo…)»)."""
     return f" ({STORY_CARDS[position][1]})" if position in STORY_CARDS else ""

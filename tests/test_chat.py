@@ -2017,3 +2017,11 @@ def test_los_rostros_del_mundo_llevan_su_edad():
     from fabula.models.world import face_age
     assert face_age({"edad": "34"}) == "34" and face_age({"edad": "unos 40 años"}) == "40"
     assert face_age({"aspecto": "mujer de 52 años, delgada"}) == "52" and face_age({"aspecto": "joven"}) == ""
+
+
+def test_la_partida_avisa_de_que_carta_de_acto_toma_el_relevo():
+    from fabula.models import omens
+    setup = {"carta_acto1": "El Loco", "carta_acto2": "La Luna, invertida", "carta_acto3": "El Sol"}
+    assert omens.act_start(setup, 1) == "" and omens.act_start(setup, 3) == ""
+    assert omens.act_start(setup, 2) == "Acto II · Nudo, con La Luna, invertida"
+    assert omens.act_start(setup, 4) == "Acto III · Desenlace, con El Sol" and omens.act_start({}, 2) == ""

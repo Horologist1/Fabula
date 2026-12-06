@@ -51,7 +51,9 @@ class Adventure:
         messages = []
         if new_part:
             n, goal = self._part(setup, state)
-            messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")))
+            act = omens.act_start(setup, n)  # la carta del acto que empieza: lo que viene sale de ella
+            messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")
+                             + (f"\n\nEmpieza el {act}: lo que viene sale de esta carta." if act else "")))
         story.save_state(state)
         for role, content in messages:
             self.store.add_message(conversation_id, role, content)

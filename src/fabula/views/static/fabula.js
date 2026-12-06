@@ -537,12 +537,11 @@ function showSpread(result) {
   const box = inWorld("worldSpread");
   box.hidden = !result.tirada?.length;
   if (box.hidden) return;
-  const story = result.tirada.filter((c) => STORY_POSITIONS.includes(c.posicion));
   // plegada: es el «de dónde sale» el mundo, no lo que hace falta leer para entenderlo
   const fold = el("details", "wv-fold"), sum = el("summary", null, "Ver las cartas que dieron forma a este mundo");
+  // las de los actos ya salen en «Tus cartas de los actos» (worldView): aquí, solo las del mundo
   fold.append(sum, el("small", null, "Pasa el ratón por una carta para ver qué significa en tu historia."),
-              ...(story.length ? [el("h4", null, "Tu historia"), cardRow(story), el("h4", null, "El mundo")] : []),
-              tarotTable(result.tirada));
+              tarotTable(result.tirada.filter((c) => !STORY_POSITIONS.includes(c.posicion))));
   box.replaceChildren(fold);
   if (result.prologo) {
     const line = el("span");
@@ -677,7 +676,26 @@ async function savePlayerSheet() {
 
 // El mundo, ordenado y en palabras de quien acaba de llegar (Miguel: «la parte de mundo no está nada clara»):
 // qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
-function worldView(m) {
+// Qué ha hecho cada carta de los actos (Miguel: «enséñame qué ha hecho»): cómo la leyó la IA y para qué se usa.
+// La del acto I ya ha dado forma al mundo; las de los actos II y III son de lo que vendrá, tapadas como spoiler
+const ACT_USES = {
+  acto1: "Ha dado forma a este mundo y a tu primera misión.",
+  acto2: "Se volverá a leer al empezar el acto II, para escribir el nudo.",
+  acto3: "Ha inspirado la meta final, y se volverá a leer al empezar el acto III.",
+};
+function actsView(cards) {
+  const list = el("div", "wv-acts");
+  for (const c of cards) {
+    const row = el("div", "wv-act"), reading = el("div");
+    reading.append(c.posicion === "acto1" ? el("span", null, c.lectura) : spoiler(c.lectura));
+    row.append(el("b", null, c.titulo), el("span", "wv-act-card", c.carta), reading,
+               el("small", "wv-hint", ACT_USES[c.posicion] || ""));
+    list.append(row);
+  }
+  return list;
+}
+
+function worldView(m, acts = []) {
   const box = el("div", "world-view");
   // tres paneles numerados (Miguel): 1 el mundo, 2 quién importa, 3 tu aventura
   let panels = 0;
@@ -727,6 +745,8 @@ function worldView(m) {
     }
   // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
   box.append(section("Tu aventura", "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list));
+  if (acts.length) box.append(section("Tus cartas de los actos", "Lo que ha hecho cada carta de tu tirada en esta historia.",
+                                      actsView(acts)));
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
   box.append(debugSwitch());
   return box;
@@ -816,7 +836,8 @@ async function createWorld() {
 const pending = {}, creatorCache = {};
 function applyWorld(result) {
     lastWorld = result.world || "";
-    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo));
+    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,
+      (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion))));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
     if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
     if (result.world) {
