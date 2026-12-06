@@ -130,6 +130,7 @@ class StorySetup(BaseModel):
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
+    ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto

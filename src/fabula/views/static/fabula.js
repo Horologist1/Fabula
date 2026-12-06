@@ -429,6 +429,7 @@ storyForm.addEventListener("submit", async (e) => {
     elementos_modo: "tirada",
     elementos: [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     concepto: $("concept").value.trim(),
+    ideas: $("ownIdeas").value.trim(),
     ...formStory,
     edad: $("age").value,
     evitar: $("avoid").value.trim(),
@@ -450,6 +451,10 @@ storyForm.addEventListener("submit", async (e) => {
   if (!setup.ambientacion.length) {  // sin ambientación el mundo sale genérico: es obligatoria
     $("settings").scrollIntoView({ block: "center" });
     return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
+  }
+  if (!formStory.carta_1) {  // la tirada es obligatoria (Miguel): la historia sale de ella
+    $("storyAgain").scrollIntoView({ block: "center" });
+    return alert("Haz tu tirada antes de continuar.");
   }
   // Vuelves del mundo: lo que no le toca (narrador, prosa, retratos…) se guarda sin crear otro; lo que sí le toca
   // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual

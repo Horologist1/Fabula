@@ -98,20 +98,26 @@
         <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
       </details>
       <div class="feature">
-        <h4>Elementos y reglas del juego</h4>
-        <fieldset>
-          <legend>Elementos de la historia <small>(piezas especiales de la aventura, como un mentor, una traición o un giro · te los trae tu tirada: cada carta, el de su misión, y no sabrás cuál es hasta que llegue · si quieres alguno sí o sí, márcalo y ocupará el hueco de una carta · puedes marcar 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
-          <div id="elements" class="elements-groups">
-            <small>Personajes</small><div class="genres" id="elementsPeople"></div>
-            <small>Giros</small><div class="genres" id="elementsTwists"></div>
-          </div>
-        </fieldset>
+        <h4>Reglas del juego</h4>
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(cuando haces algo arriesgado, se resuelve con cartas; desmárcalo si solo quieres narración)</small></span>
         </label>
         <label class="check"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
+        <details class="machine" id="elementsFold">
+          <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno o escribir tus ideas)</small></summary>
+          <fieldset>
+            <legend>Marca los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
+            <div id="elements" class="elements-groups">
+              <small>Personajes</small><div class="genres" id="elementsPeople"></div>
+              <small>Giros</small><div class="genres" id="elementsTwists"></div>
+            </div>
+          </fieldset>
+          <label><span>Otras ideas tuyas</span>
+            <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lo que quieras que pase o aparezca: un duelo al amanecer, un hermano perdido, una carta sin abrir… (opcional)"></textarea>
+          </label>
+        </details>
       </div>
       <label><span>Evitar</span>
         <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
@@ -171,7 +177,7 @@
     </section>
     <section class="step-box story-draw">
       <h4>Tu tirada<span id="storyName"></span></h4>
-      <small>Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
+      <small>Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
       <div id="storyCards"></div>
       <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
     </section>

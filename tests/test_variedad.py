@@ -280,3 +280,8 @@ def test_el_globo_de_un_nombre_dice_quien_es_y_que_es_para_ti(tmp_path):
     story.characters.save(Character("Nela", "farera; habla sola y silba", {JOB: "farera del puerto", FOR_YOU: "te debe un favor"}))
     sheet = next(p for p in controller.sheets(conv.id, spoilers=True)["personajes"] if p["nombre"] == "Nela")
     assert sheet["oficio"] == "farera del puerto" and sheet["para_ti"] == "te debe un favor"
+
+
+def test_las_ideas_escritas_a_mano_llegan_al_mundo_y_siguen_pesando():
+    from fabula.models.world import premise
+    assert "un duelo al amanecer" in premise({"ideas": "un duelo al amanecer"})

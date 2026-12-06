@@ -472,7 +472,9 @@ def premise(setup: dict) -> str:
     """Lo que el jugador escribió y debe seguir pesando después de crear el mundo (momentos, partes, otra aventura):
     su concepto y su interés romántico. "" si no escribió nada."""
     lines = [f"Concepto de la historia (la idea del jugador; todo sigue girando en torno a ella): {setup['concepto']}"
-             if setup.get("concepto") else "", "Interés romántico: " + romance_wish(setup) if romance_wish(setup) else ""]
+             if setup.get("concepto") else "",
+             f"Otras ideas del jugador (que vayan apareciendo): {setup['ideas']}" if setup.get("ideas") else "",
+             "Interés romántico: " + romance_wish(setup) if romance_wish(setup) else ""]
     return "".join(line + "\n" for line in lines if line)
 
 
@@ -914,6 +916,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     tone = tone_line(setup)
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
+        ("ideas", "Otras ideas del jugador (que pasen o aparezcan en la aventura; siémbralas en el mundo)"),
         ("situacion", "Cómo está el mundo"), ("amenaza_vigente", "Amenaza vigente"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
