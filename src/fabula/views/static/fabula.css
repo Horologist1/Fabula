@@ -172,8 +172,6 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-adventure { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
 .wv-adventure dt { font-weight: 600; }
 .wv-adventure dd { margin: 0; }
-.wv-places { display: flex; flex-wrap: wrap; gap: 6px; }
-.wv-places span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.85rem; }
 .wv-secret { color: var(--muted); font-size: 0.85rem; }
 .wv-intro { margin: 0 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--bot); font-size: 0.9rem; }
 .wv-hint { color: var(--muted); font-size: 0.8rem; }

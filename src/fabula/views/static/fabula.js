@@ -686,8 +686,7 @@ function worldView(m) {
   box.append(el("p", "wv-intro", "Este es el mundo de tu historia, creado a partir de tu tirada y de lo que elegiste. "
     + "Léelo con calma: si te gusta, acéptalo y crearás a tu personaje; si no, pide otro."));
   box.append(el("h3", "wv-name", m.nombre));
-  if (m.resumen) box.append(el("p", "wv-lead", m.resumen));
-  box.append(el("p", null, m.situacion));
+  box.append(el("p", null, m.situacion));  // primero el mundo; tu historia (resumen), en «Tu aventura» (Miguel)
   const threats = el("div", "wv-threats");
   m.amenazas.forEach((a, n) => {
     const t = el("div", "wv-threat" + (n ? " later" : ""));
@@ -715,11 +714,13 @@ function worldView(m) {
                         ["Por qué", up(m.motivo)],
                         ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")],
                         ["La meta final", up(m.objetivo_final)]])
-    if (v) list.append(el("dt", null, k), el("dd", null, k === "La meta final" ? spoiler(v) : v));  // se descubre jugando
-  const places = el("div", "wv-places");
-  m.lugares.forEach((p) => places.append(el("span", null, p)));
-  box.append(section("Tu aventura", "Así arranca y hacia dónde va.", list,
-                     m.lugares.length && el("small", "wv-hint", "Lugares que visitarás, en orden:"), m.lugares.length && places));
+    if (v) {  // la meta final, tapada: se descubre jugando
+      const dd = el("dd");
+      dd.append(k === "La meta final" ? spoiler(v) : v);
+      list.append(el("dt", null, k), dd);
+    }
+  // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
+  box.append(section("Tu aventura", "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list));
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
   box.append(debugSwitch());
   return box;
