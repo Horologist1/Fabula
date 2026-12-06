@@ -1843,3 +1843,19 @@ def test_el_genero_de_cada_personaje_queda_fijo(tmp_path):
     scene = next(m.content for m in reversed(client.received) if "Género fijo" in m.content)
     line = next(l for l in scene.splitlines() if l.startswith("Género fijo"))
     assert "Orsk (él)" in line and "Tieva (ella)" in line
+
+
+def test_ideas_y_estructuras_propias_de_la_ambientacion():
+    """Miguel: ideas y estructuras narrativas que solo salen en su ambientación."""
+    import random
+    from fabula.models.world import setting_seeds, seeds
+    from fabula.models.ideas import SETTING_SEEDS
+    cyber = setting_seeds({"ambientacion": ["Cyberpunk"]}, random.Random(1))
+    assert "Propias de la ambientación" in cyber and "Una forma de historia" in cyber
+    assert any(e in cyber for e in SETTING_SEEDS["cyberpunk"]["estructuras"])
+    assert not any(i in cyber for i in SETTING_SEEDS["rural"]["ideas"])
+    assert setting_seeds({"ambientacion": ["Inventada por mí"]}) == ""
+    for label in ("Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Histórica",
+                  "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"):
+        assert setting_seeds({"ambientacion": [label]}), label
+    assert "Propias de la ambientación" in seeds({"ambientacion": ["Guerra"], "registro": "drama"})

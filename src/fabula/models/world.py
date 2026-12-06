@@ -20,7 +20,7 @@ from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -296,7 +296,20 @@ def seeds(setup: dict, rng=random) -> str:
                 else MISSION_SEEDS["suave" if key in ("cozy", "melancolico") else "tensa"])
     return ("Ideas solo como inspiración (no tienen por qué salir; inventa lo tuyo): "
             + ", ".join(rng.sample(SEEDS[key], 3)) + ". Para la misión, por ejemplo: " + _sample(missions, 2, rng)
-            + ". Para lo que se avecina: " + _sample(THREAT_SEEDS, 2, rng) + ".")
+            + ". Para lo que se avecina: " + _sample(THREAT_SEEDS, 2, rng) + "." + setting_seeds(setup, rng))
+
+
+def setting_seeds(setup: dict, rng=random) -> str:
+    """Ideas y una estructura propias de la ambientación elegida (SETTING_SEEDS), solo como inspiración; "" si
+    ninguna ambientación tiene bolsa propia."""
+    text = " ".join(setup.get("ambientacion") or []).lower()
+    bags = [bag for word, bag in SETTING_SEEDS.items() if word in text][:2]
+    if not bags:
+        return ""
+    ideas_pool = [i for bag in bags for i in bag["ideas"]]
+    shapes = [e for bag in bags for e in bag["estructuras"]]
+    return (" Propias de la ambientación (solo inspiración: varíalas o inventa otras): " + _sample(ideas_pool, 3, rng)
+            + ". Una forma de historia que le va: " + shapes[rng.randrange(len(shapes))] + ".")
 
 
 def feeling_seeds(rng=random) -> str:
