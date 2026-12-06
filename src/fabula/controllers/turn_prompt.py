@@ -30,6 +30,13 @@ RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores
 LOG_SENT = 12            # líneas del registro de la aventura que recibe el narrador (una por paso terminado)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
 MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
+# el ritmo da forma a las misiones (Miguel): (turnos mínimos, máximos) de cada mini-misión. Tranquilo: más largas y
+# empiezan con un respiro; trepidante: cortas y empiezan con tensión
+STEP_TURNS = {"tranquilo": (3, 12), "equilibrado": (2, MAX_STEP_TURNS), "trepidante": (1, 7)}
+
+
+def step_turns(setup: dict) -> tuple[int, int]:
+    return STEP_TURNS.get(setup.get("ritmo"), STEP_TURNS["equilibrado"])
 PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
 COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
@@ -223,6 +230,13 @@ class TurnPrompt:
             lines.append(narrator_view(setup["mundo"], titles(setup)))
             main = plots.main(setup)
             lines.append(f"Trama: {main['motor']}.")  # sus ganchos de cierre van con la voz, abajo (un solo sitio)
+            # cómo tratan los demás al protagonista: no es igual un thriller que una historia amable (Miguel)
+            mood = main.get("actitud") or plots.PLOTS[plots.DEFAULT]["actitud"]
+            if setup.get("registro") == "amable" and "cozy" not in main.get("palabras", ()):
+                mood += "; con el tono amable, sin crueldad"
+            elif setup.get("registro") == "oscuro":
+                mood += "; con el tono oscuro, alguno puede ser cruel de verdad"
+            lines.append(f"Cómo tratan los demás al protagonista: {mood}.")
         who = player_line(setup)
         if who == setup["nombre"]:
             who += " (invéntale un pasado acorde a la historia)"
@@ -496,8 +510,10 @@ class TurnPrompt:
             return ""
         if is_roleplay(text):  # charla o rol: se le acompaña, sin empujar ni complicar
             return "rol"
-        if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= MAX_STEP_TURNS - PUSH_TURNS:
+        if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= step_turns(setup)[1] - PUSH_TURNS:
             return "empuje"
+        if kinds[i] == "mision" and not state.get("turnos_en_paso") and setup.get("ritmo") in ("tranquilo", "trepidante"):
+            return "respiro" if setup["ritmo"] == "tranquilo" else "tension"  # cómo arranca cada misión
         if i > 0 and kinds[i - 1] in ("suceso", "climax") and not state.get("turnos_en_paso"):
             return "respiro"  # tras un gran momento, un respiro
         if last == "tension" and streak >= max_tension:

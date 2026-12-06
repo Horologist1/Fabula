@@ -45,7 +45,8 @@ def test_en_romance_la_tension_es_emocional_y_una_prueba_con_la_tension_al_tope_
     controller, _ = make(tmp_path, StoryClient([]))
     setup = ARIA | {"mundo": world(), "trama": ["romance"], "duracion": "corta", "ritmo": "tranquilo"}
     controller.rng.random = lambda: 0.0
-    assert controller._pulse(setup, {"paso": 1}) == "tension"
+    assert controller._pulse(setup, {"paso": 1}) == "respiro"  # tranquilo: cada misión arranca con un respiro
+    assert controller._pulse(setup, {"paso": 1, "turnos_en_paso": 1}) == "tension"
     assert controller._pulse(setup, {"paso": 1, "prueba": {"resultado": "fallo"}, "pulso": ["tension", 1]}) == "prueba_suave"
     assert controller._pulse(setup, {"paso": 1, "prueba": {"resultado": "fallo"}}) == ""
     assert controller._pulse(setup, {"paso": 2}) == ""  # el enlace (Q3) trae su propio pulso

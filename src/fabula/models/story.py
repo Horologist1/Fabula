@@ -67,8 +67,11 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "def_buscas": "Lo que buscas (propuesto)",
                 # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)
                 "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
-                "revelacion": "Tipo de revelación"}
-SHAPE_FIELDS = ("rotacion", "revelacion_en", "revelacion")
+                "revelacion": "Tipo de revelación", "forma": "Forma", "segunda_en": "Segunda revelación tras la misión",
+                "segunda_revelacion": "Tipo de la segunda revelación", "subtrama": "Subtrama",
+                "momento_ambiente": "Momento de la ambientación"}
+SHAPE_FIELDS = ("rotacion", "revelacion_en", "revelacion", "forma", "segunda_en", "segunda_revelacion", "subtrama",
+                "momento_ambiente")
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
                "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista",
                "nombres_libres": "Nombres libres (para la gente nueva)"}

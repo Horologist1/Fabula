@@ -1860,3 +1860,24 @@ def test_ideas_y_estructuras_propias_de_la_ambientacion():
                   "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"):
         assert setting_seeds({"ambientacion": [label]}), label
     assert "Propias de la ambientación" in seeds({"ambientacion": ["Guerra"], "registro": "drama"})
+
+
+def test_la_forma_de_la_aventura_depende_de_lo_elegido():
+    """Miguel: duración = complejidad, trama = grandes momentos, ambientación = un momento propio, ritmo = misiones."""
+    import random
+    from fabula.models.world import new_shape, adventure_kinds, adventure_steps
+    from fabula.controllers.turn_prompt import step_turns
+    base = {"nombre": "M", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b", "objetivo": "o",
+            "motivo": "m", "ubicacion": "u", "mision": "mi", "rostro_mision": "", "rostros": [], "localizaciones": []}
+    rng = random.Random(4)
+    short = base | new_shape("corta", rng, {"trama": ["aventura"]})
+    old_short = base | {"rotacion": short["rotacion"]}
+    assert adventure_kinds(short, "corta").count("suceso") == adventure_kinds(old_short, "corta").count("suceso") - 1
+    long = base | new_shape("larga", rng, {"trama": ["aventura"], "ambientacion": ["Cyberpunk"]})
+    assert long["subtrama"] and long["momento_ambiente"] and long["segunda_revelacion"]
+    guides = " ".join(g for _, g in adventure_steps(long, "Aria", duration="larga"))
+    assert "Subtrama de esta aventura" in guides and "En esta ambientación, con el giro" in guides
+    assert adventure_kinds(long, "larga").count("suceso") == 4  # enlace, dos revelaciones y giro
+    mystery = new_shape("media", rng, {"trama": ["misterio"]})
+    assert "segunda_revelacion" in mystery and "segunda_revelacion" not in new_shape("media", rng, {"trama": ["cozy"]})
+    assert step_turns({"ritmo": "tranquilo"})[0] > step_turns({"ritmo": "trepidante"})[0]

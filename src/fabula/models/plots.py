@@ -29,6 +29,7 @@ MAX_PLOTS = 3
 # camino: palo → (del derecho, invertida). fallo: palo de la aptitud → cómo sale mal
 PLOTS = {
     "aventura": {
+        "actitud": "variados: aliados, buscavidas y quien quiere sacar tajada; se ganan con hechos",
         "palabras": ("aventura",),
         "motor": "una misión con peligros, lugares por descubrir y alguien que se aprovecha de la situación",
         "regla": "",
@@ -60,6 +61,7 @@ PLOTS = {
         "tension": "una complicación o un conflicto (alguien se opone, algo se tuerce, un peligro asoma)",
     },
     "romance": {
+        "actitud": "cercanos y personales: celos, orgullo, complicidad y cosas que no se dicen",
         "palabras": ("romance", "romántic"),
         "motor": "el vínculo entre el protagonista y el interés romántico: lo que les une, lo que les separa y lo "
                  "que están dispuestos a arriesgar",
@@ -101,6 +103,7 @@ PLOTS = {
         "tension": "tensión en el vínculo: celos, un malentendido, el rival, una verdad a medias o algo que os separa un momento; nada de peligro físico",
     },
     "misterio": {
+        "actitud": "cada uno oculta algo y responde a medias; ayudan solo si les conviene o les presionas",
         "palabras": ("misterio", "detectiv", "policiac", "policíac", "enigma", "investigac"),
         "motor": "un enigma que resolver: pistas, sospechosos que mienten y una verdad que alguien quiere enterrar",
         "regla": "El culpable real está entre los rostros, pero solo lo dicen su «oculta» y el secreto; su papel no lo delata.",
@@ -135,6 +138,8 @@ PLOTS = {
         "tension": "una complicación en la investigación: alguien miente, una pista se tuerce, alguien te vigila",
     },
     "terror": {
+        "amenaza_rapida": True,  # lo que acecha se acerca el doble de rápido
+        "actitud": "asustados y a la defensiva; alguno niega lo que pasa, otro culpa al forastero",
         "palabras": ("terror", "horror"),
         "motor": "algo va mal y crece: el miedo, lo que acecha y lo que la gente calla",
         "regla": "",
@@ -167,6 +172,7 @@ PLOTS = {
         "tension": "algo inquietante: alguien que actúa raro, una regla que se rompe, un rastro, algo que ya no está donde estaba",
     },
     "thriller": {
+        "actitud": "desconfían, miden cada palabra y nadie da nada gratis; cualquiera puede estar comprado",
         "palabras": ("thriller", "suspense", "espionaje", "espía", "conspira", "intriga"),
         "motor": "una conspiración en marcha: secretos, traiciones y una carrera contra el tiempo",
         "regla": "",
@@ -199,6 +205,7 @@ PLOTS = {
         "tension": "presión: alguien vigila, un plan se complica, el tiempo aprieta",
     },
     "cozy": {
+        "actitud": "acogedores y cercanos; si chocan es por manías, orgullo o malentendidos, nunca por crueldad",
         "palabras": ("cozy", "slice of life", "acogedor", "costumbrista", "comedia", "humor"),
         "motor": "la vida de una comunidad pequeña: problemas cercanos, vecinos con sus manías y gestos que lo arreglan",
         "regla": "",

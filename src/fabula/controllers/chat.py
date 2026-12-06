@@ -20,7 +20,7 @@ from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
 from fabula.models import review
 from fabula.models.used_names import UsedNames
-from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, RECENT_TURNS,
+from fabula.controllers.turn_prompt import (CLIMAX_CLOCK, LOG_SENT, MAX_STEP_TURNS, step_turns, RECENT_TURNS,
                                             SUMMARY_SENT, TurnPrompt)
 from fabula.models.world import (world_card, face_name, step_faces, step_goal, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, generate_next, DEFINERS, POSITIONS, ROMANCE_ROLE, aptitude_lines, aptitudes,
                                  card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance, DURATIONS, mission_index, prepare_event)
@@ -254,7 +254,7 @@ class ChatController(TurnPrompt):
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
             setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
-            shape = new_shape(setup.get("duracion", ""), self.rng)  # y su forma: orden de rostros, revelación
+            shape = new_shape(setup.get("duracion", ""), self.rng, setup)  # y su forma: orden de rostros, revelación
             setup["rotacion"] = shape["rotacion"]
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
@@ -1038,15 +1038,16 @@ class ChatController(TurnPrompt):
             kinds = self._kinds(setup)
             kind = kinds[step] if step < len(kinds) else ""
             least, most = ((1, 1) if step == 0 else EVENT_TURNS if kind == "suceso"  # el prólogo dura un turno
-                           else (MIN_STEP_TURNS, MAX_STEP_TURNS))
+                           else step_turns(setup))
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
                 done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
             else:
                 done = (analysis.step_done and in_step >= least) or in_step >= most
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
-                if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca
-                    state["amenaza"] = offscreen.advance(state.get("amenaza", 0))
+                if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca (en el terror, el doble)
+                    state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
+                                                         2 if plots.main(setup).get("amenaza_rapida") else 1)
                 # fuera de escena, un rostro mueve ficha (no en la primera mini-misión: ahí aún se están presentando)
                 if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0:
                     faces = [c.name for c in story.characters.all() if c.sections.get(ROLE)]
@@ -1307,7 +1308,7 @@ class ChatController(TurnPrompt):
         # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
         chosen = elements.choose(setup, self.rng)
         setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)
-        shape = new_shape(setup.get("duracion", ""), self.rng)
+        shape = new_shape(setup.get("duracion", ""), self.rng, setup)
         setup["rotacion"] = shape["rotacion"]
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,

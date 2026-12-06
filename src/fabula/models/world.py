@@ -20,7 +20,7 @@ from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, SUBPLOT_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -89,9 +89,19 @@ REVELATIONS = {
 }
 
 
-def new_shape(duration: str, rng=random) -> dict[str, str]:
-    """La forma de la aventura de este mundo: {"rotacion": "rostro_…,…", "revelacion_en": "1", "revelacion": clave}.
+# La forma depende también de lo elegido (Miguel: «que se sientan más distintivas»): la duración da la complejidad
+# (corta lineal, sin revelación; larga con subtrama y segunda revelación), la trama trae sus grandes momentos
+# (misterio y thriller, una segunda revelación) y la ambientación un momento propio que siempre llega con el giro.
+# Solo en los mundos con «forma» 2: los de antes siguen con sus pasos (no se pueden mover a mitad de partida)
+SHAPE_VERSION = "2"
+TWO_REVEALS = ("misterio", "thriller")  # tramas de intriga: más de una verdad que se tambalea
+
+
+def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str, str]:
+    """La forma de la aventura de este mundo: {"rotacion": "rostro_…,…", "revelacion_en": "1", "revelacion": clave,
+    "forma": "2", y, según lo elegido, "segunda_en"/"segunda_revelacion", "subtrama", "momento_ambiente"}.
     «trama» es la revelación de la plantilla (la verdadera cara del adversario, en la mayoría)."""
+    setup = setup or {}
     pick = lambda items: items[rng.randrange(len(items))]  # randrange: el sorteo de los rostros usa choice
     order = list(FACE_ROTATION)
     for i in range(len(order) - 1, 0, -1):  # barajadas
@@ -99,8 +109,21 @@ def new_shape(duration: str, rng=random) -> dict[str, str]:
         order[i], order[j] = order[j], order[i]
     act2 = DURATIONS.get(duration, (0, 0, 0))[1]
     spots = list(range(1, act2)) if act2 >= 3 else list(range(act2 + 1))  # en las largas, ni pegada al enlace ni al giro
-    return {"rotacion": ",".join(order), "revelacion_en": str(pick(spots)),
-            "revelacion": pick(["trama", "trama", *REVELATIONS])}
+    shape = {"rotacion": ",".join(order), "revelacion_en": str(pick(spots)),
+             "revelacion": pick(["trama", "trama", *REVELATIONS]), "forma": SHAPE_VERSION}
+    plot_keys = [k for k in (setup.get("trama") or []) if isinstance(k, str)]
+    if duration == "larga" or (duration == "media" and plot_keys[:1] and plot_keys[0] in TWO_REVEALS):
+        first = int(shape["revelacion_en"])
+        others = [n for n in range(act2 + 1) if n != first] or [first]
+        shape["segunda_en"] = str(pick(others))
+        shape["segunda_revelacion"] = pick([k for k in ("trama", *REVELATIONS) if k != shape["revelacion"]])
+    if duration == "larga":
+        shape["subtrama"] = pick(SUBPLOT_SEEDS)
+    text = " ".join(setup.get("ambientacion") or []).lower()
+    moments = [m for word, bag in SETTING_SEEDS.items() if word in text for m in bag.get("momentos", [])]
+    if moments:
+        shape["momento_ambiente"] = pick(moments)
+    return shape
 
 
 def mission_faces(duration: str, rotation: str = "") -> list[str]:
@@ -1371,7 +1394,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     faces = mission_faces(duration, world.get("rotacion", ""))
     count = 0  # mini-misiones ya puestas
 
-    def missions(n: int, extra_last: str = "") -> None:
+    def missions(n: int, extra_last: str = "", extra_all: str = "") -> None:
         nonlocal count
         for k in range(n):
             i, key = count, faces[count]
@@ -1386,7 +1409,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
                 title = f"Misión {i + 1}"
                 guide = (f"Una nueva parte de la misión, en un lugar nuevo y con un objetivo que acerque al final; por "
                          f"el camino, {road(len(steps))}.")
-            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread
+            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + extra_all
             if k == n - 1 and extra_last:
                 guide += " " + extra_last
             steps.append((title, guide, "mision"))
@@ -1394,13 +1417,27 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
 
     missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
     steps.append((main["enlace"][0], fill(main["enlace"][1]), "suceso"))
-    before = world.get("revelacion_en", "")
-    before = min(int(before), act2) if str(before).isdigit() else (act2 + 1) // 2  # mundos de antes: a la mitad
-    reveal = REVELATIONS.get(world.get("revelacion", ""), main["revelacion"])
-    missions(before)
-    steps.append((reveal[0], fill(reveal[1]), "suceso"))
-    missions(act2 - before)
-    steps.append((main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"))
+    v2 = world.get("forma") == SHAPE_VERSION
+    spot = lambda key, default: min(int(world[key]), act2) if str(world.get(key, "")).isdigit() else default
+    reveals = {}  # misiones del acto II que van antes → revelaciones que llegan ahí
+    if not (v2 and duration == "corta"):  # la corta, lineal: sin revelación (forma 2)
+        reveals.setdefault(spot("revelacion_en", (act2 + 1) // 2), []).append(  # mundos de antes: a la mitad
+            REVELATIONS.get(world.get("revelacion", ""), main["revelacion"]))
+    if v2 and world.get("segunda_revelacion"):
+        second = REVELATIONS.get(world["segunda_revelacion"], main["revelacion"])
+        if second in [r for rs in reveals.values() for r in rs]:
+            second = main["revelacion"]
+        reveals.setdefault(spot("segunda_en", act2), []).append((second[0] + " (II)", second[1]))
+    subplot = (f" Subtrama de esta aventura (hilo propio, que avance aquí): {world['subtrama']}."
+               if v2 and world.get("subtrama") else "")
+    for n in range(act2 + 1):
+        for title, text in reveals.get(n, []):
+            steps.append((title, fill(text), "suceso"))
+        if n < act2:
+            missions(1, "Cierra la subtrama antes del giro." if subplot and n == act2 - 1 else "", subplot)
+    moment = (f" En esta ambientación, con el giro llega además: {world['momento_ambiente']}."
+              if v2 and world.get("momento_ambiente") else "")
+    steps.append((main["pasos"][1], fill(main["giro"]) + moment + end_thread, "suceso"))
     missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
                    f"{adversary or 'su adversario'}.")
     return steps + [climax, after]

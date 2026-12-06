@@ -239,6 +239,7 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
 # Clave: palabra que se busca en la ambientación elegida (en minúsculas).
 SETTING_SEEDS = {
     "fantas": {
+        "momentos": ["un pacto o una magia antigua se rompe y cobra su precio", "el reino vecino o una criatura poderosa toma partido"],
         "ideas": ["un pacto antiguo que alguien quiere romper", "una magia que cobra un precio a quien la usa",
                   "un linaje que guarda un poder que no pidió", "una frontera con un reino vecino que cambia cada noche",
                   "una orden de guardianes que ya no recuerda qué guarda", "un objeto sagrado robado del templo",
@@ -250,6 +251,7 @@ SETTING_SEEDS = {
                         "el aprendiz que debe ocupar el lugar del maestro caído",
                         "la alianza imposible entre enemigos ante algo peor"]},
     "ciencia ficci": {
+        "momentos": ["la tecnología en la que todos confían falla o se vuelve en contra", "llega un mensaje o una señal que cambia lo que se sabía"],
         "ideas": ["una nave que lleva siglos viajando y nadie recuerda el destino", "una colonia que pierde el contacto",
                   "una inteligencia artificial que pide derechos", "un experimento que se ha escapado del laboratorio",
                   "una señal de origen desconocido", "clones que descubren lo que son",
@@ -261,6 +263,7 @@ SETTING_SEEDS = {
                         "la verdad oculta del sistema: descubrir qué es real",
                         "la carrera contra un reloj físico (oxígeno, órbita, energía)"]},
     "cuento": {
+        "momentos": ["se rompe una prohibición y llega su castigo", "un deseo concedido muestra su cara oculta"],
         "ideas": ["una promesa hecha a un ser del bosque", "tres pruebas que el héroe no entiende",
                   "una casa que cambia de sitio cada noche", "un animal que habla y miente",
                   "una maldición que solo un beso, un nombre o una lágrima rompe", "una madrastra o un rey con razones propias",
@@ -272,6 +275,7 @@ SETTING_SEEDS = {
                         "el humilde que vence por astucia o bondad, no por fuerza",
                         "el viaje al otro mundo y la vuelta con algo (o sin algo)"]},
     "postapocal": {
+        "momentos": ["el refugio cae o deja de ser seguro", "aparece algo del mundo de antes que lo cambia todo"],
         "ideas": ["un refugio que acepta a todos… con condiciones", "agua limpia en un lugar que nadie controla",
                   "una radio que emite desde una ciudad muerta", "un grupo que reconstruye las viejas leyes",
                   "una semilla, una medicina o un libro que vale más que el oro", "un mapa hacia un lugar sin la plaga",
@@ -283,6 +287,7 @@ SETTING_SEEDS = {
                         "la comunidad que debe decidir qué clase de mundo reconstruye",
                         "descubrir qué causó el fin y si puede repetirse"]},
     "cyberpunk": {
+        "momentos": ["el golpe o el encargo sale mal y te conviertes en el objetivo", "la corporación mueve ficha y compra, borra o silencia a alguien"],
         "ideas": ["un implante que guarda un recuerdo que no es tuyo", "una megacorporación que compra un barrio entero",
                   "un dato que vale una vida", "una IA que se esconde en la red de la ciudad",
                   "un trabajo fácil que no lo es", "una identidad digital robada",
@@ -294,6 +299,7 @@ SETTING_SEEDS = {
                         "seguir el rastro de un dato hasta quien lo creó",
                         "elegir entre la corporación que te paga y la gente que te importa"]},
     "histór": {
+        "momentos": ["un acontecimiento de la época (una guerra, una muerte real, un edicto) lo trastoca todo", "un documento o una carta cambia quién manda"],
         "ideas": ["una carta que podría cambiar una sucesión", "un juicio público con el pueblo dividido",
                   "una expedición que vuelve con uno menos", "un secreto de familia en tiempos de guerra",
                   "un oficio prohibido que se ejerce a escondidas", "una epidemia que llega por el puerto",
@@ -305,6 +311,7 @@ SETTING_SEEDS = {
                         "el ascenso (o la caída) de una familia",
                         "el viaje con un mensaje que debe llegar a tiempo"]},
     "urbana": {
+        "momentos": ["algo se hace público (un vídeo, una noticia, un rumor) y ya no hay vuelta atrás", "alguien del barrio desaparece o cae"],
         "ideas": ["un piso heredado con una habitación cerrada", "un mensaje equivocado en el móvil",
                   "un vecino que desaparece sin llevarse nada", "un trabajo nocturno en un sitio raro",
                   "una grabación que alguien quiere borrar", "un local de barrio que van a cerrar",
@@ -316,6 +323,7 @@ SETTING_SEEDS = {
                         "el pasado que vuelve y obliga a elegir",
                         "varias vidas que se cruzan por un mismo suceso"]},
     "rural": {
+        "momentos": ["la verdad que todo el pueblo calla sale a la luz", "el pueblo se queda aislado (nieve, riada, incendio) con el problema dentro"],
         "ideas": ["una tierra que dos familias reclaman", "un forastero que se queda más de la cuenta",
                   "una cosecha que se pierde por algo que no es el tiempo", "una fiesta del santo que se suspende",
                   "un pozo, un molino o una ermita con historia", "alguien que vuelve al pueblo tras años fuera",
@@ -327,6 +335,7 @@ SETTING_SEEDS = {
                         "la vieja rencilla entre familias que estalla",
                         "irse o quedarse: el pueblo contra la ciudad"]},
     "instituto": {
+        "momentos": ["un secreto del grupo se hace público delante de todos", "una expulsión, una pelea o una votación lo cambia todo"],
         "ideas": ["un examen robado", "un club con una regla secreta", "un profesor que sabe algo de tu familia",
                   "una fiesta de la que nadie habla después", "un rumor que se hace viral",
                   "una plaza en un viaje, un equipo o una beca", "un diario encontrado en una taquilla",
@@ -337,6 +346,7 @@ SETTING_SEEDS = {
                         "la competición (deporte, concurso, beca) con todo en juego",
                         "encontrar tu sitio entre grupos que no te aceptan"]},
     "guerra": {
+        "momentos": ["llega una orden imposible de cumplir sin traicionar a alguien", "el frente se mueve y el lugar seguro deja de serlo"],
         "ideas": ["una línea del frente que se mueve cada noche", "un prisionero que sabe algo",
                   "una orden que no se puede cumplir sin traicionar a alguien", "un pueblo entre dos ejércitos",
                   "un desertor que pide refugio", "una carta que llega tarde",
@@ -348,3 +358,13 @@ SETTING_SEEDS = {
                         "la unidad pequeña donde cada pérdida pesa",
                         "la guerra vista por quien no la eligió"]},
 }
+
+
+# Subtramas para las aventuras largas: un hilo propio que nace en el acto II y se cierra antes del giro
+SUBPLOT_SEEDS = [
+    "alguien de tu pasado aparece y pide ayuda", "una deuda pequeña que se hace grande", "un rumor sobre ti que corre",
+    "un objeto perdido que todos buscan", "dos personajes secundarios enfrentados que te piden que elijas",
+    "un aprendiz, un niño o un animal que se te pega", "una carta o un encargo que no es para ti",
+    "una apuesta o una competición en paralelo", "un amor ajeno que se complica", "un enemigo menor con cuentas pendientes",
+    "una promesa que hiciste y ahora te reclaman", "un lugar que hay que salvar del cierre o la ruina",
+]
