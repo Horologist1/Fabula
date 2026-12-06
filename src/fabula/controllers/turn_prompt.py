@@ -3,6 +3,7 @@
 Todo lo que se le dice a la IA que narra se arma aquí, en un solo sitio, para que una regla no acabe repetida o
 contradicha en otra parte (auditoría del 5 dic 2026). ChatController (chat.py) hereda de TurnPrompt; lo demás
 (guardar, analizar, retratos, pruebas) sigue en chat.py."""
+import re
 import zlib
 
 from fabula.models.characters import (PROFILE, ROLE, WANTS, Character, CharacterBook,
@@ -48,10 +49,34 @@ PULSE = {
     "empuje": "Pulso de este turno: la escena lleva tiempo sin avanzar. Desde el tema de la escena, que algo o alguien "
               "acerque al protagonista a lo que pide este paso, de forma natural (una noticia, una visita, una pista, "
               "una prisa). No lo resuelvas por él.",
+    "rol": "Pulso de este turno: el jugador está roleando (charla, gestos, un momento con alguien). Acompáñalo: que "
+           "le respondan con naturalidad y a la medida de lo que dice o hace; sin peligros, complicaciones, noticias "
+           "ni empujones hacia la misión, y sin forzar consecuencias. Deja la conversación abierta para que siga.",
     # «retomar» se completa con lo que vuelve (_comeback): un hilo antiguo o un rostro que lleva tiempo sin salir
     "retomar": "Pulso de este turno: vuelve algo que se había quedado atrás: {retomar} Tráelo desde el tema de la "
                "escena, sin forzarlo y sin peligros nuevos.",
 }
+
+
+# No todo turno tiene que avanzar ni tener consecuencias (Miguel): si el jugador solo charla o rolea, el narrador le
+# acompaña (pulso «rol») y el turno no cuenta para el tope del paso. Se reconoce sin IA: diálogo o gestos sociales,
+# y ninguna acción de las que mueven la historia
+ROLEPLAY_WORDS = re.compile(r"\b(digo|dices|le digo|les digo|pregunto|le pregunto|respondo|contesto|cuento|le cuento|"
+                            r"hablo|charlo|bromeo|sonrío|me río|asiento|suspiro|abrazo|saludo|brindo|bebo|"
+                            r"me siento|escucho|miro a|le miro|la miro|lo miro|me presento|invito|agradezco|confieso)\b",
+                            re.IGNORECASE)
+ACTION_WORDS = re.compile(r"\b(ataco|atacar|golpeo|disparo|corro|huyo|escapo|robo|entro|salgo|abro|fuerzo|busco|"
+                          r"registro|investigo|sigo a|persigo|me escondo|salto|trepo|lucho|desenvaino|voy a|vamos a|"
+                          r"me voy|nos vamos|cojo|agarro|amenazo|mato|rompo|quemo|empujo)\b", re.IGNORECASE)
+
+
+def is_roleplay(text: str) -> bool:
+    """¿Es un turno de rol (charla, gestos con alguien) sin una acción que mueva la historia?"""
+    text = text.strip()
+    if not text or ACTION_WORDS.search(text):
+        return False
+    speech = text[0] in "«\"—-“" or bool(re.search(r"[«“\"].{3,}[»”\"]", text))
+    return speech or bool(ROLEPLAY_WORDS.search(text))
 
 
 class TurnPrompt:
@@ -66,7 +91,7 @@ class TurnPrompt:
         setup = story.load_setup() or {}
         extra = [m for m in [self._setup_message(story), self._always_message(story), self._summary_message(story),
                              self._log_message(story)] if m]
-        pulse = self._pulse(setup, state, story)
+        pulse = self._pulse(setup, state, story, text)
         event, event_line = self._event(story, setup, state, pulse)
         tail = [m for m in [self._scene_message(story, state, text, pulse, event_line),
                             self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
@@ -103,7 +128,7 @@ class TurnPrompt:
         i = state.get("paso", 0)
         if kinds and i < len(kinds) and kinds[i] in ("suceso", "climax"):
             return "pico"
-        return "calma" if pulse in ("respiro", "retomar", "prueba_suave") else ""
+        return "calma" if pulse in ("respiro", "retomar", "prueba_suave", "rol") else ""
 
     def _climax_clock(self, setup: dict, state: dict) -> int | None:
         """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
@@ -391,7 +416,7 @@ class TurnPrompt:
         marks = [conseq.label(e) for e in conseq.active(state.get("consecuencias"))]
         return ("Consecuencias del protagonista (que se noten en lo que hace): " + "; ".join(marks) + ".") if marks else ""
 
-    def _pulse(self, setup: dict, state: dict, story: Story | None = None) -> str:
+    def _pulse(self, setup: dict, state: dict, story: Story | None = None, text: str = "") -> str:
         """El pulso de este turno, según lo que pide la escena: "" si el turno ya trae lo suyo (el prólogo, el giro,
         el clímax, el final, una prueba que narrar o una decisión que vuelve); «empuje» si el paso lleva demasiado sin
         avanzar; «retomar» si un hilo o un rostro lleva tiempo olvidado (con `story`); si no, «tension» o «respiro»,
@@ -406,6 +431,8 @@ class TurnPrompt:
             return "prueba_suave" if last == "tension" and streak >= max_tension else ""
         if self._echo(setup, state):  # la decisión que vuelve ya es el suceso del turno
             return ""
+        if is_roleplay(text):  # charla o rol: se le acompaña, sin empujar ni complicar
+            return "rol"
         if kinds[i] == "mision" and state.get("turnos_en_paso", 0) >= MAX_STEP_TURNS - PUSH_TURNS:
             return "empuje"
         if last == "tension" and streak >= max_tension:

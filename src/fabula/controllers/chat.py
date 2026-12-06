@@ -597,7 +597,9 @@ class ChatController(TurnPrompt):
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
         # la racha del pulso; una prueba narrada cuenta como tensión, y el prólogo, el giro y el clímax la cortan
-        kind = "tension" if pulse == "prueba_suave" else pulse or ("tension" if "resultado" in state.get("prueba", {}) else "")
+        kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
+                else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
+        state["turno_rol"] = pulse == "rol"  # un turno de charla no cuenta para el tope del paso
         last, streak = state.get("pulso") or ["", 0]
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
         if pulse == "retomar":
@@ -1030,7 +1032,7 @@ class ChatController(TurnPrompt):
             visited.append(analysis.place)
             del visited[:-30]  # ponytail: los 30 últimos bastan para el panel
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
-            in_step = state.get("turnos_en_paso", 0) + 1
+            in_step = state.get("turnos_en_paso", 0) + (0 if state.get("turno_rol") else 1)  # charlar no gasta
             kinds = self._kinds(setup)
             kind = kinds[step] if step < len(kinds) else ""
             least, most = ((1, 1) if step == 0 else EVENT_TURNS if kind == "suceso"  # el prólogo dura un turno

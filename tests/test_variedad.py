@@ -44,3 +44,17 @@ def test_el_narrador_recibe_lo_que_ya_ha_usado_y_la_baraja_se_guarda(tmp_path):
     play(controller, conv.id, "Sigo")
     assert "Ya usado en tus últimos turnos" in client.received[-2].content  # lo último antes de tu acción
     assert len(controller.story(conv.id).load_state()["formas"]) == 2
+
+
+def test_charlar_no_fuerza_tension_ni_gasta_el_paso(tmp_path):
+    from fabula.controllers.turn_prompt import is_roleplay
+    assert is_roleplay("«¿De dónde eres?»") and is_roleplay("Le sonrío y le pregunto por su hermano")
+    assert not is_roleplay("Abro la puerta y entro") and not is_roleplay("Ataco al guardia") and not is_roleplay("")
+    controller, _ = make(tmp_path, StoryClient([]))
+    from fabula.models.world import parse
+    from tests.test_chat import WORLD_JSON
+    setup = ARIA | {"mundo": parse(WORLD_JSON)[0]}
+    controller.rng.random = lambda: 0.0  # el azar diría «tensión»
+    state = {"paso": 2, "pulso": ["respiro", 5]}
+    assert controller._pulse(setup, state, None, "—Cuéntame más de tu pueblo.") == "rol"
+    assert controller._pulse(setup, state, None, "Salgo corriendo") != "rol"
