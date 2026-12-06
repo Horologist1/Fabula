@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, HIDES, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (CLASH, COMPASS, HIDES, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.conversation import Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
@@ -17,6 +17,7 @@ from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, draw_vision, label, new_decks
 from fabula.models import trial
+from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, portraits, threads
 from fabula.models import review, romance
@@ -301,6 +302,8 @@ class ChatController(TurnPrompt):
                         HIDES: face.get("oculta", "")}
             if face.get("choque"):
                 sections[CLASH] = face["choque"]
+            if face.get("brujula"):
+                sections[COMPASS] = face["brujula"]
             if face.get("aspecto"):
                 sections[LOOKS] = face["aspecto"]
             if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):  # los elige el jugador
@@ -446,7 +449,7 @@ class ChatController(TurnPrompt):
             sheet = {"nombre": c.name, "descripcion": c.description, "en_escena": c.name in present,
                      # su papel cuenta sus motivos (o su traición): solo con «Ver secretos»; que es tu interés romántico, sí
                      "papel": role if spoilers else (ROMANCE_ROLE[1] if role.endswith(ROMANCE_ROLE[1]) else ""), "aspecto": c.sections.get(LOOKS, ""), "aparenta": c.sections.get(SEEMS, ""), "quiere": c.sections.get(WANTS, "") if known else "",
-                     "lazos": c._items(arcs.LINKS), "choque": c.sections.get(CLASH, "") if known else "", "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
+                     "lazos": c._items(arcs.LINKS), "choque": c.sections.get(CLASH, "") if known else "", "brujula": c.sections.get(COMPASS, "") if known else "", "pronombres": c.sections.get(PRONOUNS, ""), "pensamientos": c.thoughts, "recuerdos": c.memories,
                      "sentimientos": feel.for_panel(c.feelings, self._hidden(setup), spoilers),
                      "retrato": self._portrait_url(conversation_id, story, c)}
             if c.sections.get(PROFILE) and cast.profile(c.sections[PROFILE]):  # boca abajo en la página hasta que la gires
@@ -498,11 +501,20 @@ class ChatController(TurnPrompt):
         return {"siempre": rows(diary[memory.ALWAYS]), "hilos": rows([threads.text_of(t) for t in hilos[threads.OPEN]]),
                 "decisiones": rows([d["texto"] for d in state.get("decisiones", [])]), "momentos": moments[::-1],
                 "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
-                "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15]}
+                "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15],
+                "llevas": rows(facts.load(state)["llevas"]), "paradero": rows(ChatController._whereabouts(state))}
+
+    @staticmethod
+    def _whereabouts(state: dict) -> list[str]:
+        """«Mira: en el puerto», «Brenn: murió»: dónde está cada uno según los hechos (facts.py)."""
+        known = facts.load(state)
+        return [f"{n}: {p}" for n, p in known["paradero"].items() if not facts.is_dead(known, n)] \
+            + [f"{n}: {facts.DEAD}" for n in known["fuera"] if facts.is_dead(known, n)]
 
     DIARY_ACTIONS = {"siempre": ("añadir", "corregir", "quitar"), "hilos": ("fijar", "corregir", "archivar"),
                      "decisiones": ("corregir",), "momentos": ("fijar", "corregir", "archivar"),
-                     "resumen": ("corregir",), "archivo": ("recuperar",), "resueltos": ("recuperar",)}
+                     "resumen": ("corregir",), "archivo": ("recuperar",), "resueltos": ("recuperar",),
+                     "llevas": ("añadir", "corregir", "quitar"), "paradero": ("quitar",)}
 
     def diary_action(self, conversation_id: int, section: str, index: int, action: str, text: str = "") -> dict | None:
         """Lo que el jugador hace en el Diario: fijar (pasa a «siempre presente»), corregir el texto, archivar (deja
@@ -514,6 +526,8 @@ class ChatController(TurnPrompt):
         text = memory.clean(text)
         if action in ("añadir", "corregir") and not text:
             return None
+        if section in ("llevas", "paradero"):
+            return self._facts_action(story, section, index, action, text)
         with self._analysis_lock:  # que no choque con el analista, que también escribe estos archivos
             state, diary, hilos = story.load_state(), memory.load(story.diary_path), threads.load(story.threads_path)
             chronicle, summary = story.load_chronicle(), story.load_summary()
@@ -552,6 +566,33 @@ class ChatController(TurnPrompt):
                 story.save_summary(summary)
             if section == "decisiones":
                 story.save_state(state)
+            return self._diary_view(story, state)
+
+    def _facts_action(self, story: Story, section: str, index: int, action: str, text: str) -> dict | None:
+        """El Diario sobre los hechos: añadir, corregir o quitar algo de lo que llevas, u olvidar dónde está alguien
+        (o que murió, si el analista se equivocó)."""
+        with self._analysis_lock:
+            state = story.load_state()
+            known = facts.load(state)
+            if section == "llevas":
+                items = known["llevas"]
+                if action == "añadir":
+                    items.append(text[:80])
+                elif not 0 <= index < len(items):
+                    return None
+                elif action == "corregir":
+                    items[index] = text[:80]
+                else:
+                    items.pop(index)
+            else:
+                rows = self._whereabouts(state)
+                if not 0 <= index < len(rows):
+                    return None
+                name = rows[index].partition(":")[0]
+                known["paradero"].pop(name, None)
+                known["fuera"].pop(name, None)
+            state["hechos"] = known
+            story.save_state(state)
             return self._diary_view(story, state)
 
     @staticmethod
@@ -597,6 +638,8 @@ class ChatController(TurnPrompt):
             self.weave(conversation.id)
             state = story.load_state()
         recent = [m.content for m in conversation.turns() if m.role == "assistant"][-3:]  # para no repetirse
+        if mismatch := self._mismatch(conversation, story, state, text):
+            state["no_cuadra_ahora"] = mismatch  # solo para este turno (TurnPrompt._scene_message)
         extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling, recent)
         setup_now = story.load_setup() or {}
         conversation.add("user", text)
@@ -616,6 +659,7 @@ class ChatController(TurnPrompt):
         self.store.add_message(conversation.id, "user", text)
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
+        state.pop("no_cuadra", None)  # el juez ya ha servido a este turno
         # la racha del pulso; una prueba narrada cuenta como tensión, y el prólogo, el giro y el clímax la cortan
         kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
@@ -791,12 +835,42 @@ class ChatController(TurnPrompt):
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
+        story = self.story(conversation_id)
         try:
             with self._text_turn():
-                return trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(setup, self.story(
-                    conversation_id).load_state()) is not None)
+                verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
+                    setup, story.load_state()) is not None, self._facts_text(story, story.load_state()))
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
+        # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
+        state = story.load_state()
+        state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
+        story.save_state(state)
+        return verdict
+
+    def _facts_text(self, story: Story, state: dict) -> str:
+        """Los hechos para el juez (facts.py): lo que llevas, quién está en escena, dónde están los demás, los muertos."""
+        return facts.summary(facts.load(state), state.get("presentes", []))
+
+    def _mismatch(self, conversation: Conversation, story: Story, state: dict, text: str) -> str:
+        """Lo que la acción da por hecho y no es así, o «». Con mecánicas lo dice el árbitro en su misma llamada;
+        sin ellas, el juez solo se llama si la acción nombra a alguien que no está o usa algo (facts.worth_checking)."""
+        judged = state.pop("no_cuadra", None)
+        if isinstance(judged, dict) and judged.get("texto") == text:
+            return judged.get("motivo", "")
+        if self.has_mechanics(conversation.id):  # el árbitro no llegó a mirarla (falló, o se forzó la prueba)
+            return ""
+        known = facts.load(state)
+        absent = [c.name for c in story.characters.all() if c.name not in state.get("presentes", [])]
+        if not facts.worth_checking(text, known, absent):
+            return ""
+        turns = conversation.turns()
+        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        try:
+            with self._text_turn():
+                return facts.check(self.client, text, self._facts_text(story, state), scene)
+        except (OSError, ValueError):  # sin juez se narra igual
+            return ""
 
     def has_mechanics(self, conversation_id: int) -> bool:
         """Si la partida juega con pruebas: con mecánicas elegidas y con aptitudes (las antiguas no las tienen)."""
@@ -988,7 +1062,8 @@ class ChatController(TurnPrompt):
                                feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
                                self._goal(setup, state), self._pending_consequence(state),
                                threads.for_analyst(open_threads), persona.line(setup),
-                               (setup.get("mundo") or {}).get("secreto", ""))
+                               (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
+                               [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1045,6 +1120,13 @@ class ChatController(TurnPrompt):
             if c.name in changed:
                 story.characters.save(c)
         state["presentes"] = [c.name for c in present]
+        # los hechos (facts.py): lo que llevas, dónde está cada uno y quién ya no está
+        canon = lambda name: (c.name if (c := CharacterBook.find(name, characters)) else name)
+        state["hechos"] = facts.update(facts.load(state), analysis.gained, analysis.lost, state["presentes"],
+                                       analysis.place or state.get("lugar", ""),
+                                       [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead])
+        for name in analysis.dead:
+            messages.append(("note", f"Ha muerto: **{canon(name)}**"))
         state.setdefault("ultimo_turno_visto", {}).update({c.name: turn for c in present})
         place = analysis.place or state.get("lugar", "")  # turnos en el mismo sitio: para cerrar la escena a tiempo
         state["turnos_lugar"] = state.get("turnos_lugar", 0) + 1 if place.lower() == state.get("lugar", "").lower() else 0
@@ -1070,7 +1152,8 @@ class ChatController(TurnPrompt):
                                                          2 if plots.main(setup).get("amenaza_rapida") else 1)
                 # fuera de escena, un rostro mueve ficha (no en la primera mini-misión: ahí aún se están presentando)
                 if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0:
-                    faces = [c.name for c in story.characters.all() if c.sections.get(ROLE)]
+                    faces = [c.name for c in story.characters.all()
+                             if c.sections.get(ROLE) and not facts.is_dead(facts.load(state), c.name)]
                     if mover := offscreen.pick_mover(faces, [c.name for c in present], state.get("movimientos", [])):
                         if not state.get("mazos"):
                             state["mazos"] = new_decks(self.rng)
@@ -1386,7 +1469,7 @@ class ChatController(TurnPrompt):
                 role = f"{role} y {romance}" if role else romance
             c.sections[ROLE] = role
             if face:
-                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta")):
+                for section, key in ((SEEMS, "aparenta"), (WANTS, "quiere"), (HIDES, "oculta"), (COMPASS, "brujula")):
                     if face.get(key):
                         c.sections[section] = face[key]
             story.characters.save(c)

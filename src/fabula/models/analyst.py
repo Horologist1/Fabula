@@ -52,10 +52,15 @@ SCHEMA = {
         "lazos": {"type": "array", "items": {"type": "object", "properties": {
             "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},
             "required": ["de", "a", "lazo"]}},
+        "consigues": {"type": "array", "items": {"type": "string"}},
+        "pierdes": {"type": "array", "items": {"type": "string"}},
+        "se_van": {"type": "array", "items": {"type": "object", "properties": {
+            "nombre": {"type": "string"}, "a_donde": {"type": "string"}}, "required": ["nombre", "a_donde"]}},
+        "mueren": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos"],
+                 "lazos", "consigues", "pierdes", "se_van", "mueren"],
 }
 
 PROMPT = """\
@@ -67,7 +72,8 @@ quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, comp
 ""), quiere (qué desea, si se intuye; si no, ""), pronombres (solo «ella», «él» o «elle», según cómo le nombra \
 la narración) y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
-«=» si no cambia. Juzga por cómo le ha tratado el jugador y por lo que ha pasado, aunque el personaje lo disimule. Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
+«=» si no cambia. Juzga con los ojos de cada personaje: por cómo le ha tratado el jugador y por lo que ha pasado, \
+aunque lo disimule, y según su brújula si la tiene (el mismo acto puede agradar a uno y ofender a otro).{compasses} Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
 - pensamiento: {thought_rule}
 - cronica: si ha pasado algo importante para la historia (un hallazgo, una decisión, un giro, alguien que llega o \
 se va) o que cambia la relación entre el jugador y algún personaje (una promesa, un regalo, una mentira, una pelea, \
@@ -93,6 +99,13 @@ una decisión: "".
 - pista_secreto: {secret}
 - lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
+- consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
+en menos de 6 palabras cada uno («la llave de hierro»). Solo los que pueden importar; casi siempre [].
+- pierdes: de lo que lleva ({carried}), lo que en este turno entrega, gasta, rompe, pierde o le quitan, con el \
+mismo nombre. Casi siempre [].
+- se_van: personajes con nombre que se marchan de la escena en este turno, y a_donde (pocas palabras, o "" si no \
+se sabe). Casi siempre [].
+- mueren: nombres de los personajes que mueren en este turno, sin duda. Casi siempre [].
 {language}
 """
 
@@ -135,6 +148,10 @@ class Analysis:
     character: str = ""                  # cómo cambia la forma de ser del jugador (ver persona.py); casi siempre ""
     clue: bool = False                   # el turno deja ver una pista del secreto del mundo (ver offscreen.py)
     links: list[tuple[str, str, str]] = field(default_factory=list)  # (de, a, lazo) entre personajes (ver arcs.py)
+    gained: list[str] = field(default_factory=list)      # objetos que consigue el jugador (ver facts.py)
+    lost: list[str] = field(default_factory=list)        # objetos que pierde, gasta o entrega
+    left: list[tuple[str, str]] = field(default_factory=list)  # (nombre, adónde) de quien se va de la escena
+    dead: list[str] = field(default_factory=list)        # quien muere en este turno
 
 
 def _clean_name(value) -> str:
@@ -179,13 +196,27 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     data.get("pista_secreto") is True,
                     [(_clean_name(l.get("de", "")), _clean_name(l.get("a", "")), _cut(l.get("lazo", ""), 10))
                      for l in (data.get("lazos") or [])[:3] if isinstance(l, dict)]
-                    if isinstance(data.get("lazos"), list) else [])
+                    if isinstance(data.get("lazos"), list) else [],
+                    _strings(data.get("consigues"), 6), _strings(data.get("pierdes"), 6),
+                    [(_clean_name(l.get("nombre", "")), _cut(l.get("a_donde", ""), 8).rstrip("."))
+                     for l in (data.get("se_van") or [])[:4] if isinstance(l, dict)]
+                    if isinstance(data.get("se_van"), list) else [],
+                    [n for n in (_clean_name(x) for x in (data.get("mueren") or [])[:3] if isinstance(x, str)) if n]
+                    if isinstance(data.get("mueren"), list) else [])
+
+
+def _strings(value, words: int, most: int = 3) -> list[str]:
+    """Una lista de frases cortas, sin vacíos (el modelo puede devolver otra cosa)."""
+    if not isinstance(value, list):
+        return []
+    return [t for t in (_cut(x, words).rstrip(".") for x in value[:most] if isinstance(x, str)) if t]
 
 
 def analyze(client, player_text: str, narration: str, thinker: str | None,
             player_name: str = "", pronouns: str = "", places: list[str] = (), step: str = "",
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
-            personality: str = "", secret: str = "") -> Analysis:
+            personality: str = "", secret: str = "", carried: str = "",
+            compasses: list[tuple[str, str]] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -198,6 +229,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
                            step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
+                           carried=carried or "nada que conste",
+                           compasses=(" Brújulas: " + "; ".join(f"{n}: {c}" for n, c in compasses) + ".")
+                           if compasses else "",
                            character=(f"su personalidad de partida es «{personality}». Si en este turno el jugador "
                                       "actúa claramente en contra de ella o muestra un rasgo nuevo, dilo en menos de 10 "
                                       "palabras («se vuelve desconfiado tras la traición»); si encaja o no se nota, "
@@ -212,7 +246,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)
-    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=850)
+    data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=950)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     return parse(data, thinker)

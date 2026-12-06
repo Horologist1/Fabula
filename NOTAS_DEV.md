@@ -752,3 +752,13 @@ Otros cambios: `index.html` se queda con el esqueleto de la página; los estilos
   objetivos, secreto) y escribe un repaso (`state["repaso"]`) que va el primero en lo que recibe `prepare_event`.
 - Si no cabe en `review.BUDGET` tokens, se condensa por trozos (como mucho `MAX_CHUNKS` llamadas; lo más antiguo
   primero). Si la IA falla, se planea sin repaso, como antes.
+
+## Coherencia: hechos del mundo, brújula de los rostros y juez antes de narrar (2026-12-06)
+
+Ideas sacadas de otros juegos con máster IA (Old Greg's Tavern, Friends & Fables, CriticaLLM). Sus fallos más vistos: objetos que reaparecen, personajes en dos sitios a la vez y el jugador dando por hecho algo que no tiene.
+
+- **Hechos del mundo** (`models/facts.py`, estado «hechos»): el analista dice qué objetos consigues o pierdes, quién se marcha (y adónde) y quién muere. Python lleva la cuenta: quien sale en escena está en el lugar de la escena. El narrador recibe «Llevas: …», dónde está cada uno fuera de escena («ahora: en el puerto») y quién ha muerto (no vuelve: sin ficha en escena, no lo elige «retomar» ni mueve ficha fuera de escena). En el Diario: «Lo que llevas» (añadir, corregir, quitar) y «Dónde están» (quitar, por si el analista se equivoca).
+- **Brújula de cada rostro** (sección `## Brújula` de la ficha): lo que aprueba y lo que no soporta, escrita al crear el mundo (y en cada aventura nueva). El narrador la ve en la ficha y el analista juzga con ella cómo cambian los sentimientos: el mismo acto puede agradar a uno y ofender a otro. Se ve en el panel cuando conoces al rostro. Las partidas antiguas no la tienen y siguen como antes.
+- **Juez antes de narrar**: mira si lo que intenta el jugador da por hecho algo que contradice los hechos («no lleva ninguna llave»). Con mecánicas va dentro de la llamada del árbitro (sin espera de más). Sin mecánicas es una llamada corta, solo si la acción nombra a alguien que no está en escena o usa algo («saco», «le doy», «mi»…), `facts.worth_checking`. El narrador recibe lo que no cuadra junto a la escena y cuenta lo que pasa de verdad.
+- El mundo pide 200 tokens más de respuesta (`WORLD_TOKENS` 3700) por la brújula.
+- Sin probar con Gemma real: solo tests (`tests/test_hechos.py`). `test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta` falla a veces también sin estos cambios (sorteo).

@@ -171,10 +171,10 @@ _TEXT = {"type": "string"}
 # del otro género
 PRONOUN_VALUES = ["ella", "él", "elle"]
 _PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "oficio", "quien", "aspecto", "aparenta",
-                                                                  "quiere", "oculta")},
+                                                                  "quiere", "oculta", "brujula")},
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
-           "required": ["nombre", "oficio", "quien", "aspecto", "aparenta", "quiere", "oculta", "pronombres"]}
+           "required": ["nombre", "oficio", "quien", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -213,7 +213,7 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
 # lecturas, rostros con edad, interés romántico, hasta 10 lugares en una aventura larga) y con 2000 se cortaba a medias:
 # «No se pudo crear el mundo; la respuesta se cortó a medias». El prompt ronda los 2500 tokens: con 3500 de respuesta
 # sigue cabiendo en los 8192 de contexto de Ollama
-WORLD_TOKENS = 3500
+WORLD_TOKENS = 3700  # +200 por la brújula de los rostros (6 dic)
 EVENT_TOKENS = 1500  # lugares de los actos siguientes + el gran momento + cierre de la parte (antes 900)
 
 PROMPT = """\
@@ -240,7 +240,9 @@ Devuelve solo JSON:
 {romance}- De cada rostro: nombre de pila con el estilo de nombres; oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); quien (quién es y su carácter de verdad: cómo es, \
 cómo habla, una manía; menos de 20 palabras; ideas de manías: {quirks}; de formas de hablar: {speech}; ninguna repetida entre rostros); aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
-quiere; oculta (un secreto suyo o una intención que no confiesa); pronombres (solo «ella», «él» o «elle»).
+quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
+los demás, menos de 15 palabras: «aprueba la lealtad y el trabajo duro; no soporta la crueldad ni la cobardía»; \
+distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
@@ -630,7 +632,8 @@ def _person(data, role: str) -> dict | None:
     person = {"nombre": name, "papel": role}
     if data.get("pronombres") in PRONOUN_VALUES:
         person["pronombres"] = data["pronombres"]
-    for key, words in (("oficio", 8), ("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40)):
+    for key, words in (("oficio", 8), ("quien", 35), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40),
+                       ("brujula", 20)):
         if data.get(key):
             person[key] = _text(data[key], words)
     if person.get("quien"):  # «él; un comerciante…»: los pronombres colados al principio, fuera
@@ -738,7 +741,7 @@ def _merge_same_person(faces: list[dict]) -> list[dict]:
         same["papel"] += " y " + face["papel"]  # el romántico va siempre el último (orden de ROLES + ROMANCE_ROLE)
         if len(face.get("quien", "")) > len(same.get("quien", "")):  # descripción: la más completa, sin pegar dos
             same["quien"] = face["quien"]
-        for key in ("aparenta", "quiere", "oculta", "choque"):  # se suman, salvo que digan casi lo mismo
+        for key in ("aparenta", "quiere", "oculta", "choque", "brujula"):  # se suman, salvo que digan casi lo mismo
             if face.get(key) and not _similar(face[key], same.get(key, "")):
                 same[key] = (same[key] + " " + face[key]) if same.get(key) else face[key]
     return list(merged.values())
@@ -937,8 +940,8 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta \
-y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
+si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
+palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}

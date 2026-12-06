@@ -29,6 +29,7 @@ PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador
 LOOKS = "Aspecto"    # lo físico (cuerpo, ropa, un rasgo); la descripción de arriba es quién es y su carácter
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
 PROFILE = "Perfil"   # secundarios: su figura del tarot («Reina de Espadas»), ver cast.py
+COMPASS = "Brújula"  # lo que aprueba y lo que no soporta: juzga tus actos con ella (rostros; ver facts.py)
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
 
 
@@ -136,7 +137,7 @@ class Character:
         lines = [f"### {self.name}"] + ([self.description] if self.description else [])
         # los pronombres no van aquí: el narrador los recibe todos juntos en «Género fijo» (TurnPrompt._scene_message)
         for section, label in ((ROLE, "Papel"), (LOOKS, "Aspecto"), (SEEMS, "Aparenta"), (WANTS, "Quiere"), (HIDES, "Oculta"),
-                               (CLASH, "Choca contigo")):
+                               (CLASH, "Choca contigo"), (COMPASS, "Brújula")):
             if self.sections.get(section):
                 lines.append(f"{label}: {self.sections[section]}")
         if self.sections.get(PROFILE):  # la figura, en palabras (cast.py): el narrador no ve la carta

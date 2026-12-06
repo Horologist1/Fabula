@@ -1906,7 +1906,7 @@ function characterCard(c) {
     !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })(),
     field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
     field("Lazos", (c.lazos || []).join(" · ")),
-    field("Choca contigo", c.choque), field("Oculta", c.oculta, "secret"), profileFlip(c),
+    field("Choca contigo", c.choque), field("Brújula", c.brujula), field("Oculta", c.oculta, "secret"), profileFlip(c),
     last && field("Piensa", thoughtText(last), "quote"),
     fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
 }
@@ -2149,6 +2149,16 @@ function diaryCard(title, hint, section, entries, actions, folded) {
   } else box.append(diaryList(section, entries, actions));
   return box;
 }
+function carriedCard(entries) {  // lo que llevas (los hechos): el narrador lo tiene en cuenta y el juez lo comprueba
+  const box = card(el("h3", null, "Lo que llevas"),
+    el("p", "hint", "Lo que has conseguido y conservas. El narrador lo tiene en cuenta en cada turno."));
+  if (entries.length) box.append(diaryList("llevas", entries, ["corregir", "quitar"]));
+  const add = el("input");
+  add.placeholder = "Añadir algo que llevas…";
+  add.onkeydown = (e) => { if (e.key === "Enter" && add.value.trim()) diaryDo("llevas", -1, "añadir", add.value); };
+  box.append(add);
+  return box;
+}
 function historyCards(data) {
   const d = data.diario || {};
   const pinned = card(el("h3", null, "Siempre presente"),
@@ -2161,6 +2171,8 @@ function historyCards(data) {
   pinned.classList.add("diary");
   const cards = [pinned,
     diaryCard("Hilos abiertos", "Lo pendiente. Llega al narrador cuando viene al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
+    carriedCard(d.llevas || []),
+    diaryCard("Dónde están", "Dónde se vio por última vez a cada uno. Quita lo que no sea así.", "paradero", d.paradero || [], ["quitar"], true),
     diaryCard("Tus decisiones", "Vuelven más adelante, a favor o en contra.", "decisiones", d.decisiones || [], ["corregir"]),
     diaryCard("Momentos clave", "Lo que ha pasado. Vuelve cuando la escena lo toca.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),
     diaryCard("Resumen por tramos", "Lo que el narrador sabe de los turnos antiguos.", "resumen", d.resumen || [], ["corregir"], true),

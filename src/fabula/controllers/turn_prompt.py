@@ -14,7 +14,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import label
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import arcs, cast, decisions, elements, memory, offscreen, persona, plots, threads
+from fabula.models import arcs, cast, decisions, elements, facts, memory, offscreen, persona, plots, threads
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
@@ -543,8 +543,10 @@ class TurnPrompt:
                 return threads.text_of(t)
             break  # solo el más antiguo: los demás son más recientes
         seen = state.get("ultimo_turno_visto", {})
+        known = facts.load(state)
         faces = [c for c in story.characters.all() if c.sections.get(ROLE) and c.name in seen
-                 and turn - seen[c.name] >= COMEBACK_GAP and c.name not in state.get("presentes", [])]
+                 and turn - seen[c.name] >= COMEBACK_GAP and c.name not in state.get("presentes", [])
+                 and not facts.is_dead(known, c.name)]
         if faces:
             face = min(faces, key=lambda c: seen[c.name])
             return f"{face.name}, que lleva tiempo sin aparecer, vuelve a cruzarse en tu camino o da señales."
@@ -559,9 +561,10 @@ class TurnPrompt:
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
-                                   self._consequences_line(state)] if line]
+                                   facts.carried_line(facts.load(state)), self._consequences_line(state)] if line]
         characters = story.characters.all()
-        present = self._in_scene(characters, state, text)[:MAX_PRESENT]
+        present = [c for c in self._in_scene(characters, state, text)
+                   if not facts.is_dead(facts.load(state), c.name)][:MAX_PRESENT]
         seen = state.get("ultimo_turno_visto", {})
         absent = sorted((c for c in characters if all(c is not p for p in present)),
                         key=lambda c: seen.get(c.name, -1), reverse=True)[:MAX_ABSENT]
@@ -578,14 +581,20 @@ class TurnPrompt:
             parts.append("Entre ellos: " + "; ".join(links) + ".")
         if present and (purpose := self._purpose_line(state, present)):
             parts.append(purpose)
+        if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
+            parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
         parts += [line for line in [travel_line(text), self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
                                     self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"
                          + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
                                          for c in present))
-        if absent:
-            parts.append("Fuera de escena (pueden volver):\n" + "\n".join(c.line() for c in absent))
+        known = facts.load(state)
+        if alive := [c for c in absent if not facts.is_dead(known, c.name)]:
+            parts.append("Fuera de escena (pueden volver):\n"
+                         + "\n".join(c.line() + facts.whereabouts(known, c.name) for c in alive))
+        if dead := [c.name for c in characters if facts.is_dead(known, c.name)]:
+            parts.append("Han muerto (no vuelven; solo se les recuerda): " + ", ".join(dead) + ".")
         # el género de cada uno, fijo y junto (Miguel: el narrador cambiaba él/ella a mitad de historia): los que
         # tienen ficha y los que aún esperan la suya (han salido una vez y ya tienen género)
         # (los de la escena primero, para que nunca se queden fuera del tope); es el único sitio donde van

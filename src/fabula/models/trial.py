@@ -10,6 +10,7 @@
 """
 import random
 
+from fabula.models import facts
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.tarot import VALUES, discard, draw
@@ -74,24 +75,31 @@ def resolve(mine: str, world: str, trump: str) -> str:
 
 
 def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burdens: list[str] = (),
-          climax: bool = False) -> dict:
+          climax: bool = False, facts_text: str = "") -> dict:
     """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo", "estorba"}.
     `burdens`: las consecuencias del protagonista; si una le estorba, robará una carta menos.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     notes = [f"{a['nombre']}: {a['descripcion']}" for a in aptitudes if a.get("descripcion")]
     player = f"Especialidades del protagonista: {'; '.join(notes)}.\n" if notes else ""
     user = (f"Escena:\n{scene}\n\n" if scene else "") + f"Lo que intenta el protagonista:\n{text}"
-    data = client.chat_json([Message("system", ARBITER_PROMPT.format(
+    system = ARBITER_PROMPT.format(
         player=player, language=LANGUAGE, burdens="; ".join(burdens) or "ninguna",
-        climax="Es el clímax de la aventura: casi todo lo que intente para resolverlo tiene riesgo.\n" if climax else "")),
-                             Message("user", user)], ARBITER_SCHEMA, max_tokens=150)
+        climax="Es el clímax de la aventura: casi todo lo que intente para resolverlo tiene riesgo.\n" if climax else "")
+    schema = ARBITER_SCHEMA
+    if facts_text:  # el juez de coherencia va en la misma llamada (facts.py): sin espera de más
+        name, field = facts.CHECK_FIELD
+        schema = schema | {"properties": schema["properties"] | {name: field}, "required": schema["required"] + [name]}
+        system = system.replace("Devuelve solo JSON.", f"- {facts.CHECK_RULE}\nHechos:\n{facts_text}\nDevuelve solo JSON.")
+    data = client.chat_json([Message("system", system), Message("user", user)], schema,
+                            max_tokens=200 if facts_text else 150)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     aptitude = data.get("aptitud") if data.get("aptitud") in SUIT_OF else "ingenio"
     return {"riesgo": data.get("riesgo") is True, "aptitud": APTITUDES[SUIT_OF[aptitude]], "palo": SUIT_OF[aptitude],
             "dificultad": data.get("dificultad") if data.get("dificultad") in DIFFICULTY else "media",
             "motivo": " ".join(str(data.get("motivo", "")).split()[:15]),
-            "estorba": bool(burdens) and data.get("estorba") is True}
+            "estorba": bool(burdens) and data.get("estorba") is True,
+            "no_cuadra": facts.clean_check(data.get(facts.CHECK_FIELD[0])) if facts_text else ""}
 
 
 def deal(decks: dict, rng: random.Random, trump: str, points: int, difficulty: str) -> dict:

@@ -1,0 +1,161 @@
+"""Los hechos del mundo: lo que llevas, dónde está cada personaje y quién ya no está (muerto o ido para siempre).
+
+Idea traída de otros juegos con máster IA (Old Greg's Tavern, Friends & Fables, CriticaLLM): sus fallos de coherencia
+más vistos son objetos que reaparecen, personajes en dos sitios a la vez y cosas que el jugador da por hechas sin
+tenerlas. Aquí, como en todo Fábula, la IA solo informa y Python lleva la cuenta:
+
+1. El analista dice, tras cada turno, qué objetos consigues o pierdes, quién se marcha (y adónde) y quién muere.
+2. Python lo apunta en estado.json («hechos») y sabe dónde está cada uno: quien sale en escena está en el lugar.
+3. El narrador recibe lo que llevas y dónde está quien no está en escena; los muertos no vuelven.
+4. El juez (check), antes de narrar, mira si lo que intenta el jugador choca con estos hechos.
+"""
+import re
+import unicodedata
+
+from fabula.models.conversation import Message
+from fabula.models.narrator_prompt import LANGUAGE
+
+MAX_ITEMS = 15        # objetos que se recuerdan: los más antiguos salen primero
+ITEM_WORDS = 8
+PLACE_WORDS = 8
+DEAD = "murió"
+CHECK_WORDS = 25
+
+
+def empty() -> dict:
+    return {"llevas": [], "paradero": {}, "fuera": {}}
+
+
+def load(state: dict) -> dict:
+    """Los hechos de la partida (las antiguas no los tienen: empiezan vacíos)."""
+    facts = state.get("hechos") or {}
+    return empty() | {k: v for k, v in facts.items() if k in ("llevas", "paradero", "fuera")}
+
+
+def _words(text: str) -> set[str]:
+    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    return {w for w in re.findall(r"[a-z0-9]{3,}", plain) if w not in ("del", "las", "los", "una", "uno", "con", "que")}
+
+
+def same_item(a: str, b: str) -> bool:
+    """«la llave de hierro» y «llave de hierro oxidada» son la misma; «la llave» y «el mapa», no."""
+    wa, wb = _words(a), _words(b)
+    return bool(wa and wb) and len(wa & wb) >= max(1, min(len(wa), len(wb)) * 0.6)
+
+
+def _cut(text, words: int) -> str:
+    return " ".join(str(text).split()[:words]).strip(" .,;«»\"")
+
+
+def update(facts: dict, gained: list[str], lost: list[str], present: list[str], place: str,
+           left: list[tuple[str, str]], dead: list[str]) -> dict:
+    """Apunta lo que ha pasado este turno. `left`: (nombre, adónde va o «»)."""
+    carried = [i for i in facts["llevas"] if not any(same_item(i, x) for x in lost)]
+    for item in gained:
+        if (item := _cut(item, ITEM_WORDS)) and not any(same_item(item, x) for x in carried):
+            carried.append(item)
+    facts["llevas"] = carried[-MAX_ITEMS:]
+    where, gone = facts["paradero"], facts["fuera"]
+    for name in present:
+        if gone.get(name) != DEAD:  # un muerto «presente» es un recuerdo o su cuerpo: sigue muerto
+            gone.pop(name, None)
+            if place:
+                where[name] = _cut(place, PLACE_WORDS)
+    for name, to in left:
+        if name and gone.get(name) != DEAD:
+            where[name] = _cut(to, PLACE_WORDS) if to else (f"se fue de {_cut(place, PLACE_WORDS)}" if place else "se fue")
+    for name in dead:
+        if name:
+            gone[name] = DEAD
+            where.pop(name, None)
+    return facts
+
+
+def is_dead(facts: dict, name: str) -> bool:
+    return facts["fuera"].get(name) == DEAD
+
+
+def carried_line(facts: dict) -> str:
+    """Para el narrador: lo que lleva el protagonista (vacío si no consta nada)."""
+    return f"Llevas: {'; '.join(facts['llevas'])}." if facts["llevas"] else ""
+
+
+def whereabouts(facts: dict, name: str) -> str:
+    """« (murió)», « (ahora: en el puerto)» o «»: para la línea de quien no está en escena."""
+    if is_dead(facts, name):
+        return " (murió: no vuelve)"
+    return f" (ahora: {facts['paradero'][name]})" if facts["paradero"].get(name) else ""
+
+
+def for_analyst(facts: dict) -> str:
+    return "; ".join(facts["llevas"]) or "nada que conste"
+
+
+def summary(facts: dict, present: list[str]) -> str:
+    """Los hechos en pocas líneas, para el juez."""
+    lines = [f"Lleva: {'; '.join(facts['llevas']) or 'nada que conste, salvo lo normal de su oficio y su ropa'}."]
+    if present:
+        lines.append(f"En escena: {', '.join(present)}.")
+    elsewhere = [f"{n} ({p})" for n, p in facts["paradero"].items() if n not in present and not is_dead(facts, n)]
+    if elsewhere:
+        lines.append(f"En otra parte: {', '.join(elsewhere[:8])}.")
+    if dead := [n for n in facts["fuera"] if is_dead(facts, n)]:
+        lines.append(f"Muertos: {', '.join(dead)}.")
+    return "\n".join(lines)
+
+
+# --- el juez: antes de narrar, ¿cuadra lo que intenta el jugador con los hechos? ---
+
+CHECK_FIELD = ("no_cuadra", {"type": "string"})
+CHECK_RULE = ("no_cuadra: si lo que intenta el protagonista da por hecho algo que contradice los hechos (usar un "
+              "objeto importante que no lleva, hablar o tocar a alguien que no está en escena o que murió, estar donde "
+              "no está), dilo en menos de 20 palabras («no lleva ninguna llave»). Intentar conseguir algo, buscarlo, "
+              "preguntar por alguien, recordarlo o ir a donde está sí cuadra. Lo normal de su oficio y su ropa, "
+              'también. Casi siempre "".')
+CHECK_SCHEMA = {"type": "object", "properties": {CHECK_FIELD[0]: CHECK_FIELD[1]}, "required": [CHECK_FIELD[0]]}
+CHECK_PROMPT = """\
+Comprueba la coherencia de una historia interactiva. Lee los hechos y lo que intenta el protagonista y devuelve:
+- {rule}
+Hechos:
+{facts}
+Devuelve solo JSON.
+{language}
+"""
+
+
+def check_prompt(facts_text: str) -> str:
+    return CHECK_PROMPT.format(rule=CHECK_RULE, facts=facts_text, language=LANGUAGE)
+
+
+def clean_check(value) -> str:
+    return _cut(value, CHECK_WORDS) if isinstance(value, str) else ""
+
+
+def check(client, text: str, facts_text: str, scene: str = "") -> str:
+    """Lo que no cuadra («no lleva ninguna llave») o «». Lanza OSError si la IA falla y ValueError si no da JSON."""
+    user = (f"Escena:\n{scene}\n\n" if scene else "") + f"Lo que intenta el protagonista:\n{text}"
+    data = client.chat_json([Message("system", check_prompt(facts_text)), Message("user", user)],
+                            CHECK_SCHEMA, max_tokens=80)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    return clean_check(data.get(CHECK_FIELD[0]))
+
+
+# Sin mecánicas no hay árbitro que haga la comprobación de paso: para no hacer esperar en cada turno, el juez solo se
+# llama si la acción nombra a alguien que no está en escena o usa algo que se lleva («saco», «le doy», «mi»…)
+USE_WORDS = ("saco", "uso", "utilizo", "doy", "entrego", "enseño", "muestro", "tengo", "llevo", "abro", "enciendo",
+             "disparo", "pago", "bebo", "leo", "lanzo", "ofrezco", "blando", "desenvaino", "mi", "mis")
+
+
+def worth_checking(text: str, facts: dict, absent_names: list[str]) -> bool:
+    """Si merece la pena llamar al juez: la acción nombra a alguien fuera de escena (o muerto) o usa algo propio."""
+    words = set(re.findall(r"\w+", text.lower()))
+    if any(_words(name) & _words(text) for name in absent_names):
+        return True
+    return bool(words & set(USE_WORDS)) or any(same_item(i, text) for i in facts["llevas"])
+
+
+def narrator_line(mismatch: str) -> str:
+    """Para el narrador, junto a la acción: lo que el jugador da por hecho y no es así."""
+    return (f"Lo que intenta el protagonista no cuadra con lo ocurrido: {mismatch.rstrip('.')}. Narra lo que pasa de "
+            "verdad (lo intenta y no puede, o se da cuenta de que no es así), sin dárselo por bueno.")
