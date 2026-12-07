@@ -1189,6 +1189,8 @@ async function openConversation(id) {
   if (currentId !== id) return;  // mientras tanto se abrió otra partida
   conv.messages.forEach((m) => bubble(m.role, m.content));
   log.querySelectorAll(".msg.assistant").forEach(rateBar);
+  moreOpen = false;
+  showInfluence(influence);  // otra vez, ya con los turnos en la página (las ayudas del modo libre los cuentan)
   renderSheets();
   refreshList();
   document.body.classList.remove("menu");
@@ -1490,6 +1492,8 @@ let influence = [];
 function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
 let mission = "";  // la misión de la aventura: el objetivo de ahora es un paso de ella
 let hintReady = false;  // «Pedir pista»: tras varios turnos sin avanzar en la misión (sin contar la charla)
+const FREE_HELP_AFTER = 5, FREE_CLOSE_AFTER = 20;  // modo libre: turnos narrados antes de «Más…» y de «Cerrar la historia»
+let moreOpen = false;  // «Más…» desplegado
 let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
 function showGoal(text) { goal = text || ""; showInfluence(influence); }
 // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
@@ -1515,13 +1519,27 @@ function showInfluence(cards) {
     ask.title = freeGame ? "Tres ideas: seguir un rumor, una travesura o algo de tu pasado (eliges y la cambias si quieres)"
                          : "Llevas un rato sin avanzar: te propone una acción en la caja de escribir (la mandas o la cambias)";
     ask.onclick = askHint;
-    goalLine.append(" ", ask);
-    if (freeGame) {  // modo libre: cuando quieras un final, desenlace y clímax con lo que más pesa, y el epílogo
-      const close = el("button", "hint-btn", "Cerrar la historia");
-      close.type = "button";
-      close.title = "Dos turnos más (desenlace y clímax con lo que más pesa) y el epílogo";
-      close.onclick = closeStory;
-      goalLine.append(" ", close);
+    // modo libre: las ayudas van plegadas tras «Más…» y tardan unos turnos en salir (Miguel: que no se pulsen por
+    // defecto); «Cerrar la historia», más tarde aún: desenlace y clímax con lo que más pesa, y el epílogo
+    const turns = log.querySelectorAll(".msg.assistant").length;
+    if (!freeGame) goalLine.append(" ", ask);
+    else if (turns >= FREE_HELP_AFTER) {
+      const more = el("button", "link", moreOpen ? "Menos" : "Más…");
+      more.type = "button";
+      more.title = "Ayudas: ideas de qué podrías hacer y, más adelante, cerrar la historia";
+      more.setAttribute("aria-expanded", String(moreOpen));
+      more.onclick = () => { moreOpen = !moreOpen; showInfluence(influence); };
+      goalLine.append(" ", more);
+      if (moreOpen) {
+        goalLine.append(" ", ask);
+        if (turns >= FREE_CLOSE_AFTER) {
+          const close = el("button", "hint-btn", "Cerrar la historia");
+          close.type = "button";
+          close.title = "Dos turnos más (desenlace y clímax con lo que más pesa) y el epílogo";
+          close.onclick = closeStory;
+          goalLine.append(" ", close);
+        }
+      }
     }
   }
   if (goalLine && freeIdeas.length && !ended) {  // las tres ideas de «¿Qué podría hacer?»: una pulsación la escribe
@@ -1595,7 +1613,7 @@ async function closeStory() {  // modo libre: «Cerrar la historia»
   if (!confirm("¿Cerrar la historia? Serán dos turnos más (desenlace y clímax) y el epílogo.")) return;
   try {
     await api("POST", "/conversations/" + currentId + "/cerrar");
-    hintReady = false; freeIdeas = [];
+    hintReady = false; freeIdeas = []; moreOpen = false;
     showInfluence(influence);
     bubble("note", "La historia va hacia su final: escribe qué haces y llegarán el desenlace, el clímax y el epílogo.");
   } catch (err) {
