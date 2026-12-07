@@ -9,6 +9,7 @@ from fabula.models import trial
 from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import offscreen
+from fabula.models import relics
 from fabula.controllers.turn_prompt import just_talk, CLIMAX_CLOCK
 from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, raise_aptitude
 
@@ -39,13 +40,15 @@ class Trials:
         try:
             with self._text_turn(), self._measure(story, "arbitro"):
                 verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
-                    setup, now) is not None, self._facts_text(story, now), now.get("objetivo", ""), challenge)
+                    setup, now) is not None, self._facts_text(story, now), now.get("objetivo", ""), challenge,
+                    [s["objeto"] for s in now.get("especiales", [])])
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
         # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
         state = story.load_state()
         state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
         state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
+        state["con_objeto"] = verdict.pop("objeto", "")  # un objeto especial que usa (relics.py): una carta más
         story.save_state(state)
         return verdict
 
@@ -92,7 +95,11 @@ class Trials:
         if old and "resultado" not in old:  # una prueba abandonada (p. ej. al recargar): sus cartas vuelven al descarte
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
-        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
+        item = relics.used(state.get("especiales", []), state.pop("con_objeto", ""), suit)
+        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0) + (1 if item else 0),
+                                     difficulty)
+        if item:
+            state["prueba"]["objeto"] = item
         if state.pop("contra_reto", False) and not perception:
             state["prueba"]["reto"] = True
         if perception:  # percibir, buscar o recordar: sin consecuencias ni elección, solo cuánto descubres
@@ -102,7 +109,7 @@ class Trials:
         t = state["prueba"]
         return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
                 "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened,
-                "percepcion": perception}
+                "percepcion": perception, "objeto": t.get("objeto", "")}
 
     def play_card(self, conversation_id: int, card: str) -> dict | None:
         """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
@@ -128,7 +135,8 @@ class Trials:
         used = state.setdefault("usadas", {})  # qué aptitudes usas en esta misión: la mejora sugiere la que más
         used[t["palo"]] = used.get(t["palo"], 0) + 1
         kind = f"percepción ({APTITUDES[t['palo']]})" if t.get("percepcion") else APTITUDES[t['palo']]
-        message = (f"**Prueba de {kind}** ({t['dificultad']}) · juegas *{card}*{spent} "
+        with_item = f" con *{t['objeto']}*" if t.get("objeto") else ""
+        message = (f"**Prueba de {kind}**{with_item} ({t['dificultad']}) · juegas *{card}*{spent} "
                    f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
         self.store.add_message(conversation_id, "tarot", message)
         messages = [message]

@@ -2156,3 +2156,36 @@ def test_los_puntos_se_ganan_al_cumplir_no_por_tiempo(tmp_path):
     for i in range(12):  # sin cumplir: pasa por tiempo y no da punto
         play(controller, conv.id, f"vuelta {i}")
     assert story.load_state().get("mejora") is None
+
+
+def test_objeto_especial_da_una_carta_mas_y_se_pierde(tmp_path):
+    """Miguel: objetos únicos conseguidos en la historia que dan bono a la aptitud que encaja (relics.py)."""
+    from fabula.models import relics
+    from fabula.models.world import aptitudes
+    assert relics.parse({"objeto": "el revólver del abuelo", "aptitud": "vigor"}) == ("el revólver del abuelo", "Bastos")
+    assert relics.parse({"objeto": "un libro", "aptitud": "empatia"}) == ("un libro", "Copas")
+    assert relics.parse({"objeto": "", "aptitud": "vigor"}) is None
+    got = analysis() | {"consigues": ["el revólver del abuelo"],
+                        "especial": {"objeto": "el revólver del abuelo", "aptitud": "vigor"}}
+    verdict = {"riesgo": True, "aptitud": "vigor", "dificultad": "media", "motivo": "disparar",
+               "estorba": False, "percepcion": False, "objeto": "revólver del abuelo"}
+    lost = analysis() | {"pierdes": ["el revólver del abuelo"]}
+    client = WorldClient([got, verdict, lost])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "Cojo el revólver")
+    assert story.load_state()["especiales"] == [{"objeto": "el revólver del abuelo", "palo": "Bastos"}]
+    assert "el revólver del abuelo" in story.load_state()["hechos"]["llevas"]
+    assert controller.sheets(conv.id)["protagonista"]["especiales"][0]["aptitud"] == "Vigor"
+    v = controller.judge(conv.id, "Le apunto con el revólver")
+    assert "revólver del abuelo" in client.analyst_calls[-1]  # el árbitro conoce sus objetos especiales
+    dealt = controller.start_trial(conv.id, v["palo"], v["dificultad"])
+    points = next(a["puntos"] for a in aptitudes(story.load_setup()["mundo"]) if a["palo"] == "Bastos")
+    assert dealt["objeto"] == "el revólver del abuelo" and len(dealt["mano"]) == max(1, points + 2 + 1)
+    controller.play_card(conv.id, dealt["mano"][0])
+    story.save_state(story.load_state() | {"prueba": {}})
+    play(controller, conv.id, "Lo tiro al río")
+    assert story.load_state()["especiales"] == []

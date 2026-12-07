@@ -1712,7 +1712,8 @@ async function startTrial(question, verdict) {
                                             : "Prueba de " + t.aptitud) + " (" + t.dificultad + "). Triunfo: ");
   header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
   showTrial(header,
-            t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null, row);
+            t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null,
+            t.objeto ? el("small", null, "Usas " + t.objeto + ": robas una carta más.") : null, row);
 }
 
 // «Conseguirlo a un precio» deja una consecuencia leve (y devuelve Influencia); después se narra
@@ -2193,7 +2194,9 @@ function worldCards(data) {
       field("Edad", p.edad), p.quien && el("p", null, p.quien),
       ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
       field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
-      field("Aspecto", p.aspecto), apt, field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
+      field("Aspecto", p.aspecto), apt,
+      field("Objetos especiales", (p.especiales || []).map((o) => o.objeto + " (+1 carta en " + o.aptitud + ")").join("; ")),
+      field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     if (mine) cards.push(card(el("h3", null, "Tu forma de ser"), mine));

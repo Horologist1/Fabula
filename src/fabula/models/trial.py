@@ -11,6 +11,7 @@
 import random
 
 from fabula.models import facts
+from fabula.models import relics
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.tarot import VALUES, discard, draw
@@ -89,7 +90,8 @@ def resolve(mine: str, world: str, trump: str) -> str:
 
 
 def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burdens: list[str] = (),
-          climax: bool = False, facts_text: str = "", goal: str = "", challenge: str = "") -> dict:
+          climax: bool = False, facts_text: str = "", goal: str = "", challenge: str = "",
+          specials: list[str] = ()) -> dict:
     """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo", "estorba"}.
     `burdens`: las consecuencias del protagonista; si una le estorba, robará una carta menos.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -107,6 +109,11 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
         system = system.replace("Devuelve solo JSON.", f"- reto: true si intenta superar o rodear el obstáculo que se "
                                 f"interpone en su objetivo ({challenge}); entonces riesgo también es true.\n"
                                 "Devuelve solo JSON.")
+    if specials:  # sus objetos especiales (relics.py): si la acción usa uno, la mano lleva una carta más
+        schema = schema | {"properties": schema["properties"] | {"objeto": {"type": "string"}},
+                           "required": schema["required"] + ["objeto"]}
+        system = system.replace("Devuelve solo JSON.", "- " + relics.ARBITER_RULE.format(items="; ".join(specials))
+                                + "\nDevuelve solo JSON.")
     if facts_text:  # el juez de coherencia va en la misma llamada (facts.py): sin espera de más
         name, field = facts.CHECK_FIELD
         schema = schema | {"properties": schema["properties"] | {name: field}, "required": schema["required"] + [name]}
@@ -123,6 +130,7 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
             "estorba": bool(burdens) and data.get("estorba") is True,
             "percepcion": data.get("percepcion") is True,
             **({"reto": data.get("reto") is True} if challenge else {}),
+            **({"objeto": " ".join(str(data.get("objeto") or "").split()[:8])} if specials else {}),
             "no_cuadra": facts.clean_check(data.get(facts.CHECK_FIELD[0])) if facts_text else ""}
 
 

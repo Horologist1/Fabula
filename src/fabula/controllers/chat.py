@@ -22,14 +22,14 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, romance, starts, usage
+from fabula.models import plot_types, relics, romance, starts, usage
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS,
                                             TurnPrompt)
-from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index
 
 
@@ -508,6 +508,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                       "lectura": persona.meaning(setup["personalidad"]),
                                       "cambios": state.get("caracter", [])}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
+                                                "especiales": [s | {"aptitud": APTITUDES.get(s["palo"], "")}
+                                                               for s in state.get("especiales", [])],
                                                 "consecuencias": self._consequences_view(state),
                                                 "retrato": self._portrait_url(conversation_id, story, None,
                                                                               self._portraits_dir(story) / PROTAGONIST_FILE),
@@ -997,9 +999,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         state["presentes"] = [c.name for c in present]
         # los hechos (facts.py): lo que llevas, dónde está cada uno y quién ya no está
         canon = lambda name: (c.name if (c := CharacterBook.find(name, characters)) else name)
-        state["hechos"] = facts.update(facts.load(state), analysis.gained, analysis.lost, state["presentes"],
+        special = analysis.special if setup.get("mecanicas") != "no" else None  # objetos especiales: relics.py
+        gained = analysis.gained + ([special[0]] if special and not any(
+            facts.same_item(special[0], g) for g in analysis.gained) else [])
+        state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
                                        analysis.place or state.get("lugar", ""),
                                        [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead])
+        if special or state.get("especiales"):
+            state["especiales"], notes = relics.update(state.get("especiales", []), special,
+                                                       state["hechos"]["llevas"])
+            messages += [("tarot", n) for n in notes]
         for name in analysis.dead:
             messages.append(("note", f"Ha muerto: **{canon(name)}**"))
         # quien solo se nombra (sin escena): una ficha corta de «mencionado» para el relato; la de verdad, al aparecer

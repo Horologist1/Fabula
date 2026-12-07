@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models import relics
 
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
@@ -54,6 +55,7 @@ SCHEMA = {
             "required": ["de", "a", "lazo"]}},
         "consigues": {"type": "array", "items": {"type": "string"}},
         "pierdes": {"type": "array", "items": {"type": "string"}},
+        relics.FIELD[0]: relics.FIELD[1],
         "se_van": {"type": "array", "items": {"type": "object", "properties": {
             "nombre": {"type": "string"}, "a_donde": {"type": "string"}}, "required": ["nombre", "a_donde"]}},
         "mueren": {"type": "array", "items": {"type": "string"}},
@@ -66,7 +68,7 @@ SCHEMA = {
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
+                 "lazos", "consigues", "especial", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
 
 PROMPT = """\
@@ -107,6 +109,7 @@ una decisión: "".
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 - consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
 en menos de 6 palabras cada uno («la llave de hierro»). Solo los que pueden importar; casi siempre [].
+- {special}
 - pierdes: de lo que lleva ({carried}), lo que en este turno entrega, gasta, rompe, pierde o le quitan, con el \
 mismo nombre. Casi siempre [].
 - se_van: personajes con nombre que se marchan de la escena en este turno, y a_donde (pocas palabras, o "" si no \
@@ -173,6 +176,7 @@ class Analysis:
     deadline: str = ""                   # un plazo nuevo para lo que busca el jugador (state "plazo")
     moment: str = ""                     # día y hora al acabar la escena (state "momento")
     mentioned: list[tuple[str, str]] = field(default_factory=list)  # (nombre, lo dicho) de quien solo se nombra
+    special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto especial (ver relics.py)
 
 
 def _clean_name(value) -> str:
@@ -230,7 +234,7 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "",
                     [(n, _cut(m.get("dicho", ""), 14).rstrip(".")) for m in (data.get("nombrados") or [])[:4]
                      if isinstance(m, dict) and (n := _clean_name(m.get("nombre", "")))]
-                    if isinstance(data.get("nombrados"), list) else [])
+                    if isinstance(data.get("nombrados"), list) else [], relics.parse(data.get("especial")))
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -260,7 +264,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            deadline=(f"ya hay uno en marcha («{deadline}»): \"\" salvo que cambie." if deadline else
                                      "si en este turno queda fijado un plazo para lo que busca el jugador (una hora, "
                                      "un día, antes de que pase algo), dilo en menos de 10 palabras; si no, \"\"."),
-                           moment=moment or "sin datos",
+                           moment=moment or "sin datos", special=relics.RULE,
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            carried=carried or "nada que conste",
                            # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos
