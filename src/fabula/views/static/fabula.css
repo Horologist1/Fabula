@@ -692,7 +692,7 @@ body.creating #rateGame, body.creating #clear { display: none; }
 /* Tu tirada: la mesa y su lectura, enlazadas por el número */
 /* la mesa arriba y la lectura debajo (Miguel, 7 dic), en dos columnas si caben */
 .draw-layout { display: grid; gap: 12px; }
-#storyReading, .spread-reading { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: stretch; }
+#storyReading, .spread-reading { display: grid; gap: 6px; grid-template-columns: 1fr; align-items: stretch; }
 #storyReading { gap: 6px; }
 .reading-row { align-content: start; padding: 6px 10px; cursor: default; transition: background .12s, border-color .12s; }
 .reading-head { gap: 2px 8px; }
@@ -700,12 +700,12 @@ body.creating #rateGame, body.creating #clear { display: none; }
 .reading-row.lit { background: color-mix(in srgb, var(--accent) 12%, var(--bot)); border-color: var(--accent); }
 .story-slot.lit .tarot-img, .story-slot.lit .slot-empty { outline: 2px solid #e0b25a; outline-offset: 2px; border-radius: 5px; }
 /* Modo libre, con color propio: la opción «libre» y la tirada de rumores en azul noche */
-#duration label:has(input[value="libre"]:checked) { background: #3b4fa0; color: #fff; border-color: #3b4fa0; }
-form.free #drawFold { --panel: #3b4fa0; }
-form.free #drawFold > h3.step::before { background: #3b4fa0; }
-form.free .story-spread { background: radial-gradient(ellipse at 40% 45%, #2f3f86, #141a3a 75%); }
-form.free .reading-row { border-left-color: #3b4fa0; }
-form.free .reading-num { background: #8fa6ff; }
+#duration label:has(input[value="libre"]:checked) { background: var(--alt); color: #fff; border-color: var(--alt); }
+form.free #drawFold { --panel: var(--alt); }
+form.free #drawFold > h3.step::before { background: var(--alt); }
+form.free .story-spread { background: radial-gradient(ellipse at 40% 45%, #5a3470, #22122c 75%); }
+form.free .reading-row { border-left-color: var(--alt); }
+form.free .reading-num { background: var(--alt); }
 /* la carta de personalidad (carrusel), con el mismo texto que la lectura de las tiradas */
 .persona-now b { color: var(--accent); font-weight: 600; }
 .persona-now p { color: var(--fg); }

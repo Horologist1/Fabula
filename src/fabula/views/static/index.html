@@ -179,6 +179,16 @@
       </div>
       </div>
     </section>
+    <section class="step-box story-draw" id="drawFold">
+      <h3 class="step">Tu tirada<span id="storyName"></span> <small id="drawState">(sin hacer)</small></h3>
+      <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
+      <!-- la mesa y, a su lado, qué es cada carta (Miguel, 7 dic: posición, carta y significado de un vistazo) -->
+      <div class="draw-layout">
+        <div id="storyCards"></div>
+        <div id="storyReading"></div>
+      </div>
+      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
+    </section>
     <section class="step-box">
       <h3 class="step">Imágenes <small>(retratos de los personajes)</small></h3>
       <!-- las dos casillas en una línea (Miguel, 7 dic) -->
@@ -216,16 +226,6 @@
       </div>
     </section>
     <!-- siempre a la vista (Miguel, 7 dic: «no debería aparecer oculta»), con lo que significa y hace cada carta -->
-    <section class="step-box story-draw" id="drawFold">
-      <h3 class="step">Tu tirada<span id="storyName"></span> <small id="drawState">(sin hacer)</small></h3>
-      <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
-      <!-- la mesa y, a su lado, qué es cada carta (Miguel, 7 dic: posición, carta y significado de un vistazo) -->
-      <div class="draw-layout">
-        <div id="storyCards"></div>
-        <div id="storyReading"></div>
-      </div>
-      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
-    </section>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
