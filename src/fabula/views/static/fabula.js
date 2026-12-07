@@ -201,8 +201,9 @@ $("age").addEventListener("change", showAges);
 let formStory = {}, formSpread = [], formSlots = [], lastStory = null;
 $("storyAgain").onclick = () => drawStory();
 $("duration").addEventListener("change", () => { formStory = {}; formSpread = []; drawStory(false); });  // otra tirada, vacía
-// Modo libre (Miguel, como Old Greg's): sin misión ni final; la tirada (tres cartas) son rumores (rumors.py)
-const isFree = () => $("freeMode").checked;
+// Modo libre (Miguel, como Old Greg's): sin misión ni final; la tirada (tres cartas) son rumores (rumors.py).
+// Es la cuarta opción de la duración (Miguel: no es una regla, es la forma de la partida); se juega con tres cartas
+const isFree = () => picked("duration", "media") === "libre";
 const pickedDuration = () => (isFree() ? "corta" : picked("duration", "media"));
 const DRAW_HELP = {
   false: "Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.",
@@ -210,16 +211,15 @@ const DRAW_HELP = {
 };
 function showFree() {
   const free = isFree();
-  $("durationBox").hidden = free;
   $("elementsFold").hidden = free;
   storyForm.classList.toggle("free", free);
   $("storyDrawHelp").textContent = DRAW_HELP[free];
 }
-$("freeMode").addEventListener("change", () => { showFree(); formStory = {}; formSpread = []; drawStory(false); });
+$("duration").addEventListener("change", showFree);
 $("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
 let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo que persigues (lo deduce la IA)
 const actOf = (a) => (a && !freeSpread() ? " (" + a.split(" · ")[0] + ")" : "");  // en el modo libre no hay actos
-const freeSpread = () => ($("freeMode")?.isConnected && $("freeMode").checked) || freeGame;
+const freeSpread = () => ($("duration")?.isConnected && isFree()) || freeGame;
 const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + actOf(c.acto),
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
@@ -359,7 +359,7 @@ const showRomance = () => {  // «Sin romance» apaga el interés romántico
 };
 $("noRomance").addEventListener("change", showRomance);
 chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
-chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
+chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], ["media"]);
 // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
 // servir la página (elements.NAMES), así solo se escribe en un sitio
 chips($("elementsPeople"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => ELEMENT_PEOPLE.includes(k)), []);
@@ -946,7 +946,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                        ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
     panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
                        ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
-                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || pickedLabel("start")], ["Duración", cap(s.duracion)],
+                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || pickedLabel("start")], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
                        ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
   const world = panel("Mundo", [], true);
   if (lastWorld) {
