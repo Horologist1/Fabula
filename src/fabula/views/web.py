@@ -27,7 +27,7 @@ from fabula.models.model_catalog import build_options
 from fabula.models import elements, persona, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
-from fabula.models.presets import Presets
+from fabula.models.presets import Presets, export, export_folder
 
 STATIC = Path(__file__).parent / "static"
 
@@ -353,6 +353,26 @@ PresetName = Annotated[str, Field(min_length=1, max_length=60)]
 def list_presets(kind: PresetKind):
     """Los nombres de las configuraciones guardadas de ese tipo."""
     return {"nombres": presets.names(kind)}
+
+
+class PresetExport(BaseModel):
+    tipo: PresetKind
+    nombre: str = Field(default="", max_length=60)
+    datos: dict
+
+
+@app.post("/configuraciones/exportar")
+def export_preset(body: PresetExport):
+    """«Exportar» de la barra de arriba: deja la configuración en un fichero (en Descargas) y lo enseña en el
+    Explorador. La ventana de la app no descarga ficheros por sí sola, por eso lo escribe el servidor."""
+    try:
+        path = export(body.tipo, body.nombre, body.datos, export_folder())
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    if hasattr(os, "startfile"):  # solo Windows: abre el Explorador con el fichero marcado
+        import subprocess
+        subprocess.Popen(["explorer", "/select,", str(path)])
+    return {"ruta": str(path)}
 
 
 @app.get("/configuraciones/{kind}/{name}")

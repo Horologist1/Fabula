@@ -62,3 +62,27 @@ class Presets:
             return False
         path.unlink()
         return True
+
+
+def export_folder() -> Path:
+    """Dónde se dejan las configuraciones exportadas: Descargas, si existe (para pasarlas a otro ordenador o a
+    un amigo); si no, la carpeta de inicio."""
+    downloads = Path.home() / "Downloads"
+    return downloads if downloads.is_dir() else Path.home()
+
+
+def export(kind: str, name: str, data: dict, folder: Path) -> Path:
+    """Un fichero que se puede importar en otra Fábula: dice de qué tipo es, su nombre y lo guardado. Si ya hay
+    uno con ese nombre, no lo pisa: añade (2), (3)…"""
+    if kind not in KINDS:
+        raise ValueError("tipo desconocido")
+    base = "Fabula " + kind + " - " + _file_name(name or kind)[:-5]
+    text = json.dumps({"fabula": kind, "nombre": name.strip() or kind, "datos": data}, ensure_ascii=False, indent=2)
+    if len(text.encode()) > MAX_BYTES:
+        raise ValueError("configuración demasiado grande")
+    path, n = folder / (base + ".json"), 2
+    while path.exists():
+        path, n = folder / (base + " (" + str(n) + ").json"), n + 1
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path

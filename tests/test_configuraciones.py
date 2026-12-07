@@ -46,3 +46,14 @@ def test_las_rutas_de_la_pagina(tmp_path, monkeypatch):
     assert http.get("/configuraciones/otro").status_code == 422
     assert http.delete("/configuraciones/personaje/Celeste").status_code == 200
     assert http.get("/configuraciones/personaje").json() == {"nombres": []}
+
+
+def test_exportar_deja_un_fichero_que_se_puede_importar(tmp_path):
+    import json
+    from fabula.models.presets import export
+    first = export("mundo", "Mi noir", {"campos": {"tone": "lluvia"}}, tmp_path)
+    second = export("mundo", "Mi noir", {"campos": {}}, tmp_path)  # no pisa el anterior
+    assert first.name == "Fabula mundo - Mi noir.json" and second.name == "Fabula mundo - Mi noir (2).json"
+    saved = json.loads(first.read_text(encoding="utf-8"))
+    assert saved == {"fabula": "mundo", "nombre": "Mi noir", "datos": {"campos": {"tone": "lluvia"}}}
+    assert export("personaje", "", {}, tmp_path).name == "Fabula personaje - personaje.json"

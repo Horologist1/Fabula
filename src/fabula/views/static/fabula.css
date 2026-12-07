@@ -601,3 +601,8 @@ form#form { align-items: stretch; }
 .preset-bar .preset-title { font-weight: 600; margin-right: 4px; }
 .preset-bar select { max-width: 14rem; }
 .preset-bar input[type="text"] { flex: 1 1 10rem; min-width: 8rem; }
+/* «Exportar» e «Importar» (barra de arriba): solo mientras se crea una partida */
+body:not(.creating) #exportBtn, body:not(.creating) #importBtn { display: none; }
+#importBtn { display: inline-flex; align-items: center; padding: 0 16px; border-radius: 8px; background: var(--btn); color: var(--btn-fg);
+             font: 600 min(0.875rem, 17px) system-ui; cursor: pointer; white-space: nowrap; }
+#importBtn:hover { filter: brightness(.95); }

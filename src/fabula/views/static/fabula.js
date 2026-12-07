@@ -859,6 +859,37 @@ function applyPlayer(pc) {
 const playerPresets = presetBar("personaje", { what: "este personaje", collect: collectPlayer, apply: applyPlayer });
 inWorld("pcStep").querySelector("h3").after(playerPresets);
 
+// «Exportar» e «Importar» en la barra de arriba (Miguel, 7 dic): la configuración en un fichero, para llevarla a
+// otro ordenador. Exporta lo que tengas delante: el formulario (mundo) o «Tu personaje»
+const PRESET_KINDS = { mundo: { bar: () => storyPresets, apply: applyStoryForm, collect: collectStoryForm, where: "el formulario" },
+                       personaje: { bar: () => playerPresets, apply: applyPlayer, collect: collectPlayer, where: "«Tu personaje»" } };
+const presetOnScreen = () => (storyForm.isConnected && !storyForm.hidden ? "mundo"
+                              : worldCard.isConnected && phase === "personaje" ? "personaje" : null);
+$("exportBtn").onclick = async () => {
+  const kind = presetOnScreen();
+  if (!kind) return alert("Abre el formulario de una partida nueva o «Tu personaje» para exportar su configuración.");
+  const bar = PRESET_KINDS[kind].bar(), name = bar.querySelector("input").value.trim() || bar.querySelector("select").value;
+  try {
+    const { ruta } = await (await api("POST", "/configuraciones/exportar", { tipo: kind, nombre: name, datos: PRESET_KINDS[kind].collect() })).json();
+    alert("Exportada en:\n" + ruta);
+  } catch (err) { alert("No se pudo exportar (" + err.message + ")."); }
+};
+$("importFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";  // así se puede importar el mismo fichero otra vez
+  if (!file) return;
+  let saved;
+  try { saved = JSON.parse(await file.text()); } catch { saved = null; }
+  const kind = saved?.fabula, info = PRESET_KINDS[kind];
+  if (!info || typeof saved.datos !== "object") return alert("Ese fichero no es una configuración de Fábula.");
+  const name = (saved.nombre || file.name.replace(/\.json$/i, "")).slice(0, 60);
+  try { await api("PUT", "/configuraciones/" + kind + "/" + encodeURIComponent(name), saved.datos); }  // queda en tu lista
+  catch (err) { return alert("No se pudo importar (" + err.message + ")."); }
+  await info.bar().refresh(name);
+  if (presetOnScreen() === kind) info.apply(saved.datos);
+  else alert("Importada «" + name + "». Está en la lista de configuraciones de " + info.where + ": cárgala desde allí.");
+};
+
 // El mundo, ordenado y en palabras de quien acaba de llegar (Miguel: «la parte de mundo no está nada clara»):
 // qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
 // Qué ha hecho cada carta de los actos (Miguel: «enséñame qué ha hecho»): cómo la leyó la IA y para qué se usa.
