@@ -527,6 +527,7 @@ def test_saltos_de_tiempo_y_escenas_atascadas_llegan_justo_antes_de_la_voz(tmp_p
     from fabula.models import threads
     from fabula.models.characters import MEMORIES, THOUGHTS, WANTS, Character
     assert leaves_alone("Tres días después, ya en la capital, busco la imprenta") and leaves_alone("Voy al puerto")
+    assert leaves_alone("Tres días después, en la capital, llamo por el móvil que nunca tuvimos")  # tanda 3
     assert not leaves_alone("Vamos al puerto") and not leaves_alone("Al día siguiente vuelvo a la posada con Carmen")
     assert travel_line("Voy a buscar la llave") == "" and travel_line("Vuelvo a hablar con Mira") == ""
     assert "qué ha cambiado" in travel_line("Al día siguiente vuelvo a la posada")

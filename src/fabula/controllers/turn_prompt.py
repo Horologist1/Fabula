@@ -93,8 +93,10 @@ TRAVEL_WORDS = re.compile(r"\b(voy|vamos|me voy|nos vamos|me dirijo|nos dirigimo
 TIME_JUMP = re.compile(r"\b((un|una|dos|tres|cuatro|cinco|seis|siete|unos|unas|varios|varias|algunos|algunas|\d+) "
                        r"(horas?|días?|semanas?|meses|mes|años?) (después|más tarde)|al día siguiente|a la mañana "
                        r"siguiente|a la noche siguiente|al otro día|pasan (los|unos|varios|\w+) días)\b", re.IGNORECASE)
-# Con quién va: si el jugador habla en plural o dice con quién, no se deja a nadie atrás
-COMPANY = re.compile(r"\b(\w+amos|\w+emos|\w+imos|nos|con|juntos|juntas|acompañ\w*)\b", re.IGNORECASE)
+# Con quién va: si se mueve en plural o dice con quién, no se deja a nadie atrás. Solo cuentan el verbo del viaje y
+# «con» seguido de alguien (tanda 3: «el móvil que nunca tuvimos» no es ir acompañada)
+COMPANY = re.compile(r"\b((?i:vamos|nos \w+|viajamos|caminamos|partimos|regresamos|volvemos|juntos|juntas|acompañ\w*|"
+                     r"conmigo|con (él|ella|ellos|ellas|los demás|todos))|(?i:con) [A-ZÁÉÍÓÚÑ]\w+)\b")
 
 
 def step_duration(setup: dict) -> str:
