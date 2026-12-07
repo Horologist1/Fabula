@@ -18,7 +18,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, definers, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps
 from fabula.models import rumors
 
@@ -128,7 +128,7 @@ def stuck_line(state: dict, open_threads: list[str]) -> str:
     if turns < STUCK_TURNS:
         return ""
     line = (f"La escena lleva {turns + 1} turnos sin moverse: este turno pasa algo que la cambia aunque nadie lo "
-            "pida (alguien llega o se va, un ruido, una noticia, un plazo que vence) y el jugador queda ante lo nuevo.")
+            "pida (alguien llega o se va, una noticia, un plazo que vence) y el jugador queda ante lo nuevo.")
     if open_threads:
         line += f" Mejor si viene de un hilo que quedó abierto: {threads.text_of(open_threads[0])}"
     return line
@@ -404,8 +404,9 @@ class TurnPrompt:
             who += " (invéntale un pasado acorde a la historia)"
         lines.append(f"Protagonista (el jugador, a quien narras como «tú»; su pasado y lo que quiere son contexto, "
                      f"no trama): {who}. "
-                     f"Pronombres: {setup['pronombres']}; concuerda el género gramatical "
-                     f"y que los demás personajes le llamen por su nombre.")
+                     f"Pronombres: {setup['pronombres']}"
+                     # con ella/él/elle, la concordancia y quién dice tu nombre van en «Género fijo» (_scene_message)
+                     + ("." if setup["pronombres"] in PC_AGREE else "; concuerda el género gramatical."))
         if character := persona.rule(setup, story.load_state().get("caracter", [])):
             lines.append(character)
         lines.append("Personajes nuevos. " + age_rule(setup))  # la misma regla que al crear el mundo
@@ -481,8 +482,7 @@ class TurnPrompt:
         head = (f"{title}:" if rumors.free(setup) and i else  # libre: sin «paso 2/2», que suena a final
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
-                         "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie; el mundo reacciona "
-                         "al jugador.",
+                         "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
                          *elements.narrator_lines(state.get("elementos", []), i)])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
@@ -525,22 +525,6 @@ class TurnPrompt:
                 or "resultado" in state.get("prueba", {}):
             return None
         return decisions.due(state.get("decisiones", []), state.get("turno", 0) + 1)
-
-    def _past_test(self, setup: dict, state: dict) -> str:
-        """Una vez por parte, en el segundo turno de una mini-misión (arcs.TEST_TURN): lo que le pesa al protagonista (partes
-        impares) o lo que busca (pares) se le pone delante. "" si no toca."""
-        kinds, i = self._kinds(setup), state.get("paso", 0)
-        if i >= len(kinds) or kinds[i] != "mision" or state.get("turnos_en_paso", 0) < arcs.TEST_TURN \
-                or "resultado" in state.get("prueba", {}):  # desde el segundo turno: si otro suceso le gana, espera
-            return ""
-        part = self._part(setup, state)[0]
-        if part in state.get("probado", []):
-            return ""
-        defs = definers(setup)
-        kind = "pesa" if part % 2 else "buscas"
-        if not defs.get(kind):
-            kind = "buscas" if kind == "pesa" else "pesa"
-        return arcs.test_line(kind, defs[kind].rstrip(".")) if defs.get(kind) else ""
 
     @staticmethod
     def _addressee_line(present: list[Character], text: str, pulse: str) -> str:
@@ -627,9 +611,7 @@ class TurnPrompt:
             return "rumor", rumors.hear_line(rumor)
         if self._challenge_due(setup, state, pulse):  # el reto de la misión: el paso clave se consigue tirando
             return "reto", challenge_line(state.get("objetivo", ""))
-        if pulse in ("retomar", "empuje"):
-            return "", ""
-        if pulse != "tension":
+        if pulse != "tension":  # «retomar» y «empuje» ya son el suceso del turno; un respiro no trae nada
             return "", ""
         reveal, twist = self._landmarks(setup)
         kinds = self._kinds(setup)
@@ -822,21 +804,23 @@ class TurnPrompt:
             parts.append(open_threads)
         if recalled := self._recall(story, state, scene, [c.name for c in present]):
             parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
+        stuck = state.get("tema_turnos", 0) >= STUCK_TURNS  # stuck_line pide un suceso: nada aquí que lo contradiga
         if STUCK_TURNS > state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento, algo cambia
             parts.append(f"La escena lleva {state['tema_turnos'] + 1} turnos igual: que alguien ceda, cambie de postura "
                          "o actúe; nadie repite lo dicho.")
-        elif state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
+        elif state.get("tema") and not stuck:  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
             parts.append(f"Tema de la escena (sigue con él): {state['tema']}.")
         if pulse == "empuje" and not state.get("plazo"):
             parts.append("Si aún no hay plazo, que alguien ponga uno concreto (una hora, antes de que pase algo).")
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")
-        if present and (purpose := self._purpose_line(state, present)):
+        if present and (purpose := self._purpose_line(state | ({"tema": ""} if stuck else {}), present)):
             parts.append(purpose)
         if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
             parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
-        parts += [line for line in [self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
+        parts += [line for line in [self._addressee_line(present, text, pulse),
+                                    "" if stuck else self._ellipsis_line(state, pulse),
                                     self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"

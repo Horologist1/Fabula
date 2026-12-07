@@ -87,7 +87,6 @@ def seed_line(keys: list[str]) -> str:
     return ("Elementos de la historia que estallarán más adelante: siembra cada uno desde ya en el mundo (en la "
             "situación, una amenaza, un lugar o lo que oculta un rostro), sin resolverlo ni anunciarlo: "
             + "; ".join(f"{ELEMENTS[k][0].lower()} ({ELEMENTS[k][1]})" for k in twists) + ".")
-MODES = ("sorpresa", "elegir")
 SURPRISE_COUNT = {"corta": 2}  # cuántos sortea «sorpresa» según la duración; el resto, 3
 SURPRISE_DEFAULT = 3
 # los pasos donde puede entrar un elemento: las mini-misiones y lo que mueve el mundo (no el prólogo ni el final)

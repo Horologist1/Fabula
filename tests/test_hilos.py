@@ -195,9 +195,6 @@ def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
     scene = controller._scene_message(story, state, "", "", event[1]).content
     assert "Brenn → Mira: le debe dinero" in scene
     assert "Arco de Brenn: persigue lo que quiere" in scene
-    assert controller._past_test(setup, state | {"probado": [1]}) == ""  # una vez por parte
-    assert controller._past_test(setup, state | {"turnos_en_paso": 0}) == ""
-    assert controller._past_test(setup, state | {"turnos_en_paso": 3})  # si otro suceso le ganó, espera: no se pierde
     last = len(kinds) - 3  # una mini-misión de la última parte
     assert kinds[last] == "mision"
     turn_card = {"carta": "La Torre", "invertida": True}

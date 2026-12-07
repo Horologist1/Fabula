@@ -367,8 +367,6 @@ def test_muletillas_en_los_dialogos_y_turno_copiado():
     assert "pues ya ves" in repeats.phrases(turns)
     before = "El forastero sonrió, un gesto seco que no alcanzó sus ojos. «Busco la esencia de la calma», replicó."
     assert repeats.copies(before, before) and not repeats.copies("Dejas caer el bolso y cantas fuerte.", before)
-    assert repeats.drop_copied([before, "Al dejar caer tu bolso, todos se callan."], before) == \
-        ["Al dejar caer tu bolso, todos se callan."]
 
 
 def test_ciudad_moderna_lleva_nombres_reales():

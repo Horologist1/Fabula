@@ -150,15 +150,6 @@ def copies(paragraph: str, previous: str) -> bool:
     return sum(span in told for span in spans) * 2 >= len(spans)
 
 
-def drop_copied(paragraphs: list[str], previous: str) -> list[str]:
-    """Quita del principio del turno los párrafos que copian el turno anterior (solo del principio: más adelante,
-    una frase citada puede tener sentido)."""
-    i = 0
-    while i < len(paragraphs) - 1 and copies(paragraphs[i], previous):
-        i += 1
-    return paragraphs[i:]
-
-
 HOLD_CHARS = 1200    # lo más que se retiene el principio del turno para ver si copia el anterior
 # palabras de América que se cuelan (sobre todo con modelos pequeños) y su versión de España
 AMERICAN = {"pendejo": "idiota", "pendejos": "idiotas", "pendeja": "idiota", "pendejas": "idiotas",

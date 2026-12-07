@@ -182,13 +182,6 @@ def spread_view(setup: dict) -> list[dict]:
              "lectura": meaning(c["carta"], c["invertida"])} for c in spread(setup)]
 
 
-def story_view(setup: dict) -> list[dict]:
-    """Las cartas de los actos para la página: [{"posicion", "titulo", "carta", "lectura"}]."""
-    return [{"posicion": c["posicion"], "titulo": STORY_CARDS[c["posicion"]][0],
-             "carta": c["carta"] + (", invertida" if c["invertida"] else ""),
-             "lectura": meaning(c["carta"], c["invertida"])} for c in stored(setup)]
-
-
 def act_card(setup: dict, part: int) -> str:
     """La carta del acto en el que empieza la parte `part` de la aventura, con su sentido; "" si no hay tirada."""
     key = PART_ACTS.get(part, "acto3")

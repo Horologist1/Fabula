@@ -32,14 +32,19 @@ def review(client, narration: str) -> list[tuple[str, str]]:
     """[(mal, bien)] que de verdad están en el texto. Lanza OSError o ValueError si la IA falla."""
     data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE)), Message("user", narration)],
                             SCHEMA, max_tokens=300)
+    # solo trozos cortos (nada de reescribir párrafos) y que no se borran
+    return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
+            if good and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20]
+
+
+def _fixes(data, narration: str, most: int) -> list[tuple[str, str]]:
+    """Los arreglos de la respuesta que de verdad están en el texto y cambian algo."""
     fixes = []
-    for item in (data.get("arreglos") or [])[:MAX_FIXES] if isinstance(data, dict) else []:
-        if not isinstance(item, dict):
-            continue
-        bad, good = str(item.get("mal", "")), str(item.get("bien", "")).strip()
-        # solo trozos que existen, cortos (nada de reescribir párrafos) y que cambian algo
-        if bad.strip() and good and bad in narration and bad != good and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20:
-            fixes.append((bad, good))
+    for item in (data.get("arreglos") or [])[:most] if isinstance(data, dict) else []:
+        if isinstance(item, dict):
+            bad, good = str(item.get("mal", "")), str(item.get("bien", "")).strip()
+            if bad.strip() and bad in narration and bad != good:
+                fixes.append((bad, good))
     return fixes
 
 
@@ -64,10 +69,4 @@ def correct(client, narration: str, note: str) -> list[tuple[str, str]]:
     """[(mal, bien)] para que el turno cuadre con la nota del jugador. Lanza OSError o ValueError si la IA falla."""
     data = client.chat_json([Message("system", NOTE_PROMPT.format(note=note, language=LANGUAGE)),
                              Message("user", narration)], SCHEMA, max_tokens=500)
-    fixes = []
-    for item in (data.get("arreglos") or [])[:MAX_FIXES + 2] if isinstance(data, dict) else []:
-        if isinstance(item, dict):
-            bad, good = str(item.get("mal", "")), str(item.get("bien", "")).strip()
-            if bad.strip() and bad in narration and bad != good and len(bad) <= 400:
-                fixes.append((bad, good))
-    return fixes
+    return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES + 2) if len(bad) <= 400]

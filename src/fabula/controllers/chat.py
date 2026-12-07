@@ -36,7 +36,6 @@ from fabula.models.steps import step_faces, step_goal, mission_index
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 RECENT_TURNS_BIG = 16    # con una IA de internet (contexto grande), turnos que el narrador recibe enteros
 BIG_HISTORY = 16000      # a partir de este historial (tokens), se usa RECENT_TURNS_BIG
-MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
 Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
@@ -771,8 +770,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
             state["terminada"] = True
-        if event == "prueba_pasado":  # lo que le pesa o lo que busca ya se ha puesto a prueba
-            state.setdefault("probado", []).append(self._part(setup_now, state)[0])
         if event == "rumor" and (rumor := rumors.to_hear(state)):  # modo libre: el rumor ya ha llegado a la historia
             rumors.heard(state, rumor, state.get("turno", 0) + 1, "".join(reply))
         if event == "cierre":  # «Cerrar la historia»: tras el desenlace y el clímax, el epílogo (y se cierra)
@@ -799,17 +796,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         state["cabian"] = fits  # para que el resumen alcance a lo que se ha quedado fuera (_summarize_old_turns)
         story.save_state(state)
 
-    # --- retratos de los personajes (ver models/portraits.py e image_setup.py) ---
-
-
-
-
-
-
-
-
-
-
+    # --- llamadas a la IA de texto: medir y esperar a la tarjeta (retratos en painting.py, pruebas en trials.py) ---
 
     @contextlib.contextmanager
     def _measure(self, story: Story, kind: str):
@@ -849,20 +836,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     def _text_wants_gpu(self) -> bool:
         return self._text_waiters > 0
-
-
-    # --- pruebas: arriesgarse con cartas (ver models/trial.py) ---
-
-
-
-
-
-
-
-
-
-
-
 
 
     # --- paso 2: analizar y actualizar las fichas ---
@@ -911,12 +884,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     fixes = revise.correct(self.client, last, text)
             except (OSError, ValueError):
                 fixes = []
-            fixed = revise.apply(last, fixes)
-            if fixed != last:
-                self.store.replace_last(conversation_id, "assistant", fixed)
-                story.folder.mkdir(parents=True, exist_ok=True)
-                with (story.folder / "revisiones.md").open("a", encoding="utf-8") as log:
-                    log.writelines(f"- Nota «{text}»: «{bad}» → «{good}»\n" for bad, good in fixes)
+            fixed = self._apply_fixes(conversation_id, story, last, fixes, f"Nota «{text}»")
         return {"corregido": fixed if fixed != last else None, "nota": text}
 
     def _revise(self, conversation_id: int, story: Story, narration: str) -> str:
@@ -927,14 +895,18 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 fixes = revise.review(self.client, narration)
         except (OSError, ValueError):
             return narration
-        fixed = revise.apply(narration, fixes)
-        if fixed != narration:
+        return self._apply_fixes(conversation_id, story, narration, fixes,
+                                 f"Turno {story.load_state().get('turno', 0) + 1}")
+
+    def _apply_fixes(self, conversation_id: int, story: Story, text: str, fixes: list, why: str) -> str:
+        """Aplica los arreglos {mal, bien} al último turno guardado y apunta el antes y el después en revisiones.md
+        (carpeta de la partida), para ver qué arregla. Devuelve el texto, arreglado o no."""
+        fixed = revise.apply(text, fixes)
+        if fixed != text:
             self.store.replace_last(conversation_id, "assistant", fixed)
-            # el antes y el después, para ver qué arregla (revisiones.md en la carpeta de la partida)
-            turn = story.load_state().get("turno", 0) + 1
             story.folder.mkdir(parents=True, exist_ok=True)
             with (story.folder / "revisiones.md").open("a", encoding="utf-8") as log:
-                log.writelines(f"- Turno {turn}: «{bad}» → «{good}»\n" for bad, good in fixes)
+                log.writelines(f"- {why}: «{bad}» → «{good}»\n" for bad, good in fixes)
         return fixed
 
     def _summarize_old_turns(self, story: Story, turns: list[Message]) -> None:
@@ -1204,16 +1176,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 
 
-
-
-
-
-
-
-
     # --- tras el clímax: terminar aquí u otra aventura en el mismo mundo ---
-
-
 
 
     @staticmethod

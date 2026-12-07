@@ -26,7 +26,7 @@ con naturalidad (también charlan y bromean) y se les entiende: dicen qué pasa,
 refranes, frases lapidarias, acertijos ni misterio vago. El misterio está en lo que nadie sabe, no en cómo hablan; solo quien \
 tiene un motivo concreto oculta o miente, y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen \
-dueño; para alguien nuevo, usa uno de los nombres libres que recibas.
+dueño.
 - Coherencia con lo ocurrido y las fichas: el día, lo dicho y lo pedido no cambian.
 - Las complicaciones salen de la historia y los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \

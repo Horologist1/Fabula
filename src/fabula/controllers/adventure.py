@@ -10,8 +10,8 @@ from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
 from fabula.models import plot_types, review, romance, rumors, starts, tidy
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
-from fabula.models.world import (new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
-from fabula.models.steps import step_faces, mission_index, prepare_event
+from fabula.models.world import (new_shape, generate_next, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
+from fabula.models.steps import mission_index, prepare_event
 
 
 class Adventure:
@@ -57,10 +57,7 @@ class Adventure:
             messages.append(("tarot", f"**La historia se teje** · Parte {n}" + (f": {goal}" if goal else "")
                              + (f"\n\nEmpieza el {act}: lo que viene sale de esta carta." if act else "")))
         story.save_state(state)
-        for role, content in messages:
-            self.store.add_message(conversation_id, role, content)
-        return {"mensajes": [{"role": role, "content": content} for role, content in messages],
-                "objetivo": state.get("objetivo") or self._goal(setup, state)}
+        return self._announce(conversation_id, setup, state, messages)
 
     def _chapter(self, conversation_id: int, story: Story, setup: dict, state: dict) -> dict:
         """El cierre de capítulo del modo libre (rumors.py): la IA lee TODA la memoria, escribe el repaso (lo que
@@ -106,6 +103,10 @@ class Adventure:
             del state["movimientos"][:-offscreen.KEPT_MOVES]
             messages.append(("tarot", offscreen.reveal_line(entry)))
         story.save_state(state)
+        return self._announce(conversation_id, setup, state, messages)
+
+    def _announce(self, conversation_id: int, setup: dict, state: dict, messages: list[tuple[str, str]]) -> dict:
+        """Guarda los avisos de la pausa (parte nueva, fin de capítulo) y se los da a la página con el objetivo."""
         for role, content in messages:
             self.store.add_message(conversation_id, role, content)
         return {"mensajes": [{"role": role, "content": content} for role, content in messages],

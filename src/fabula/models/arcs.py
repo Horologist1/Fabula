@@ -67,13 +67,6 @@ def links_between(characters: list) -> list[str]:
     return out
 
 
-def test_line(kind: str, text: str) -> str:
-    """La prueba de lo que le pesa («pesa») o de lo que busca («buscas») al protagonista."""
-    what = f"lo que le pesa al protagonista ({text})" if kind == "pesa" else f"lo que busca el protagonista ({text})"
-    return (f"Este turno se pone a prueba {what}: alguien o algo se lo pone delante (un recuerdo, una tentación, una "
-            "persona del pasado, un atajo), ligado al tema de la escena, y le obliga a elegir. No decidas por él.")
-
-
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.arcs
     from fabula.models.characters import Character
     assert [stage(p, 4) for p in (1, 2, 3, 4)] == [0, 1, 1, 2] and stage(2, 2) == 2
@@ -82,5 +75,4 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.arc
     assert set_link(brenn, "Mira", "le debe dinero.") and not set_link(brenn, "Mira", "le debe dinero")
     assert set_link(brenn, "Mira", "la protege") and brenn._items(LINKS) == ["Mira: la protege"]
     assert links_between([brenn, mira]) == ["Brenn → Mira: la protege"] and links_between([brenn]) == []
-    assert "lo que le pesa" in test_line("pesa", "Delaté a mi hermano")
     print("ok")

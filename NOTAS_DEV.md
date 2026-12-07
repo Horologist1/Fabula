@@ -791,3 +791,20 @@ Partida real de romance con DeepSeek, 65 turnos. La historia perdía el hilo aun
   le atraes: con mucha (≥ 6) corresponde y nada corta la escena, sin tirada y sin gastar turno de misión, aunque la
   misión lleve rato parada; con algo (≥ 4) a medias; con poca, reacciona según lo que siente. Nunca con «Sin romance»
   ni con protagonista menor. Tests en `tests/test_partida_celeste.py`.
+
+## Limpieza tras el día de cambios en paralelo (2026-12-07)
+
+Miguel pidió ordenar lo subido hoy desde varios hilos. Sin cambiar el juego:
+- **Órdenes que chocaban en lo que recibe el narrador.** Con la escena atascada (`stuck_line`, 6 turnos con el mismo
+  tema) llegaban a la vez «Tema de la escena (sigue con él)», «la charla gira en torno a…», «ciérrala con una elipsis»
+  y «pasa algo que la cambia… un ruido» (el ruido, prohibido en `NARRATOR_PROMPT`). Ahora, atascada, solo manda el
+  suceso. El protagonista: «que los demás le llamen por su nombre» (mundo) contra «tu nombre solo lo usa quien ya lo
+  sabe» (Género fijo): queda lo segundo, en un solo sitio. Fuera repeticiones: los nombres libres (ya en su línea) y
+  «el mundo reacciona al jugador» (ya en la prioridad de la voz).
+- **Tope de lo fijo por turno**: de hasta 9.950 caracteres a 9.490-9.680; `FIXED_CHARS_MAX` baja de 9.900 a 9.750 y el
+  test usa semillas fijas (antes fallaba al azar uno de cada diez).
+- **Código muerto**: `_past_test`/`arcs.test_line` (el pasado ya no se pone a prueba desde el 6 dic),
+  `repeats.drop_copied` (lo hace `clean_stream`), `omens.story_view`, constantes e imports sin uso, huecos que dejó
+  mover código a `painting.py` y `trials.py`.
+- **Repetido en el código**: `ChatController._apply_fixes` (revisión y «Nota al narrador» aplican y apuntan igual),
+  `revise._fixes` y `Adventure._announce`.

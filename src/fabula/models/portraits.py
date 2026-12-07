@@ -355,7 +355,6 @@ ART_STYLES_EN = {  # los mismos estilos, cortos y en inglés para FLUX ({f}: «f
     "libro infantil": "Waist-up {f}portrait, children's book illustration, colored pencil and gouache, warm colors",
 }
 BACKGROUND_EN = ", clean plain single-color background, empty and smooth."
-STYLE_EN = ART_STYLES_EN[DEFAULT_ART].format(f="fantasy ") + BACKGROUND_EN  # el de siempre
 
 
 def art_style_en(setup: dict) -> str:

@@ -421,7 +421,6 @@ RACE_RULE = ("Todos los personajes son humanos, salvo que el jugador pida otra r
 # Las franjas de edad del formulario (Miguel: más finas, de cinco en cinco). Las de los rostros salen de aquí
 AGE_BANDS = ["14 a 17 años", "18 a 20 años", "20 a 25 años", "25 a 30 años", "30 a 35 años", "35 a 40 años",
              "40 a 50 años", "50 a 60 años", "60 a 70 años", "más de 70 años"]
-AGE_DEFAULT = "25 a 30 años"
 OLDER_ROLE_WORDS = ("enseña", "mentor", "consej", "patriarc", "matriarc", "padre", "madre", "tutor", "maestr", "viej")
 
 
