@@ -207,6 +207,8 @@ class Adventure:
             told.append(chosen)
         if state is not None:
             told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
+            if pieces := elements.story_line(state.get("elementos", []), step, kinds[step] == "climax"):
+                told.append(pieces)  # atados al objetivo final y cerrados antes del clímax (Miguel)
         if fixed := memory.always_line(memory.load(story.diary_path)):
             told.append(fixed)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva

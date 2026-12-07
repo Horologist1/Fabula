@@ -457,9 +457,14 @@ class TurnPrompt:
         if not cards:
             return steps, elements.deal(chosen, kinds, decks, self.rng,
                                         step_faces(setup["mundo"], setup.get("duracion", "")))
-        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup)), kinds)
-        for e in dealt:  # una sola carta tiñe la misión: la de la tirada
-            if e["paso"] < len(steps):
+        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", "")),
+                                     kinds)
+        missions = [i for i, kind in enumerate(kinds) if kind == "mision"]
+        for step, card in zip(missions, cards):  # una sola carta tiñe cada misión: la suya de la tirada
+            if step < len(steps):
+                steps[step] = {"carta": card["carta"], "invertida": card["invertida"]}
+        for e in dealt:  # (y si hay más misiones que cartas, la del elemento)
+            if e["paso"] < len(steps) and e["paso"] not in missions[:len(cards)]:
                 steps[e["paso"]] = {"carta": e["carta"], "invertida": e["invertida"]}
         return steps, dealt
 
@@ -503,7 +508,9 @@ class TurnPrompt:
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *elements.narrator_lines(state.get("elementos", []), i)])
+                         *elements.narrator_lines(state.get("elementos", []), i, kinds[i] if i < len(kinds) else "",
+                                                  "climax" in kinds and i < len(kinds) and kinds[i] == "mision"
+                                                  and "mision" not in kinds[i + 1:kinds.index("climax")])])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
         """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
@@ -591,7 +598,11 @@ class TurnPrompt:
             return []
         n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
         step = min(1, state.get("capitulo", 0)) if rumors.free(setup) else arcs.stage(n, parts)  # libre: sin final
-        return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
+        dealt = state.get("elementos", [])
+        # el rostro que es un elemento de personaje (mentor, rival…) sigue el arco de su elemento, con su carta
+        return [elements.arc_line(c.name, e, step) if (e := elements.character_element(c.sections[ROLE], dealt))
+                and not rumors.free(setup) else arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name))
+                for c in present if c.sections.get(ROLE)]
 
     def _landmarks(self, setup: dict) -> tuple[int, int]:
         """(paso de la revelación, paso del giro): antes de la revelación se siembran pistas del secreto; antes del

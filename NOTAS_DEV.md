@@ -840,3 +840,16 @@ como «descifrar la cifra» el narrador no sabía la respuesta y la escena daba 
   (`TurnPrompt._pulse`): el juego escribe lo que pasa (`steps.outcome_line`, `TurnPrompt._outcome`). Carta del paso
   derecha: quien protagoniza la misión (o quien la propuso) trae lo que faltaba; invertida: el rival se adelanta y se
   sabe a un precio. `state["desenlace"]` hace que tras ese turno se pase de paso (no da punto de ficha).
+
+### Elementos atados a la estructura (2026-12-07, Miguel eligió «las tres cosas»)
+- **Menos elementos.** Solo traen elemento las cartas de `elements.ELEMENT_CARDS`: corta 1.ª y 3.ª, media 1.ª, 3.ª y
+  5.ª (las de acto), larga 1.ª, 4.ª, 6.ª, 8.ª y 10.ª (antes, uno por carta: 10 en la larga, sueltos y repetidos). Cada
+  elemento va a la misión de su carta (`deal_spread`); todas las cartas siguen tiñendo su misión (`_deal_steps`).
+  Los marcados siguen ocupando hueco (1/2/3 caben). En la tirada, las cartas sin elemento muestran solo su posición.
+- **El elemento de personaje es el arco de su rostro.** `elements.character_element` reconoce el rostro por su papel
+  (CHARACTER_ROLES) y `elements.arc_line` sustituye al arco genérico de `arcs.py`: tramos propios (ELEMENT_ARCS) y, en
+  la última parte, la carta del elemento decide si sale bien o mal.
+- **Cerrados antes del clímax y atados al objetivo final.** Al preparar cada gran momento, `elements.story_line` va en
+  lo que lee la IA (en juego, por llegar, que ninguno quede suelto). Al narrador: en la última misión antes del clímax,
+  que se cierren los abiertos; en el clímax, los que van a favor ayudan y los que van en contra estorban
+  (`narrator_lines` con `kind`/`last`).

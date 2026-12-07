@@ -217,7 +217,7 @@ $("duration").addEventListener("change", () => { formStory = {}; formSpread = []
 const isFree = () => picked("duration", "media") === "libre";
 const pickedDuration = () => (isFree() ? "corta" : picked("duration", "media"));
 const DRAW_HELP = {
-  false: "Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.",
+  false: "Haz tu tirada para continuar. Cada carta es una misión de tu aventura; las que abren los actos traen además un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.",
   true: "Haz tu tirada para continuar. En el modo libre, cada carta es un rumor que correrá por tu mundo: lo sigues si quieres.",
 };
 function showFree() {
@@ -253,7 +253,8 @@ function spreadTable(cards, slots, duration) {
   const byN = Object.fromEntries(cards.map((c) => [c.n, c]));
   for (const h of slots) {
     const c = byN[h.n], slot = el("div", "story-slot s" + h.n);
-    if (c) slot.append(tcard(c), el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : "")));
+    if (c) slot.append(tcard(c), c.elemento ? el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : ""))
+                                            : el("small", "slot-element", h.titulo));  // sin elemento: solo tiñe su misión
     else {
       const empty = el("div", "slot-empty", String(h.n));
       empty.title = h.sentido;
@@ -262,8 +263,8 @@ function spreadTable(cards, slots, duration) {
     table.append(slot);
   }
   const crossed = duration === "larga" && byN[2];  // la cruzada va tumbada, sin rótulo: aquí
-  const caption = crossed && el("p", "spread-caption", "2 · " + slots[1].titulo + " (la carta cruzada): " + crossed.elemento
-                                + (crossed.elegido ? " (tuyo)" : ""));
+  const caption = crossed && el("p", "spread-caption", "2 · " + slots[1].titulo + " (la carta cruzada)"
+                                + (crossed.elemento ? ": " + crossed.elemento + (crossed.elegido ? " (tuyo)" : "") : ""));
   return [table, caption].filter(Boolean);
 }
 function showStorySpread(name) {
@@ -827,7 +828,7 @@ function worldView(m, acts = [], story = null) {
     const table = story?.tirada?.length
       ? spreadTable(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media") : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión y trae su elemento. Tres de ellas abren los actos:", ...table,
+                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión; las que traen un elemento de la historia lo llevan debajo. Tres de ellas abren los actos:", ...table,
                        acts.length && actsView(acts)));
   }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));

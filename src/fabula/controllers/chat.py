@@ -207,7 +207,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if draw:
             cards |= omens.draw_story(cards, self.rng, only)
         view = omens.spread_view(cards)
-        dealt = {e["n"]: e for e in elements.from_spread(omens.spread(cards), elements.marked(cards))}
+        dealt = {e["n"]: e for e in elements.from_spread(omens.spread(cards), elements.marked(cards),
+                                                          cards.get("duracion", ""))}
         for card in view:
             e = dealt.get(card["n"], {})
             card |= {"elemento": elements.NAMES.get(e.get("clave", ""), ""), "elegido": bool(e.get("elegido"))}
