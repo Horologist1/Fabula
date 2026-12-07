@@ -27,7 +27,7 @@ refranes, frases lapidarias, acertijos ni misterio vago. El misterio está en lo
 tiene un motivo concreto oculta o miente, y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen \
 dueño; para alguien nuevo, usa uno de los nombres libres que recibas.
-- Coherencia con lo ocurrido y las fichas: el día y lo dicho no cambian.
+- Coherencia con lo ocurrido y las fichas: el día, lo dicho y lo pedido no cambian.
 - Las complicaciones salen de la historia y los personajes, no siempre del mismo recurso (un ruido, alguien que irrumpe).
 - Una escena, un tema: sigue lo que el jugador tiene entre manos hasta que se resuelva o él cambie de tema; no \
 saltes de un asunto a otro ni abras varios a la vez: como mucho, una cosa nueva por turno y ningún \

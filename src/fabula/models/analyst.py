@@ -55,6 +55,8 @@ SCHEMA = {
             "required": ["de", "a", "lazo"]}},
         "consigues": {"type": "array", "items": {"type": "string"}},
         "pierdes": {"type": "array", "items": {"type": "string"}},
+        "en_manos": {"type": "array", "items": {"type": "object", "properties": {
+            "objeto": {"type": "string"}, "lo_tiene": {"type": "string"}}, "required": ["objeto", "lo_tiene"]}},
         relics.FIELD[0]: relics.FIELD[1],
         "se_van": {"type": "array", "items": {"type": "object", "properties": {
             "nombre": {"type": "string"}, "a_donde": {"type": "string"}}, "required": ["nombre", "a_donde"]}},
@@ -68,7 +70,7 @@ SCHEMA = {
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos", "consigues", "especial", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
+                 "lazos", "consigues", "especial", "pierdes", "en_manos", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
 
 PROMPT = """\
@@ -112,6 +114,9 @@ en menos de 6 palabras cada uno («la llave de hierro»). Solo los que pueden im
 - {special}
 - pierdes: de lo que lleva ({carried}), lo que en este turno entrega, gasta, rompe, pierde o le quitan, con el \
 mismo nombre. Casi siempre [].
+- en_manos: objetos que importan en la historia (se piden, se buscan, se entregan) y en este turno cambian de manos o \
+de sitio: objeto (mismo nombre que antes) y lo_tiene: «tú», el nombre de quien lo tiene o dónde se queda («en el \
+suelo del pasillo»). Ahora: {hands}. Casi siempre [].
 - se_van: personajes con nombre que se marchan de la escena en este turno, y a_donde (pocas palabras, o "" si no \
 se sabe). Casi siempre [].
 - mueren: nombres de los personajes que mueren en este turno, sin duda. Casi siempre [].
@@ -177,6 +182,7 @@ class Analysis:
     moment: str = ""                     # día y hora al acabar la escena (state "momento")
     mentioned: list[tuple[str, str]] = field(default_factory=list)  # (nombre, lo dicho) de quien solo se nombra
     special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto especial (ver relics.py)
+    moved: list[tuple[str, str]] = field(default_factory=list)  # (objeto, quién lo tiene ahora) (facts.update)
 
 
 def _clean_name(value) -> str:
@@ -234,7 +240,10 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "",
                     [(n, _cut(m.get("dicho", ""), 14).rstrip(".")) for m in (data.get("nombrados") or [])[:4]
                      if isinstance(m, dict) and (n := _clean_name(m.get("nombre", "")))]
-                    if isinstance(data.get("nombrados"), list) else [], relics.parse(data.get("especial")))
+                    if isinstance(data.get("nombrados"), list) else [], relics.parse(data.get("especial")),
+                    [(o, h) for m in (data.get("en_manos") or [])[:4] if isinstance(m, dict)
+                     and (o := _cut(m.get("objeto", ""), 8).rstrip(".")) and (h := _cut(m.get("lo_tiene", ""), 8).rstrip("."))]
+                    if isinstance(data.get("en_manos"), list) else [])
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -249,14 +258,16 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
-            moment: str = "") -> Analysis:
+            moment: str = "", hands: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
     rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
     step_rule = (f"true solo si, en lo narrado, el protagonista ya lo ha conseguido (o ha pasado) del todo: «{step}». "
-                 "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí. Si no, false."
+                 "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí. "
+                 "También true si ya no tiene sentido por lo ocurrido (ya está hecho, ya no hace falta o ya no se "
+                 "puede). Si no, false."
                  if step else "false.")
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
@@ -266,7 +277,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                                      "un día, antes de que pase algo), dilo en menos de 10 palabras; si no, \"\"."),
                            moment=moment or "sin datos", special=relics.RULE,
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
-                           carried=carried or "nada que conste",
+                           carried=carried or "nada que conste", hands=hands or "nada que conste",
                            # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos
                            known=(f'. Ya tienen ficha ({", ".join(known)}): para ellos, quien, aspecto y quiere ""')
                            if known else "",

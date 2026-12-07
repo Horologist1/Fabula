@@ -18,7 +18,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, definers, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, definers, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps
 from fabula.models import rumors
 
@@ -120,9 +120,60 @@ def is_perception(text: str) -> bool:
     return bool(PERCEPTION_WORDS.search(text.strip()))
 
 
+# «¿Qué falta?», «¿ya está?», «¿podemos volver a casa?»: el jugador cree que ha cumplido o no sabe qué más hace falta.
+# En la partida de Celeste lo preguntó cuatro veces y cada vez salía una exigencia nueva: ahora se le contesta claro y,
+# a la segunda en la misma misión, se da por cumplida (chat._update_story, ASKS_TO_CLOSE)
+DONE_ASK = re.compile(r"(qu[eé] (m[aá]s )?(falta|necesit\w*|hace falta|queda por hacer)|\bya est[aá]\b|est[aá] todo|"
+                      r"todo (resuelto|hecho|listo)|hemos (terminado|acabado|cumplido)|"
+                      r"(podemos|puedo|podremos) (volver|irnos|irme|marcharnos|ir a casa|salir))", re.IGNORECASE)
+ASKS_TO_CLOSE = 2
+
+
+def asks_done(text: str) -> bool:
+    return bool(DONE_ASK.search(text))
+
+
+def done_ask_line(goal: str) -> str:
+    return (f"El jugador pregunta qué falta o si ya ha terminado: que alguien presente le conteste claro, en una frase, "
+            f"qué falta exactamente para esto: {goal}. Si ya no falta nada, que quede claro que está hecho. Ninguna "
+            "condición nueva.") if goal else ""
+
+
+# Gestos románticos (Miguel, partida de Celeste: «para ser una partida de romance, las escenas de romance no me ha
+# permitido desarrollarlas»). Cuánto se deja llevar el otro depende de cuánto le atraes (su ficha): con mucha atracción
+# se puede rolear la escena entera, sin que la corten peligros ni prisas, sin tirada y sin gastar turno de la misión
+ROMANCE_WORDS = re.compile(r"\b(bes[aeoá]\w*|beso|besos|acaricio|caricias?|le abrazo|nos abrazamos|me abraza|"
+                           r"(le )?cojo (de )?la mano|le cojo de la mano|le tomo de la mano|le doy la mano|entrelazo|"
+                           r"me pego|me arrimo|me acerco (a él|a ella|a elle|más|mucho)|coquete\w*|flirte\w*|ojitos|"
+                           r"le guiño|escote|le susurro|seduzco|seducirle|seducirla|rozo su|le rozo|me acurruco|"
+                           r"me apoyo en (él|ella|su hombro|su pecho))\b", re.IGNORECASE)
+ROMANCE_FREE = 6.0       # atracción desde la que el personaje se deja llevar y la escena se puede rolear entera
+ROMANCE_SHY = 4.0        # desde aquí corresponde a medias; por debajo, reacciona según lo que siente (puede negarse)
+
+
+def is_romantic(text: str) -> bool:
+    return bool(ROMANCE_WORDS.search(text))
+
+
+def romance_line(name: str, attraction: float) -> str:
+    """Hasta dónde llega la escena romántica con `name`, según cuánto le atraes (sin números para el narrador)."""
+    how = feel.word("atracción", attraction)
+    if attraction >= ROMANCE_FREE:
+        return (f"Momento romántico con {name} ({how}): corresponde y deja que la escena se desarrolle sin prisa, al "
+                "ritmo del jugador (besos, caricias, confidencias). Este turno nadie lo interrumpe ni lo aplaza: sin "
+                "peligros, prisas, avisos ni campanas, y sin regatear el gesto. Lo más íntimo, con una elipsis.")
+    if attraction >= ROMANCE_SHY:
+        return (f"Momento romántico con {name} ({how}): corresponde con timidez o a medias, y puede dejarse llevar si "
+                "el momento acompaña. Sin interrupciones de fuera.")
+    return (f"Gesto romántico hacia {name}, a quien aún no le atraes lo bastante ({how}): reacciona según lo que "
+            "siente (sorpresa, apuro, curiosidad o una negativa amable), sin humillar ni cortar la escena con peligros.")
+
+
 def is_roleplay(text: str) -> bool:
     """¿Es un turno de rol (charla, gestos con alguien) sin una acción que mueva la historia?"""
     text = text.strip()
+    if text and is_romantic(text) and not ACTION_WORDS.search(ROMANCE_WORDS.sub("", text)):
+        return True  # «le cojo de la mano» es un gesto, no una acción
     if not text or ACTION_WORDS.search(text) or is_perception(text):
         return False
     speech = text[0] in "«\"—-“" or bool(re.search(r"[«“\"].{3,}[»”\"]", text))
@@ -204,6 +255,8 @@ class TurnPrompt:
         i = state.get("paso", 0)
         if self._beat(setup, state, pulse) == "pico" or (kinds and i < len(kinds) and kinds[i] == "prologo"):
             return "larga"
+        if is_romantic(text) and pulse == "rol":  # una escena romántica necesita algo de sitio para desarrollarse
+            return "media"
         if pulse == "rol" or (is_roleplay(text) and len(text.split()) <= 12):
             return "corta"
         return "media"
@@ -263,6 +316,17 @@ class TurnPrompt:
         """Los que el analista vio en escena el turno pasado, más los que el jugador nombra ahora."""
         names = state.get("presentes", [])
         return [c for c in characters if c.name in names or mentioned(c.name, text)]
+
+    def _romance(self, story: Story, setup: dict, state: dict, text: str) -> tuple[str, float]:
+        """(nombre, atracción) de con quién es el gesto romántico del jugador: quien nombra o, si no nombra a nadie, el
+        de la escena a quien más atrae. ("", 0) si no es un gesto romántico, no hay nadie o la partida no lo permite
+        (sin romance o protagonista menor)."""
+        if not is_romantic(text) or setup.get("romance") == "no" or is_minor(setup):
+            return "", 0.0
+        present = self._in_scene(story.characters.all(), state, text)
+        named = [c for c in present if mentioned(c.name, text)]
+        target = max(named or present, key=lambda c: c.feelings.get("atracción", 0.0), default=None)
+        return (target.name, target.feelings.get("atracción", 0.0)) if target else ("", 0.0)
 
     @staticmethod
     def _setup_message(story: Story) -> Message | None:
@@ -626,7 +690,9 @@ class TurnPrompt:
         most = step_turns(setup)[1]
         stalled = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - PUSH_TURNS
                                            or self._step_age(state) >= most)  # charlas incluidas
-        if is_roleplay(text) and not stalled:  # charla o rol: se le acompaña, sin empujar ni complicar
+        # con mucha atracción, la escena romántica se rolea aunque la misión lleve rato parada (Miguel)
+        romance = story is not None and self._romance(story, setup, state, text)[1] >= ROMANCE_FREE
+        if is_roleplay(text) and (not stalled or romance):  # charla o rol: se le acompaña, sin empujar ni complicar
             return "rol"
         if stalled:
             return "empuje"
@@ -695,12 +761,15 @@ class TurnPrompt:
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
+        who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
         parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
                                     f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
                                    self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
+                                   done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",
+                                   romance_line(*who) if who[0] else "",
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
-                                   facts.carried_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
+                                   facts.carried_line(facts.load(state)), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
                                    self._consequences_line(state)] if line]
         characters = story.characters.all()
         present = [c for c in self._in_scene(characters, state, text)

@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import asdict
 
-from fabula.models.api_client import PROVIDERS, AIClient, ApiClient, infomaniak_url
+from fabula.models.api_client import API_CONTEXT_TOKENS, PROVIDERS, AIClient, ApiClient, infomaniak_url
 from fabula.models.conversation import Message
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import DEFAULT_OPTIONS, ModelOption, find_option, recommended_option
@@ -38,7 +38,7 @@ class AIModelController:
         client.model = override or settings.get("model")
         api = settings.get("api")
         if ai and api and settings.get("usar_api") and not override:
-            ai.remote = make_api(api["url"], api["key"], api["model"], getattr(client, "context_tokens", 8192))
+            ai.remote = make_api(api["url"], api["key"], api["model"], API_CONTEXT_TOKENS)
 
     def status(self) -> dict:
         try:
@@ -133,14 +133,14 @@ class AIModelController:
                 raise ValueError("Escribe tu clave de la API.")
             same = saved.get("provider") == provider and saved.get("key") == key
             url = saved["url"] if same else self.find_infomaniak(key)  # OSError si la clave no vale
-            return self.make_api(url, key, model, getattr(self.client, "context_tokens", 8192))
+            return self.make_api(url, key, model, API_CONTEXT_TOKENS)
         url = PROVIDERS[provider][1] or url.strip()
         if not url.startswith(("https://", "http://")):
             raise ValueError("Escribe la dirección de la API (empieza por https://).")
         key = key.strip() or (saved.get("key", "") if saved.get("url") == url else "")
         if not key:
             raise ValueError("Escribe tu clave de la API.")
-        return self.make_api(url, key, model, getattr(self.client, "context_tokens", 8192))
+        return self.make_api(url, key, model, API_CONTEXT_TOKENS)
 
     def api_models(self, provider: str, url: str = "", key: str = "") -> dict:
         """Los modelos que ofrece la API con esa clave: {"models": [...]} o {"error": ...}."""

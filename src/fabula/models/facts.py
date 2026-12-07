@@ -22,14 +22,20 @@ DEAD = "murió"
 CHECK_WORDS = 25
 
 
+MAX_HANDS = 8         # objetos que importan con quién los tiene ahora («manos»)
+PLAYER = "tú"
+PLAYER_WORDS = {"tú", "tu", "yo", "el jugador", "la jugadora", "el protagonista", "la protagonista", "protagonista",
+                "jugador", "jugadora"}
+
+
 def empty() -> dict:
-    return {"llevas": [], "paradero": {}, "fuera": {}}
+    return {"llevas": [], "paradero": {}, "fuera": {}, "manos": {}}
 
 
 def load(state: dict) -> dict:
     """Los hechos de la partida (las antiguas no los tienen: empiezan vacíos)."""
     facts = state.get("hechos") or {}
-    return empty() | {k: v for k, v in facts.items() if k in ("llevas", "paradero", "fuera")}
+    return empty() | {k: v for k, v in facts.items() if k in ("llevas", "paradero", "fuera", "manos")}
 
 
 def _words(text: str) -> set[str]:
@@ -47,14 +53,36 @@ def _cut(text, words: int) -> str:
     return " ".join(str(text).split()[:words]).strip(" .,;«»\"")
 
 
+def is_player(holder: str, player_name: str = "") -> bool:
+    holder = " ".join(holder.lower().split()).strip(" .«»")
+    return holder in PLAYER_WORDS or bool(player_name) and holder == player_name.lower()
+
+
 def update(facts: dict, gained: list[str], lost: list[str], present: list[str], place: str,
-           left: list[tuple[str, str]], dead: list[str]) -> dict:
-    """Apunta lo que ha pasado este turno. `left`: (nombre, adónde va o «»)."""
+           left: list[tuple[str, str]], dead: list[str], moved: list[tuple[str, str]] = (),
+           player_name: str = "") -> dict:
+    """Apunta lo que ha pasado este turno. `left`: (nombre, adónde va o «»). `moved`: (objeto, quién lo tiene o dónde
+    se queda) de lo que cambia de manos: si es el protagonista, lo lleva; si es otro, deja de llevarlo."""
+    hands = dict(facts.get("manos") or {})
+    gained, lost = list(gained), list(lost)
+    for item, holder in moved:
+        item, holder = _cut(item, ITEM_WORDS), _cut(holder, PLACE_WORDS)
+        if not item or not holder:
+            continue
+        key = next((k for k in hands if same_item(k, item)), item)
+        hands.pop(key, None)
+        hands[key] = PLAYER if is_player(holder, player_name) else holder  # al final: lo último que se movió
+        (gained if hands[key] == PLAYER else lost).append(key)
     carried = [i for i in facts["llevas"] if not any(same_item(i, x) for x in lost)]
     for item in gained:
         if (item := _cut(item, ITEM_WORDS)) and not any(same_item(item, x) for x in carried):
             carried.append(item)
+    for item in lost:  # lo entregó o lo perdió sin decir a quién: ya no lo tiene
+        key = next((k for k in hands if same_item(k, item)), None)
+        if key and hands[key] == PLAYER:
+            hands.pop(key)
     facts["llevas"] = carried[-MAX_ITEMS:]
+    facts["manos"] = dict(list(hands.items())[-MAX_HANDS:])
     where, gone = facts["paradero"], facts["fuera"]
     for name in present:
         if gone.get(name) != DEAD:  # un muerto «presente» es un recuerdo o su cuerpo: sigue muerto
@@ -80,6 +108,13 @@ def carried_line(facts: dict) -> str:
     return f"Llevas: {'; '.join(facts['llevas'])}." if facts["llevas"] else ""
 
 
+def hands_line(facts: dict) -> str:
+    """Para el narrador, el juez y la pista: quién tiene cada objeto que importa (en la partida de Celeste, el cuaderno
+    pasaba de la muchacha a tus manos y al suelo sin que nadie lo moviera)."""
+    others = [f"{item}: {holder}" for item, holder in (facts.get("manos") or {}).items() if holder != PLAYER]
+    return ("Quién tiene cada cosa (no cambia sin que se narre): " + "; ".join(others) + ".") if others else ""
+
+
 def whereabouts(facts: dict, name: str) -> str:
     """« (murió)», « (ahora: en el puerto)» o «»: para la línea de quien no está en escena."""
     if is_dead(facts, name):
@@ -94,6 +129,8 @@ def for_analyst(facts: dict) -> str:
 def summary(facts: dict, present: list[str]) -> str:
     """Los hechos en pocas líneas, para el juez."""
     lines = [f"Lleva: {'; '.join(facts['llevas']) or 'nada que conste, salvo lo normal de su oficio y su ropa'}."]
+    if hands := hands_line(facts):
+        lines.append(hands)
     if present:
         lines.append(f"En escena: {', '.join(present)}.")
     elsewhere = [f"{n} ({p})" for n, p in facts["paradero"].items() if n not in present and not is_dead(facts, n)]

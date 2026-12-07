@@ -770,3 +770,24 @@ Miguel pidió ordenar la estructura y gastar menos llamadas por turno.
 - Por turno: árbitro (solo con mecánicas y si no es charla: `turn_prompt.just_talk`, que deja pasar al árbitro mentir, convencer, amenazar…), narrador y analista; el resumen, cada pocos turnos. Con charla sin árbitro, lo que no cuadre lo mira el juez de hechos solo si la acción nombra a alguien ausente o usa algo (`facts.worth_checking`).
 - El analista no reescribe quién es, aspecto ni qué quiere de quien ya tiene ficha con aspecto y pronombres: no se usaban.
 - `models/world.py` crea el mundo (prompt, tirada, rostros, nombres, sugerencias); `models/steps.py` es la aventura paso a paso (pasos, qué cumple cada uno, prólogo, cuánto se describe, `prepare_event`). steps importa de world, nunca al revés (si world necesita algo, se queda en world, como `first_places`).
+
+## Lo que falló en la partida de Celeste (2026-12-07)
+
+Partida real de romance con DeepSeek, 65 turnos. La historia perdía el hilo aunque Miguel intentaba redirigirla.
+- **Ventana de la IA de internet**: con DeepSeek se usaban los 8.192 tokens de Ollama, y el prompt, el mundo y el
+  resumen la llenaban (`cabian` = 0): el narrador no recibía ningún turno anterior entero. Ahora `ApiClient` lee
+  `API_CONTEXT_TOKENS` (32.768), `AIClient.context_tokens` dice el de la IA en uso y `ChatController.history_tokens`
+  sale de ahí; con historial grande se intentan dar 16 turnos enteros (`recent_turns`). Ollama sigue igual.
+- **Quién tiene qué** (`facts` «manos»): el analista dice qué objetos que importan cambian de manos (`en_manos`).
+  Si es el protagonista, pasa a «Llevas»; si es otro, sale de ahí. El narrador recibe «Quién tiene cada cosa», y el
+  juez y la pista también.
+- **Objetivos que no se mueven**: el analista da el paso por cumplido también si ya no tiene sentido por lo ocurrido.
+  «¿Qué falta?», «¿ya está?», «¿podemos volver a casa?» (`turn_prompt.DONE_ASK`): el narrador contesta claro, sin
+  condiciones nuevas, y a la segunda en la misma misión se da por hecha (`state["pide_cierre"]`).
+- **Pista**: recibe los hechos y no puede dar por hecho lo que no pasó.
+- **Otra aventura**: el mundo nuevo sabe qué perseguía la anterior (no la repite) y dónde está el protagonista
+  (`world.finished_line`).
+- **Romance que se rolea**: un gesto romántico (`ROMANCE_WORDS`) con alguien de la escena lleva una línea según cuánto
+  le atraes: con mucha (≥ 6) corresponde y nada corta la escena, sin tirada y sin gastar turno de misión, aunque la
+  misión lleve rato parada; con algo (≥ 4) a medias; con poca, reacciona según lo que siente. Nunca con «Sin romance»
+  ni con protagonista menor. Tests en `tests/test_partida_celeste.py`.

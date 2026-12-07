@@ -1186,7 +1186,7 @@ Lo que ha pasado en la historia:
 Personajes que ya existen: {people}.
 Protagonista: {player}.
 Lo ocurrido cambia el mundo, inspirado por esta carta del tarot (interprétala de forma concreta, sin nombrarla): {change}
-{cards}Devuelve solo JSON, coherente con lo que ha pasado. La misión, el arranque y los lugares son nuevos:
+{finished}{cards}Devuelve solo JSON, coherente con lo que ha pasado. La misión, el arranque y los lugares son nuevos:
 - cambio: qué ha cambiado en el mundo por lo que pasó en la aventura anterior (1 o 2 frases).
 - situacion: cómo está el mundo ahora (2 frases).
 - amenaza_vigente ({vigente}) y amenaza_acecho ({acecho}), 1 frase cada una, a la escala de la historia: cada amenaza anterior \
@@ -1212,8 +1212,21 @@ NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "mo
                "rostro_mision", "secreto", "objetivo_final", "resumen", "localizaciones"]
 
 
+def finished_line(old: dict, here: str = "") -> str:
+    """Lo que la aventura anterior ya cerró, para que la nueva no lo repita: en la partida de Celeste, la segunda aventura
+    volvía a pedir el cuaderno que ya se había entregado, y la mandaba a otro sitio cuando estaba en su casa."""
+    goals = list(dict.fromkeys(g.strip().rstrip(".") for g in (old.get("objetivo_final", ""), old.get("objetivo", ""))
+                               if g and g.strip()))
+    parts = [f"La aventura anterior ya terminó; perseguía: {' / '.join(goals)}. La misión, el arranque y la meta final "
+             "nuevos son OTROS: pueden nacer de sus consecuencias, nunca repetirla ni volver a pedir lo que ya se "
+             "consiguió o se entregó."] if goals else []
+    if here:
+        parts.append(f"El protagonista está ahora en: {here}. El arranque empieza ahí.")
+    return (" ".join(parts) + "\n") if parts else ""
+
+
 def generate_next(client, setup: dict, story: str, people: list[str], change: dict, spread: list[dict] = (),
-                  used: list[str] = (), seeded: list[str] = ()) -> tuple[dict, list[dict], str]:
+                  used: list[str] = (), seeded: list[str] = (), here: str = "") -> tuple[dict, list[dict], str]:
     """La siguiente aventura en el mismo mundo: (mundo actualizado, rostros, qué ha cambiado). `story`: lo que ha
     pasado; `people`: «Nombre (papel)» de los personajes que ya existen; `change`: la carta de «El mundo cambia».
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
@@ -1230,6 +1243,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
+        finished=finished_line(old, here),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
                + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "

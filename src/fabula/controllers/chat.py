@@ -27,13 +27,15 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import INFLUENCE_MAX, Trials
-from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS,
+from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
+RECENT_TURNS_BIG = 16    # con una IA de internet (contexto grande), turnos que el narrador recibe enteros
+BIG_HISTORY = 16000      # a partir de este historial (tokens), se usa RECENT_TURNS_BIG
 MIN_STEP_TURNS = 2       # turnos mínimos en cada paso de la aventura (para que no corra)
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
@@ -43,10 +45,13 @@ persona o el objeto que hace falta según el plan del paso. Nada de explorar, mi
 general. Como la escribiría el propio jugador: en primera persona y en presente, una sola frase \
 («Voy a la torre del faro y le pido a Mira la llave del sótano»). Que encaje con lo que ya ha pasado y no \
 desvele secretos ni giros. Solo la acción, sin comillas ni explicaciones.
+Los hechos mandan sobre el plan: no des por hecho nada que no haya pasado (dónde está cada cosa, quién la tiene, qué \
+se ha entregado); si el plan ya no encaja con lo ocurrido, propón lo que de verdad falta.
 Objetivo ahora: {goal}
 Se cumple si: {check}
 Plan de este paso (solo para ti): {plan}
 Dónde está: {place}. En escena: {present}. Tema de la escena: {theme}
+Hechos: {facts}
 Lo último que ha pasado:
 {last}
 {language}"""
@@ -78,8 +83,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.stories_dir = stories_dir
         self.used_names = UsedNames(stories_dir.parent / "nombres_usados.json")  # para no repetirlos entre partidas
         self.recent_starts = stories_dir.parent / "arranques_usados.json"  # tipos de arranque recientes (starts.py)
-        # se reserva un cuarto del contexto para que quepa la respuesta del modelo
-        self.history_tokens = max_context_tokens * 3 // 4
+        self.max_context_tokens = max_context_tokens  # el de Ollama; con una IA de internet, el suyo (history_tokens)
         self.rng = random.Random()
         self._analysis_lock = threading.Lock()  # dos análisis a la vez escribirían las mismas fichas
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
@@ -694,6 +698,18 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             p["visitado"] = p["nombre"].lower() in visited
         return places
 
+    @property
+    def history_tokens(self) -> int:
+        """Lo que se envía al narrador: un cuarto del contexto se reserva para su respuesta. Con una IA de internet
+        (api_client.API_CONTEXT_TOKENS) cabe mucho más que con Ollama: más turnos enteros y menos olvidos."""
+        size = getattr(self.client, "context_tokens", None)
+        return (size if isinstance(size, int) and size > 0 else self.max_context_tokens) * 3 // 4
+
+    @property
+    def recent_turns(self) -> int:
+        """Turnos que se intentan dar enteros antes de resumirlos: más si el contexto es grande."""
+        return RECENT_TURNS_BIG if self.history_tokens >= BIG_HISTORY else RECENT_TURNS
+
     # --- paso 1: narrar ---
 
     def send(self, conversation_id: int, text: str, choice: str = "", own_telling: str = "") -> Iterator[str] | None:
@@ -928,7 +944,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         narrador ni enteros ni resumidos. Resume SUMMARY_CHUNK turnos de una vez."""
         state = story.load_state()
         done = state.get("resumidos", 0)  # mensajes (jugador + narrador) ya resumidos
-        limit = 2 * (RECENT_TURNS + SUMMARY_CHUNK)
+        limit = 2 * (self.recent_turns + SUMMARY_CHUNK)
         if state.get("cabian") is not None:
             limit = min(limit, max(2, state["cabian"]))
         if len(turns) - done <= limit:
@@ -971,7 +987,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    (setup.get("mundo") or {}).get("secreto", ""), facts.for_analyst(facts.load(state)),
                                    [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
                                    [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)],
-                                   (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""))
+                                   (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
+                                   hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1044,7 +1061,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             facts.same_item(special[0], g) for g in analysis.gained) else [])
         state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
                                        analysis.place or state.get("lugar", ""),
-                                       [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead])
+                                       [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead],
+                                       [(o, canon(h)) for o, h in analysis.moved], setup.get("nombre", ""))
         if special or state.get("especiales"):
             state["especiales"], notes = relics.update(state.get("especiales", []), special,
                                                        state["hechos"]["llevas"])
@@ -1100,6 +1118,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 beaten = (state.get("reto") or {}).get("paso") == step and state["reto"].get("superado")
                 achieved = (analysis.step_done or beaten) and in_step >= least
                 done = achieved or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
+                if kind == "mision" and asks_done(player_text):  # «¿qué falta?, ¿ya está?»: a la segunda, hecho
+                    asked = state.get("pide_cierre") or {}
+                    times = (asked.get("veces", 0) if asked.get("paso") == step else 0) + 1
+                    state["pide_cierre"] = {"paso": step, "veces": times}
+                    done = done or times >= ASKS_TO_CLOSE
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
                 if kind == "mision" and achieved and (offer := self._offer_improvement(setup, state)):
@@ -1252,12 +1275,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 return {"error": f"No se pudieron pedir ideas: {e}"}
             return {"ideas": found} if found else {"error": "La IA no ha propuesto nada."}
         i = min(state.get("paso", 0), len(steps) - 1)
-        last = "\n".join(m.content for m in conversation.turns()[-4:])[-2000:]
+        last = "\n".join(m.content for m in conversation.turns()[-6:])[-3500:]
         prompt = HINT_PROMPT.format(goal=self._goal(setup, state) or "seguir la historia",
                                     check=self._step_goal(setup, state, steps, i) or "-",
                                     plan=f"{steps[i][0]}: {steps[i][1]}"[:900],
                                     present=", ".join(state.get("presentes", [])) or "nadie con nombre",
                                     place=state.get("lugar", "") or "-", theme=state.get("tema", "") or "-",
+                                    facts=facts.summary(facts.load(state), state.get("presentes", [])).replace("\n", " "),
                                     last=last or "-", language=LANGUAGE)
         try:
             with self._text_turn(), self._measure(story, "pista"):

@@ -35,12 +35,16 @@ THINK = re.compile(r"<think>.*?</think>", re.S)  # modelos que "piensan" en voz 
 # deepseek-flash y deepseek-v4-pro) piensa por defecto: se gastaba el tope pensando y la prueba de «Probar y usar»
 # fallaba con «la respuesta se cortó a medias». Como el «think: False» de Ollama
 NO_THINKING = {"api.deepseek.com": {"thinking": {"type": "disabled"}}}
+# Cuánto puede leer de una vez una IA de internet. Con los 8.192 de Ollama, en una partida real con DeepSeek (Celeste,
+# 7 dic 2026) el prompt, el mundo y el resumen llenaban la ventana y el narrador no recibía NINGÚN turno anterior
+# entero: el cuaderno cambiaba de manos y Orme pedía cada vez otra cosa. Todas las de PROVIDERS leen 32.768 o más
+API_CONTEXT_TOKENS = 32768
 
 
 class ApiClient:
     """Mismos métodos que OllamaClient para narrar y analizar (chat_json y stream_chat)."""
 
-    def __init__(self, base_url: str, key: str, model: str | None, context_tokens: int = 8192):
+    def __init__(self, base_url: str, key: str, model: str | None, context_tokens: int = API_CONTEXT_TOKENS):
         self.base_url = base_url.rstrip("/")
         self.key = key
         self.model = model
@@ -200,6 +204,11 @@ class AIClient:
     @property
     def last_usage(self):
         return getattr(self.active, "last_usage", None)
+
+    @property
+    def context_tokens(self):
+        """Lo que la IA en uso puede leer de una vez: con una de internet, mucho más que con Ollama."""
+        return getattr(self.active, "context_tokens", None)
 
     def chat_json(self, *args, **kwargs):
         return self.active.chat_json(*args, **kwargs)

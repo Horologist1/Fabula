@@ -10,7 +10,7 @@ from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import offscreen
 from fabula.models import relics
-from fabula.controllers.turn_prompt import just_talk, CLIMAX_CLOCK
+from fabula.controllers.turn_prompt import just_talk, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
 from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, raise_aptitude
 
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
@@ -30,6 +30,9 @@ class Trials:
             return {"riesgo": False}
         if not forced and just_talk(text):  # charla sin acción ni engaño: sin riesgo y sin gastar una llamada
             return {"riesgo": False}  # lo que no cuadre lo mira _mismatch, como sin mecánicas
+        if not forced and is_roleplay(text) and self._romance(self.story(conversation_id), setup,
+                                                              self.story(conversation_id).load_state(), text)[1] >= ROMANCE_FREE:
+            return {"riesgo": False}  # a quien le atraes mucho no hay que ganárselo con cartas: se rolea (Miguel)
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]

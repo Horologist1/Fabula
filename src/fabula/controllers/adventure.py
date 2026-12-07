@@ -306,7 +306,7 @@ class Adventure:
                                                [setup["mundo"].get("comienzo", ""), *starts.recent(self.recent_starts)[-1:]])
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
-                                                  self.used_names.recent(), seeded=chosen)
+                                                  self.used_names.recent(), seeded=chosen, here=state.get("lugar", ""))
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
         world |= shape | {"comienzo": setup.pop("comienzo_tipo", "")}
@@ -318,7 +318,7 @@ class Adventure:
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
-                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto"):
+                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": dealt,
