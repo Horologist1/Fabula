@@ -2273,7 +2273,10 @@ def test_quien_eres_no_es_solo_oficio_y_las_frases_siguen_el_tono():
     import random
     from fabula.models.world import definer_seeds
     from fabula.models.ideas import DEFINER_TONES, EGO_KINDS
-    assert len(EGO_KINDS) == 6 and all(len(v) >= 10 for v in EGO_KINDS.values())
+    assert len(EGO_KINDS) == 6
+    for tone in DEFINER_TONES.values():  # cada tono trae sus propias ideas para cada tipo
+        assert all(len(tone[k]) >= 6 for k in EGO_KINDS if k != "oficio")
+    assert "gafe" in str(DEFINER_TONES["amable"]["fama"]) and "gafe" not in str(DEFINER_TONES["drama"])
     heads = {definer_seeds({}, ["eres"], random.Random(i)).split(":")[0] for i in range(40)}
     assert len(heads) >= 4 and all(h.startswith("Para eres, esta vez") for h in heads)
     dark = definer_seeds({"registro": "oscuro"}, ["eres", "pesa", "buscas"], random.Random(2))

@@ -1560,20 +1560,21 @@ Protagonista: {player}.
 
 
 def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
-    """Ideas para las frases que se tiran: «Quién eres» de un tipo sorteado (EGO_KINDS), las otras de la bolsa
-    universal; todas teñidas del tono elegido (DEFINER_TONES). Solo inspiración."""
-    tone = DEFINER_TONES.get(setup.get("registro", ""), {})
-    lines = [f"Escríbelas en {tone['regla']}.\n"] if tone else []
-    for k in DEFINERS:
-        if k not in keys:
-            continue
+    """Ideas para las frases que se tiran, con las del tono elegido (DEFINER_TONES; sin tono, «neutro»):
+    «Quién eres» de un tipo sorteado (EGO_KINDS; el oficio es universal y suma una idea del tono), «Tu pasado» y
+    «Qué quieres» con 3 del tono y 1 de la bolsa universal. Solo inspiración."""
+    tone = DEFINER_TONES.get(setup.get("registro", ""), DEFINER_TONES["neutro"])
+    lines = [f"Escríbelas en {tone['regla']}.\n"] if tone["regla"] else []
+    for k in (k for k in DEFINERS if k in keys):
         if k == "eres":
             kind = rng.choice(list(EGO_KINDS))
-            pool, head = EGO_KINDS[kind], f"Para eres, esta vez {kind}"
+            head = f"Para eres, esta vez {EGO_KINDS[kind]}"
+            own, common, n_own = ((tone["oficio"], DEFINER_SEEDS["eres"], 1) if kind == "oficio"
+                                  else (tone[kind], [], 4))
         else:
-            pool, head = DEFINER_SEEDS[k], f"Ideas para {k}"
-        extra = tone.get(k, [])
-        picked = rng.sample(pool, min(3 if extra else 4, len(pool))) + rng.sample(extra, min(1, len(extra)))
+            head, own, common, n_own = f"Ideas para {k}", tone[k], DEFINER_SEEDS[k], 3
+        picked = rng.sample(own, min(n_own, len(own)))
+        picked += rng.sample(common, min(4 - len(picked), len(common)))
         lines.append(f"{head}: {', '.join(picked)} (solo ideas: varíalas, mézclalas, inventa otras y ajusta el género).\n")
     return "".join(lines)
 
