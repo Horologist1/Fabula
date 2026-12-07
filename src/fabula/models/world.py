@@ -1111,7 +1111,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         core=CORE_RULE + "\n" if wished(setup) else "",
-        start=starts.world_line(setup.get("comienzo_tipo", "")),
+        start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
                + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
@@ -1214,7 +1214,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(),
         premise=premise(setup),
-        start=starts.world_line(setup.get("comienzo_tipo", "")),
+        start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)

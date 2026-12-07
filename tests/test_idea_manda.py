@@ -51,3 +51,12 @@ def test_el_interes_romantico_se_parece_a_lo_pedido():
     loved = out["rostro_cambia"]
     assert loved["oficio"] == "noble rival de tu casa"
     assert (loved["nombre"], loved["edad"], loved["pronombres"]) == ("Teles", "20", "él")  # lo demás se conserva
+
+
+def test_el_arranque_en_publico_no_prohibe_la_fiesta_si_la_pides():
+    """El arranque «En público» prohibía fiestas aunque el jugador hubiera marcado el elemento fiesta: el test de la
+    auditoría de la creación fallaba al azar (1 de cada 8, cuando salía ese arranque)."""
+    from fabula.models import starts
+    assert "nada de fiestas" in starts.world_line("publico")
+    assert "nada de fiestas" not in starts.world_line("publico", festive=True)
+    assert "un mercado o una asamblea)" in starts.world_line("publico", festive=True)

@@ -166,10 +166,16 @@ def choose(setup: dict, plot: str, rng=random, avoid=()) -> str:
     return rng.choices(keys, weights=[pool[k] for k in keys])[0]
 
 
-def world_line(key: str) -> str:
-    """Lo que el prompt del mundo pide del arranque (va tras «arranque: objetivo, motivo y ubicacion…»)."""
+FESTIVE_BAN = "; nada de fiestas ni festivales"
+
+
+def world_line(key: str, festive: bool = False) -> str:
+    """Lo que el prompt del mundo pide del arranque (va tras «arranque: objetivo, motivo y ubicacion…»).
+    `festive`: el jugador pidió una fiesta (el elemento o sus palabras): entonces no se le prohíbe."""
     t = TYPES.get(key)
-    return f" Cómo empieza: {t['mundo']}." if t else ""
+    if not t:
+        return ""
+    return f" Cómo empieza: {t['mundo'].replace(FESTIVE_BAN, '') if festive else t['mundo']}."
 
 
 def recent(path: Path) -> list[str]:
