@@ -487,9 +487,38 @@ def test_la_revision_cambia_el_turno_guardado(tmp_path):
     conv = controller.create()
     controller.store.add_message(conv.id, "user", "Hola")
     controller.store.add_message(conv.id, "assistant", "Ahora nada de tontas.")
-    fixed = controller._revise(conv.id, controller.story(conv.id), "Ahora nada de tontas.")
+    fixed = controller._revise(conv.id, controller.story(conv.id), "Ahora nada de tontas.", "Turno 1")
     assert fixed == "Ahora nada de tonterías." and controller.store.get(conv.id).turns()[-1].content == fixed
     assert "«nada de tontas» → «nada de tonterías»" in (controller.story(conv.id).folder / "revisiones.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.revision
+def test_con_ia_de_internet_la_revision_y_el_analista_van_a_la_vez(tmp_path):
+    """Miguel, 7 dic: con DeepSeek, la revisión no espera al analista ni al revés (el turno queda antes)."""
+    import threading
+    from fabula.controllers.chat import ChatController
+    from fabula.models import revise
+    from fabula.models.conversation_store import ConversationStore
+    from fabula.models.narrator_prompt import NARRATOR_PROMPT
+    from tests.test_coherencia import analysis
+
+    both = threading.Barrier(2, timeout=5)  # si no van a la vez, ninguna pasa de aquí y salta BrokenBarrierError
+
+    class Fake:
+        model, remote = "x", True
+        def chat_json(self, messages, schema, **kw):
+            both.wait()
+            if schema is revise.SCHEMA:
+                return {"arreglos": [{"mal": "nada de tontas", "bien": "nada de tonterías"}]}
+            return analysis()
+
+    controller = ChatController(Fake(), ConversationStore(tmp_path / "t.db", NARRATOR_PROMPT), 8192, tmp_path / "p")
+    conv = controller.create()
+    controller.store.add_message(conv.id, "user", "Hola")
+    controller.store.add_message(conv.id, "assistant", "Ahora nada de tontas.")
+    result = controller.analyze_last(conv.id)
+    assert result["corregido"] == "Ahora nada de tonterías."
+    assert controller.store.get(conv.id).turns()[-1].content == "Ahora nada de tonterías."
 
 
 def test_nota_al_narrador_fija_corrige_y_manda_en_el_siguiente_turno(tmp_path):

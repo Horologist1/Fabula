@@ -4,6 +4,7 @@ Para ordenadores sin tarjeta gráfica, donde Ollama tarda demasiado. Solo usa la
 """
 import json
 import re
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -49,10 +50,19 @@ class ApiClient:
         self.key = key
         self.model = model
         self.context_tokens = context_tokens  # no se envía: lo usa el controlador para recortar el historial
-        self.last_usage = None
+        self._usage = threading.local()  # cada hilo, lo suyo: la revisión y el analista van a la vez (chat.analyze_last)
         self.json_mode = 0  # el primero de JSON_MODES que acepta esta API (se aprende al primer error 400)
         # lo que se añade a cada petición para que el modelo no se ponga a pensar (solo en las APIs que lo necesitan)
         self.extra = next((v for host, v in NO_THINKING.items() if host in self.base_url), {})
+
+    @property
+    def last_usage(self) -> dict | None:
+        """Los tokens de la última llamada de este hilo (usage.py)."""
+        return getattr(self._usage, "value", None)
+
+    @last_usage.setter
+    def last_usage(self, value: dict | None) -> None:
+        self._usage.value = value
 
     def _request(self, path: str, body: dict | None = None, timeout: int = 120):
         """Abre la petición. Lanza OSError con el mensaje de la API si falla."""

@@ -1,4 +1,5 @@
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import random
 import shutil
 import threading
@@ -855,8 +856,17 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if len(turns) < 2 or turns[-1].role != "assistant" or story.load_state().get("analizados") == len(turns):
                 return {"messages": []}
             narration = turns[-1].content
-            fixed = self._revise(conversation_id, story, narration)
-            result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
+            label = f"Turno {story.load_state().get('turno', 0) + 1}"
+            if getattr(self.client, "remote", None):
+                # con una IA de internet, la revisión y el analista van a la vez (Miguel, 7 dic): el turno queda listo
+                # unos segundos antes. El analista lee el turno sin los arreglos (cambian palabras sueltas)
+                with ThreadPoolExecutor(1) as pool:
+                    revised = pool.submit(self._revise, conversation_id, story, narration, label)
+                    result = self._update_story(conversation_id, story, turns[-2].content, narration, len(turns))
+                    fixed = revised.result()
+            else:  # con Ollama, la tarjeta hace una cosa cada vez: primero se arregla y el analista lee lo arreglado
+                fixed = self._revise(conversation_id, story, narration, label)
+                result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
             if fixed != narration:  # la página cambia el turno por el corregido
                 result["corregido"] = fixed
             self._summarize_old_turns(story, turns)
@@ -889,7 +899,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             fixed = self._apply_fixes(conversation_id, story, last, fixes, f"Nota «{text}»")
         return {"corregido": fixed if fixed != last else None, "nota": text}
 
-    def _revise(self, conversation_id: int, story: Story, narration: str) -> str:
+    def _revise(self, conversation_id: int, story: Story, narration: str, label: str) -> str:
         """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto
         corregido. Si falla, el turno se queda como estaba."""
         try:
@@ -897,8 +907,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 fixes = revise.review(self.client, narration)
         except (OSError, ValueError):
             return narration
-        return self._apply_fixes(conversation_id, story, narration, fixes,
-                                 f"Turno {story.load_state().get('turno', 0) + 1}")
+        return self._apply_fixes(conversation_id, story, narration, fixes, label)
 
     def _apply_fixes(self, conversation_id: int, story: Story, text: str, fixes: list, why: str) -> str:
         """Aplica los arreglos {mal, bien} al último turno guardado y apunta el antes y el después en revisiones.md

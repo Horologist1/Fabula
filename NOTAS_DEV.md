@@ -818,6 +818,12 @@ Miguel pidió ordenar lo subido hoy desde varios hilos. Sin cambiar el juego:
   `steps.goal_ok`: frase que empieza por infinitivo y tiene 4 palabras o más; lo que no lo es no entra.
 - En los tests el repaso está apagado (conftest); `@pytest.mark.objetivo_al_dia` lo enciende.
 
+### Revisión y analista a la vez (2026-12-07)
+Miguel dijo que sí: con una IA de internet (`client.remote`), `analyze_last`
+lanza la revisión rápida en otro hilo mientras el analista actualiza las fichas; el analista lee el turno sin los
+arreglos (solo cambian palabras sueltas). Con Ollama sigue igual, una detrás de otra (la tarjeta hace una cosa cada
+vez). `ApiClient.last_usage` es por hilo, para que `consumo.json` no mezcle los tokens de las dos llamadas.
+
 ## Estructura: misiones que se cumplen y caben en la partida (2026-12-07, tras la tanda 3)
 Diagnóstico (partidas cortas de 20 turnos): ninguna pasaba del paso 3 de 7; la 1.ª misión duraba 11-14 turnos y casi
 siempre se cerraba por tiempo; el «empuje» lo ignoraba Gemma; el enlace agotaba siempre sus 4 turnos; con objetivos
