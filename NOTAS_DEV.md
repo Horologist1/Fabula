@@ -808,3 +808,12 @@ Miguel pidió ordenar lo subido hoy desde varios hilos. Sin cambiar el juego:
   mover código a `painting.py` y `trials.py`.
 - **Repetido en el código**: `ChatController._apply_fixes` (revisión y «Nota al narrador» aplican y apuntan igual),
   `revise._fixes` y `Adventure._announce`.
+
+### Objetivos al día (2026-12-07, segunda partida con Celeste)
+- Los objetivos de los lugares se escriben al crear la aventura y se quedaban viejos («Convencer a la muchacha…» cuando
+  ya les había abierto). Una vez por mini-misión (al llegar, o en el siguiente turno en partidas empezadas) una llamada
+  corta, `steps.refresh_goal`, lo deja igual si encaja o lo cambia por el paso real desde lo ocurrido. Se guarda en
+  `state["objetivos_paso"]` y `TurnPrompt._steps` lo pone en la guía del paso (narrador, analista y barra lo ven).
+- `steps.tidy_goal`: mayúscula inicial, sin punto final, «porque» seguido de minúscula salvo nombre propio.
+  `steps.goal_ok`: frase que empieza por infinitivo y tiene 4 palabras o más; lo que no lo es no entra.
+- En los tests el repaso está apagado (conftest); `@pytest.mark.objetivo_al_dia` lo enciende.

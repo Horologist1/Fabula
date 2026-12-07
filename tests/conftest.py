@@ -10,7 +10,11 @@ def sin_revision(monkeypatch, request):
     if "revision" not in request.keywords:
         from fabula.models import revise
         monkeypatch.setattr(revise, "review", lambda client, narration: [])
+    if "objetivo_al_dia" not in request.keywords:  # lo mismo con el objetivo de cada mini-misión al llegar a ella
+        from fabula.controllers import chat
+        monkeypatch.setattr(chat, "refresh_goal", lambda *args, **kwargs: "")
 
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "revision: deja encendida la revisión rápida del turno")
+    config.addinivalue_line("markers", "objetivo_al_dia: deja encendido el repaso del objetivo de cada mini-misión")

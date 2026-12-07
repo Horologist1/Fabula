@@ -1,5 +1,6 @@
 """La aventura paso a paso: los pasos (prólogo, mini-misiones, sucesos, clímax), qué cumple cada uno, el prólogo y
 cuánto se describe, y preparar cada gran momento al llegar (prepare_event). El mundo en sí se crea en world.py."""
+import re
 import zlib
 
 from fabula.models.conversation import Message
@@ -321,3 +322,70 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
     return [p for p in _places(data.get("localizaciones"), count) if p.partition(":")[0].strip().lower() not in known
             and not any(_clashes(word, [*BANNED_NAMES, *used]) for word in p.partition(":")[0].split()
                         if word[:1].isupper())][:count], happens  # «Torre Vark»: cuenta cada nombre propio
+
+
+# --- el objetivo de cada mini-misión, al día con lo que ha pasado ---
+# Los objetivos de los lugares se escriben al crear la aventura. En la partida de Celeste (Miguel, 7 dic 2026), al
+# llegar a «La Sota» salió «Convencer a la muchacha de las trenzas para que os deje pasar», cuando la muchacha ya les
+# había abierto en la aventura anterior y Teles había decidido ir al archivo a quemar el pliego. Al llegar a cada
+# mini-misión, una llamada corta lo deja como está si aún encaja o lo cambia por el paso real desde donde va la historia
+
+GOAL_MIN_WORDS = 4
+INFINITIVE = re.compile(r"^[a-záéíóúñ]+(ar|er|ir|ír)(se|te|le|la|lo|les|los|las|me|nos|selo|sela)?$")
+REFRESH_PROMPT = """Una historia interactiva llega a una parte nueva de su misión. Lo planeado para esta parte se escribió \
+al empezar la aventura y puede que ya no encaje con lo que ha pasado.
+Misión: {mission}
+Esta parte ocurre en (o empieza en): {title}. Lo planeado: {planned}.
+Lo que ha pasado (lo último, al final):
+{story}
+Hechos: {facts}
+Ya conseguido o entregado (no lo pidas otra vez): {done}
+Devuelve solo JSON con objetivo y porque:
+- objetivo: lo que el protagonista tiene que conseguir ahora, en una frase entera que se entienda sola: verbo en \
+infinitivo + qué + con quién o dónde, de 5 a 14 palabras («Convencer a Nia de que te preste su mapa»). Si lo planeado \
+aún tiene sentido, déjalo igual o retócalo. Si ya se ha hecho, ya no hace falta o choca con lo ocurrido, escribe el \
+siguiente paso de verdad hacia la misión desde donde está la historia (lo que los personajes ya han decidido hacer, si \
+lo han dicho). Solo nombres que ya salen aquí.
+- porque: por qué ese objetivo acerca a la misión, de 4 a 12 palabras, en minúscula y sin la palabra «porque».
+{language}"""
+REFRESH_SCHEMA = {"type": "object", "properties": {"objetivo": _TEXT, "porque": _TEXT}, "required": ["objetivo", "porque"]}
+
+
+def tidy_goal(text: str, names: list[str] = ()) -> str:
+    """Un objetivo bien escrito para la barra y el narrador: mayúscula al principio, sin punto final ni comillas, y
+    «porque» seguido de minúscula salvo nombre propio («porque Es quien controla…» → «porque es quien controla…»)."""
+    text = " ".join(str(text).split()).strip(" .«»\"")
+    if not text:
+        return ""
+    text = text[:1].upper() + text[1:]
+    firsts = {n.split()[0] for n in names if n and n.split()}
+
+    def lower(m: re.Match) -> str:
+        word = m.group(2)
+        return m.group(0) if word in firsts or word.isupper() else m.group(1) + word[:1].lower() + word[1:]
+    return re.sub(r"(,?\s+porque\s+)(\w+)", lower, text)
+
+
+def goal_ok(text: str) -> bool:
+    """¿Se puede enseñar? Una frase de verdad que empieza por un verbo en infinitivo («Recuperar…», «Convencerle…»)."""
+    words = text.split()
+    return len(words) >= GOAL_MIN_WORDS and bool(INFINITIVE.match(words[0].lower().strip("¿¡«")))
+
+
+def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
+                 done: list[str] = (), names: list[str] = ()) -> str:
+    """El objetivo de la mini-misión a la que se llega, con su porqué («X, porque y»), al día con lo que ha pasado.
+    "" si la IA falla o lo que propone no es una frase de objetivo (entonces se queda el planeado)."""
+    prompt = REFRESH_PROMPT.format(mission=mission or "-", title=title, planned=planned or "-", story=story or "-",
+                                   facts=facts_text or "-", done="; ".join(done) or "-", language=LANGUAGE)
+    try:
+        data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=200)
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    goal = tidy_goal(_text(data.get("objetivo", ""), 16).replace(".", ","), names)
+    if not goal_ok(goal):
+        return ""
+    why = re.sub(r"^porque\s+", "", _text(data.get("porque", ""), 14).strip(" ."), flags=re.IGNORECASE).replace(".", ",")
+    return tidy_goal(f"{goal}, porque {why}" if why else goal, names)

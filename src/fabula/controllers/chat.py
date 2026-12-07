@@ -30,7 +30,7 @@ from fabula.controllers.trials import INFLUENCE_MAX, Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
-from fabula.models.steps import step_faces, step_goal, mission_index
+from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, tidy_goal, goal_ok
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
@@ -1148,13 +1148,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # en una misión, el objetivo es el del paso y no cambia hasta cumplirlo (Miguel: «me piden varios objetivos
         # y no veo la relación»: antes el analista lo reescribía cada turno con lo que estuvieras haciendo)
         before = state.get("objetivo") or self._goal(setup, state)
+        # una vez por mini-misión: al llegar a ella (y, en las partidas empezadas antes, en el siguiente turno)
+        mark = [state.get("aventura", 1), now]
+        if now < len(kinds_now) and kinds_now[now] == "mision" and now < len(steps) - 1 \
+                and state.get("objetivo_revisado") != mark:
+            steps = self._refresh_step_goal(conversation_id, story, setup, state, steps, now,
+                                            before if now != step else "")
+            state["objetivo_revisado"] = mark
         step_now = self._step_goal(setup, state, steps, now) if now < len(steps) else ""
         if now < len(kinds_now) and kinds_now[now] == "mision" and (" (en " in step_now or self._mission(setup)):
             # sin objetivo propio (el encuentro con quien la propone), el objetivo es la misión misma
             goal = step_now.partition(" (en ")[0] if " (en " in step_now else self._mission(setup)
-            state["objetivo"] = goal[:1].upper() + goal[1:]
+            state["objetivo"] = tidy_goal(goal, self._names(story, setup))
         else:
-            state["objetivo"] = analysis.goal or self._goal(setup, state)
+            new = tidy_goal(analysis.goal, self._names(story, setup))  # lo que no es una frase de objetivo no entra
+            state["objetivo"] = new if goal_ok(new) else tidy_goal(self._goal(setup, state), self._names(story, setup))
         if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
             # al cambiar de paso, qué has conseguido y qué toca ahora (y por qué), para que se vea la cadena
             done_line = f"Conseguido: {before.split(', porque')[0].rstrip('. ')}. " if step < len(kinds_now) and kinds_now[step] == "mision" else ""
@@ -1192,6 +1200,33 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         kinds = self._kinds(setup)
         return step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
                          state.get("momentos", {}).get(str(i), ""))
+
+    def _names(self, story: Story, setup: dict) -> list[str]:
+        """Nombres propios de la historia (personajes, protagonista y lugares), para escribir bien los objetivos."""
+        places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("localizaciones", [])]
+        return [c.name for c in story.characters.all()] + [setup.get("nombre", "")] + places
+
+    def _refresh_step_goal(self, conversation_id: int, story: Story, setup: dict, state: dict, steps: list,
+                           i: int, before: str) -> list:
+        """Al llegar a la mini-misión i, su objetivo al día con lo que ha pasado (steps.refresh_goal): si lo planeado
+        al crear la aventura ya se hizo o choca con lo ocurrido, se cambia. Guarda state["objetivos_paso"] y devuelve
+        los pasos con el objetivo nuevo. Si la IA falla, se queda el planeado."""
+        planned = steps[i][1].partition("Objetivo: ")[2].partition(".")[0].strip()
+        conversation = self.store.get(conversation_id)
+        last = "\n".join(m.content for m in (conversation.turns() if conversation else [])[-6:])[-3500:]
+        told = "\n".join([*story.load_summary()[-4:], *story.load_log()[-6:], last])
+        done = [g for g in [before.split(", porque")[0]] if g] + [h for h in state.get("halladas", [])][-3:]
+        try:
+            with self._measure(story, "objetivo"):
+                goal = refresh_goal(self.client, self._mission(setup), steps[i][0], planned, told,
+                                    facts.summary(facts.load(state), state.get("presentes", [])), done,
+                                    self._names(story, setup))
+        except (OSError, ValueError):
+            goal = ""
+        if goal and goal.split(", porque")[0].lower() != planned.split(", porque")[0].lower():
+            state.setdefault("objetivos_paso", {})[str(i)] = goal
+            return self._steps(setup, state)
+        return steps
 
     @staticmethod
     def _mission(setup: dict) -> str:

@@ -11,7 +11,7 @@ from fabula.models import arcs, decisions, elements, memory, offscreen, omens, p
 from fabula.models import plot_types, review, romance, rumors, starts, tidy
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
-from fabula.models.steps import mission_index, prepare_event
+from fabula.models.steps import mission_index, prepare_event, tidy_goal
 
 
 class Adventure:
@@ -87,7 +87,7 @@ class Adventure:
         if out.get("cierto"):  # «Lo que es cierto»: lo que ya había se queda; si algo choca, vale lo más antiguo
             state["cierto"] = rumors.merge_canon(state.get("cierto", []), out["cierto"])
         if out.get("persigue"):
-            state["objetivo"] = out["persigue"][:1].upper() + out["persigue"][1:]
+            state["objetivo"] = tidy_goal(out["persigue"])
         items = [r | {"carta": c["carta"], "invertida": c["invertida"]} for r, c in zip(out.get("rumores", []), cards)]
         state["cartas_rumor"] = rest[min(len(items), len(rest)):]
         heard = rumors.add(state, hilos, items, turn)
@@ -224,7 +224,7 @@ class Adventure:
             if part.get("cierre"):
                 story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
             if part.get("objetivo"):
-                state.setdefault("partes", {})[str(n)] = part["objetivo"]
+                state.setdefault("partes", {})[str(n)] = tidy_goal(part["objetivo"])
         if not new:
             return setup
         # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
@@ -319,7 +319,7 @@ class Adventure:
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
-                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre"):
+                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": dealt,

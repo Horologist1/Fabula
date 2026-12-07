@@ -125,3 +125,59 @@ def test_sin_romance_no_hay_escena_romantica(tmp_path):
     play(controller, conv.id, "prólogo")
     play(controller, conv.id, "Le cojo de la mano a Teles")
     assert "Momento romántico" not in "\n".join(m.content for m in client.received)
+
+
+# --- los objetivos (Miguel, segunda partida con Celeste: «ha vuelto a uno antiguo; muchas veces están mal
+# capitalizados o no tienen sentido») ---
+
+from fabula.models.steps import goal_ok, tidy_goal  # noqa: E402
+import pytest  # noqa: E402
+
+
+def test_los_objetivos_se_escriben_bien():
+    assert tidy_goal("convencer a la muchacha para que os deje pasar, porque Es quien controla la entrada.") \
+        == "Convencer a la muchacha para que os deje pasar, porque es quien controla la entrada"
+    assert tidy_goal("Ayudar a Teles, porque Teles lo necesita", ["Teles"]) == "Ayudar a Teles, porque Teles lo necesita"
+    assert goal_ok("Recuperar el cuaderno de Teles") and goal_ok("Convencerle de que te deje pasar")
+    assert not goal_ok("El cuaderno de Teles") and not goal_ok("Recuperar")
+
+
+class RefreshClient(WorldClient):
+    def __init__(self, analyses, answer):
+        super().__init__(analyses)
+        self.answer, self.refresh_prompts = answer, []
+
+    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+        if "llega a una parte nueva de su misión" in messages[0].content:
+            self.refresh_prompts.append(messages[0].content)
+            return self.answer
+        return super().chat_json(messages, schema, temperature, max_tokens)
+
+
+@pytest.mark.objetivo_al_dia
+def test_al_llegar_a_una_mision_su_objetivo_se_pone_al_dia(tmp_path):
+    client = RefreshClient([analysis()] * 6, {"objetivo": "quemar el pliego en el archivo antes del mediodía",
+                                               "porque": "Si Orme lo lee, la ronda te busca"})
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "prólogo")  # se llega a la primera mini-misión
+    assert client.refresh_prompts and "Lo planeado:" in client.refresh_prompts[0]
+    goal = "Quemar el pliego en el archivo antes del mediodía, porque si Orme lo lee, la ronda te busca"
+    assert story.load_state()["objetivo"] == goal
+    play(controller, conv.id, "Voy al archivo")
+    assert "Objetivo: Quemar el pliego en el archivo" in "\n".join(m.content for m in client.received)
+
+
+@pytest.mark.objetivo_al_dia
+def test_si_la_ia_no_da_un_objetivo_de_verdad_se_queda_el_planeado(tmp_path):
+    client = RefreshClient([analysis()] * 6, {"objetivo": "El pliego", "porque": ""})
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "prólogo")
+    state = controller.story(conv.id).load_state()
+    assert "objetivos_paso" not in state and goal_ok(state["objetivo"])

@@ -425,9 +425,18 @@ class TurnPrompt:
         world = setup.get("mundo")
         if not world:
             return []
-        return adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
-                               (state or {}).get("cartas_pasos", []), step_duration(setup),
-                               setup.get("narrador", ""), setup.get("prosa", ""))
+        steps = adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
+                                (state or {}).get("cartas_pasos", []), step_duration(setup),
+                                setup.get("narrador", ""), setup.get("prosa", ""))
+        # el objetivo de una mini-misión, al día con lo que ha pasado al llegar a ella (steps.refresh_goal)
+        for key, goal in ((state or {}).get("objetivos_paso") or {}).items():
+            i = int(key)
+            if i >= len(steps):
+                continue
+            head, found, rest = steps[i][1].partition(" Objetivo: ")
+            steps[i] = (steps[i][0], f"{head} Objetivo: {goal.replace('.', ',')}.{rest.partition('.')[2]}" if found
+                        else f"{head.rstrip()} Objetivo: {goal.replace('.', ',')}.")
+        return steps
 
     def _deal_steps(self, setup: dict, decks: dict, chosen: list[str]) -> tuple[list[dict], list[dict]]:
         """Las cartas de los pasos (una boca abajo por paso, menos «Después») y los elementos de la historia. Con la
