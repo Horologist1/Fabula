@@ -2237,8 +2237,9 @@ function characterCard(c) {
     ...section("Contigo", field("Para ti", c.para_ti), feelingBars(c.sentimientos || []), field("Choca contigo", c.choque),
       last && field("Piensa", thoughtText(last), "quote")),
     ...section("Cómo es", field("Aspecto", c.aspecto), field("Aparenta", c.aparenta)),
-    ...section("Por dentro", field("Quiere", c.quiere), field("Brújula", c.brujula), field("Lazos", (c.lazos || []).join(" · ")),
-      field("Oculta", c.oculta, "secret"), profileFlip(c)),
+    // lo de dentro (lo que quiere, su brújula, sus lazos, lo que oculta y su carta), solo con «Ver secretos» (Miguel)
+    ...(!$("spoilers").checked ? [] : section("Por dentro", field("Quiere", c.quiere), field("Brújula", c.brujula), field("Lazos", (c.lazos || []).join(" · ")),
+      field("Oculta", c.oculta, "secret"), profileFlip(c))),
     fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)),
     !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })());
 }
