@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (SAMPLE, VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
@@ -346,6 +346,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 sections[LOOKS] = face["aspecto"]
             if face.get("oficio"):
                 sections[JOB] = face["oficio"]
+            if face.get("habla"):
+                sections[VOICE] = face["habla"]
+            if face.get("frase"):
+                sections[SAMPLE] = face["frase"]
             if face.get("contigo"):
                 sections[FOR_YOU] = face["contigo"]
             if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):  # los elige el jugador
@@ -1434,6 +1438,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 entry["quien"] = seen["quien"] or entry["quien"]
                 entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
+                entry["frase"] = entry.get("frase") or seen.get("frase", "")  # lo primero que dijo, su voz
                 # el primero que se vio se queda: si el narrador lo cambia luego, el analista no lo sigue
                 entry["pronombres"] = entry.get("pronombres") or seen.get("pronombres", "")
                 if turn not in entry["turnos"]:
@@ -1448,6 +1453,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     character.sections[PRONOUNS] = entry["pronombres"]
                 if entry.get("perfil"):
                     character.sections[PROFILE] = entry["perfil"]
+                    character.sections[VOICE] = cast.voice(entry["perfil"])
+                if entry.get("frase"):
+                    character.sections[SAMPLE] = entry["frase"]
                 character.set_feelings(dict(feel.START))  # los propios de la historia se añaden al moverse
                 book.save(character)
                 characters.append(character)

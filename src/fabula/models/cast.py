@@ -24,6 +24,20 @@ SUITS = {
     "Oros": "práctico, paciente y desconfiado del riesgo; se mueve por lo que se puede tocar y conservar",
 }
 CARDS = [f"{f} de {s}" for f in FIGURES for s in SUITS]
+# cómo habla cada figura y cada palo (Miguel, 7 dic: que no hablen todos igual). Se suman: «Rey de Copas» habla como
+# quien manda, pero con calidez. El oficio y la edad los pone el narrador
+FIGURE_VOICES = {
+    "Sota": "pregunta mucho y habla con prisa, como quien aún aprende",
+    "Caballo": "va al grano, interrumpe y habla en frases rápidas",
+    "Reina": "escucha antes de contestar; frases tranquilas y bien elegidas",
+    "Rey": "habla como quien manda: frases firmes, sin pedir permiso",
+}
+SUIT_VOICES = {
+    "Copas": "tono cálido y cercano; dice lo que siente",
+    "Espadas": "tono seco y preciso, sin rodeos",
+    "Bastos": "tono alto y apasionado; exclama y exagera",
+    "Oros": "tono llano y práctico; habla de cosas, trabajo y dinero",
+}
 
 
 def draw(rng=random, taken: list[str] = ()) -> str:
@@ -44,13 +58,23 @@ def profile(card: str) -> str:
     return text
 
 
+def voice(card: str) -> str:
+    """Cómo habla, en palabras; "" si no es una figura."""
+    figure, _, suit = card.removesuffix(", invertida").partition(" de ")
+    if figure not in FIGURE_VOICES or suit not in SUIT_VOICES:
+        return ""
+    return f"{FIGURE_VOICES[figure]}; {SUIT_VOICES[suit]}"
+
+
 def narrator_line(card: str) -> str:
-    return (f"Si aparece alguien nuevo con nombre, que sea así (dale su propio oficio, voz y manías, sin nombrar "
-            f"ninguna carta): {profile(card)}.") if profile(card) else ""
+    return (f"Si aparece alguien nuevo con nombre, que sea así (dale su propio oficio y manías, sin nombrar "
+            f"ninguna carta): {profile(card)}. Habla así: {voice(card)}, con palabras de su oficio y su edad."
+            ) if profile(card) else ""
 
 
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.cast
     assert len(CARDS) == 16 and all(profile(c) for c in CARDS)
+    assert all(voice(c) for c in CARDS) and voice("La Luna") == ""
     assert "torcido" in profile("Rey de Oros, invertida") and profile("La Luna") == ""
     rng = random.Random(1)
     assert draw(rng, CARDS[:-1]).removesuffix(", invertida") == CARDS[-1]

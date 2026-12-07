@@ -4,7 +4,7 @@ ChatController hereda de esta clase: aquí solo se ordena el código, todo compa
 import contextlib
 import threading
 
-from fabula.models.characters import COMPASS, FOR_YOU, HIDES, JOB, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
+from fabula.models.characters import SAMPLE, VOICE, COMPASS, FOR_YOU, HIDES, JOB, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
 from fabula.models import feelings as feel
 from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
@@ -507,6 +507,9 @@ class Adventure:
                                   | ({PRONOUNS: face["pronombres"]} if face.get("pronombres") else {}))
                 known.set_feelings(dict(feel.START) | {name: feel.CUSTOM_START for name, _ in custom_feelings(world)})
                 characters.append(known)
+            for section, key in ((VOICE, "habla"), (SAMPLE, "frase")):  # su voz, si aún no la tenía
+                if face.get(key) and not known.sections.get(section):
+                    known.sections[section] = face[key]
             roles[known.name] = face
         for c in characters:
             was_romantic = c.sections.get(ROLE, "").endswith(romance)

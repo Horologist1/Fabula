@@ -149,7 +149,7 @@ QUIRK_SEEDS = ["nunca se sienta de espaldas a una puerta", "tararea cuando mient
 
 SPEECH_SEEDS = ["frases cortas y secas", "repite la última palabra que oye", "contesta con preguntas", "palabras de su oficio",
                 "diminutivos para todo", "formalidad excesiva", "palabrotas ingeniosas", "silencios largos",
-                "bromas a destiempo", "habla muy deprisa", "cita a su madre", "exagera todo", "susurra",
+                "bromas a destiempo", "habla muy deprisa", "nombra a su familia a cada rato", "exagera todo", "susurra",
                 "termina las frases de los demás", "habla de sí en tercera persona", "metáforas de cocina",
                 "cuenta historias que no vienen a cuento", "promete mucho", "nunca dice que no"]
 

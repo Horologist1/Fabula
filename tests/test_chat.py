@@ -266,6 +266,8 @@ WORLD_JSON = {
     "rostro_acecho": {"nombre": "Tieva", "pronombres": "ella", "quien": "médium joven", "quiere": "hablar con su madre muerta",
                       "oculta": "conoce el nombre de todos"},
     "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "quiere": "despejar el valle",
+                      "habla": "llano y pausado, frases cortas; dice «a ver» antes de contestar",
+                      "frase": "A ver. La campana no se toca de noche, y menos por un forastero.",
                       "oculta": "tiene miedo"},
     "interes_romantico": {"nombre": "Nela", "quien": "cazadora de ecos", "quiere": "vengar a su hermano",
                           "oculta": "trabaja para Orsk", "choque": "cree que la protagonista mató a su hermano"},
@@ -2031,7 +2033,7 @@ def test_el_analista_no_reescribe_a_quien_ya_tiene_ficha():
     from fabula.models.analyst import analyze
     client = StoryClient([analysis()])
     analyze(client, "Hola", "Mira sonríe.", None, known=["Mira"])
-    assert "Ya tienen ficha (Mira): para ellos, quien, aspecto y quiere \"\"" in client.analyst_calls[-1]
+    assert "Ya tienen ficha (Mira): para ellos, quien, aspecto, quiere y frase \"\"" in client.analyst_calls[-1]
     client = StoryClient([analysis()])
     analyze(client, "Hola", "Mira sonríe.", None)
     assert "tienen ficha" not in client.analyst_calls[-1]

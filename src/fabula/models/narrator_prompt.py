@@ -175,6 +175,11 @@ def beat_intensity(chosen: str, beat: str, descriptions: dict) -> str:
     return text
 
 
+# La voz del narrador es para la narración; los diálogos, con la de cada personaje (Miguel, 7 dic: con el noir, todos
+# hablaban como detectives). Cada ficha en escena trae su «Habla» y una frase suya (Character.card)
+DIALOGUE_VOICES = "Esa voz es solo la de la narración: en los diálogos, cada personaje habla con la suya (su «Habla»)."
+
+
 # Los turnos no hilaban (Miguel): cada forma sorteada abría con algo nuevo (un diálogo, una costumbre, una leyenda) y
 # el modelo saltaba de escena. La forma decide CÓMO se cuenta; el arranque es siempre la continuación
 CONTINUITY = ("Prioridad: lo que acaba de hacer o decir el jugador y lo ya ocurrido; el paso, el pulso y las "
@@ -213,6 +218,7 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
                      "no en fórmulas repetidas.")
         if strong and style in STYLE_TOUCHES:
             parts.append(f"Como mucho, un recurso de esta voz, distinto del anterior: {STYLE_TOUCHES[style]}.")
+    parts.append(DIALOGUE_VOICES)
     if intensity:
         parts.append(f"Intensidad: {intensity}.")
     if not epilogue:

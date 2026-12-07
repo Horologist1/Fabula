@@ -101,6 +101,7 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # hacía que fallara de vez en cuando sin cambiar nada. Si lo superas, mira qué sobra antes de subirlo.
 # Limpieza de la tarde del 7 dic (prompt del narrador en frases cortas, idioma, edad, fantasía, clave de la misión):
 # de 9.409 a 9.126 con estas semillas; el tope baja de 9.750 a 9.500.
+# Voz de cada personaje (7 dic): el que está en escena trae su «Habla» y una frase suya: 9.432.
 FIXED_CHARS_MAX = 9500
 SEEDS = range(6)
 

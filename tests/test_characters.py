@@ -82,7 +82,7 @@ def test_el_analista_filtra_respuestas_raras():
     a = parse(data, thinker="Mira")
     assert [p["nombre"] for p in a.present] == ["Mira", "Vex"]
     assert a.present[0]["pronombres"] == "ella"
-    assert a.present[1] == {"nombre": "Vex", "pronombres": "", "quien": "guardia", "aspecto": "", "quiere": "",
+    assert a.present[1] == {"nombre": "Vex", "pronombres": "", "quien": "guardia", "aspecto": "", "quiere": "", "frase": "",
                             "hacia_ti": {"afinidad": "+"}}
     assert a.thought == ("=", "Otro forastero.") and a.chronicle == ""
     assert parse(data, thinker=None).thought is None  # sin nadie a quien tocase pensar, no hay pensamiento

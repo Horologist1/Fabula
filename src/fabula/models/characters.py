@@ -28,6 +28,8 @@ ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés ro
 PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador concuerda el género con ellos
 LOOKS = "Aspecto"    # lo físico (cuerpo, ropa, un rasgo); la descripción de arriba es quién es y su carácter
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
+# cómo habla y una frase suya de ejemplo (Miguel, 7 dic): el narrador las ve solo mientras está en escena (card)
+VOICE, SAMPLE = "Habla", "Frase"
 PROFILE = "Perfil"   # secundarios: su figura del tarot («Reina de Espadas»), ver cast.py
 COMPASS = "Brújula"  # lo que aprueba y lo que no soporta: juzga tus actos con ella (rostros; ver facts.py)
 FEELINGS = "Contigo"  # sentimientos hacia el protagonista, del 0 al 10 (ver feelings.py)
@@ -147,11 +149,22 @@ class Character:
             from fabula.models.cast import profile
             if text := profile(self.sections[PROFILE]):
                 lines.append(f"Perfil: {text}")
+        if voice := self.voice():
+            lines.append(f"Habla: {voice}")
+        if sample := self.sections.get(SAMPLE, "").strip(' «»"'):
+            lines.append(f"Suena así (no lo copies): «{sample}»")
         if feelings_text:
             lines.append(feelings_text)
         lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
         lines += [f"Recuerda: {m}" for m in self.relevant_memories(scene)]
         return "\n".join(lines)
+
+    def voice(self) -> str:
+        """Cómo habla: lo de su ficha o, si no tiene (secundarios de partidas viejas), lo de su figura del tarot."""
+        if self.sections.get(VOICE):
+            return self.sections[VOICE]
+        from fabula.models.cast import voice
+        return voice(self.sections.get(PROFILE, ""))
 
     def line(self) -> str:
         """Una línea para un personaje fuera de escena."""
