@@ -689,12 +689,12 @@ body.creating #rateGame, body.creating #clear { display: none; }
 .help .tip { max-width: 380px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
 .help .tip .tip-line { grid-column: 1 / -1; }
 .help .tip .tip-name { font-weight: 600; white-space: nowrap; color: var(--accent); }
-/* Tu tirada: la mesa a la izquierda y la lectura a la derecha, enlazadas por el número */
-.draw-layout { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-.draw-layout:has(#storyReading:empty) { grid-template-columns: 1fr; }
-@media (max-width: 760px) { .draw-layout { grid-template-columns: 1fr; } }
+/* Tu tirada: la mesa y su lectura, enlazadas por el número */
+/* la mesa arriba y la lectura debajo (Miguel, 7 dic), en dos columnas si caben */
+.draw-layout { display: grid; gap: 12px; }
+#storyReading { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: stretch; }
 #storyReading { gap: 6px; }
-.reading-row { padding: 6px 10px; cursor: default; transition: background .12s, border-color .12s; }
+.reading-row { align-content: start; padding: 6px 10px; cursor: default; transition: background .12s, border-color .12s; }
 .reading-head { gap: 2px 8px; }
 .reading-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: #c9a227; color: #22172b; font: 700 .72rem system-ui; }
 .reading-row.lit { background: color-mix(in srgb, var(--accent) 12%, var(--bot)); border-color: var(--accent); }
