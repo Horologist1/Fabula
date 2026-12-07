@@ -2660,6 +2660,7 @@ async function showWorldFaces() {
   grid.append(...data.personajes.map((c) => {
     const face = el("div", "face"), cardBox = el("div", "stage-card");
     if (c.retrato) {
+      box.onclick = () => openNameSheet(box.dataset.kw);  // con retrato, pulsar abre su ficha
       const img = el("img");
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
@@ -2926,14 +2927,22 @@ function renderStage(data) {
   // tú, siempre la primera (idea de Miguel), y luego quien está en escena
   const me = data.protagonista?.nombre ? [{ ...data.protagonista, tu: true }] : [];
   const present = (data.personajes || []).filter((c) => c.en_escena);
-  $("stageToggle").hidden = !present.length;
+  const here = (data.lugares || []).find((p) => p.aqui);  // dónde estáis ahora (Miguel); su ficha, al pulsarlo
+  $("stagePlace").hidden = !here;
+  if (here) {
+    $("stagePlace").replaceChildren(el("span", "pin", "Estáis en"), el("span", "kw l", here.nombre));
+    $("stagePlace").lastChild.dataset.kw = "l:" + here.nombre;
+    $("stagePlace").lastChild.tabIndex = 0;
+  }
+  $("stageToggle").hidden = !present.length && !here;
   $("stageToggle").textContent = "En escena (" + present.length + ")";
   showStage(stageChoice ?? hasImages(data));
   $("stageCards").replaceChildren(...[...me, ...present].map((c) => {
     const box = el("div", c.tu ? "stage-card me" : "stage-card");
     box.dataset.name = c.nombre;
-    box.title = c.tu ? "Tú: " + c.nombre : c.papel ? c.nombre + ", " + c.papel : c.nombre;
+    box.dataset.kw = c.tu ? "pc" : "p:" + c.nombre;  // al pasar el ratón, el mismo globo que su nombre en el relato
     if (c.retrato) {
+      box.onclick = () => openNameSheet(box.dataset.kw);  // con retrato, pulsar abre su ficha
       const img = el("img");
       img.src = c.retrato;
       img.alt = "Retrato de " + c.nombre;
@@ -2941,7 +2950,6 @@ function renderStage(data) {
     } else {  // sin retrato: pulsar la carta para poner una imagen propia
       box.append(el("div", "initial", (c.nombre || "?")[0]));
       box.classList.add("pick");
-      box.title += " · pulsa para poner su imagen";
       box.onclick = () => pickPortrait(c.nombre, el("button"));
     }
     box.append(el("div", "card-name", c.tu ? "Tú · " + c.nombre : c.nombre), el("div", "bubbles"));
@@ -3043,7 +3051,7 @@ function fillHurtTip() {  // «Tu estado»: las consecuencias, con su nombre, gr
 function tipFor(target) {  // una carta, un nombre resaltado del relato o tus consecuencias
   const hurt = target?.closest?.(".hurts");
   if (hurt && fillHurtTip()) return hurt;
-  const name = target?.closest?.(".kw");
+  const name = target?.closest?.(".kw, .stage-card[data-kw]");
   if (name && fillNameTip(name)) return name;
   const host = cardTipFor(target);
   return host && fillCardTip(host) ? host : null;
@@ -3225,6 +3233,13 @@ function wordsRe(terms, flags) {  // palabras enteras, también con tildes y eñ
   const list = [...new Set(terms)].filter((t) => t.length >= 3).sort((a, b) => b.length - a.length);
   return list.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + list.map(escapeRe).join("|") + ")(?![\\p{L}\\p{N}])", flags) : null;
 }
+// lo que siente por ti, en palabras («recela de ti · le atraes»), sin lo oculto ni lo que no siente («ninguna»)
+const GENERIC_FEEL = ["poco", "algo", "bastante", "muchísimo"];
+function feelWords(feelings) {
+  const words = (feelings || []).filter((f) => !f.oculto && f.palabra && !["ninguna", "nada"].includes(f.palabra))
+    .map((f) => GENERIC_FEEL.includes(f.palabra) ? f.nombre + ": " + f.palabra : f.palabra);
+  return words.length ? "Contigo: " + words.join(" · ") : "";
+}
 function learnNames(data) {
   const info = {}, exact = {};
   const add = (map, term, key) => { term = (term || "").trim(); if (term.length >= 3 && !(term in map)) map[term] = key; };
@@ -3251,7 +3266,7 @@ function learnNames(data) {
     info[key] = { titulo: c.nombre, tipo: c.papel ? "Personaje · " + c.papel : "Personaje",
                   // el mismo orden que su ficha: quién es, qué es para ti y qué siente, cómo es, y dónde está
                   lineas: [who, c.para_ti && "Para ti: " + c.para_ti,
-                           (c.sentimientos || []).filter((f) => !f.oculto && f.palabra).map((f) => f.palabra).join(" · "),
+                           feelWords(c.sentimientos),
                            c.aspecto && "Aspecto: " + c.aspecto.split(/(?<=[.;])\s/)[0],
                            c.en_escena ? "Está aquí, contigo." : where[c.nombre] && "Dónde está: " + where[c.nombre]],
                   retrato: c.retrato };
@@ -3327,17 +3342,20 @@ async function openNameSheet(key) {
 }
 log.addEventListener("click", (e) => { const k = e.target.closest?.(".kw"); if (k) openNameSheet(k.dataset.kw); });
 log.addEventListener("keydown", (e) => { const k = e.target.closest?.(".kw"); if (k && e.key === "Enter") openNameSheet(k.dataset.kw); });
+$("stagePlace").addEventListener("click", (e) => { const k = e.target.closest?.(".kw"); if (k) openNameSheet(k.dataset.kw); });
+$("stagePlace").addEventListener("keydown", (e) => { const k = e.target.closest?.(".kw"); if (k && e.key === "Enter") openNameSheet(k.dataset.kw); });
 function fillNameTip(span) {
   const n = names.info[span.dataset.kw];
   if (!n) return false;
   const lines = [];
-  if (n.retrato && sheetImages) {
+  if (n.retrato && sheetImages && !span.classList.contains("stage-card")) {  // en «En escena» ya se ve su retrato
     const img = el("img", "tip-portrait");
     img.src = n.retrato;
     img.alt = "";
     lines.push(img);
   }
   lines.push(el("b", null, n.titulo), el("span", "kind", n.tipo), ...n.lineas.filter(Boolean).map((t) => el("span", null, t)));
+  if (span.classList.contains("pick")) lines.push(el("span", "game", "Pulsa para poner su imagen."));
   cardTip.replaceChildren(...lines);
   return true;
 }
