@@ -5,7 +5,8 @@ una línea cuando están en escena, de vez en cuando, para que el modelo no se l
 
 - Quiénes: lo que escriba el jugador («también el rival») manda; si no escribe nada, se eligen entre los rostros
   (adultos y del género que pidió para el romance). Se guardan en estado.json («pretendientes»).
-- Insistir (Miguel: «que los NPC también puedan responder al flirteo si el jugador insiste»): con la casilla, quien
+- Insistir (Miguel: «que los NPC también puedan responder al flirteo si el jugador insiste»): con casilla o sin ella
+  (la casilla solo añade quién da el primer paso; los demás no inician nada), quien
   recibe gestos románticos una y otra vez y te aprecia empieza a ceder (la atracción sube un poco cada vez que
   insistes). Si no te aprecia, se lo toma como quiera: puede negarse.
 - Nunca con «Sin romance» ni con un protagonista menor.
@@ -24,6 +25,13 @@ def wanted(setup: dict) -> bool:
     """¿La partida tiene «Más de un pretendiente»? Nunca con «Sin romance» ni un menor."""
     from fabula.models.world import is_minor
     return setup.get("pretendientes") == "sí" and setup.get("romance") != "no" and not is_minor(setup)
+
+
+def can_insist(setup: dict) -> bool:
+    """¿Insistir puede ablandar a alguien? Siempre que haya romance (Miguel: también sin la casilla; la casilla solo
+    añade quién da el primer paso). Nunca con «Sin romance» ni un menor."""
+    from fabula.models.world import is_minor
+    return setup.get("romance") != "no" and not is_minor(setup)
 
 
 def how_many(setup: dict) -> int:

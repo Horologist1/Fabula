@@ -32,6 +32,8 @@ def test_coquetean_de_vez_en_cuando_y_ceden_si_insistes():
     assert suitors.insisting(state, "Tieva")
     assert suitors.warm({"afinidad": 5, "atracción": 0}, True)["atracción"] == 0.5
     assert suitors.warm({"afinidad": 2, "atracción": 0}, True)["atracción"] == 0  # si no le caes bien, no
+    assert suitors.can_insist({"romance": "sí"}) and not suitors.can_insist({"romance": "no"})
+    assert not suitors.can_insist({"romance": "sí", "edad": "14-17"})
 
 
 def test_con_la_casilla_los_pretendientes_nacen_atraidos_e_insistir_ablanda(tmp_path):
@@ -56,7 +58,7 @@ def test_con_la_casilla_los_pretendientes_nacen_atraidos_e_insistir_ablanda(tmp_
     assert CharacterBook.find("Tieva", story.characters.all()).feelings["atracción"] >= 0.5
 
 
-def test_sin_la_casilla_insistir_no_ablanda(tmp_path):
+def test_sin_la_casilla_insistir_tambien_ablanda_pero_nadie_mas_coquetea(tmp_path):
     tieva = {"nombre": "Tieva", "quien": "", "quiere": "", "aspecto": "", "pronombres": "ella"}
     client = WorldClient([analysis(presentes=[tieva])] * 8)
     controller, _ = make(tmp_path, client)
@@ -64,6 +66,19 @@ def test_sin_la_casilla_insistir_no_ablanda(tmp_path):
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     assert "pretendientes" not in controller.story(conv.id).load_state()
+    for text in ("prólogo", "Saludo a Tieva", "Le cojo de la mano a Tieva", "Le cojo de la mano a Tieva otra vez"):
+        play(controller, conv.id, text)
+    sent = "\n".join(m.content for m in client.received)
+    assert "insistes y empieza a ceder" in sent and "coquetea un poco contigo" not in sent
+
+
+def test_con_sin_romance_insistir_no_sirve(tmp_path):
+    tieva = {"nombre": "Tieva", "quien": "", "quiere": "", "aspecto": "", "pronombres": "ella"}
+    client = WorldClient([analysis(presentes=[tieva])] * 8)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"romance": "no"})
+    controller.create_world(conv.id)
     for text in ("prólogo", "Saludo a Tieva", "Le cojo de la mano a Tieva", "Le cojo de la mano a Tieva otra vez"):
         play(controller, conv.id, text)
     assert "empieza a ceder" not in "\n".join(m.content for m in client.received)

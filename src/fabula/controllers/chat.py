@@ -1032,8 +1032,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
         emotions = self._move_feelings(analysis, present, state, setup, changed)
-        if suitors.wanted(setup) and (wooed := self._romance(story, setup, state, player_text)[0]):
-            # «Más de un pretendiente»: insistir con quien te aprecia le ablanda un poco más cada vez (suitors.py)
+        if suitors.can_insist(setup) and (wooed := self._romance(story, setup, state, player_text)[0]):
+            # con romance (con o sin «Más de un pretendiente»): insistir con quien te aprecia le ablanda un poco más cada vez (suitors.py)
             insisted = suitors.insisting(state, wooed)
             suitors.count(state, wooed)
             if (target := CharacterBook.find(wooed, characters)) is not None:

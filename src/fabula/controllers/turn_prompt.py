@@ -419,7 +419,7 @@ class TurnPrompt:
         name, attraction = who
         if not name:
             return ""
-        if attraction < ROMANCE_SHY and suitors.wanted(setup) and suitors.insisting(state, name):
+        if attraction < ROMANCE_SHY and suitors.can_insist(setup) and suitors.insisting(state, name):
             target = next((c for c in story.characters.all() if c.name == name), None)
             if target and target.feelings.get("afinidad", 0) >= suitors.INSIST_LIKE:
                 return suitors.insist_line(name)
