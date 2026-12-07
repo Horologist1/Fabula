@@ -178,9 +178,8 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-block h4 { margin: 0; display: flex; align-items: center; gap: 8px; font: 600 1.1rem "Fraunces", Georgia, serif; }
 .wv-num { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--panel, var(--accent)); color: #fff; font: 700 .8rem system-ui; }
 /* los colores de la app (Miguel): acento, el dorado de las fichas y el de los botones */
-.wv-panel-2 { --panel: #c9a227; } .wv-panel-3 { --panel: var(--btn); }
-.wv-panel-3 .wv-num { color: var(--btn-fg); }
-.wv-panel-4 { --panel: var(--muted); }
+/* dos colores que se alternan, el de la app y el dorado de las cartas (antes el 3 y el 4 salían apagados) */
+.wv-panel-2, .wv-panel-4 { --panel: #c9a227; }
 .wv-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .wv-act { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
 .wv-act-card { color: var(--accent); font-weight: 600; font-size: .9rem; }
@@ -215,8 +214,10 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .story-draw > summary { cursor: pointer; }
 .story-draw > summary h4 { display: inline; }
 .story-draw > summary small { color: var(--muted); }
-.elements-groups { display: grid; gap: 6px; }
-.elements-groups > small { color: var(--muted); font-weight: 600; }
+/* elementos: el nombre de cada grupo a la izquierda y sus opciones a la derecha */
+.elements-groups { display: grid; grid-template-columns: 6.5rem 1fr; gap: 10px 12px; align-items: start; }
+.elements-groups > small { padding-top: 7px; color: var(--muted); font-weight: 600; }
+@media (max-width: 600px) { .elements-groups { grid-template-columns: 1fr; gap: 6px; } .elements-groups > small { padding-top: 0; } }
 .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
 .tarot-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding: 16px; }
 .persona-pick { margin: 10px 0 14px; }
@@ -226,6 +227,8 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .die.rolling { animation: spin .6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .persona-pick h4 { margin: 0 0 6px; }
+.persona-pick h4 small { font: 400 .75rem system-ui, sans-serif; color: var(--muted); }
+.describe-btn { justify-self: start; }
 .profile-flip { display: flex; gap: 14px; align-items: center; margin: 2px 0; }
 .card .profile-flip { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--line) 35%, transparent); }
 .profile-flip b { font: 600 0.95rem "Fraunces", Georgia, serif; }
@@ -239,8 +242,12 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .persona-now .tarot-img, .persona-now .card-back { width: 84px; flex: none; }
 .persona-now p { margin: 4px 0 0; }
 #personaCount { opacity: .7; }
-.recap-cards { display: grid; gap: 8px; margin-top: 10px; }
-.recap-cards h4 { margin: 6px 0 0; }
+/* resumen: tu personalidad al lado de tu tirada, en un solo panel */
+.recap-table { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.recap-col { display: grid; grid-template-rows: auto 1fr; gap: 6px; }
+.recap-col > small { font-weight: 600; }
+.recap-col .tarot-table { height: 100%; }
+@media (max-width: 700px) { .recap-table { grid-template-columns: 1fr; } }
 .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
 .tcard.cross { position: absolute; top: 34px; left: 50%; width: 78px; margin-left: -39px; }
 .tcard.cross > .tarot-img { transform: rotate(90deg); }
@@ -316,11 +323,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .machine { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
 .machine summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
 .machine[open] summary { margin-bottom: 4px; }
-.story .feature, .story .subgroup { display: grid; gap: 14px; padding: 14px 16px; border-radius: 12px; }
-.story .feature { border: 1.5px solid var(--accent); background: var(--bot); }
+.story .subgroup { display: grid; gap: 14px; padding: 14px 16px; border-radius: 12px; }
 .story .subgroup { border: 1px solid var(--line); }
-.story .feature h4, .story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
-.story .feature h4 { color: var(--accent); }
+.story .subgroup h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
 .concept-options { display: grid; gap: 6px; }
 .minor-note { color: var(--accent) !important; }
 #romanceBox { display: grid; gap: 14px; }
@@ -332,7 +337,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .story-nav li + li::before { content: ""; width: 14px; height: 1px; background: var(--line); margin: 0 6px; }
 .story-nav .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
                   border: 1px solid var(--line); font-weight: 600; font-size: 0.75rem; }
-.story-nav li.done .num { background: var(--bot); border-color: var(--btn-fg); color: var(--btn-fg); }
+.story-nav li.done .num { background: var(--bot); border-color: var(--accent); color: var(--accent); }  /* se ve también en el tema oscuro */
 .story-nav li.on { color: inherit; font-weight: 600; }
 .story-nav li.on .num { background: var(--btn); border-color: var(--btn-fg); color: var(--btn-fg); }
 .story-nav li.go { cursor: pointer; }
@@ -374,7 +379,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .recap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .recap-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--bot); }
 .recap-box.wide { grid-column: 1 / -1; }
-.recap-box h4 { margin: 0 0 8px; font-size: .8em; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.recap-box h4 { margin: 0 0 8px; font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }  /* como los títulos del formulario y del mundo */
 .recap-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 .recap-box dt { color: var(--muted); }
 .recap-box dd { margin: 0; }
@@ -596,13 +601,40 @@ form#form { align-items: stretch; }
 }
 
 /* Configuraciones guardadas: barra arriba del formulario y de «Tu personaje» */
-.preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin: 6px 0 12px;
-              border: 1px dashed var(--line, #8884); border-radius: 8px; font-size: 0.9rem; }
-.preset-bar .preset-title { font-weight: 600; margin-right: 4px; }
-.preset-bar select { max-width: 14rem; }
+.preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 8px; margin: 6px 0 12px;
+              border: 1px solid var(--line, #8884); border-radius: 8px; background: var(--bg); font-size: 0.8125rem; }
+.preset-bar button:not(.link) { padding: 4px 10px; font-size: 0.8125rem; white-space: nowrap; }
+.preset-bar select { max-width: 11rem; }
 .preset-bar input[type="text"] { flex: 1 1 10rem; min-width: 8rem; }
-/* «Exportar» e «Importar» (barra de arriba): solo mientras se crea una partida */
-body:not(.creating) #exportBtn, body:not(.creating) #importBtn { display: none; }
-#importBtn { display: inline-flex; align-items: center; padding: 0 16px; border-radius: 8px; background: var(--btn); color: var(--btn-fg);
-             font: 600 min(0.875rem, 17px) system-ui; cursor: pointer; white-space: nowrap; }
+/* El botón «Configuraciones» (arriba) abre este panel bajo la cabecera; solo mientras se crea una partida */
+body:not(.creating) #presetsBtn, body:not(.creating) #presetPanel { display: none; }
+#presetsBtn.on { background: var(--accent); color: var(--bot); }
+#presetPanel { display: grid; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid var(--line); background: var(--bot);
+               box-shadow: 0 6px 16px #0001; }
+#presetPanel > * { width: 100%; max-width: calc(828px * var(--fs, 1)); margin: 0 auto; }
+#presetPanel .preset-head { display: flex; align-items: center; justify-content: space-between; }
+#presetPanel .preset-head b { font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }
+#presetClose { background: none; color: var(--muted); font-size: 1.3rem; padding: 0 6px; }
+#presetPanel p { margin: 0; color: var(--muted); font-size: .875rem; }
+#presetPanel .preset-bar { margin: 0; padding: 0; border: none; background: none; }
+#presetPanel input[type="text"], #presetPanel select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); }
+.preset-files { display: flex; flex-wrap: wrap; gap: 8px; }
+#importBtn { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; background: var(--btn); color: var(--btn-fg);
+             font: 600 0.8125rem system-ui; cursor: pointer; white-space: nowrap; }
 #importBtn:hover { filter: brightness(.95); }
+#exportBtn { font-size: .8125rem; }
+
+/* Revisión estética del creador (Miguel, 7 dic) */
+/* el paso siguiente, en color lleno; volver o regenerar, solo con borde */
+#storyGo, #worldGo { background: var(--accent); color: var(--bot); padding: 10px 22px; font-size: .95rem; }
+#worldBack, #worldAgain { background: transparent; border-color: var(--btn); color: var(--fg); }
+#worldBack:hover, #worldAgain:hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
+/* «Reglas y elementos»: las dos casillas en una línea; elementos plegados, en caja como «Diseña tú el mundo» */
+.story .rules-checks { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+#elementsFold { border-style: solid; background: var(--bot); }
+#elementsFold fieldset > legend { margin-bottom: 8px; }
+/* la edad: un selector corto en línea, no una barra a lo ancho */
+.story label.inline-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.story label.inline-field > span { margin: 0; }
+.story label.inline-field select { width: auto; }
+.story label.inline-field .minor-note { order: 3; flex-basis: 100%; }

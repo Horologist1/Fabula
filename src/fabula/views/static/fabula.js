@@ -254,8 +254,8 @@ function spreadTable(cards, slots, duration) {
   const byN = Object.fromEntries(cards.map((c) => [c.n, c]));
   for (const h of slots) {
     const c = byN[h.n], slot = el("div", "story-slot s" + h.n);
-    if (c) slot.append(tcard(c), c.elemento ? el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : ""))
-                                            : el("small", "slot-element", h.titulo));  // sin elemento: solo tiñe su misión
+    // sin elemento, nada debajo: el rótulo de la carta ya dice su posición (antes salía repetido)
+    if (c) slot.append(tcard(c), ...(c.elemento ? [el("b", "slot-element" + (c.elegido ? " mine" : ""), c.elemento + (c.elegido ? " (tuyo)" : ""))] : []));
     else {
       const empty = el("div", "slot-empty", String(h.n));
       empty.title = h.sentido;
@@ -435,7 +435,8 @@ function showStorySetup(keepAnswers = false) {
   showRomance();
   storyForm.hidden = false;
   form.hidden = true;  // no se escribe hasta que empieza la historia
-  storyPresets.refresh(storyForm.querySelector(".preset-bar select").value);
+  storyPresets.refresh(storyPresets.querySelector("select").value);
+  if (!$("presetPanel").hidden) showPresetPanel();
   if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
 }
 // Lo elegido en el formulario al volver del mundo, para deshacer los cambios si cancelas «se va a regenerar el mundo»
@@ -724,7 +725,7 @@ function showPlayerSheet(sheet) {
   const pcSpread = el("div");
   pcSpread.id = "pcSpread";
   if (lastPcSpread.length) pcSpread.append(cardRow(lastPcSpread));
-  const describe = el("button", "ghost", "Proponer descripción");
+  const describe = el("button", "ghost describe-btn", "Proponer descripción");
   describe.type = "button";
   describe.onclick = () => proposeLooks(describe);
   // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
@@ -749,7 +750,8 @@ async function savePlayerSheet() {
   await api("PUT", "/conversations/" + currentId + "/player", body);
 }
 
-// Configuraciones guardadas (Miguel, 7 dic): una barra arriba del formulario y otra arriba de «Tu personaje», con
+// Configuraciones guardadas (Miguel, 7 dic): una barra para el formulario y otra para «Tu personaje», en el panel
+// que abre el botón «Configuraciones» de arriba, con
 // «Cargar», «Borrar» y «Guardar como…». Se guardan con un nombre en la carpeta de datos (models/presets.py)
 function presetBar(kind, { what, collect, apply }) {
   const bar = el("div", "preset-bar"), pick = el("select"), name = el("input");
@@ -789,7 +791,7 @@ function presetBar(kind, { what, collect, apply }) {
     setTimeout(() => { save.textContent = "Guardar como…"; }, 1500);
   };
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
-  bar.append(el("span", "preset-title", "Configuraciones"), pick, load, remove, name, save);
+  bar.append(pick, load, remove, name, save);
   bar.refresh = refresh;
   refresh();
   return bar;
@@ -832,7 +834,7 @@ function applyStoryForm(data) {
   drawStory(false);
 }
 const storyPresets = presetBar("mundo", { what: "esta configuración", collect: collectStoryForm, apply: applyStoryForm });
-storyForm.querySelector(".story-nav").after(storyPresets);
+
 
 // Personaje: nombre, pronombres, cómo es, la carta, las tres frases, el aspecto y los puntos (la edad va con el mundo)
 function collectPlayer() {
@@ -863,7 +865,8 @@ function applyPlayer(pc) {
   if (pc.descripciones?.length === notes.length) notes.forEach((i, n) => { i.value = pc.descripciones[n]; });
 }
 const playerPresets = presetBar("personaje", { what: "este personaje", collect: collectPlayer, apply: applyPlayer });
-inWorld("pcStep").querySelector("h3").after(playerPresets);
+// las dos barras viven en el panel de arriba («Configuraciones», Miguel 7 dic): se ve la del paso en el que estás
+$("presetBars").append(storyPresets, playerPresets);
 
 // «Exportar» e «Importar» en la barra de arriba (Miguel, 7 dic): la configuración en un fichero, para llevarla a
 // otro ordenador. Exporta lo que tengas delante: el formulario (mundo) o «Tu personaje»
@@ -871,6 +874,22 @@ const PRESET_KINDS = { mundo: { bar: () => storyPresets, apply: applyStoryForm, 
                        personaje: { bar: () => playerPresets, apply: applyPlayer, collect: collectPlayer, where: "«Tu personaje»" } };
 const presetOnScreen = () => (storyForm.isConnected && !storyForm.hidden ? "mundo"
                               : worldCard.isConnected && phase === "personaje" ? "personaje" : null);
+function showPresetPanel() {  // el panel enseña la barra de lo que tienes delante; en Mundo y Resumen, un aviso
+  const kind = presetOnScreen();
+  storyPresets.hidden = kind !== "mundo";
+  playerPresets.hidden = kind !== "personaje";
+  $("presetNone").hidden = !!kind;
+  $("exportBtn").disabled = !kind;
+  $("presetTitle").textContent = { mundo: "Configuraciones de tu historia", personaje: "Configuraciones de tu personaje" }[kind] || "Configuraciones";
+}
+function togglePresets(open = $("presetPanel").hidden) {
+  $("presetPanel").hidden = !open;
+  $("presetsBtn").setAttribute("aria-expanded", String(open));
+  $("presetsBtn").classList.toggle("on", open);
+  if (open) showPresetPanel();
+}
+$("presetsBtn").onclick = () => togglePresets();
+$("presetClose").onclick = () => togglePresets(false);
 $("exportBtn").onclick = async () => {
   const kind = presetOnScreen();
   if (!kind) return alert("Abre el formulario de una partida nueva o «Tu personaje» para exportar su configuración.");
@@ -1066,7 +1085,8 @@ function showPhase(next) {
   phase = next;
   inWorld("worldStep").hidden = next !== "mundo";
   inWorld("pcStep").hidden = next !== "personaje";
-  if (next === "personaje") playerPresets.refresh(inWorld("pcStep").querySelector(".preset-bar select").value);
+  if (next === "personaje") playerPresets.refresh(playerPresets.querySelector("select").value);
+  if (!$("presetPanel").hidden) showPresetPanel();
   inWorld("recapStep").hidden = next !== "resumen";
   inWorld("worldAgain").hidden = next !== "mundo";
   inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
@@ -1111,13 +1131,23 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   };
   const cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
   const grid = el("div", "recap-grid");
+  // los mismos apartados y en el mismo orden que el formulario (Miguel, 7 dic: que sea coherente)
+  const yesNo = (v) => v === "sí" ? "Sí" : "No";
+  const marked = [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.parentElement.textContent.trim());
+  if (s.elemento_propio) marked.push(s.elemento_propio + " (el tuyo)");
   grid.append(
-    panel("Narrador", [["Estilo", cap(s.narrador)], ["Prosa", cap(s.prosa)], ["Tono", cap(pickedLabel("register"))],
-                       ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
+    panel("Narrador y tono", [["Estilo", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))], ["Prosa", cap(s.prosa)],
+                              ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
     panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
                        ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
-                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || "Sorpresa"], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
-                       ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
+                       ["Ritmo", cap(s.ritmo)], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
+                       ["Cómo empiezas", lastStart || "Sorpresa"], ["Evitar", s.evitar]]),
+    panel("Reglas y elementos", [["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
+                                 ["Elementos", s.libre === "sí" ? "" : marked.join(", ") || "Sorpresa (de tu tirada)"],
+                                 ["Obsesión secreta", s.romance === "no" ? "" : cap(s.obsesion)]]),
+    panel("Romance", [["Romance", s.romance === "no" ? "Sin romance" : s.interes || "Sí, según la historia"],
+                      ["Sus pronombres", s.romance === "no" ? "" : s.interes_pronombres],
+                      ["Otros intereses", s.pretendientes === "sí" ? s.pretendientes_quien || "Sí" : ""]]));
   const world = panel("Mundo", [], true);
   if (lastWorld) {
     world.append(el("p", "recap-world-name", (worldTitle || "").replace(/^#+\s*/, "")));
@@ -1131,14 +1161,16 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   grid.append(world, me);
   inWorld("recap").replaceChildren(grid);
   // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
-  const cards = el("div", "recap-cards");
+  // tus cartas en un solo panel: tu personalidad al lado de la tirada de tu historia (antes, dos tapetes grandes)
+  const cards = el("section", "recap-box wide recap-cards");
+  const table = el("div", "recap-table");
   const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
-  if (mine.length) cards.append(el("h4", null, "Tus cartas"), cardRow(mine));
-  // una sola tirada (Miguel): la de tu historia, colocada como en la mesa
-  if (lastStory?.tirada?.length) cards.append(el("h4", null, "Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : "")),
-                                              ...spreadTable(lastStory.tirada.map(spreadCard), lastStory.huecos,
-                                                             lastSetup.duracion || "media"));
-  if (cards.children.length) inWorld("recap").append(cards);
+  const column = (title, ...parts) => { const col = el("div", "recap-col"); col.append(el("small", null, title), ...parts); return col; };
+  if (mine.length) table.append(column("Tu personalidad", cardRow(mine)));
+  if (lastStory?.tirada?.length) table.append(column("Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : ""),
+                                                     ...spreadTable(lastStory.tirada.map(spreadCard), lastStory.huecos,
+                                                                    lastSetup.duracion || "media")));
+  if (table.children.length) { cards.append(el("h4", null, "Tus cartas"), table); grid.append(cards); }
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
     const img = el("img", "recap-portrait");

@@ -24,14 +24,23 @@
       <button class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button>
       <button class="ghost size" id="bigger" title="Texto más grande" aria-label="Texto más grande">A+</button>
       <button class="ghost" id="theme" aria-label="Cambiar de tema" title="Cambiar de tema"></button>
-      <button class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) la configuración del formulario o de «Tu personaje», para pasarla a otro ordenador">Exportar</button>
-      <label class="ghost ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      <!-- un solo botón (Miguel, 7 dic): abre arriba el panel con guardar, cargar, exportar e importar -->
+      <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar la configuración de lo que tienes delante: el formulario o «Tu personaje»">Configuraciones</button>
       <button class="ghost" id="stageToggle" title="Mostrar u esconder los personajes que están en escena" hidden>En escena</button>
       <button class="ghost" id="folder" title="Fichas: personajes, lugares, mundo y diario de la partida" hidden>Información</button>
       <button class="ghost" id="rateGame" title="Valora la partida: estrellas y un comentario breve" hidden>Valorar</button>
       <button class="ghost danger" id="clear" title="La historia empieza de cero y se borran sus personajes; la partida sigue en la lista" hidden>Reiniciar partida</button>
     </div>
   </header>
+  <section id="presetPanel" hidden aria-label="Configuraciones guardadas">
+    <div class="preset-head"><b id="presetTitle">Configuraciones</b><button type="button" id="presetClose" aria-label="Cerrar" title="Cerrar">×</button></div>
+    <p id="presetNone" hidden>Las configuraciones se guardan desde el formulario (tu historia) o desde «Tu personaje».</p>
+    <div id="presetBars"></div>
+    <div class="preset-files">
+      <button type="button" class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar a un fichero</button>
+      <label class="ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar un fichero<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    </div>
+  </section>
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden autocomplete="off">
     <h2>Nueva historia</h2>
@@ -80,10 +89,6 @@
         <div class="genres" id="settings"></div>
         <input type="text" id="settingOther" maxlength="60" placeholder="¿Otra? Western, años 20, inspirada en Japón…" aria-label="Otra ambientación">
       </fieldset>
-      <label><span>Tu personaje: edad</span>
-        <small id="minorNote" class="minor-note" hidden>Menor de edad: historia para todos los públicos, sin romance ni obsesiones, sin tono oscuro ni intensidad intensa, y con más gente de su edad.</small>
-        <select id="age"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select>
-      </label>
       <fieldset>
         <legend>Fantasía <small>(cuánta magia o cosas imposibles hay · ninguna: mundo real · contenida: una sola cosa fantástica, rara y con un precio · equilibrada: varias, pero la vida diaria es normal · desbordante: lo fantástico está por todas partes)</small></legend>
         <div class="genres" id="fantasy"></div>
@@ -96,6 +101,10 @@
         <legend>Duración de la aventura <small>(cuánto dura y cómo acaba · corta: unos 25 turnos · media: unos 40 · larga: unos 80; al acabar puedes seguir con otra aventura · libre: sin misión ni final, la historia va donde la lleves; tu tirada son rumores que corren por el mundo y cada pocos turnos se cierra un capítulo)</small></legend>
         <div class="genres" id="duration"></div>
       </fieldset>
+      <label class="inline-field" id="ageRow"><span>Tu personaje: edad</span>
+        <small id="minorNote" class="minor-note" hidden>Menor de edad: historia para todos los públicos, sin romance ni obsesiones, sin tono oscuro ni intensidad intensa, y con más gente de su edad.</small>
+        <select id="age"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select>
+      </label>
       <details class="machine">
         <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
         <!-- preguntas de jugador, no de diseñador (Miguel, 7 dic); sin «amenaza al acecho»: es la sorpresa y la pone Fábula -->
@@ -106,53 +115,59 @@
           <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas que aparezcan aquí y allá: un mercado nocturno, dragones en las montañas, un gremio de ladrones…"></textarea>
         </label>
       </details>
-      <div class="feature">
-        <h4>Reglas del juego</h4>
+      <label><span>Evitar</span>
+        <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
+      </label>
+    </section>
+    <!-- apartado propio (Miguel, 7 dic): antes era un recuadro de otro color dentro de Historia -->
+    <section class="step-box" id="rulesBox">
+      <h3 class="step">Reglas y elementos <small>(cómo se juega y qué trae tu tirada)</small></h3>
+      <div class="rules-checks">
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(cuando haces algo arriesgado, se resuelve con cartas; desmárcalo si solo quieres narración)</small></span>
         </label>
         <label class="check" id="deathRow"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
-        <details class="machine" id="elementsFold">
-          <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
-          <fieldset>
-            <legend>Marca o escribe los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
-            <div id="elements" class="elements-groups">
-              <small>Personajes</small><div class="genres" id="elementsPeople"></div>
-              <small>Giros</small><div class="genres" id="elementsTwists"></div>
-              <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
-              <small>El tuyo <span class="muted">(escrito por ti: llega en una misión concreta, con su carta)</span></small>
-              <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
-            </div>
-          </fieldset>
-          <!-- antes en «Romance y relaciones» (Miguel, 7 dic): es un personaje más, pero no ocupa hueco de carta -->
-          <fieldset id="obsessionBox">
-            <legend>Obsesión secreta <small>(un personaje más: alguien se obsesiona contigo y lo esconde; no sabrás quién · no ocupa hueco de carta)</small></legend>
-            <div class="genres" id="obsession"></div>
-          </fieldset>
-        </details>
       </div>
-      <label><span>Evitar</span>
-        <input type="text" id="avoid" maxlength="300" placeholder="Temas que no quieres que aparezcan (opcional)">
-      </label>
+      <details class="machine" id="elementsFold">
+        <summary>Elementos de la historia <small>(sorpresa: te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
+        <fieldset>
+          <legend>Marca o escribe los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
+          <div id="elements" class="elements-groups">
+            <small>Personajes</small><div class="genres" id="elementsPeople"></div>
+            <small>Giros</small><div class="genres" id="elementsTwists"></div>
+            <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
+            <small title="Escrito por ti: llega en una misión concreta, con su carta">El tuyo</small>
+            <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
+          </div>
+        </fieldset>
+        <!-- antes en «Romance y relaciones» (Miguel, 7 dic): es un personaje más, pero no ocupa hueco de carta -->
+        <fieldset id="obsessionBox">
+          <legend>Obsesión secreta <small>(un personaje más: alguien se obsesiona contigo y lo esconde; no sabrás quién · no ocupa hueco de carta)</small></legend>
+          <div class="genres" id="obsession"></div>
+        </fieldset>
+      </details>
     </section>
     <section class="step-box">
       <h3 class="step">Romance <small>(quién te atrae)</small></h3>
       <p id="minorRomance" class="minor-note" hidden>Con un personaje de 14 a 17 años no hay romance ni obsesiones.</p>
       <div id="romanceBox">
-      <label class="check"><input type="checkbox" id="noRomance">
-        <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
-      </label>
+      <!-- las dos casillas juntas (Miguel, 7 dic) -->
+      <div class="rules-checks">
+        <label class="check"><input type="checkbox" id="noRomance">
+          <span>Sin romance <small>(nadie se enamora de ti ni flirtea contigo)</small></span>
+        </label>
+        <label class="check" id="suitorsOption"><input type="checkbox" id="suitors">
+          <span>Otros intereses románticos <small>(opcional: además de tu interés romántico, una o dos personas más se sienten atraídas por ti y coquetean contigo de vez en cuando, sin quitarle su sitio)</small></span>
+        </label>
+      </div>
       <div class="row" id="interestRow">
         <label><span>Interés romántico</span>
           <input type="text" id="interest" maxlength="200" placeholder="Quién te atrae y cómo es vuestra relación: tu rival, un amigo de la infancia, guardián protector, amor prohibido… (opcional)">
         </label>
         <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
       </div>
-      <label class="check" id="suitorsOption"><input type="checkbox" id="suitors">
-        <span>Más de un pretendiente <small>(una o dos personas más se sienten atraídas por ti y coquetean contigo de vez en cuando, sin quitarle sitio a tu interés romántico)</small></span>
-      </label>
       <div class="row" id="suitorsRow" hidden>
         <label><span>¿Quiénes?</span>
           <input type="text" id="suitorsWho" maxlength="200" placeholder="Por ejemplo: también me tira los tejos el rival… (opcional; si lo dejas vacío, se eligen según la historia)">
