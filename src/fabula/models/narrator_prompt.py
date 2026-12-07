@@ -59,10 +59,10 @@ NARRATOR_STYLES = {
                  "emoción está en lo que hacen y dicen los personajes. En presente."),
     "acogedor": ("vocabulario cercano y doméstico (comida, refugio, oficios, manías). Tono cálido y desenfadado, con "
                  "humor amable: los problemas importan, pero nadie es cruel sin motivo. En presente."),
-    # distinto del acogedor (Miguel, 7 dic: «el romántico suena a acogedor»): no es calidez ni comodidad, es tensión
-    "romántico": ("vocabulario del cuerpo y la distancia entre dos personas (miradas, manos, voz, cercanía), sin "
-                  "cursilería. Tono de tensión contenida: lo que se desea y no se dice, el pulso de quien está cerca. "
-                  "Sin comodidad doméstica ni humor tierno. En presente."),
+    # al estilo romantasy (Miguel, 7 dic), y distinto del acogedor («suena a acogedor»): tensión, no comodidad
+    "romántico": ("voz de romantasy: vocabulario del cuerpo y la distancia (miradas, manos, voz, cercanía), sin "
+                  "cursilería. Tono de tensión que se acumula poco a poco: réplicas afiladas, chispa, lo que se desea y "
+                  "no se dice, y lo que está en juego pesa sobre el vínculo. Sin comodidad doméstica. En presente."),
 }
 # Los recursos propios de cada voz: daban manierismos cuando se pedían siempre (Miguel). Solo con intensidad «intensa»,
 # y como mucho uno por turno (ver voice_block)
