@@ -2252,14 +2252,11 @@ async function playCard(question, name, chosen) {
       actions(actionButton("Retirarme sin daño", () => chooseAndPlay(question, "retirarse"), true),
               actionButton("Conseguirlo a un precio", () => chooseAndPlay(question, "precio"))));
   } else if (r.resultado === "total") {
-    const tell = el("textarea");
-    tell.rows = 2;
-    tell.maxLength = 1000;
-    tell.placeholder = "Cuéntalo tú: cómo lo consigues (opcional; si lo dejas vacío, lo narra Fábula)";
-    tell.setAttribute("aria-label", "Cuéntalo tú");
-    showTrial(el("p", null, "¡Éxito total!"), tell,
-      actions(actionButton("Seguir", () => { const relato = tell.value.trim(); hideTrial(); playTurn(question, { relato }); })));
-    tell.focus();
+    // sin caja de «Cuéntalo tú» (Miguel, 7 dic: confundía): Fábula lo narra; un botón claro para seguir
+    const go = actionButton("Seguir la historia ›", () => { hideTrial(); playTurn(question); });
+    go.classList.add("go");
+    showTrial(el("p", "win", "¡Éxito total!"), el("small", null, "Lo consigues. Fábula cuenta cómo."), actions(go));
+    go.focus();
   } else {
     hideTrial();
     playTurn(question, { final: r.final });
