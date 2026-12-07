@@ -104,7 +104,9 @@ SPREAD_DEFAULT = "media"  # partidas sin duración
 MAX_CARDS = 10
 CARD_KEY = "carta_{}"  # en historia.md: «Carta 1 de la tirada: La Luna, invertida»
 # qué carta de la tirada abre cada acto (posición, desde 0)
-ACT_CARDS = {"corta": (0, 1, 2), "media": (0, 2, 4), "larga": (0, 5, 9)}
+# (forma 3, Miguel: un acto en la corta, dos en la media, tres en la larga; la carta de cada misión, en orden: la
+# media abre su acto II en la 3.ª misión, la larga el II en la 4.ª y el III en la 9.ª). Solo estas traen elemento
+ACT_CARDS = {"corta": (0,), "media": (0, 2), "larga": (0, 3, 8)}
 STORY_CARDS = {
     "acto1": ("Acto I · Planteamiento", "el primer acto: el mundo de partida, la misión y el primer paso"),
     "acto2": ("Acto II · Nudo", "el segundo acto, que aún no ha llegado: no lo uses ahora, solo como rumbo lejano"),

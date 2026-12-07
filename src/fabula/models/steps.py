@@ -6,7 +6,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models import plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
+from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
 
 # Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
@@ -180,7 +180,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
                           + bond(len(steps) - 2, len(places)), "mision"))
         return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
 
-    act1, act2, act3 = DURATIONS[duration]
+    act1, act2, act3 = act_sizes(duration, world)
     faces = mission_faces(duration, world.get("rotacion", ""))
     count = 0  # mini-misiones ya puestas
 
@@ -206,7 +206,26 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             count += 1
 
     missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
-    v2 = world.get("forma") == SHAPE_VERSION
+    v3 = world.get("forma") == SHAPE_VERSION
+    if v3:  # forma 3: un acto (corta), dos (media) o tres (larga); sin subtrama ni segunda revelación
+        frame = (f" Que empuje la forma de esta historia: {world['estructura_ambiente']}."
+                 if world.get("estructura_ambiente") else "")
+        if act2:  # tres actos: el enlace, y la revelación a mitad del acto II
+            steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))
+            spot = min(int(world["revelacion_en"]), act2) if str(world.get("revelacion_en", "")).isdigit() else (act2 + 1) // 2
+            for n in range(act2 + 1):
+                if n == spot:
+                    title, text = REVELATIONS.get(world.get("revelacion", ""), main["revelacion"])
+                    steps.append((title, fill(text), "suceso"))
+                if n < act2:
+                    missions(1)
+        moment = (f" En esta ambientación, con el giro llega además: {world['momento_ambiente']}."
+                  if world.get("momento_ambiente") else "")
+        steps.append((main["pasos"][1], fill(main["giro"]) + moment + frame + end_thread, "suceso"))
+        missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
+                       f"{adversary or 'su adversario'}.")
+        return steps + [climax, after]
+    v2 = world.get("forma") == "2"
     frame = (f" Que empuje la forma de esta historia: {world['estructura_ambiente']}."
              if v2 and world.get("estructura_ambiente") else "")
     steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))

@@ -164,9 +164,13 @@ class Adventure:
     @staticmethod
     def _act(kinds: list[str], step: int) -> str:
         """«Acto II · » para las mini-misiones de las 9Qs (según los sucesos que van antes); "" en lo demás."""
-        if step >= len(kinds) or kinds[step] != "mision" or "climax" not in kinds or kinds.count("suceso") < 3:
+        if step >= len(kinds) or kinds[step] != "mision" or "climax" not in kinds:
             return ""
         before = kinds[:step].count("suceso")
+        if kinds.count("suceso") == 1 and kinds.count("mision") > 3:  # forma 3, media: dos actos separados por el giro
+            return ("Acto I · ", "Acto II · ")[before]
+        if kinds.count("suceso") < 3:  # la corta es un solo acto
+            return ""
         return ("Acto I · ", "Acto II · ", "Acto II · ", "Acto III · ")[min(before, 3)]
 
     def _log_step(self, story: Story, state: dict, setup: dict, steps: list, kinds: list[str], step: int,
@@ -207,8 +211,6 @@ class Adventure:
             told.append(chosen)
         if state is not None:
             told.append(f"Pistas del secreto que ha visto el protagonista: {state.get('pistas', 0)}.")
-            if pieces := elements.story_line(state.get("elementos", []), step, kinds[step] == "climax"):
-                told.append(pieces)  # atados al objetivo final y cerrados antes del clímax (Miguel)
         if fixed := memory.always_line(memory.load(story.diary_path)):
             told.append(fixed)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva

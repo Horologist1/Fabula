@@ -1470,7 +1470,7 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     drawn = controller.draw_story({"duracion": "media"})
     first = drawn["tirada"]
     assert [c["titulo"] for c in first][:2] == ["Lo que te favorece", "Lo que se opone"] and all(c["lectura"] for c in first)
-    assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "Acto II · Nudo", "", "Acto III · Desenlace"]
+    assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "Acto II · Nudo", "", ""]  # media: dos actos
     again = controller.draw_story(drawn["cartas"] | {"duracion": "media"}, 2)["tirada"]
     assert again[0] == first[0] and again[2] == first[2]  # solo cambia la segunda
     assert controller.start_story(conv.id, ARIA | drawn["cartas"] | {"duracion": "media"})  # viajan con el formulario
@@ -1683,7 +1683,7 @@ def test_elementos_de_giro_sembrados_en_el_mundo_y_personajes_como_rostros(tmp_p
     dealt = elements.deal(["mentor", "objeto"], ["mision", "mision", "suceso"], decks, r.Random(1))
     assert {e["clave"]: e.get("rostro", False) for e in dealt} == {"mentor": True, "objeto": False}
     step = next(e["paso"] for e in dealt if e["clave"] == "mentor")
-    assert "es uno de los rostros" in " ".join(elements.narrator_lines(dealt, step))
+    assert "uno de los rostros" in " ".join(elements.narrator_lines(dealt, step))
     client = WorldClient([])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
@@ -1732,7 +1732,7 @@ def test_cada_mundo_sortea_el_orden_de_los_rostros_y_la_revelacion(tmp_path):
     mundo = controller.story(conv.id).load_setup()["mundo"]
     assert set(mundo["rotacion"].split(",")) == set(w.FACE_ROTATION) and mundo["revelacion_en"].isdigit()
     kinds = adventure_kinds(mundo, "media")
-    assert kinds.count("suceso") == 3 and kinds.count("mision") == 5  # la forma cambia, el esqueleto no
+    assert kinds.count("suceso") == 1 and kinds.count("mision") == 5  # media: dos actos, separados por el giro
 
 
 def test_lugares_y_misiones_con_ideas_sorteadas():
@@ -1913,16 +1913,21 @@ def test_la_forma_de_la_aventura_depende_de_lo_elegido():
     base = {"nombre": "M", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b", "objetivo": "o",
             "motivo": "m", "ubicacion": "u", "mision": "mi", "rostro_mision": "", "rostros": [], "localizaciones": []}
     rng = random.Random(4)
+    # Miguel (7 dic): un acto en la corta, dos en la media, tres en la larga; sin subtrama ni segunda revelación
     short = base | new_shape("corta", rng, {"trama": ["aventura"]})
-    old_short = base | {"rotacion": short["rotacion"]}
-    assert adventure_kinds(short, "corta").count("suceso") == adventure_kinds(old_short, "corta").count("suceso") - 1
+    assert adventure_kinds(short, "corta") == ["prologo", "mision", "mision", "suceso", "mision", "climax", "despues"]
+    medium = base | new_shape("media", rng, {"trama": ["misterio"]})
+    assert adventure_kinds(medium, "media") == ["prologo"] + ["mision"] * 2 + ["suceso"] + ["mision"] * 3 + ["climax", "despues"]
     long = base | new_shape("larga", rng, {"trama": ["aventura"], "ambientacion": ["Cyberpunk"]})
-    assert long["subtrama"] and long["momento_ambiente"] and long["segunda_revelacion"]
+    assert long["momento_ambiente"] and "subtrama" not in long and "segunda_revelacion" not in long
     guides = " ".join(g for _, g in adventure_steps(long, "Aria", duration="larga"))
-    assert "Subtrama de esta aventura" in guides and "En esta ambientación, con el giro" in guides
-    assert adventure_kinds(long, "larga").count("suceso") == 4  # enlace, dos revelaciones y giro
-    mystery = new_shape("media", rng, {"trama": ["misterio"]})
-    assert "segunda_revelacion" in mystery and "segunda_revelacion" not in new_shape("media", rng, {"trama": ["cozy"]})
+    assert "Subtrama" not in guides and "En esta ambientación, con el giro" in guides
+    kinds = adventure_kinds(long, "larga")
+    assert kinds.count("suceso") == 3 and kinds.count("mision") == 10  # enlace, una revelación y giro
+    assert kinds[4] == "suceso" and kinds[kinds.index("climax") - 3] == "suceso"  # acto I de 3, acto III de 2
+    # los mundos de antes siguen con su forma
+    old_short = base | {"rotacion": short["rotacion"], "forma": "2"}
+    assert adventure_kinds(old_short, "corta").count("suceso") == 2
     assert step_turns({"ritmo": "tranquilo"})[0] > step_turns({"ritmo": "trepidante"})[0]
 
 

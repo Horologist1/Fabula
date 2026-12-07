@@ -533,6 +533,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
                                             setup.get("elementos_modo", ""), spoilers),
+                # «Lo que tienes» (Miguel: los elementos son recursos que puedes usar, no tramas)
+                "recursos": elements.resources(state.get("elementos", []), state.get("paso", 0),
+                                               {c.name: c.sections.get(ROLE, "") for c in story.characters.all()
+                                                if c.sections.get(ROLE)}),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
                 "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),

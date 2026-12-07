@@ -21,7 +21,7 @@ from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots, rumors, starts
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, SUBPLOT_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -76,7 +76,19 @@ POSITIONS = {
 #   Q6 «crisis»: estalla la amenaza al acecho (el giro de la trama).
 #   Acto III (Q7): preparas el golpe final. Q8 clímax. Q9: «Después» y «El mundo cambia».
 # Duración → mini-misiones de cada acto. Las partidas sin duración (anteriores a las 9Qs) siguen como antes.
-DURATIONS = {"corta": (1, 1, 1), "media": (2, 2, 1), "larga": (3, 5, 2)}
+DURATIONS = {"corta": (1, 1, 1), "media": (2, 2, 1), "larga": (3, 5, 2)}  # mundos de antes (forma 1 y 2)
+# Forma 3 (Miguel, 7 dic): tantos actos como pide la duración. Corta, un acto (2 misiones, el giro, 1 misión); media,
+# dos (2, el giro, 3); larga, tres (3, el enlace, 5 con una revelación, el giro, 2). Sin subtrama ni segunda revelación:
+# manda el objetivo final. (misiones antes del enlace, entre el enlace y el giro, después del giro)
+ACTS = {"corta": (2, 0, 1), "media": (2, 0, 3), "larga": (3, 5, 2)}
+
+
+def act_sizes(duration: str, world: dict | None = None) -> tuple[int, int, int]:
+    """Las misiones de cada tramo para este mundo: los de forma 3 (o sin mundo aún, al crearlo), ACTS; los de antes,
+    DURATIONS (no se pueden mover a mitad de partida)."""
+    if world is not None and world.get("forma") != SHAPE_VERSION:
+        return DURATIONS.get(duration, (0, 0, 0))
+    return ACTS.get(duration, (0, 0, 0))
 # el rostro que protagoniza cada mini-misión, por turnos (la última, siempre el adversario)
 FACE_ROTATION = ("rostro_cambia", "rostro_acecho", "rostro_aprovecha")
 
@@ -91,12 +103,10 @@ REVELATIONS = {
 }
 
 
-# La forma depende también de lo elegido (Miguel: «que se sientan más distintivas»): la duración da la complejidad
-# (corta lineal, sin revelación; larga con subtrama y segunda revelación), la trama trae sus grandes momentos
-# (misterio y thriller, una segunda revelación) y la ambientación un momento propio que siempre llega con el giro.
-# Solo en los mundos con «forma» 2: los de antes siguen con sus pasos (no se pueden mover a mitad de partida)
-SHAPE_VERSION = "2"
-TWO_REVEALS = ("misterio", "thriller")  # tramas de intriga: más de una verdad que se tambalea
+# La forma depende también de lo elegido (Miguel: «que se sientan más distintivas»): la duración da los actos (ACTS) y
+# la ambientación un momento propio que siempre llega con el giro. Forma 2 (6 dic) añadía subtrama y segunda
+# revelación; la 3 (7 dic) las quita: manda el objetivo final. Los mundos de antes siguen con sus pasos
+SHAPE_VERSION = "3"
 
 
 def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str, str]:
@@ -109,7 +119,7 @@ def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str,
     for i in range(len(order) - 1, 0, -1):  # barajadas
         j = rng.randrange(i + 1)
         order[i], order[j] = order[j], order[i]
-    act2 = DURATIONS.get(duration, (0, 0, 0))[1]
+    act2 = act_sizes(duration)[1]
     spots = list(range(1, act2)) if act2 >= 3 else list(range(act2 + 1))  # en las largas, ni pegada al enlace ni al giro
     shape = {"rotacion": ",".join(order), "revelacion_en": str(pick(spots)),
              "revelacion": pick(["trama", "trama", *REVELATIONS]), "forma": SHAPE_VERSION}
@@ -118,13 +128,6 @@ def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str,
         shape["revelacion"] = "trama"
     elif setup.get("trama_tipo") and shape["revelacion"] != "trama" and rng.randrange(2):  # la del tipo, más a menudo
         shape["revelacion"] = "trama"
-    if duration == "larga" or (duration == "media" and plot_keys[:1] and plot_keys[0] in TWO_REVEALS):
-        first = int(shape["revelacion_en"])
-        others = [n for n in range(act2 + 1) if n != first] or [first]
-        shape["segunda_en"] = str(pick(others))
-        shape["segunda_revelacion"] = pick([k for k in ("trama", *REVELATIONS) if k != shape["revelacion"]])
-    if duration == "larga":
-        shape["subtrama"] = pick(SUBPLOT_SEEDS)
     text = " ".join(setup.get("ambientacion") or []).lower()
     moments = [m for word, bag in SETTING_SEEDS.items() if word in text for m in bag.get("momentos", [])]
     if moments:
@@ -1740,4 +1743,4 @@ def place_line(world: dict | None, place: str) -> str:
 
 def first_places(setup: dict) -> int:
     """Lugares que se piden al crear la aventura: los de la misión (3) o, con duración, los del acto I."""
-    return DURATIONS[setup["duracion"]][0] if setup.get("duracion") in DURATIONS else 3
+    return act_sizes(setup["duracion"])[0] if setup.get("duracion") in DURATIONS else 3  # se crea con forma 3

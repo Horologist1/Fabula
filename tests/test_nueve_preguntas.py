@@ -25,7 +25,7 @@ def test_cada_duracion_tiene_sus_misiones_y_los_sucesos_en_su_sitio():
 def test_los_rostros_se_turnan_y_la_ultima_mision_es_del_adversario():
     assert mission_faces("corta") == ["rostro_cambia", "rostro_acecho", "rostro_aprovecha"]
     assert mission_faces("larga")[-1] == "rostro_aprovecha" and len(set(mission_faces("larga"))) == 3
-    assert first_places({"duracion": "corta"}) == 1 and first_places({}) == 3
+    assert first_places({"duracion": "corta"}) == 2 and first_places({}) == 3
     roles = plots.PLOTS["romance"]["roles"]
     rule = places_rule({"duracion": "media", "trama": ["romance"]}, 2, roles)
     assert roles["rostro_cambia"] in rule and roles["rostro_acecho"] in rule

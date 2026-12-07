@@ -185,15 +185,15 @@ def test_cada_carta_de_la_tirada_trae_el_elemento_de_su_mision():
     kinds = ["prologo"] + ["mision"] * 3 + ["suceso"] + ["mision"] * 7 + ["climax", "despues"]
     placed = elements.deal_spread(dealt, kinds)
     assert [e["paso"] for e in placed] == [i for i, k in enumerate(kinds) if k == "mision"]
-    assert sum(1 for e in placed if e.get("rostro")) <= 3
+    assert sum(1 for e in placed if e.get("rostro")) <= 6  # como mucho dos papeles por rostro
     short = elements.deal_spread(dealt[:3], kinds)  # menos elementos que misiones: cada uno en la de su carta
     assert [e["paso"] for e in short] == [1, 2, 3]
-    # Miguel (7 dic): solo traen elemento las cartas que abren los actos (y dos más en la larga); las demás tiñen
+    # Miguel (7 dic): un elemento por acto, en la carta que lo abre; las demás cartas solo tiñen su misión
     few = elements.from_spread(cards, duration="larga")
-    assert [e["n"] for e in few] == [1, 4, 6, 8, 10]
+    assert [e["n"] for e in few] == [1, 4, 9]
     missions = [i for i, k in enumerate(kinds) if k == "mision"]
-    assert [e["paso"] for e in elements.deal_spread(few, kinds)] == [missions[n - 1] for n in (1, 4, 6, 8, 10)]
-    assert [len(elements.from_spread(cards[:n], duration=d)) for n, d in ((3, "corta"), (5, "media"))] == [2, 3]
+    assert [e["paso"] for e in elements.deal_spread(few, kinds)] == [missions[n - 1] for n in (1, 4, 9)]
+    assert [len(elements.from_spread(cards[:n], duration=d)) for n, d in ((3, "corta"), (5, "media"))] == [1, 2]
 
 
 def test_la_carta_de_cada_mision_es_la_de_la_tirada(tmp_path):
@@ -211,7 +211,7 @@ def test_la_carta_de_cada_mision_es_la_de_la_tirada(tmp_path):
     missions = [i for i, k in enumerate(kinds) if k == "mision"]
     spread = omens.spread(setup)
     assert [state["cartas_pasos"][i]["carta"] for i in missions] == [c["carta"] for c in spread]
-    assert [e["paso"] for e in state["elementos"]] == [missions[0], missions[2]]  # corta: cartas 1 y 3
+    assert [e["paso"] for e in state["elementos"]] == [missions[0]]  # corta: un acto, un elemento
     from fabula.models.world import places_rule, ROLES
     assert "y va de presente (lo que está en juego ahora)" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
 
@@ -229,7 +229,7 @@ def test_la_tirada_del_formulario_ensena_huecos_y_elementos(tmp_path):
     assert len(empty["huecos"]) == 10 and not empty["tirada"] and empty["nombre"] == "Cruz celta"
     drawn = controller.draw_story({"duracion": "corta", "elementos": ["fiesta"]})
     assert [h["titulo"] for h in drawn["huecos"]] == ["Pasado", "Presente", "Futuro"]
-    assert [bool(c["elemento"]) for c in drawn["tirada"]] == [True, False, True]  # la 2.ª solo tiñe su misión
+    assert [bool(c["elemento"]) for c in drawn["tirada"]] == [True, False, False]  # las otras solo tiñen su misión
     assert sum(c["elegido"] for c in drawn["tirada"]) == 1
     same = controller.draw_story(drawn["cartas"] | {"duracion": "corta"}, draw=False)  # al desmarcar: mismas cartas
     assert [c["carta"] for c in same["tirada"]] == [c["carta"] for c in drawn["tirada"]]
@@ -590,20 +590,23 @@ def test_saltos_de_tiempo_y_escenas_atascadas_llegan_justo_antes_de_la_voz(tmp_p
     assert not any("turnos igual" in s for s in system)  # la pauta suave no se suma a la del suceso
 
 
-def test_cada_elemento_se_ata_al_arco_y_al_objetivo_final():
-    """Miguel (7 dic): un elemento de personaje es el arco de su rostro (con la carta del elemento al final), y todos
-    se cierran antes del clímax empujando hacia el objetivo final."""
+def test_los_elementos_son_recursos_y_se_combinan_en_los_rostros():
+    """Miguel (7 dic): un mentor, un rival o un interés romántico no son una trama, solo elementos que el jugador puede
+    usar; y pueden salir combinados (un mentor puede ser el interés romántico)."""
     from fabula.models import elements
     mentor = {"clave": "mentor", "paso": 1, "carta": "El Ermitaño", "invertida": True, "rostro": True}
     loss = {"clave": "perdida", "paso": 3, "carta": "La Muerte", "invertida": False}
     role = elements.CHARACTER_ROLES["mentor"][0][1] + " y interés romántico"
-    assert elements.character_element(role, [loss, mentor]) is mentor
-    assert elements.character_element("otra cosa", [mentor]) is None
-    assert "paga el precio" in elements.arc_line("Raúl", mentor, 2) and "sale mal" in elements.arc_line("Raúl", mentor, 2)
-    assert "sale" not in elements.arc_line("Raúl", mentor, 0)
-    line = elements.story_line([mentor, loss], 2)
-    assert "un mentor (en contra)" in line and "por llegar: una pérdida" in line and "objetivo final" in line
-    assert "cierra los que sigan abiertos" in elements.story_line([mentor, loss], 5, climax=True)
-    assert "Antes del clímax" in " ".join(elements.narrator_lines([mentor, loss], 4, "mision", last=True))
-    climax = " ".join(elements.narrator_lines([mentor, loss], 5, "climax"))
-    assert "un mentor (en contra)" in climax and "una pérdida (a favor)" in climax
+    assert elements.character_elements(role, [loss, mentor]) == [mentor]
+    assert elements.character_elements("otra cosa", [mentor]) == []
+    # en su misión se presenta como recurso; después, solo junto a su ficha, sin repetirlo cada turno como orden
+    now = " ".join(elements.narrator_lines([mentor, loss], 1))
+    assert "puede usar" in now and "pídele" not in now.lower()
+    assert elements.narrator_lines([mentor, loss], 2) == []
+    assert "le pide consejo" in elements.use_line("Raúl", [mentor], role, 2) and not elements.use_line("Raúl", [mentor], role, 0)
+    [row] = elements.resources([mentor], 2, {"Raúl": role, "Sara": "otra"})
+    assert row["titulo"] == "Raúl · Un mentor" and row["uso"].startswith("Pídele consejo") and "Ermitaño" in row["carta"]
+    # sin hueco libre, un elemento de personaje se combina con el rostro de su primera preferencia (dos como mucho)
+    cast = elements.cast_roles(["mentor", "traicion", "aliado"])
+    assert len(cast) == 2 and any("+" in held for held, _ in cast.values())
+    assert set(elements.cast_keys(["mentor", "traicion", "aliado"])) == {"mentor", "traicion", "aliado"}

@@ -2556,6 +2556,8 @@ function spreadCards(data) {
   };
   return [card(el("h3", null, "El mundo"), tarotTable(data.tirada)),
           data.cartas_pasos.length && card(el("h3", null, "Los pasos de la aventura"), ...data.cartas_pasos.map(row)),
+          data.recursos?.length && card(el("h3", null, "Lo que tienes"),
+                                        ...data.recursos.map((r) => field(r.titulo, r.uso))),
           data.elementos?.length && card(el("h3", null, "Elementos de la historia"), ...data.elementos.map(row))]
     .filter(Boolean);
 }

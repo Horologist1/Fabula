@@ -845,7 +845,7 @@ como «descifrar la cifra» el narrador no sabía la respuesta y la escena daba 
   derecha: quien protagoniza la misión (o quien la propuso) trae lo que faltaba; invertida: el rival se adelanta y se
   sabe a un precio. `state["desenlace"]` hace que tras ese turno se pase de paso (no da punto de ficha).
 
-### Elementos atados a la estructura (2026-12-07, Miguel eligió «las tres cosas»)
+### Elementos atados a la estructura (2026-12-07, Miguel eligió «las tres cosas»; SUSTITUIDO por la forma 3, abajo)
 - **Menos elementos.** Solo traen elemento las cartas de `elements.ELEMENT_CARDS`: corta 1.ª y 3.ª, media 1.ª, 3.ª y
   5.ª (las de acto), larga 1.ª, 4.ª, 6.ª, 8.ª y 10.ª (antes, uno por carta: 10 en la larga, sueltos y repetidos). Cada
   elemento va a la misión de su carta (`deal_spread`); todas las cartas siguen tiñendo su misión (`_deal_steps`).
@@ -857,3 +857,21 @@ como «descifrar la cifra» el narrador no sabía la respuesta y la escena daba 
   lo que lee la IA (en juego, por llegar, que ninguno quede suelto). Al narrador: en la última misión antes del clímax,
   que se cierren los abiertos; en el clímax, los que van a favor ayudan y los que van en contra estorban
   (`narrator_lines` con `kind`/`last`).
+
+### Forma 3: actos según la duración y elementos como recursos (2026-12-07, Miguel: «Sí, todo junto»)
+Miguel: «un mentor o un rival o un love interest no deberían ser una trama en sí, solo elementos que el jugador puede
+usar; la prioridad es el objetivo final, no cerrar todo e ir saltando de una cosa a otra». Deshace el arco por
+elemento y el «cerrar todos antes del clímax» de la sección anterior.
+- **Actos** (`world.ACTS`, `act_sizes`, `SHAPE_VERSION` "3"): corta, un acto (2 misiones, giro, 1); media, dos (2,
+  giro, 3); larga, tres (3, enlace, 5 con una revelación, giro, 2). Sin subtrama ni segunda revelación (`new_shape` ya
+  no las sortea). Los mundos de forma 1 y 2 siguen con `DURATIONS` y sus pasos de antes (`steps._steps`).
+- **Un elemento por acto**, en la carta que lo abre (`omens.ACT_CARDS` corta (0,), media (0, 2), larga (0, 3, 8);
+  `elements.element_cards`). Las demás cartas solo tiñen su misión.
+- **Recursos, no tramas.** El elemento entra solo en su misión (`narrator_lines`: el de personaje se presenta como
+  algo que el protagonista puede usar; el de giro cambia el camino hacia el objetivo sin abrir otra historia). Después
+  no es una orden de cada turno: va junto a la ficha de quien está en escena (`elements.use_line`, `USES`) y en el
+  panel «Lo que tienes» (`elements.resources`, `sheets()["recursos"]`). El desenlace por tiempo prefiere al rival del
+  elemento como quien se adelanta y al mentor o aliado como quien ayuda (`TurnPrompt._outcome`).
+- **Combinados.** `cast_roles` combina un elemento de personaje sin hueco libre con el rostro de su primera preferencia
+  (dos como mucho: «mentor+aliado»); `cast_keys` da {elemento: rostro}. El interés romántico ya es uno de los rostros,
+  así que un mentor o un rival pueden serlo.

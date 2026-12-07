@@ -69,14 +69,25 @@ NOT_IN_SURPRISE = ("fiesta",)  # salía demasiado (Miguel): en «sorpresa», nun
 
 
 def cast_roles(keys: list[str]) -> dict[str, tuple[str, str]]:
-    """Los elementos de personaje que han salido, cada uno en un rostro libre: {clave del rostro: (elemento, papel)}.
-    Si dos quieren el mismo, el segundo va a su siguiente preferencia; si no cabe, queda solo como elemento de su paso."""
+    """Los elementos de personaje que han salido, cada uno en un rostro: {clave del rostro: (elementos, papel)}
+    («mentor» o «aliado+pasado»). Si dos quieren el mismo, el segundo va a su siguiente preferencia; si no queda
+    ninguno libre, se combina con el que ya está en su primera preferencia (como mucho dos por rostro: Miguel, «un
+    mentor puede ser love interest y así»)."""
     cast = {}
-    for key in keys:
-        slot = next(((s, text) for s, text in CHARACTER_ROLES.get(key, []) if s not in cast), None)
+    for key in dict.fromkeys(keys):
+        prefs = CHARACTER_ROLES.get(key, [])
+        slot = next(((s, text) for s, text in prefs if s not in cast), None)
         if slot:
             cast[slot[0]] = (key, slot[1])
+        elif shared := next(((s, text) for s, text in prefs if "+" not in cast[s][0]), None):
+            held, role = cast[shared[0]]
+            cast[shared[0]] = (f"{held}+{key}", f"{role}; además, {shared[1]}")
     return cast
+
+
+def cast_keys(keys: list[str]) -> dict[str, str]:
+    """{elemento: clave del rostro que lo es} para los elementos de personaje que han caído en un rostro."""
+    return {key: slot for slot, (held, _) in cast_roles(keys).items() for key in held.split("+")}
 
 
 def seed_line(keys: list[str]) -> str:
@@ -127,8 +138,8 @@ def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random,
     zones = {"pronto": slots[:third], "medio": slots[third:len(slots) - third] or slots,
              "tarde": slots[len(slots) - third:], "cualquiera": slots}
     used, dealt = set(), []
-    cast_keys = {element for element, _ in cast_roles(keys).values()}
-    slot_of = {element: slot for slot, (element, _) in cast_roles(keys).items()}
+    slot_of = cast_keys(keys)
+    cast_keys_ = set(slot_of)
     for key in keys:
         zone = zones[ELEMENTS[key][4]]
         if key in slot_of and faces:  # un elemento de personaje, en la mini-misión que protagoniza su rostro
@@ -138,7 +149,7 @@ def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random,
         step = rng.choice(free)
         used.add(step)
         dealt.append({"clave": key, "paso": step} | draw_vision(decks, rng))
-        if key in cast_keys:  # es uno de los rostros: en su paso llega su momento, no aparece de la nada
+        if key in cast_keys_:  # es uno de los rostros: en su paso llega su momento, no aparece de la nada
             dealt[-1]["rostro"] = True
     return sorted(dealt, key=lambda e: e["paso"])
 
@@ -180,19 +191,16 @@ def from_card(card: str) -> str:
     return low if figure in LOW else high
 
 
-# Qué cartas de la tirada traen elemento (posición, desde 0), según la duración: las que abren los actos y, en la
-# larga, dos más (Miguel, 7 dic: un elemento por carta eran 10 en la larga, sueltos y repetidos). Las demás cartas solo
-# tiñen su misión
-ELEMENT_CARDS = {"corta": (0, 2), "media": (0, 2, 4), "larga": (0, 3, 5, 7, 9)}
-
-
 def element_cards(duration: str, count: int) -> list[int]:
-    """Las posiciones de la tirada (desde 0) que traen elemento; sin duración conocida, todas."""
-    return [i for i in ELEMENT_CARDS.get(duration, range(count)) if i < count]
+    """Las posiciones de la tirada (desde 0) que traen elemento: las que abren los actos (omens.ACT_CARDS), uno por
+    acto (Miguel, 7 dic: un elemento por carta eran 10 en la larga, sueltos y repetidos); las demás cartas solo tiñen
+    su misión. Sin duración conocida, todas."""
+    from fabula.models.omens import ACT_CARDS
+    return [i for i in ACT_CARDS.get(duration, range(count)) if i < count]
 
 
 def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "") -> list[dict]:
-    """Un elemento por cada carta de la tirada que lo trae (omens.spread, ELEMENT_CARDS), en orden: [{"clave", "n",
+    """Un elemento por cada carta de la tirada que lo trae (omens.spread, element_cards), en orden: [{"clave", "n",
     "carta", "invertida"}]. Los que marcó el jugador ocupan un hueco cada uno (el que mejor le encaja según
     ELEMENTS[…][4]) y mantienen la carta de ese hueco, que decide si va a favor o en contra; se marcan con "elegido"."""
     chosen = set(element_cards(duration, len(cards)))
@@ -223,7 +231,7 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
         [i for i, kind in enumerate(kinds) if kind in SLOT_KINDS]
     if not missions or not dealt:
         return []
-    cast = {element for element, _ in cast_roles([e["clave"] for e in dealt]).values()}
+    cast = set(cast_keys([e["clave"] for e in dealt]))
     out = []
     for i, e in enumerate(dealt):
         if len(dealt) < len(missions) and 0 < e.get("n", 0) <= len(missions):  # la misión de su carta
@@ -247,91 +255,74 @@ def reveal_line(element: dict) -> str:
     return f"**Elemento: {NAMES[element['clave']]}** · {label(element['carta'], element['invertida'])}"
 
 
-# El arco de un rostro que es un elemento de personaje (Miguel, 7 dic): en vez del arco genérico (arcs.STAGES), el del
-# elemento, por partes; al final, la carta del elemento (no otra) decide si cambia o se rompe
-ELEMENT_ARCS = {
-    "mentor": ("te enseña y te abre puertas; su ayuda parece no tener precio",
-               "lo que calla o lo que pide a cambio empieza a pesar",
-               "le llega su prueba: paga el precio de haberte ayudado"),
-    "traicion": ("es de tu confianza y te ayuda de verdad, o eso parece",
-                 "algo no encaja: un silencio, una cita a escondidas, una mentira pequeña",
-                 "cambia de bando, o elige quedarse a tu lado contra lo que le convenía"),
-    "rival": ("compite contigo por lo mismo, cada uno por su lado",
-              "la rivalidad sube de tono: se adelanta, te pisa o te salva por orgullo",
-              "llega el choque final entre los dos por lo que ambos queréis"),
-    "aliado": ("no se fía de ti ni tú de él", "os une algo concreto: una deuda, un enemigo común, un favor",
-               "su ayuda llega cuando más falta, o se cobra lo que le debes"),
-    "pasado": ("trae algo de tu pasado que aún no se entiende del todo", "lo que sabe de ti sale a la luz o te aprieta",
-               "o se arregla lo que quedó roto entre vosotros, o te lo echa en cara para siempre"),
-    "protegido": ("depende de ti y te frena", "empieza a valerse por sí mismo, o el peligro va a por él",
-                  "su destino se decide: le salvas o le pierdes"),
+# Los elementos son recursos, no tramas (Miguel, 7 dic: «un mentor o un rival o un love interest no deberían ser una
+# trama en sí, solo elementos que el jugador puede usar; la prioridad es el objetivo final»). El de personaje es uno de
+# los rostros, y queda a mano: (lo que sabe el narrador, lo que ve el jugador en «Lo que tienes»)
+USES = {
+    "mentor": ("si el protagonista le pide consejo, le da una pista de la misión, o la respuesta si ya lo ha intentado",
+               "Pídele consejo: te da una pista"),
+    "aliado": ("si el protagonista le pide ayuda, le ayuda una vez de verdad, aunque sea por su propio interés",
+               "Pídele ayuda: te echa una mano una vez"),
+    "rival": ("va detrás de lo mismo que el protagonista: si se retrasa, se adelanta; se le puede ganar, engañar o "
+              "convencer de pactar", "Va detrás de lo mismo que tú: gánale o pacta"),
+    "protegido": ("depende del protagonista: protegerle le da fuerzas y, a veces, una ayuda pequeña",
+                  "Depende de ti: protegerle te da fuerzas"),
+    "pasado": ("sabe algo del pasado del protagonista: puede ser una llave o un arma en su contra",
+               "Sabe algo de tu pasado: puede abrirte puertas o usarlo en tu contra"),
+    "traicion": ("ayuda de verdad mientras le conviene; su ayuda tiene un precio",
+                 "Te ayuda mientras le conviene: su ayuda tiene precio"),
 }
-ARC_TURN = ("y sale bien: se abre, cumple o se redime", "y sale mal: se rompe, falla o se pierde")
 
 
-def character_element(role: str, dealt: list[dict]) -> dict | None:
-    """El elemento de personaje que es este rostro (por su papel, el de CHARACTER_ROLES), si salió en la tirada."""
+def character_elements(role: str, dealt: list[dict]) -> list[dict]:
+    """Los elementos de personaje que es este rostro (por su papel, el de CHARACTER_ROLES), si salieron en la tirada.
+    Uno o dos: un mentor puede ser además el interés romántico, o un aliado venir de tu pasado (Miguel)."""
     role = (role or "").lower()
-    for e in dealt:
-        if e.get("rostro") and any(role.startswith(text.lower()) for _, text in CHARACTER_ROLES.get(e["clave"], [])):
-            return e
-    return None
+    return [e for e in dealt if e.get("rostro")
+            and any(text.lower() in role for _, text in CHARACTER_ROLES.get(e["clave"], []))]
 
 
-def arc_line(name: str, element: dict, stage: int) -> str:
-    """El arco de un rostro que es un elemento: su tramo y, al final, hacia dónde le lleva la carta del elemento."""
-    text = f"Arco de {name} ({NAMES[element['clave']].lower()}): {ELEMENT_ARCS[element['clave']][stage]}"
-    return text + (f", {ARC_TURN[1 if element['invertida'] else 0]}" if stage == 2 else "") + "."
+def use_line(name: str, dealt: list[dict], role: str, step: int) -> str:
+    """Para el narrador, junto a la ficha de quien está en escena: cómo puede usarle el protagonista (desde el paso en
+    que ha llegado su momento). "" si no es un elemento o aún no ha llegado."""
+    uses = [USES[e["clave"]][0] for e in character_elements(role, dealt) if e["paso"] <= step and e["clave"] in USES]
+    return f"Recurso del protagonista: {name} " + "; y ".join(uses) + "." if uses else ""
 
 
-def story_line(elements: list[dict], step: int, climax: bool = False) -> str:
-    """Para preparar cada gran momento: los elementos en juego y los que faltan, atados al objetivo final."""
-    known = [e for e in elements if e["clave"] in ELEMENTS]
-    if not known:
-        return ""
-    side = lambda e: "en contra" if e["invertida"] else "a favor"
-    played = list(dict.fromkeys(f"{NAMES[e['clave']].lower()} ({side(e)})" for e in known if e["paso"] <= step))
-    coming = list(dict.fromkeys(NAMES[e["clave"]].lower() for e in known if e["paso"] > step))
-    text = "Elementos de la historia" + (f" en juego: {', '.join(played)}" if played else "") \
-        + (f"; por llegar: {', '.join(coming)}" if coming else "") + "."
-    return text + (" Este momento cierra los que sigan abiertos: lo que va a favor ayuda y lo que va en contra "
-                   "estorba." if climax else " Ninguno queda suelto: cada uno acerca o complica el objetivo final y "
-                   "se cierra antes del clímax.")
+def resources(dealt: list[dict], step: int, faces: dict[str, str]) -> list[dict]:
+    """«Lo que tienes» (panel): los rostros que son elemento y ya han llegado, con su uso. `faces`: {nombre: papel}."""
+    rows = []
+    for name, role in faces.items():
+        for e in character_elements(role, dealt):
+            if e["paso"] <= step and e["clave"] in USES:
+                rows.append({"titulo": f"{name} · {NAMES[e['clave']]}", "uso": USES[e["clave"]][1],
+                             "carta": label(e["carta"], e["invertida"])})
+    return rows
 
 
-def narrator_lines(elements: list[dict], step: int, kind: str = "", last: bool = False) -> list[str]:
-    """Para el narrador: los elementos que entran en este paso (con su carta) y, en una línea, los que ya entraron.
-    `kind` «climax»: los que pesan en el desenlace; `last`: la última misión, donde se cierran los abiertos."""
+def narrator_lines(elements: list[dict], step: int) -> list[str]:
+    """Para el narrador, solo en el paso al que llega cada elemento (uno por acto): qué entra y con qué carta. Después
+    no se le recuerda cada turno: el de personaje queda como recurso en la ficha de su rostro (use_line) y el de giro
+    ya ha cambiado el camino. Nada de tramas aparte: todo sirve al objetivo de la misión."""
     lines = []
     for e in elements:
         if e["paso"] == step and e["clave"] in ELEMENTS:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
             # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
+            side = reversed_ if e["invertida"] else upright
             if e.get("vuelve"):  # ya salió antes en la tirada: no es otro nuevo
                 who = "el mismo personaje (nadie nuevo)" if e["clave"] in CHARACTERS else "lo mismo de antes"
                 lines.append(f"Vuelve un elemento que ya entró en la historia: {name.lower()}. Es {who}, que regresa "
-                             f"con más fuerza; {reversed_ if e['invertida'] else upright}. Ligado a lo que ya pasa.")
+                             f"con más fuerza; {side}. Dentro de esta misión, sin abrir otra historia.")
             elif e.get("rostro"):  # ya está en la historia: es uno de los rostros
-                lines.append(f"Elemento de la historia que llega a su momento en este paso: {name.lower()} ({what}), "
-                             f"que es uno de los rostros (el de ese papel); {reversed_ if e['invertida'] else upright}. "
-                             "Que se note ahora, ligado a lo que ya pasa.")
+                use = USES.get(e["clave"], ("", ""))[0]
+                lines.append(f"En esta misión se ve que uno de los rostros (el de ese papel) es {name.lower()} "
+                             f"({what}); {side}." + (f" Desde ahora, {use}." if use else "")
+                             + " Es algo que el protagonista puede usar, no una historia aparte.")
             else:
-                lines.append(f"Elemento de la historia que entra en este paso: {name.lower()} ({what}); "
-                             f"{reversed_ if e['invertida'] else upright}. "
-                             "Introdúcelo con naturalidad, ligado a lo que ya pasa (si ya estaba sembrado, que estalle).")
-    past = list(dict.fromkeys(NAMES[e["clave"]].lower() for e in elements if e["paso"] < step and e["clave"] in ELEMENTS))
-    if past and kind == "climax":
-        side = lambda e: "en contra" if e["invertida"] else "a favor"
-        weigh = list(dict.fromkeys(f"{NAMES[e['clave']].lower()} ({side(e)})" for e in elements
-                                   if e["paso"] < step and e["clave"] in ELEMENTS))
-        lines.append("En el clímax pesan los elementos de la historia: " + ", ".join(weigh) + ". Lo que va a favor "
-                     "ayuda al protagonista y lo que va en contra le estorba; que ninguno quede sin cerrar.")
-    elif past and last:
-        lines.append("Antes del clímax, que se cierren los elementos que sigan abiertos (" + ", ".join(past)
-                     + "), cada uno empujando hacia el objetivo final.")
-    elif past:
-        lines.append("Elementos que ya han entrado en la historia (que sigan pesando y acerquen o compliquen el "
-                     "objetivo final): " + ", ".join(past) + ".")
+                lines.append(f"Entra en esta misión: {name.lower()} ({what}); {side}. Que cambie el camino hacia el "
+                             "objetivo de la misión (da ventaja, mete prisa o cierra una puerta), sin abrir una "
+                             "historia aparte (si ya estaba sembrado, que estalle).")
     return lines
 
 

@@ -534,9 +534,7 @@ class TurnPrompt:
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *elements.narrator_lines(state.get("elementos", []), i, kinds[i] if i < len(kinds) else "",
-                                                  "climax" in kinds and i < len(kinds) and kinds[i] == "mision"
-                                                  and "mision" not in kinds[i + 1:kinds.index("climax")])])
+                         *elements.narrator_lines(state.get("elementos", []), i)])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
         """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
@@ -624,11 +622,7 @@ class TurnPrompt:
             return []
         n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
         step = min(1, state.get("capitulo", 0)) if rumors.free(setup) else arcs.stage(n, parts)  # libre: sin final
-        dealt = state.get("elementos", [])
-        # el rostro que es un elemento de personaje (mentor, rival…) sigue el arco de su elemento, con su carta
-        return [elements.arc_line(c.name, e, step) if (e := elements.character_element(c.sections[ROLE], dealt))
-                and not rumors.free(setup) else arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name))
-                for c in present if c.sections.get(ROLE)]
+        return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
 
     def _landmarks(self, setup: dict) -> tuple[int, int]:
         """(paso de la revelación, paso del giro): antes de la revelación se siembran pistas del secreto; antes del
@@ -818,6 +812,16 @@ class TurnPrompt:
         rival = face_name(world, roles, "rostro_aprovecha")
         face = face_name(world, roles, step_faces(world, step_duration(setup)).get(i, ""))
         helper = next((n for n in (face, world.get("rostro_mision", "")) if n and n != rival), "")
+        # los recursos que ya tienes mandan (elements.USES): el rival que va detrás de lo mismo se adelanta; el mentor
+        # o el aliado traen lo que faltaba
+        dealt = [e for e in state.get("elementos", []) if e["paso"] <= i]
+        for entry in world.get("rostros", []):
+            name, _, role = entry.partition(":")
+            keys = {e["clave"] for e in elements.character_elements(role, dealt)}
+            if "rival" in keys:
+                rival = name.strip()
+            elif keys & {"mentor", "aliado"}:
+                helper = name.strip()
         cards = state.get("cartas_pasos", [])
         reversed_card = bool(i < len(cards) and cards[i].get("invertida"))
         return outcome_line((state.get("claves_paso") or {}).get(str(i), {}), state.get("objetivo", ""), helper,
@@ -910,8 +914,11 @@ class TurnPrompt:
                                     self._ellipsis_line(state, pulse) if calm else "",
                                     self._memory_line(state, present)] if line]
         if present:
+            dealt, now = state.get("elementos", []), state.get("paso", 0)
             parts.append("Personajes en escena:\n\n"
-                         + "\n\n".join(c.card(text, feel.narrator_line(c.feelings, self._hidden(setup)))
+                         + "\n\n".join("\n".join(filter(None, [
+                             c.card(text, feel.narrator_line(c.feelings, self._hidden(setup))),
+                             elements.use_line(c.name, dealt, c.sections.get(ROLE, ""), now)]))  # lo que puedes usar
                                          for c in present))
         known = facts.load(state)
         if alive := [c for c in absent if not facts.is_dead(known, c.name)]:
