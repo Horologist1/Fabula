@@ -3068,8 +3068,8 @@ $("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
 
 // --- Compartir (Miguel, 7 dic): un turno, una escena o toda la partida, como texto o como página con retratos ---
-// Se eligen los mensajes pulsándolos (Mayús+clic: todo el tramo). Desde un mensaje del narrador, «Compartir» ya
-// trae ese turno elegido (tu acción y lo que se narra); desde la barra de arriba, toda la partida.
+// Se eligen los mensajes pulsándolos (Mayús+clic: todo el tramo). Por defecto, uno solo (Miguel, 7 dic): desde un
+// mensaje del narrador, ese; desde la barra de arriba, el último mensaje del narrador.
 const SHARE_ROLES = ["user", "assistant", "note", "tarot", "thought"];
 let sharing = false, lastPicked = null;
 const shareables = () => [...log.children].filter((m) => m.classList.contains("msg") && SHARE_ROLES.some((r) => m.classList.contains(r)));
@@ -3099,17 +3099,18 @@ function stopSharing() {
   log.querySelectorAll(".msg.picked").forEach((m) => m.classList.remove("picked"));
   $("shareBar").hidden = true;
 }
-$("shareBtn").onclick = () => sharing ? stopSharing()
-  : startSharing(shareables().filter((m) => m.classList.contains("user") || m.classList.contains("assistant")));
+$("shareBtn").onclick = () => {
+  if (sharing) return stopSharing();
+  const all = shareables(), last = all.filter((m) => m.classList.contains("assistant")).pop() || all.pop();
+  startSharing(last ? [last] : []);
+};
 $("shareCancel").onclick = stopSharing;
 $("shareAll").onclick = () => { shareables().forEach((m) => m.classList.add("picked")); shareCount(); };
 $("shareNone").onclick = () => { log.querySelectorAll(".msg.picked").forEach((m) => m.classList.remove("picked")); shareCount(); };
 log.addEventListener("click", (e) => {
   const one = e.target.closest(".share-one");
-  if (one) {  // «Compartir» de un mensaje del narrador: ese turno (tu acción de antes y lo narrado)
-    const m = one.closest(".msg"), all = shareables(), i = all.indexOf(m);
-    const prev = all.slice(0, i).reverse().find((x) => x.classList.contains("user") || x.classList.contains("assistant"));
-    startSharing(prev && prev.classList.contains("user") ? [prev, m] : [m]);
+  if (one) {  // «Compartir» de un mensaje del narrador: solo ese (se añaden más pulsándolos)
+    startSharing([one.closest(".msg")]);
     return;
   }
   if (!sharing) return;
@@ -3128,7 +3129,7 @@ log.addEventListener("mouseover", (e) => {  // el botón aparece al pasar por un
   if (!m || sharing || m.querySelector(".share-one") || send.disabled && m === log.lastElementChild) return;
   const b = el("button", "share-one", "Compartir");
   b.type = "button";
-  b.title = "Compartir este turno (después puedes añadir o quitar mensajes)";
+  b.title = "Compartir este mensaje (después puedes añadir más pulsándolos)";
   m.append(b);
 });
 async function copyText(textToCopy) {
