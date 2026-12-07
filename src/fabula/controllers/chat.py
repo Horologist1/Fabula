@@ -55,7 +55,7 @@ Lo último que ha pasado:
 {last}
 {language}"""
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
-CLIMAX_TURN_LIMIT = 20   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
+CLIMAX_TURN_LIMIT = 10   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 MENTIONED_MAX = 30  # nombrados de pasada que se recuerdan (los últimos)
@@ -63,7 +63,7 @@ KNOWN_AFTER = 3  # escenas con un rostro para que su ficha diga lo que quiere y 
 WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
 SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
               "una IA de internet: pulsa «Cambiar» junto al modelo y elige «En internet, con tu clave».")
-EVENT_TURNS = (1, 4)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
+EVENT_TURNS = (1, 2)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 
 
 class ChatController(Trials, Painting, Adventure, TurnPrompt):
@@ -762,6 +762,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
         state["turno_rol"] = pulse == "rol"  # un turno de charla no cuenta para el tope del paso
+        if pulse == "desenlace":  # el juego ya ha escrito cómo se cierra la misión: tras este turno, se pasa
+            state["desenlace"] = state.get("paso", 0)
         last, streak = state.get("pulso") or ["", 0]
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
         if pulse == "retomar":
@@ -1089,7 +1091,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
                 beaten = (state.get("reto") or {}).get("paso") == step and state["reto"].get("superado")
                 achieved = (analysis.step_done or beaten) and in_step >= least
-                done = achieved or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
+                closed = state.pop("desenlace", None) == step  # el desenlace escrito por el juego ya se narró
+                done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
                 if kind == "mision" and asks_done(player_text):  # «¿qué falta?, ¿ya está?»: a la segunda, hecho
                     asked = state.get("pide_cierre") or {}
                     times = (asked.get("veces", 0) if asked.get("paso") == step else 0) + 1
@@ -1198,8 +1201,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if i >= len(steps) - 1:
             return ""
         kinds = self._kinds(setup)
-        return step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
+        goal = step_goal(steps[i][0], steps[i][1], kinds[i] if i < len(kinds) else "",
                          state.get("momentos", {}).get(str(i), ""))
+        key = (state.get("claves_paso") or {}).get(str(i), {}).get("clave", "")
+        if goal and key and i < len(kinds) and kinds[i] == "mision":  # cumplida en cuanto se sepa o se consiga
+            goal += f"; o, en cuanto el protagonista descubra o consiga esto: {key}"
+        return goal
 
     def _names(self, story: Story, setup: dict) -> list[str]:
         """Nombres propios de la historia (personajes, protagonista y lugares), para escribir bien los objetivos."""
@@ -1218,11 +1225,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         done = [g for g in [before.split(", porque")[0]] if g] + [h for h in state.get("halladas", [])][-3:]
         try:
             with self._measure(story, "objetivo"):
-                goal = refresh_goal(self.client, self._mission(setup), steps[i][0], planned, told,
-                                    facts.summary(facts.load(state), state.get("presentes", [])), done,
-                                    self._names(story, setup))
+                fresh = refresh_goal(self.client, self._mission(setup), steps[i][0], planned, told,
+                                     facts.summary(facts.load(state), state.get("presentes", [])), done,
+                                     self._names(story, setup)) or {}
         except (OSError, ValueError):
-            goal = ""
+            fresh = {}
+        goal = fresh.get("objetivo", "") if isinstance(fresh, dict) else ""
+        if isinstance(fresh, dict) and fresh.get("clave"):  # la respuesta escrita de esta misión (steps.clue_line)
+            state.setdefault("claves_paso", {})[str(i)] = {"clave": fresh["clave"], "pistas": fresh.get("pistas", [])}
         if goal and goal.split(", porque")[0].lower() != planned.split(", porque")[0].lower():
             state.setdefault("objetivos_paso", {})[str(i)] = goal
             return self._steps(setup, state)

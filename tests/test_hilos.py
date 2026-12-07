@@ -125,7 +125,7 @@ def test_el_pulso_sigue_lo_que_pide_la_escena(tmp_path):
     assert controller._pulse(setup, {"paso": mission, "turnos_en_paso": MAX_STEP_TURNS - PUSH_TURNS}) == "empuje"
     # un hilo olvidado vuelve, y no otra vez hasta pasados unos turnos
     threads.save(story.threads_path, {threads.OPEN: ["(Turno 1) Le debes un favor a Mira."], threads.CLOSED: []})
-    state = {"paso": mission, "turno": 9}
+    state = {"paso": mission, "turno": 9, "inicio_paso": 7}
     assert controller._pulse(setup, state, story) == "retomar"
     assert "Le debes un favor a Mira." in controller._scene_message(story, state, "", "retomar").content
     assert controller._pulse(setup, state | {"retomado": 8}, story) == "respiro"
@@ -388,3 +388,33 @@ def test_si_la_memoria_no_cabe_se_resume_por_trozos(tmp_path):
     assert "Condensado." in client.calls[-1]
     assert review.estimate_tokens(client.calls[-1]) <= review.BUDGET
     assert review.review(client, [("Vacío", [])], 1) == ""
+
+
+def test_la_mision_tiene_su_respuesta_y_se_cierra_con_un_desenlace(tmp_path):
+    """Tanda 3 (Miguel): con «descifrar la cifra» el narrador no sabía la respuesta y la escena daba vueltas 8 turnos;
+    al agotarse el tiempo, el «empuje» no servía y la misión pasaba en silencio."""
+    from fabula.controllers.turn_prompt import MAX_STEP_TURNS
+    from fabula.models.steps import clue_line, outcome_line
+    controller, _ = make(tmp_path, StoryClient([]))
+    story = Story(tmp_path / "p")
+    setup = ARIA | {"mundo": world(), "duracion": "corta"}
+    mission = controller._kinds(setup).index("mision")
+    key = {"clave": "la cifra es la fecha en que Antonio vendió la casa", "pistas": ["Sofía vio la venta"]}
+    state = {"paso": mission, "turno": 2, "inicio_paso": 2, "claves_paso": {str(mission): key}}
+    line = controller._step_line(setup, state)
+    assert key["clave"] in line and "Sofía vio la venta" in line and "dale una pista" in line
+    assert "Ya toca" in clue_line(key, MAX_STEP_TURNS // 2, MAX_STEP_TURNS)  # a media misión, la clave entera
+    # el analista la da por cumplida en cuanto se sepa
+    assert key["clave"] in controller._step_goal(setup, state, controller._steps(setup, state), mission)
+    # el último turno de la misión: el juego escribe lo que pasa
+    controller.rng.random = lambda: 0.99
+    last = state | {"turnos_en_paso": MAX_STEP_TURNS - 1}
+    assert controller._pulse(setup, last) == "desenlace"
+    text = controller._scene_message(story, last, "Miro el libro", "desenlace").content
+    assert "ESTE TURNO" in text and key["clave"] in text
+    assert "se adelanta" in outcome_line(key, "", "Mira", "Brenn", True)
+    assert "Mira aparece" in outcome_line(key, "", "Mira", "Brenn", False)
+    # sin clave, el objetivo
+    assert "Abrir la caja" in outcome_line({}, "Abrir la caja, porque sí", "", "", False)
+    # sin clave (falló la llamada), la regla corta solo con objetivos de averiguar o encontrar
+    assert clue_line({}, 1, 6, "Descifrar la cifra del libro") and not clue_line({}, 1, 6, "Recoger aceite")

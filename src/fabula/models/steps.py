@@ -347,8 +347,15 @@ aún tiene sentido, déjalo igual o retócalo. Si ya se ha hecho, ya no hace fal
 siguiente paso de verdad hacia la misión desde donde está la historia (lo que los personajes ya han decidido hacer, si \
 lo han dicho). Solo nombres que ya salen aquí.
 - porque: por qué ese objetivo acerca a la misión, de 4 a 12 palabras, en minúscula y sin la palabra «porque».
+- clave: lo que el protagonista descubre o consigue al cumplir ese objetivo, concreto y ya decidido (qué es, quién lo \
+sabe o lo tiene, dónde está), de 8 a 25 palabras. Si el objetivo es averiguar o descifrar algo, aquí va la respuesta \
+misma («la cifra es la fecha en que Antonio vendió la casa de los Robles»), no «la verdad sobre…».
+- pistas: dos pistas cortas (menos de 15 palabras cada una) que acercan a la clave sin darla entera: quién puede \
+contar algo, qué se puede mirar o dónde buscar.
 {language}"""
-REFRESH_SCHEMA = {"type": "object", "properties": {"objetivo": _TEXT, "porque": _TEXT}, "required": ["objetivo", "porque"]}
+REFRESH_SCHEMA = {"type": "object", "properties": {"objetivo": _TEXT, "porque": _TEXT, "clave": _TEXT,
+                                                   "pistas": {"type": "array", "items": _TEXT}},
+                  "required": ["objetivo", "porque", "clave", "pistas"]}
 
 
 def tidy_goal(text: str, names: list[str] = ()) -> str:
@@ -373,19 +380,61 @@ def goal_ok(text: str) -> bool:
 
 
 def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
-                 done: list[str] = (), names: list[str] = ()) -> str:
-    """El objetivo de la mini-misión a la que se llega, con su porqué («X, porque y»), al día con lo que ha pasado.
-    "" si la IA falla o lo que propone no es una frase de objetivo (entonces se queda el planeado)."""
+                 done: list[str] = (), names: list[str] = ()) -> dict:
+    """Al llegar a una mini-misión, una sola llamada: {"objetivo": «X, porque y» al día con lo que ha pasado ("" si
+    lo que propone no es una frase de objetivo: entonces se queda el planeado), "clave": lo que se descubre o consigue
+    al cumplirlo, "pistas": [dos pistas]}. La clave es la respuesta escrita de la misión (Miguel, tanda 3: con
+    objetivos como «descifrar la cifra», el narrador no sabía la respuesta y la escena daba vueltas 8 turnos).
+    {} si la IA falla."""
     prompt = REFRESH_PROMPT.format(mission=mission or "-", title=title, planned=planned or "-", story=story or "-",
                                    facts=facts_text or "-", done="; ".join(done) or "-", language=LANGUAGE)
     try:
-        data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=200)
+        data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=400)
     except (OSError, ValueError):
-        return ""
+        return {}
     if not isinstance(data, dict):
-        return ""
+        return {}
     goal = tidy_goal(_text(data.get("objetivo", ""), 16).replace(".", ","), names)
-    if not goal_ok(goal):
-        return ""
     why = re.sub(r"^porque\s+", "", _text(data.get("porque", ""), 14).strip(" ."), flags=re.IGNORECASE).replace(".", ",")
-    return tidy_goal(f"{goal}, porque {why}" if why else goal, names)
+    clues = data.get("pistas") if isinstance(data.get("pistas"), list) else []
+    return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",
+            "clave": _text(data.get("clave", ""), 30).rstrip("."),
+            "pistas": [c for c in (_text(c, 18).rstrip(".") for c in clues if isinstance(c, str)) if c][:2]}
+
+
+# --- cuando una mini-misión se acaba por tiempo: que pase algo de verdad ---
+# El «empuje» le pedía al narrador que acercara al protagonista al objetivo, y Gemma lo ignoraba (tanda 3: 4 turnos de
+# empuje sin cambio). Ahora, en el último turno de la misión, el juego escribe lo que ocurre: con la carta del paso
+# derecha, alguien trae lo que se buscaba; invertida, el rival se adelanta y se sabe a un precio
+
+SEEK_WORDS = re.compile(r"\b(averigu|descubr|descifr|encontr|busc|investig|saber|desentra|identific|localiz|"
+                        r"entender|comprend|interrog|sonsac)", re.IGNORECASE)
+
+
+def clue_line(key: dict, turns: int, most: int, goal: str = "") -> str:
+    """Lo que el narrador sabe de la misión (su clave y sus pistas) y cuándo soltarlo, según los turnos que lleva.
+    Sin clave (si la llamada falló), una regla corta, solo si el objetivo es averiguar o encontrar algo."""
+    if not key or not key.get("clave"):
+        return "Lo que hay que averiguar, decídelo tú y dalo cuando lo busque." if SEEK_WORDS.search(goal) else ""
+    clues = "; ".join(key.get("pistas") or [])
+    late = turns >= max(most // 2, 2)
+    when = ("Ya toca: si el protagonista hace o pregunta algo con sentido hacia ello, dale la clave entera este turno."
+            if late else "Cuando el protagonista busque, pregunte o actúe con sentido hacia ello, dale una pista nueva; "
+                         "a la segunda o tercera vez, la clave entera.")
+    return (f"Lo que se descubre o consigue en esta misión (tú lo sabes; el protagonista aún no): {key['clave']}."
+            + (f" Pistas que puedes dar: {clues}." if clues else "") + f" {when} Nadie da largas ni repite la misma "
+            "pregunta: cada turno de búsqueda trae algo nuevo.")
+
+
+def outcome_line(key: dict, goal: str, helper: str, rival: str, reversed_card: bool) -> str:
+    """El último turno de una misión que no se ha cumplido: lo que pasa sí o sí, escrito por el juego."""
+    what = (key or {}).get("clave") or goal.split(", porque")[0] or "lo que buscaba el protagonista"
+    if reversed_card:
+        who = rival or "quien se opone al protagonista"
+        return (f"ESTE TURNO, sin falta, se cierra esta misión: {who} se adelanta. Que el protagonista se entere de "
+                f"esto o lo consiga, pero a un precio (algo se pierde, alguien sale herido o {who} se lleva ventaja): "
+                f"{what}. Narra cómo pasa, con claridad; después, la historia sigue adelante.")
+    who = helper or "alguien de la historia"
+    return (f"ESTE TURNO, sin falta, se cierra esta misión: {who} aparece o actúa y trae lo que faltaba. Que el "
+            f"protagonista se entere de esto o lo consiga: {what}. Narra cómo pasa, con claridad; después, la historia "
+            "sigue adelante.")

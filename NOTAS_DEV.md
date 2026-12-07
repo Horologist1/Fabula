@@ -817,3 +817,20 @@ Miguel pidió ordenar lo subido hoy desde varios hilos. Sin cambiar el juego:
 - `steps.tidy_goal`: mayúscula inicial, sin punto final, «porque» seguido de minúscula salvo nombre propio.
   `steps.goal_ok`: frase que empieza por infinitivo y tiene 4 palabras o más; lo que no lo es no entra.
 - En los tests el repaso está apagado (conftest); `@pytest.mark.objetivo_al_dia` lo enciende.
+
+## Estructura: misiones que se cumplen y caben en la partida (2026-12-07, tras la tanda 3)
+Diagnóstico (partidas cortas de 20 turnos): ninguna pasaba del paso 3 de 7; la 1.ª misión duraba 11-14 turnos y casi
+siempre se cerraba por tiempo; el «empuje» lo ignoraba Gemma; el enlace agotaba siempre sus 4 turnos; con objetivos
+como «descifrar la cifra» el narrador no sabía la respuesta y la escena daba vueltas. Miguel eligió:
+- **La respuesta escrita de cada misión.** La misma llamada de `steps.refresh_goal` (al llegar a cada mini-misión)
+  devuelve ahora `{"objetivo", "clave", "pistas"}`: qué se descubre o consigue (la respuesta misma, no «la verdad
+  sobre…») y dos pistas. Va en `state["claves_paso"]`. El narrador la recibe en la línea del paso (`steps.clue_line`):
+  pistas cuando el jugador busca con sentido, y a media misión, la clave entera. Sin clave, una regla corta solo si
+  el objetivo es averiguar o encontrar algo (`SEEK_WORDS`: el tope de `test_coherencia` no daba para más). El analista da la misión por
+  cumplida en cuanto se descubre o consigue (`ChatController._step_goal`).
+- **Tamaños.** `STEP_TURNS` 3-8 / 2-6 / 1-4 (antes 3-12 / 2-10 / 1-7), `PUSH_TURNS` 2, `EVENT_TURNS` (1, 2),
+  `CLIMAX_TURN_LIMIT` 10. Una corta sin ninguna misión cumplida llega al clímax hacia el turno 23.
+- **Desenlace al agotarse el tiempo.** El último turno de una misión sin cumplir, el pulso es «desenlace»
+  (`TurnPrompt._pulse`): el juego escribe lo que pasa (`steps.outcome_line`, `TurnPrompt._outcome`). Carta del paso
+  derecha: quien protagoniza la misión (o quien la propuso) trae lo que faltaba; invertida: el rival se adelanta y se
+  sabe a un precio. `state["desenlace"]` hace que tras ese turno se pase de paso (no da punto de ficha).

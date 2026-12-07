@@ -18,8 +18,8 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
-from fabula.models.steps import FREE, adventure_kinds, adventure_steps
+from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
 from fabula.models import rumors
 
 
@@ -28,15 +28,16 @@ MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los v
 RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
 LOG_SENT = 12            # líneas del registro de la aventura que recibe el narrador (una por paso terminado)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
-MAX_STEP_TURNS = 10      # si en estos turnos no se cumple el paso, se pasa al siguiente igualmente
+MAX_STEP_TURNS = 6       # si en estos turnos no se cumple el paso, se cierra igualmente (con un desenlace, ver _pulse)
 # el ritmo da forma a las misiones (Miguel): (turnos mínimos, máximos) de cada mini-misión. Tranquilo: más largas y
-# empiezan con un respiro; trepidante: cortas y empiezan con tensión
-STEP_TURNS = {"tranquilo": (3, 12), "equilibrado": (2, MAX_STEP_TURNS), "trepidante": (1, 7)}
+# empiezan con un respiro; trepidante: cortas y empiezan con tensión. Antes 3-12 / 2-10 / 1-7: en la tanda 3 la
+# primera misión duraba 11-14 turnos y una partida corta no pasaba del paso 3 de 7 en 20 turnos; así cabe en unos 25
+STEP_TURNS = {"tranquilo": (3, 8), "equilibrado": (2, MAX_STEP_TURNS), "trepidante": (1, 4)}
 
 
 def step_turns(setup: dict) -> tuple[int, int]:
     return STEP_TURNS.get(setup.get("ritmo"), STEP_TURNS["equilibrado"])
-PUSH_TURNS = 3           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
+PUSH_TURNS = 2           # los últimos turnos antes de ese tope: el pulso empuja hacia el paso en vez de cortarlo de golpe
 COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para que el pulso lo traiga de vuelta
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
 RISE = 0.3               # cuánto sube la probabilidad de tensión del principio al final de la aventura
@@ -60,9 +61,10 @@ PULSE = {
                     "nuevas, y que al final la escena respire.",
     "respiro": "Pulso de este turno: respiro. Nada de peligros ni problemas nuevos: calma, cercanía, humor, un "
                "descubrimiento o un momento entre personajes. Cierra con un gancho suave.",
-    "empuje": "Pulso de este turno: la escena lleva tiempo sin avanzar. Desde el tema de la escena, que algo o alguien "
-              "acerque al protagonista a lo que pide este paso, de forma natural (una noticia, una visita, una pista, "
-              "una prisa). No lo resuelvas por él.",
+    "empuje": "Pulso de este turno: la escena no avanza. Que algo o alguien le dé al protagonista una pista nueva de "
+              "esta misión (una noticia, una visita, algo que aparece). Nadie repite lo dicho.",
+    # «desenlace» se completa con lo que pasa sí o sí (steps.outcome_line): el último turno de una misión sin cumplir
+    "desenlace": "",
     "rol": "Pulso de este turno: el jugador está roleando (charla, gestos, un momento con alguien). Acompáñalo: que "
            "le respondan con naturalidad y a la medida de lo que dice o hace; sin peligros, complicaciones, noticias "
            "ni empujones hacia la misión, y sin forzar consecuencias. Deja la conversación abierta para que siga.",
@@ -500,6 +502,11 @@ class TurnPrompt:
             guide += f" En esta historia, ocurre así: {happens}"
         if odd := self._odd_event(setup, state, i):
             guide += " " + odd
+        kinds = self._kinds(setup)
+        if i < len(kinds) and kinds[i] == "mision" and not rumors.free(setup):  # la respuesta escrita de la misión
+            if clue := clue_line((state.get("claves_paso") or {}).get(str(i), {}), self._step_age(state),
+                                 step_turns(setup)[1], guide.partition("Objetivo: ")[2].partition(".")[0]):
+                guide += " " + clue
         if ((reto := state.get("reto")) and reto.get("paso") == i and not reto.get("superado")
                 and state.get("turno", 0) - reto.get("turno", 0) < CHALLENGE_FRESH):  # recién puesto, que no lo resuelva
             guide += " Su obstáculo solo cae si el protagonista lo supera."
@@ -735,10 +742,15 @@ class TurnPrompt:
         most = step_turns(setup)[1]
         stalled = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - PUSH_TURNS
                                            or self._step_age(state) >= most)  # charlas incluidas
+        # el último turno de la misión: en vez de pasar en silencio, el juego escribe lo que ocurre (outcome_line)
+        last_turn = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - 1
+                                              or self._step_age(state) >= most + PUSH_TURNS)
         # con mucha atracción, la escena romántica se rolea aunque la misión lleve rato parada (Miguel)
         romance = story is not None and self._romance(story, setup, state, text)[1] >= ROMANCE_FREE
         if is_roleplay(text) and (not stalled or romance):  # charla o rol: se le acompaña, sin empujar ni complicar
             return "rol"
+        if last_turn:
+            return "desenlace"
         if stalled:
             return "empuje"
         if kinds[i] == "mision" and not state.get("turnos_en_paso") and setup.get("ritmo") in ("tranquilo", "trepidante"):
@@ -767,6 +779,20 @@ class TurnPrompt:
             elif left > 0:
                 parts.append(f"Plazo en marcha: {deadline['texto']} (que se note que el tiempo corre).")
         return " ".join(p for p in parts if p)
+
+    def _outcome(self, setup: dict, state: dict) -> str:
+        """Lo que pasa sí o sí en el último turno de una misión sin cumplir (steps.outcome_line): con la carta del
+        paso derecha, quien protagoniza la misión (o quien la propuso) trae lo que faltaba; invertida, el rival se
+        adelanta y se sabe a un precio."""
+        world, i = setup.get("mundo") or {}, state.get("paso", 0)
+        roles = plots.main(setup).get("roles", {})
+        rival = face_name(world, roles, "rostro_aprovecha")
+        face = face_name(world, roles, step_faces(world, step_duration(setup)).get(i, ""))
+        helper = next((n for n in (face, world.get("rostro_mision", "")) if n and n != rival), "")
+        cards = state.get("cartas_pasos", [])
+        reversed_card = bool(i < len(cards) and cards[i].get("invertida"))
+        return outcome_line((state.get("claves_paso") or {}).get(str(i), {}), state.get("objetivo", ""), helper,
+                            rival, reversed_card)
 
     @staticmethod
     def _step_age(state: dict) -> int:
@@ -806,6 +832,8 @@ class TurnPrompt:
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
+        if pulse == "desenlace":
+            pulse_line = self._outcome(setup, state)
         who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
         parts = [line for line in [FADE_LINE if is_fade(text) else "",
                                    (f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
