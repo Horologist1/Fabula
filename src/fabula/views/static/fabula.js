@@ -818,7 +818,8 @@ function applyStoryForm(data) {
   genreOrder = (data.orden_tramas || []).slice();
   // abre los plegables que traen algo escrito o marcado, para que se vea lo cargado
   storyForm.querySelectorAll("details").forEach((d) => {
-    if ([...d.querySelectorAll("input, textarea")].some((i) => (i.type === "checkbox" ? i.checked : i.value.trim()))) d.open = true;
+    if ([...d.querySelectorAll("input, textarea")].some((i) => (i.type === "checkbox" ? i.checked  // las de opción siempre traen una
+                                                                : i.type !== "radio" && i.value.trim()))) d.open = true;
   });
   formStory = {}; formSpread = [];  // la tirada no se guarda: otra vez los huecos vacíos
   showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
