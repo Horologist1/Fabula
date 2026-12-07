@@ -434,12 +434,18 @@ def face_ages(setup: dict, rng) -> dict[str, str]:
     keys = list(ROLES)
     rng.shuffle(keys)
     roles = setup.get("papeles") or {}
-    near = lambda: AGE_BANDS[max(1 if i else 0, min(len(AGE_BANDS) - 1, i + rng.choice((-1, 0, 0, 1))))]
+    # con romance, los dos cercanos son de TU franja: entre ellos está el interés romántico (Miguel: con 19 años le
+    # salía uno de 29 y, al regenerar, de 34, porque la franja de al lado o el rostro libre podían tocarle)
+    near = lambda: age if wants_romance(setup) else \
+        AGE_BANDS[max(1 if i else 0, min(len(AGE_BANDS) - 1, i + rng.choice((-1, 0, 0, 1))))]
     if i == 0:  # menor: amigos o rivales de su edad, y un adulto con papel secundario
         return {keys[0]: age, keys[1]: age, keys[2]: rng.choice(AGE_BANDS[5:8])}
     ages = {}
+    older_keys = [k for k in keys if any(w in roles.get(k, "").lower() for w in OLDER_ROLE_WORDS)]
+    if wants_romance(setup) and len(older_keys) == len(keys):  # todos mentores: uno queda de tu edad para el romance
+        older_keys = older_keys[1:]
     for n, key in enumerate(keys):
-        older = any(w in roles.get(key, "").lower() for w in OLDER_ROLE_WORDS)
+        older = key in older_keys
         if older:
             ages[key] = AGE_BANDS[min(len(AGE_BANDS) - 1, i + rng.choice((2, 3)))]
         elif n < 2:
@@ -449,6 +455,47 @@ def face_ages(setup: dict, rng) -> dict[str, str]:
     return ages
 
 
+def romance_keys(setup: dict) -> list[str]:
+    """Los rostros que pueden ser el interés romántico: los de la franja del protagonista (todos si no hay franjas)."""
+    faces = setup.get("edades_rostros") or {}
+    return [k for k, v in faces.items() if v == setup.get("edad")] or list(faces) or list(ROLES)
+
+
+def _band_years(age: str) -> tuple[int, int] | None:
+    """«18 a 20 años» → (18, 20); «más de 70 años» → (70, 80); «19» → (19, 19); None si no hay número."""
+    nums = [int(n) for n in re.findall(r"\d{1,3}", age or "")]
+    if not nums:
+        return None
+    return (nums[0], 80) if "más de" in age else (min(nums), max(nums))
+
+
+AGE_WORDS = r"(?:dieci\w+|veinti\w+|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta)(?: y \w+)?"
+
+
+def respect_romance_age(data: dict, setup: dict) -> dict:
+    """El interés romántico, de la edad del protagonista y adulto: si la IA eligió un rostro mayor (o menor) que su
+    franja, se pasa a otro rostro que sí sea de su edad o, si no hay, se le pone una edad dentro de ella (también en
+    su aspecto). Antes solo se pedía en el prompt y, al regenerar, salía de 29 o 34 años con un protagonista de 19."""
+    band, loved = _band_years(setup.get("edad", "")), data.get(ROMANCE_ROLE[0])
+    person = data.get(loved) if isinstance(loved, str) else None
+    if not band or not isinstance(person, dict):
+        return data
+    lo, hi = max(18, band[0]), max(18, band[1])
+    years = lambda p: _band_years(str(p.get("edad", ""))) if isinstance(p, dict) else None
+    fits = lambda p: (y := years(p)) is not None and lo <= y[0] <= hi
+    if fits(person):
+        return data
+    same = wanted_pronouns(setup) or person.get("pronombres")
+    for key in ROLES:  # otro rostro de su edad (y del género que toca)
+        other = data.get(key)
+        if key != loved and fits(other) and (not same or other.get("pronombres") == same):
+            return data | {ROMANCE_ROLE[0]: key}
+    now = years(person)
+    age = str(min(hi, max(lo, now[0]))) if now else str((lo + hi) // 2)
+    look = re.sub(rf"\b(?:unos |de |sobre los )?(?:\d{{1,3}}|{AGE_WORDS})(?= años)", age, str(person.get("aspecto", "")))
+    return data | {loved: person | {"edad": age, "aspecto": look}}
+
+
 def age_rule(setup: dict) -> str:
     """Los rostros tienden a la edad del protagonista; el interés romántico, siempre, y en el romance todos adultos.
     Con setup["edades_rostros"] (face_ages), la edad de cada rostro va dicha."""
@@ -456,6 +503,8 @@ def age_rule(setup: dict) -> str:
     told = (" Edad de cada rostro: " + "; ".join(f"{k}, {v}" for k, v in faces.items()) + ".") if faces else ""
     if is_minor(setup):
         return MINOR_RULE + told + " " + RACE_RULE
+    if faces and wants_romance(setup):
+        told += f" El interés romántico, uno de los de la edad del protagonista: {', '.join(romance_keys(setup))}."
     return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
             "(una mentora, un patriarca); los nuevos, variados." + told + " Cualquier personaje con romance, atracción "
             "o coqueteo es adulto y de una edad cercana a la del protagonista. " + RACE_RULE)
@@ -481,7 +530,7 @@ def premise(setup: dict) -> str:
 ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, rostro_acecho o rostro_cambia) que además es "
                 "el interés romántico del protagonista: siempre uno de los tres. {wish}{side}Diseña ese rostro para "
                 "los dos papeles a la vez: romanceable, atractivo y complejo, no perfecto (que su quien, quiere y oculta "
-                "encajen con ambos){pref}, de una edad parecida a la del protagonista ({age}).\n")
+                "encajen con ambos){pref}, de la edad del protagonista ({age}) y adulto.\n")
 
 
 def kinds(setup: dict) -> str:
@@ -959,6 +1008,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         raise ValueError("la respuesta no es un objeto JSON")
     if romance:
         data = respect_romance_gender(client, data, setup, plots.main(setup)["roles"])
+        data = respect_romance_age(data, setup)
     world, faces = parse(data, plots.main(setup)["roles"])
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}

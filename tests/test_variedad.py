@@ -426,3 +426,32 @@ def test_avisa_si_los_turnos_empiezan_por_la_misma_palabra():
     from fabula.models import repeats
     note = repeats.note(["El guardia joven tiembla.", "El canoso parpadea.", "Isel se ríe."])
     assert "ni por «el»" in note
+
+
+def test_el_interes_romantico_tiene_la_edad_del_protagonista_tambien_al_regenerar():
+    """Miguel: con un PJ de 19 años, el interés romántico salió de 29 y, al regenerar, de 34."""
+    from fabula.models.world import AGE_BANDS, ROLES, ROMANCE_ROLE, age_rule, face_ages, respect_romance_age
+    setup = {"edad": "18 a 20 años", "romance": "sí", "interes": "alguien de mi edad"}
+    for seed in range(30):  # cada regeneración sortea edades nuevas: dos rostros siempre de tu franja
+        ages = face_ages(setup, random.Random(seed))
+        assert list(ages.values()).count("18 a 20 años") >= 2
+        rule = age_rule(setup | {"edades_rostros": ages})
+        assert "El interés romántico, uno de los de la edad del protagonista" in rule
+    mentors = face_ages(setup | {"papeles": {k: "te enseña lo que sabe" for k in ROLES}}, random.Random(3))
+    assert "18 a 20 años" in mentors.values()  # aunque todos sean mentores, uno queda para el romance
+    face = lambda n, edad: {"nombre": n, "edad": edad, "aspecto": f"Mujer de unos {edad} años, pelo corto", "pronombres": "ella"}
+    # la IA eligió al de 34: pasa al rostro de su edad
+    data = {"rostro_aprovecha": face("Ana", "34"), "rostro_acecho": face("Eva", "19"), "rostro_cambia": face("Lía", "52"),
+            ROMANCE_ROLE[0]: "rostro_aprovecha"}
+    assert respect_romance_age(data, setup)[ROMANCE_ROLE[0]] == "rostro_acecho"
+    # ninguno de su edad: se le pone una dentro de su franja, también en el aspecto
+    data |= {"rostro_acecho": face("Eva", "45")}
+    fixed = respect_romance_age(data, setup)
+    assert fixed[ROMANCE_ROLE[0]] == "rostro_aprovecha" and fixed["rostro_aprovecha"]["edad"] == "20"
+    assert "20 años" in fixed["rostro_aprovecha"]["aspecto"] and "34" not in fixed["rostro_aprovecha"]["aspecto"]
+    # siempre adulto, y si ya encaja no se toca
+    assert respect_romance_age({"rostro_cambia": face("Sol", "16"), ROMANCE_ROLE[0]: "rostro_cambia"},
+                               {"edad": "18 a 20 años"})["rostro_cambia"]["edad"] == "18"
+    ok = {"rostro_cambia": face("Sol", "19"), ROMANCE_ROLE[0]: "rostro_cambia"}
+    assert respect_romance_age(ok, setup) == ok
+    assert AGE_BANDS.index("18 a 20 años") == 1
