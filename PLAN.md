@@ -1,7 +1,7 @@
 # Plan de Fábula: mecánicas de juego
 
 > Lo que estamos planeando y aún no está hecho. Lo ya construido está en [`NOTAS_DEV.md`](NOTAS_DEV.md).
-> Última revisión: 29 de noviembre de 2026 (tras la v0.5.0).
+> Última revisión: 7 de diciembre de 2026. Lo que ha quedado viejo no se borra: va marcado con ⚠️ **Obsoleto** y qué lo sustituye. Lo añadido estos días va marcado con 🆕.
 >
 > **Inspiración:** los juegos de rol en solitario y los que usan cartas de tarot.
 
@@ -51,6 +51,8 @@ Cada apartado indica su estado:
 
 ## 2. La adivinación del mundo (crear la historia)
 
+⚠️ **Obsoleto (6 dic):** ya no hay tirada aparte para el mundo, ni la tabla de 9 posiciones de abajo. El mundo sale de **tu tirada** del formulario, según la duración: corta, tres cartas (Pasado, Presente, Futuro); media, la cruz (5); larga, la cruz celta (10) (`omens.SPREADS`). Cada carta es una mini-misión y la que abre cada acto trae un elemento (`elements.py`). La tirada es obligatoria.
+
 ✅ Al pulsar «Crear mundo», Fábula hace un **ritual de tirada** con el mazo de Visiones y Gemma interpreta cada carta en su posición. **Sustituye a los «ingredientes al azar»**, porque cumple su misma función con más riqueza.
 
 | Posición | Pregunta |
@@ -90,6 +92,7 @@ Cada apartado indica su estado:
 - ~~Nombres según la historia~~: se probó, pero Gemma mezclaba los palos y los nombres eran confusos.
 
 ### 3.2 Definidores y aspecto
+- ⚠️ **Obsoleto en parte (6 dic):** ahora se llaman **Quién eres**, **Tu pasado** y **Qué quieres**; son frases sencillas, sin «dos caras», y dan **contexto, no trama**: ya no se pone a prueba «lo que te pesa». El dado sortea ideas según el tono (`ideas.DEFINER_TONES`).
 - ✅ **Tres Definidores**, frases cortas con dos caras, que **sustituyen al campo «¿Quién eres?»**. No van en el formulario: la IA los propone con el mundo y se cambian en la vista previa («Tu personaje»):
 
 | Definidor | Para qué sirve | Ejemplo |
@@ -125,7 +128,7 @@ Dos tipos:
   1. **Salvar una prueba:** juegas una carta de Influencia en lugar de una de tu mano.
   2. **Ventaja con un Definidor:** la gastas para robar una carta más en una prueba en la que encaja un Definidor.
   3. **Añadir un hecho a la historia:** la gastas y escribes algo que el narrador debe aceptar como cierto («Ese guardia es mi antiguo amante»).
-- **Recuperarla:** aceptando una complicación que venga de un Definidor (normalmente «Lo que te pesa»), o al sufrir una consecuencia. Robas una carta nueva, sin pasar de 3.
+- ⚠️ **Obsoleto (7 dic):** ya no se recupera así; ver el cambio de abajo. **Recuperarla:** aceptando una complicación que venga de un Definidor (normalmente «Lo que te pesa»), o al sufrir una consecuencia. Robas una carta nueva, sin pasar de 3.
 - ✅ **Adelantado en la B2/B3:** las cartas, visibles encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba).
 - ✅ **Cambio (Miguel, 7 dic):** se empieza **sin Influencia** y se **gana jugando bien**: una carta por cada éxito total (no en percepción) y otra por cada misión cumplida, sin pasar de 3. Ya no se recupera al recibir una consecuencia. En la prueba se ve como «Tu Influencia ganada».
 - ✅ **Decidido para la fase C** (pendiente de hacer):
@@ -133,6 +136,11 @@ Dos tipos:
   - **Ventaja con un Definidor:** si el árbitro ve que encaja, en la mano aparece «Robar una más (gastas 1 Influencia)».
   - **Añadir un hecho:** un botón junto a la caja de escribir; el narrador lo acepta como cierto y queda en la crónica. **Límite:** no puede resolver la misión de golpe («el villano muere» no vale); si se pasa, el narrador lo acepta a medias.
   - **Complicaciones de «Lo que te pesa»:** Fábula las propone **solo si te falta Influencia y como mucho una vez cada 5 turnos**; siempre puedes rechazarlas. Si aceptas, el narrador la mete y recuperas una carta.
+
+### 3.4 bis 🆕 Progreso del personaje (hecho, 7 dic)
+- **Un punto de aptitud por misión cumplida** (no si se cierra por tiempo): Fábula sugiere la aptitud que más usaste y eliges tú. Tope 5 (`world.APTITUDE_TOP`).
+- **Objetos especiales** (`models/relics.py`): algo único que consigues por tu cuenta y da **una carta más** en las pruebas donde sirve. Como mucho 3. Solo con mecánicas.
+- **Tu forma de ser:** una carta de los Arcanos Mayores, obligatoria, en «Tu personaje» (`models/persona.py`).
 
 ### 3.5 Las fichas del resto de personajes: aspecto y carácter
 - ✅ **Separar el aspecto de la personalidad.** Ahora una sola frase mezcla las dos cosas («quién es: aspecto y carácter»), y los personajes que aparecen jugando solo tienen eso y lo que quieren.
@@ -158,7 +166,7 @@ Dos tipos:
 - ✅ **Con cartas en lugar de dados**, para que todo el azar de Fábula salga del tarot.
 
 ### 4.1 Cómo es una prueba
-1. **Escribes lo que intentas** y pulsas **«Arriesgar»**, o el árbitro te lo sugiere (ver 4.4).
+1. **Escribes lo que intentas** y pulsas **«Arriesgar»** (🆕 ahora se llama **«Tirar»**), o el árbitro te lo sugiere (ver 4.4).
 2. **El árbitro** (una llamada corta a la IA, unos 3 segundos) decide:
    - el **palo de triunfo** según cómo lo intentas: abrirte paso a golpes es Espadas; convencerle con dulzura, Copas;
    - la **dificultad**: fácil, media o difícil. El mundo roba 1, 2 o 3 cartas;
@@ -170,7 +178,7 @@ Dos tipos:
 
 | Cartas | Resultado |
 |---|---|
-| La tuya es de triunfo y la del mundo no, o las dos lo son y la tuya es más alta | **Éxito total:** lo consigues (y puedes contarlo tú, ver 4.3) |
+| La tuya es de triunfo y la del mundo no, o las dos lo son y la tuya es más alta (🆕 7 dic: también cuando el mundo saca triunfo, si el tuyo es más alto) | **Éxito total:** lo consigues (y puedes contarlo tú, ver 4.3) |
 | Ninguna es de triunfo y la tuya es más alta o igual (el As vale 11), o empate de triunfo | **Éxito con complicación:** lo consigues, pero hay un precio |
 | Gana la del mundo | **Fallo:** no lo consigues y algo cambia (ver 4.2) |
 
@@ -185,8 +193,11 @@ Un fallo nunca es «no pasa nada», porque entonces volverías a intentarlo sin 
 - ✅ **Éxito con complicación:** eliges tú con dos botones, «Conseguirlo a un precio» o «Retirarme sin daño».
 - ✅ **Éxito total:** una caja opcional «Cuéntalo tú» para narrar cómo lo consigues. Si no escribes nada, lo narra Fábula.
 - ⏸️ **Para más adelante** (no hacen falta por ahora; se pueden añadir sin cambiar lo demás):
-  - **Percepción:** fallar no hace daño, pero da una pista engañosa (la siguiente prueba con una carta menos). Un éxito total permite **dos preguntas** que el narrador responde con la verdad.
+  - 🆕 **Percepción: hecha el 7 dic, de otra forma.** Mirar, escuchar, buscar o recordar va directo a las cartas si hay algo oculto; el resultado dice cuánto descubres y fallar no tiene consecuencia (`trial.PERCEPTION`). ⚠️ **Obsoleto:** la versión de abajo. **Percepción:** fallar no hace daño, pero da una pista engañosa (la siguiente prueba con una carta menos). Un éxito total permite **dos preguntas** que el narrador responde con la verdad.
   - **Prepararse:** una acción que no resuelve nada, pero da una carta más en la siguiente prueba relacionada.
+
+### 4.3 bis 🆕 El reto de cada misión (hecho, 7 dic)
+Con mecánicas, cada misión pone un **reto** ligado a su objetivo; superarlo (éxito total o con precio) cumple la misión. El árbitro es más generoso: propone prueba si el resultado es dudoso y algo está en juego.
 
 ### 4.4 ✅ El árbitro
 Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo («Esto tiene riesgo: ¿quieres arriesgarte?»). Puedes aceptar o seguir sin prueba.
@@ -199,7 +210,8 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 - ✅ **Duración:** las leves, cinco turnos o hasta el siguiente paso, lo que llegue antes; las moderadas, hasta el final de la aventura; las graves, para siempre.
 - ✅ **Gravedad según la prueba** (7 dic; antes salía de la resta de las cartas y el 95 % eran leves): según la dificultad y la intensidad. Suave: siempre leve. Media: fácil y media leve, difícil moderada. Intensa: fácil leve, media moderada, difícil grave. Si la casilla ya está ocupada, se usa la siguiente.
 - ✅ **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
-- ✅ **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).
+- ⚠️ **Obsoleto (7 dic):** ~~Recuperar Influencia al recibir una consecuencia~~. Ahora se gana con éxitos totales y misiones cumplidas (ver 3.4).
+- 🆕 Al pasar el ratón por tus consecuencias, el globo «Tu estado» dice nombre, tipo, gravedad y cuánto les queda.
 - ✅ **Se ven** en el chat al recibirlas y al curarse, en el panel y en pequeño junto a tu Influencia.
 - ✅ **El narrador las tiene en cuenta**, y una consecuencia puede costarte una carta en las pruebas donde pesa.
 - ✅ **Muerte opcional:** una casilla en el formulario, «El protagonista puede morir».
@@ -217,14 +229,14 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 | **Momentos de visión** | Como mucho dos por aventura: al despertar la amenaza al acecho y en el clímax. Se revelan 2-3 cartas de Visión como una «visión compartida». Unas marcan lo que va a pasar y otras el estado de ánimo de los presentes. |
 | **Tu visión** | Al empezar recibes una carta de Visión como presagio, visible en tu ficha. Un botón «Usar mi visión» hace que el destino te dé un momento favorable relacionado con ella. Si no la usas, puede cumplirse más tarde a su manera. |
 | **Preguntar al destino** | Un botón para preguntas de sí o no («¿Me ha seguido alguien?»). Eliges «probable», «a medias» o «improbable», Python saca dos cartas y responde «Sí», «Sí, pero…», «No», «No, y además…». El narrador lo respeta. |
-| **Personajes nuevos con carta** | Cuando aparece alguien que merece ficha, una carta de Visión inspira su trasfondo, lo que quiere y su carácter. Su **reacción contigo** fija los sentimientos iniciales: número par, favorable; impar, hostil; el valor marca la intensidad. Se une a los sentimientos de la v0.5. |
-| **Cuando la historia se estanca** | Si pasan varios turnos sin avanzar de paso, una carta según su palo: se anuncia un peligro, se revela un detalle, un personaje actúa, una amenaza avanza o pasa algo inesperado. |
+| **Personajes nuevos con carta** | 🆕 **En parte (5 dic):** los secundarios toman carácter y voz de una de las 16 figuras del tarot (`models/cast.py`); falta lo de los sentimientos iniciales. Cuando aparece alguien que merece ficha, una carta de Visión inspira su trasfondo, lo que quiere y su carácter. Su **reacción contigo** fija los sentimientos iniciales: número par, favorable; impar, hostil; el valor marca la intensidad. Se une a los sentimientos de la v0.5. |
+| **Cuando la historia se estanca** | 🆕 **Hecho de otra forma:** el director manda un suceso si la escena se atasca (`turn_prompt.one_order`) y cada misión tiene plazo. Si pasan varios turnos sin avanzar de paso, una carta según su palo: se anuncia un peligro, se revela un detalle, un personaje actúa, una amenaza avanza o pasa algo inesperado. |
 
 ---
 
 ## 7. Relojes y «el mundo cambia»
 
-- 💡 **Reloj de amenaza:** la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
+- 🆕 **Reloj de amenaza: hecho el 5 dic** (`models/offscreen.py`, state «amenaza»), aunque no adelanta el giro como se planeó. Plan original: la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
 - ✅ **El clímax como reloj** (hecho en la B3): un reloj de 4 casillas; un éxito total marca 2, «conseguirlo a un precio» 1 (y deja una consecuencia) y un fallo 0.
 - ✅ **Tras el clímax, eliges** (salvo que hayas muerto):
   - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: misión, lugares y cartas de los pasos nuevos; las amenazas continúan, evolucionan o se sustituyen según lo que resolvió la aventura, y el secreto sigue mientras no se descubra, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
@@ -238,10 +250,10 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 - **Las cartas en el chat**, en el mismo estilo discreto que los pensamientos: nombre, orientación y sentido. Por ejemplo: «La Luna, invertida — un engaño que se disipa».
 - **Pruebas:** tu mano de cartas para elegir, la carta del mundo y el resultado.
 - **En el panel:**
-  - una pestaña **«Tirada»** con todas las cartas de la partida;
+  - una pestaña **«Tirada»** con todas las cartas de la partida (⚠️ **Obsoleto:** se quitó el 5 dic porque daba spoilers);
   - en la tarjeta de tu personaje: aptitudes, Definidores, Ases, Influencia, Consecuencias y Visión;
   - el reloj de la amenaza.
-- 💡 **Ilustraciones clásicas del tarot** (1909, dominio público), en una fase posterior. Al principio, solo texto con el símbolo del palo.
+- ✅ **Hechas:** las cartas de `views/static/cartas/`. Plan original: **Ilustraciones clásicas del tarot** (1909, dominio público), en una fase posterior. Al principio, solo texto con el símbolo del palo.
 
 ---
 
@@ -251,17 +263,18 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
 | **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** ✅ consecuencias, muerte opcional, clímax con reloj y otra aventura | ✅ Hecha |
-| **C. Influencia y Ases** | Influencia (ventaja con un Definidor, añadir un hecho, recuperarla con complicaciones de «Lo que te pesa»; «salvar una prueba» ya está), Ases de tipo A y B | ✅ Decidida, pendiente de hacer |
-| **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca | 💡 |
-| **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia» | 💡 |
-| **F. Ilustraciones** | Cartas clásicas de 1909 | 💡 |
+| **C. Influencia y Ases** | Influencia (ventaja con un Definidor, añadir un hecho, recuperarla con complicaciones de «Lo que te pesa»; «salvar una prueba» ya está), Ases de tipo A y B. 🆕 Hecho: ganar Influencia jugando bien, punto por misión y objetos especiales. ⚠️ Recuperarla con complicaciones de «Lo que te pesa» ha quedado obsoleto (ya no se pone a prueba) | 🔨 En parte |
+| **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca. 🆕 Hecho: secundarios con carta y la escena atascada (de otra forma) | 🔨 En parte |
+| **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia». 🆕 Hecho: reloj de amenaza (sin adelantar el giro), clímax con reloj, otra aventura y plazo por misión | ✅ Hecha |
+| **F. Ilustraciones** | Cartas clásicas de 1909 | ✅ Hecha |
 
 Cada fase se puede jugar por sí sola, se prueba con Gemma y se publica como versión.
 
 ### Otras cosas pendientes (fuera de las mecánicas)
-- **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras.
-- **Lazos y tensión entre personajes** (no solo hacia el protagonista).
-- **Probar el modelo «Ligero»** (`gemma4:e4b`).
+- **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras. ⚠️ **Obsoleto (7 dic):** la longitud exacta no importa mucho; no es prioridad.
+- **Lazos y tensión entre personajes** (no solo hacia el protagonista). 🆕 Hecho: el esqueleto de la aventura (`spine.py`) los escribe al empezar («## Lazos»).
+- **Probar el modelo «Ligero»** (`gemma4:e4b`). 🆕 Probado el 6 dic: jugable (~16 s por turno), más abstracto que DeepSeek.
+- 🆕 **Pendiente:** probar con Gemma los cambios del 7 dic (voz propia de los personajes, revisión de diálogos).
 
 ---
 
@@ -297,7 +310,7 @@ Imágenes de **personajes y lugares** generadas en local, y un **modo novela vis
 | Fase | Qué incluye |
 |---|---|
 | **I1. Ilustraciones del tarot** | Las cartas clásicas de 1909 (dominio público). No necesita IA: es la fase F de las mecánicas. |
-| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. **🔨 Retratos hechos en beta** (rama `retratos`): sd-server + Z-Image Turbo, estilo de carta de tarot; falta la descarga automática y los fondos. |
+| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. **✅ Retratos hechos** (sd-server + Z-Image Turbo, estilo de carta de tarot), con descarga del motor desde Fábula, pintados por Infomaniak o con imágenes propias. Faltan los fondos. |
 | **I3. Modo novela visual** | Fondo del lugar, el personaje que habla delante y la narración en una caja. Es casi todo CSS, más la emoción y quién habla del analista. |
 | **I4. Expresiones y acabado** | Expresiones por personaje, quitar el fondo de los retratos (*rembg*) y, quizá, un estilo propio entrenado. |
 
@@ -309,7 +322,7 @@ Imágenes de **personajes y lugares** generadas en local, y un **modo novela vis
 
 1. ~~¿**Cartas en lugar de dados**?~~ ✅ Sí, cartas.
 2. ~~¿**Eliges tú** qué carta juegas?~~ ✅ Sí; la mano sustituye a la caja de escribir durante la prueba.
-3. ~~¿**4 palos** o **6 aptitudes**?~~ ✅ 4 palos con nombres según la historia, que puedes cambiar al crear el mundo.
+3. ~~¿**4 palos** o **6 aptitudes**?~~ ✅ 4 palos con nombres según la historia, que puedes cambiar al crear el mundo. ⚠️ **Obsoleto:** los nombres son fijos (Ingenio, Vigor, Empatía, Saber), ver 3.1.
 4. ~~¿**Ases**?~~ ✅ Los dos desde el principio.
 5. ~~**Éxito con complicación**~~ ✅ Eliges tú con dos botones.
 6. ~~**Éxito total**~~ ✅ Con «Cuéntalo tú» opcional.
