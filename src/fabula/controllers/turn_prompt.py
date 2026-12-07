@@ -45,6 +45,7 @@ CHALLENGE_AFTER = 1      # turnos de una misión antes de que aparezca su reto (
 CHALLENGE_FRESH = 3      # turnos en que se le recuerda al narrador que el obstáculo solo cae si el jugador lo supera
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
+STUCK_TURNS = THEME_TURNS + 3  # si ni así cambia, un suceso forzado
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -84,9 +85,16 @@ ACTION_WORDS = re.compile(r"\b(ataco|atacar|golpeo|disparo|corro|huyo|escapo|rob
 
 
 # Viajes y esperas en una línea: «voy al puerto» no necesita un turno de camino, salvo que pase algo
-TRAVEL_WORDS = re.compile(r"\b(voy|vamos|me dirijo|nos dirigimos|viajo|viajamos|camino|caminamos|me marcho|nos "
-                          r"marchamos|regreso|regresamos|vuelvo|volvemos) (a|al|hacia|hasta)\b|\b(espero|esperamos|"
-                          r"duermo|dormimos|descanso|descansamos) (hasta|a que)\b", re.IGNORECASE)
+TRAVEL_WORDS = re.compile(r"\b(voy|vamos|me voy|nos vamos|me dirijo|nos dirigimos|viajo|viajamos|camino|caminamos|"
+                          r"me marcho|nos marchamos|me largo|nos largamos|parto|partimos|regreso|regresamos|vuelvo|"
+                          r"volvemos) (a|al|hacia|hasta|para)\b(?! \w+(ar|er|ir|arme|erme|irme)\b)|\b(espero|esperamos|duermo|dormimos|descanso|"
+                          r"descansamos) (hasta|a que)\b", re.IGNORECASE)
+# Saltos de tiempo (tanda 2: «tres días después, ya en la capital» y quien estaba en la escena aparecía allí)
+TIME_JUMP = re.compile(r"\b((un|una|dos|tres|cuatro|cinco|seis|siete|unos|unas|varios|varias|algunos|algunas|\d+) "
+                       r"(horas?|días?|semanas?|meses|mes|años?) (después|más tarde)|al día siguiente|a la mañana "
+                       r"siguiente|a la noche siguiente|al otro día|pasan (los|unos|varios|\w+) días)\b", re.IGNORECASE)
+# Con quién va: si el jugador habla en plural o dice con quién, no se deja a nadie atrás
+COMPANY = re.compile(r"\b(\w+amos|\w+emos|\w+imos|nos|con|juntos|juntas|acompañ\w*)\b", re.IGNORECASE)
 
 
 def step_duration(setup: dict) -> str:
@@ -94,11 +102,36 @@ def step_duration(setup: dict) -> str:
     return FREE if rumors.free(setup) else setup.get("duracion", "")
 
 
+def leaves_alone(text: str) -> bool:
+    """El jugador se va o deja pasar el tiempo sin decir que nadie le acompañe: la escena de antes se queda atrás."""
+    return bool((TRAVEL_WORDS.search(text) or TIME_JUMP.search(text)) and not COMPANY.search(text))
+
+
 def travel_line(text: str) -> str:
-    if not TRAVEL_WORDS.search(text):
+    """Va justo antes de la voz (lo último que lee el narrador): Gemma se saltaba esta pauta dentro de la escena."""
+    jump = TIME_JUMP.search(text)
+    if not (jump or TRAVEL_WORDS.search(text)):
         return ""
-    return ("El jugador va a otro sitio o deja pasar el tiempo: resume el camino o la espera en una frase y sitúale "
-            "ya allí, salvo que por el camino pase algo que pida el paso o el pulso.")
+    line = ("El jugador va a otro sitio o deja pasar el tiempo: cierra en una frase lo de antes, resume el camino o "
+            "la espera y sitúale ya allí, salvo que por el camino pase algo que pida el paso o el pulso.")
+    if jump:
+        line += " Si pasan días, di en una frase qué ha cambiado entretanto."
+    if leaves_alone(text):
+        line += (" Si cambia de sitio, va solo: quien estaba con él se queda donde estaba y no aparece allí; solo está quien ya vivía o "
+                 "esperaba en ese sitio.")
+    return line
+
+
+def stuck_line(state: dict, open_threads: list[str]) -> str:
+    """Una escena atascada mucho rato (Gemma, tanda 2): este turno pasa algo, mejor si retoma un hilo abierto."""
+    turns = state.get("tema_turnos", 0)
+    if turns < STUCK_TURNS:
+        return ""
+    line = (f"La escena lleva {turns + 1} turnos sin moverse: este turno pasa algo que la cambia aunque nadie lo "
+            "pida (alguien llega o se va, un ruido, una noticia, un plazo que vence) y el jugador queda ante lo nuevo.")
+    if open_threads:
+        line += f" Mejor si viene de un hilo que quedó abierto: {threads.text_of(open_threads[0])}"
+    return line
 
 
 # Percibir, buscar o recordar (Miguel: «Me paro a escuchar… ¿qué escucho?» debe pedir tirada sin pedirla aparte):
@@ -220,6 +253,10 @@ class TurnPrompt:
         event, event_line = self._event(story, setup, state, pulse)
         tail = [m for m in [self._scene_message(story, state, text, pulse, event_line),
                             self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
+        # lo que cambia la escena, cerca de la acción: si va en medio de la escena, Gemma no lo sigue (tanda 2)
+        if move := " ".join(filter(None, [travel_line(text),
+                                          stuck_line(state, threads.load(story.threads_path)[threads.OPEN])])):
+            tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
             tail.append(Message("system", "La aventura ha terminado y el jugador quiere cerrar la historia aquí. "
@@ -313,8 +350,10 @@ class TurnPrompt:
 
     @staticmethod
     def _in_scene(characters: list[Character], state: dict, text: str) -> list[Character]:
-        """Los que el analista vio en escena el turno pasado, más los que el jugador nombra ahora."""
-        names = state.get("presentes", [])
+        """Los que el analista vio en escena el turno pasado, más los que el jugador nombra ahora. Si deja pasar días
+        sin decir con quién, los de antes se quedan atrás: solo cuenta a quien nombra (al ir a otro sitio no se quitan,
+        que «voy hacia la barra» no deja a nadie atrás; lo pide travel_line)."""
+        names = [] if TIME_JUMP.search(text) and leaves_alone(text) else state.get("presentes", [])
         return [c for c in characters if c.name in names or mentioned(c.name, text)]
 
     def _romance(self, story: Story, setup: dict, state: dict, text: str) -> tuple[str, float]:
@@ -783,7 +822,7 @@ class TurnPrompt:
             parts.append(open_threads)
         if recalled := self._recall(story, state, scene, [c.name for c in present]):
             parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
-        if state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento, algo cambia
+        if STUCK_TURNS > state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento, algo cambia
             parts.append(f"La escena lleva {state['tema_turnos'] + 1} turnos igual: que alguien ceda, cambie de postura "
                          "o actúe; nadie repite lo dicho.")
         elif state.get("tema"):  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
@@ -797,7 +836,7 @@ class TurnPrompt:
             parts.append(purpose)
         if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
             parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
-        parts += [line for line in [travel_line(text), self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
+        parts += [line for line in [self._addressee_line(present, text, pulse), self._ellipsis_line(state, pulse),
                                     self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"

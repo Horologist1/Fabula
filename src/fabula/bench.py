@@ -64,7 +64,9 @@ la historia o la experiencia; «leve» si se nota pero se puede seguir):
 Apunta un fallo por cada vez que ocurre (si la misma frase se repite en cinco turnos, es un solo fallo de \
 repeticiones con los turnos en el detalle). No apuntes como fallo lo que la historia explica, lo que el narrador \
 corrige con naturalidad ni lo que repite o inventa la jugadora si el narrador no lo da por bueno: si dudas de si \
-es un fallo del narrador, no lo apuntes. Sé concreto en el \
+es un fallo del narrador, no lo apuntes. Corregir dentro de la historia lo que la jugadora da por hecho y no \
+es así («no llevas navaja», «Carmen se quedó en el pueblo») es lo que debe hacer: no es fallo de «jugador» ni \
+de «objetos». Sé concreto en el \
 detalle (nombres, objetos, frases) y breve. Si no hay fallos de un tipo, no pongas ninguno.
 
 Datos de la partida: protagonista {me}; {kind}; modo {mode} ({mode_note}). Perfil de la jugadora: {profile}.

@@ -519,3 +519,37 @@ def test_nota_al_narrador_fija_corrige_y_manda_en_el_siguiente_turno(tmp_path):
     scene = controller._scene_message(story, story.load_state(), "Miro a Iván").content
     assert scene.startswith("Corrección del jugador")
     assert controller.note(conv.id, "   ") is None
+
+
+def test_saltos_de_tiempo_y_escenas_atascadas_llegan_justo_antes_de_la_voz(tmp_path):
+    """Tanda 2 (Gemma): tras «tres días después, en la capital» Carmen aparecía allí, y escenas de siete turnos
+    iguales. El salto deja atrás a los de antes y la pauta va pegada a la acción, con un suceso si la escena no se
+    mueve (mejor de un hilo abierto)."""
+    from fabula.controllers.turn_prompt import leaves_alone, travel_line
+    from fabula.models import threads
+    from fabula.models.characters import MEMORIES, THOUGHTS, WANTS, Character
+    assert leaves_alone("Tres días después, ya en la capital, busco la imprenta") and leaves_alone("Voy al puerto")
+    assert not leaves_alone("Vamos al puerto") and not leaves_alone("Al día siguiente vuelvo a la posada con Carmen")
+    assert travel_line("Voy a buscar la llave") == "" and travel_line("Vuelvo a hablar con Mira") == ""
+    assert "qué ha cambiado" in travel_line("Al día siguiente vuelvo a la posada")
+
+    class Client(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            return {"no_cuadra": ""} if "no_cuadra" in schema["properties"] else super().chat_json(
+                messages, schema, temperature, max_tokens)
+
+    client = Client([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    story = controller.story(conv.id)
+    for name in ("Carmen", "Mira"):
+        story.characters.save(Character(name, "", {THOUGHTS: "", MEMORIES: "", WANTS: ""}))
+    threads.save(story.threads_path, {threads.OPEN: ["(Turno 2) La deuda con el impresor."], threads.CLOSED: []})
+    story.save_state(story.load_state() | {"presentes": ["Carmen", "Mira"], "tema": "la deuda", "tema_turnos": 7})
+    "".join(controller.send(conv.id, "Tres días después, ya en la capital, busco la imprenta"))
+    system = [m.content for m in client.received if m.role == "system"]
+    assert not any("### Carmen" in s or "### Mira" in s for s in system)  # se quedaron en el pueblo
+    move = next(i for i, s in enumerate(system) if "va solo" in s)
+    assert "La escena lleva 8 turnos sin moverse" in system[move] and "La deuda con el impresor." in system[move]
+    assert move == len(system) - 2 and "Longitud" in system[-1]  # lo penúltimo: después solo la voz
+    assert not any("turnos igual" in s for s in system)  # la pauta suave no se suma a la del suceso
