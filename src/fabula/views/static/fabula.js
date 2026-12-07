@@ -2414,7 +2414,7 @@ function voiceCards(now) {
     localStorage.setItem("fabula-nombres", namesOn ? "1" : "0");
     log.querySelectorAll(".msg.assistant").forEach(markNames);
   };
-  marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón por encima para ver su ficha)");
+  marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón para un resumen; haz clic para abrir su ficha)");
   return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
 }
 
@@ -2776,7 +2776,7 @@ function learnNames(data) {
 function markNames(root) {
   root.querySelectorAll("span.kw").forEach((s) => s.replaceWith(s.textContent));  // desmarcar lo de antes
   root.normalize();
-  const set = names.exact, marked = new Set();  // cada nombre, una vez por turno
+  const set = names.exact, marked = new Set();  // todas las veces; la primera de cada turno, en color (Miguel)
   if (namesOn && set?.re) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => n.parentElement.closest(".kw, a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
@@ -2787,12 +2787,12 @@ function markNames(root) {
       let at = 0;
       for (const m of text.matchAll(set.re)) {
         const key = set.keys[m[1]];
-        if (!key || marked.has(key)) continue;
+        if (!key) continue;
         const before = text.slice(0, m.index).trim() || node.previousSibling?.textContent?.trim() || "";
         if (VERB_NAMES.has(m[1]) && names.info[key].titulo !== m[1] && (!before || /[.!?¡¿«»—:]$/.test(before))) continue;
-        marked.add(key);
         parts.push(text.slice(at, m.index));
-        const span = el("span", "kw " + key[0], m[1]);
+        const span = el("span", "kw " + key[0] + (marked.has(key) ? " again" : ""), m[1]);
+        marked.add(key);
         span.dataset.kw = key;
         span.tabIndex = 0;
         parts.push(span);
@@ -2804,6 +2804,24 @@ function markNames(root) {
     }
   }
 }
+// clic en un nombre: se abre su ficha en el panel (personajes, lugares o la tuya en Mundo)
+async function openNameSheet(key) {
+  const n = names.info[key];
+  if (!n || currentId === null) return;
+  sheetsTab = key === "pc" ? "mundo" : key[0] === "l" ? "lugares" : "personajes";
+  $("sheets").hidden = false;
+  hideCardTip();
+  await renderSheets();
+  const target = key === "pc" ? $("sheetsBody").querySelector(".card")
+    : [...$("sheetsBody").querySelectorAll(".card")].find((c) => c.querySelector("h3")?.firstChild?.textContent === n.titulo);
+  if (!target) return;
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  target.classList.remove("flash");
+  void target.offsetWidth;  // reinicia la animación
+  target.classList.add("flash");
+}
+log.addEventListener("click", (e) => { const k = e.target.closest?.(".kw"); if (k) openNameSheet(k.dataset.kw); });
+log.addEventListener("keydown", (e) => { const k = e.target.closest?.(".kw"); if (k && e.key === "Enter") openNameSheet(k.dataset.kw); });
 function fillNameTip(span) {
   const n = names.info[span.dataset.kw];
   if (!n) return false;
