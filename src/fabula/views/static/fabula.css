@@ -643,3 +643,31 @@ body:not(.creating) #presetsBtn, body:not(.creating) #presetPanel { display: non
 .story .reading-row p { margin: 0; }
 .story .reading-meaning { color: var(--fg); font-size: .875rem; }
 .story .reading-effect { color: var(--muted); font-size: .8125rem; }
+
+/* Segunda revisión (Miguel, 7 dic): un solo estilo de panel en los cuatro pasos, con los colores de la app:
+   franja y número en rosa (acento) y morado (--alt), alternos. El dorado queda solo para las cartas */
+:root { --alt: #8e5aa8; }
+:root[data-theme="dark"] { --alt: #c79ad6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --alt: #c79ad6; } }
+#story { counter-reset: apartado; }
+#story > .step-box, .wv-block, .recap-box, #pcStep .sheet-box { border-left: 4px solid var(--panel, var(--accent)); }
+#story > .step-box { background: var(--bot); }
+#story > .step-box:nth-of-type(even), .recap-box:nth-child(even), #pcStep .sheet-box:nth-of-type(even) { --panel: var(--alt); }
+.wv-panel-2, .wv-panel-4 { --panel: var(--alt); }
+#story > .step-box > h3.step { border-bottom: none; padding-bottom: 0; color: inherit; }
+#story > .step-box > h3.step::before { counter-increment: apartado; content: counter(apartado); display: inline-grid; place-items: center;
+  width: 1.6em; height: 1.6em; margin-right: 8px; vertical-align: 3px; border-radius: 50%; background: var(--panel, var(--accent)); color: var(--bot); font: 700 .8rem system-ui; }
+.wv-num { color: var(--bot); }
+.recap-box h4 { color: inherit; }
+/* Tu personaje y el resumen, sin caja por fuera: como el paso Mundo */
+#pcStep, #recapStep { padding: 0; border: none; background: none; }
+#pcStep > h3.step, #recapStep > h3.step { color: inherit; }
+.reading-row { border-left-color: var(--accent); }
+/* cabecera más ligera: solo con borde; «Configuraciones» destaca */
+header .actions button.ghost:not(#presetsBtn) { background: transparent; border-color: var(--btn); color: var(--fg); }
+header .actions button.ghost:not(#presetsBtn):hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
+/* casillas y opciones del color de la app (antes, azul en claro y gris en oscuro) */
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
+/* la tirada, lo primero que falta: su botón destaca y «Crear mundo» espera */
+#storyAgain.primary { background: var(--accent); color: var(--bot); padding: 9px 20px; }
+#storyGo.waiting { background: var(--btn); color: var(--btn-fg); opacity: .55; }

@@ -43,13 +43,17 @@
   </section>
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden autocomplete="off">
-    <h2>Nueva historia</h2>
+    <h2>Nueva partida</h2>
     <nav class="story-nav" id="storyNav" aria-label="Apartados del creador"></nav>
     <p>Soy Fábula, tu narrador. Cuéntame qué historia quieres vivir: con eso crearé un mundo nuevo, y después crearás tu personaje en él.</p>
-    <label class="concept"><span>¿De qué va tu historia? <small>(opcional: si lo dejas vacío, es sorpresa)</small></span>
-      <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
-      <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
-    </label>
+    <!-- primer apartado (Miguel, 7 dic): antes la idea quedaba suelta, fuera de las cajas -->
+    <section class="step-box" id="ideaBox">
+      <h3 class="step">Tu idea <small>(opcional: si la dejas vacía, es sorpresa)</small></h3>
+      <label class="concept"><span>¿De qué va tu historia?</span>
+        <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
+        <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
+      </label>
+    </section>
     <section class="step-box">
       <h3 class="step">Narrador y tono <small>(narrador: cómo se cuenta · tono: qué tipo de historia)</small></h3>
       <fieldset>
@@ -263,7 +267,7 @@
       </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">Resumen <small>(revísalo antes de empezar)</small></h3>
+      <h3 class="step">Antes de empezar <small>(revísalo todo)</small></h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
@@ -292,9 +296,9 @@
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="personajes" role="tab">Personajes</button>
       <button class="tab" data-tab="lugares" role="tab">Lugares</button>
-      <button class="tab" data-tab="mundo" role="tab">Mundo</button>
+      <button class="tab" data-tab="mundo" role="tab" title="Tu ficha, tu forma de ser y lo que sabes del mundo">Tú y el mundo</button>
       <button class="tab" data-tab="historia" role="tab">Diario</button>
-      <button class="tab" data-tab="narrador" role="tab" title="Cambiar cómo se cuenta la historia, en mitad de la partida">Narrador</button>
+      <button class="tab" data-tab="narrador" role="tab" title="Cambiar cómo se cuenta la historia, en mitad de la partida">Ajustes</button>
     </div>
     <button id="sheetsClose" aria-label="Cerrar fichas" title="Cerrar">×</button>
   </div>

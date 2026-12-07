@@ -113,7 +113,7 @@ storyForm.querySelectorAll("legend > small, label.check span > small").forEach((
 });
 // Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
 // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
-const CREATE_STEPS = ["Tu historia", "Mundo", "Tu personaje", "Resumen"];
+const CREATE_STEPS = ["Tu historia", "Tu mundo", "Tu personaje", "Antes de empezar"];  // nombres de Miguel, 7 dic
 function showSteps(nav, current, go) {
   const ol = el("ol");
   CREATE_STEPS.forEach((name, n) => {
@@ -272,6 +272,9 @@ function showStorySpread(name) {
   $("storyName").textContent = name ? " · " + name : "";
   $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
   $("drawState").textContent = formSpread.length ? "" : "(sin hacer)";
+  // mientras falta la tirada, el botón que destaca es «Hacer tirada»; «Crear mundo», apagado (sigue pulsable: avisa)
+  $("storyAgain").classList.toggle("primary", !formSpread.length);
+  $("storyGo").classList.toggle("waiting", !formSpread.length);
   storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, pickedDuration()));
   $("storyReading").replaceChildren(...spreadReading(formSpread));
 }
@@ -1153,7 +1156,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   };
   const cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
   const grid = el("div", "recap-grid");
-  // los mismos apartados y en el mismo orden que el formulario (Miguel, 7 dic: que sea coherente)
+  // primero lo importante, el mundo y tu personaje (más abajo); luego tus elecciones, como los apartados del formulario
   const yesNo = (v) => v === "sí" ? "Sí" : "No";
   const marked = [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.parentElement.textContent.trim());
   if (s.elemento_propio) marked.push(s.elemento_propio + " (el tuyo)");
@@ -1180,7 +1183,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
     [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")], [DEFINERS.buscas, val("buscas")],
     ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
-  grid.append(world, me);
+  grid.prepend(world, me);
   inWorld("recap").replaceChildren(grid);
   // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
   // tus cartas en un solo panel: tu personalidad al lado de la tirada de tu historia (antes, dos tapetes grandes)
