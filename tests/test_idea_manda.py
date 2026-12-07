@@ -97,3 +97,14 @@ def test_un_objetivo_de_un_verbo_suelto_se_reescribe():
     assert "nunca un verbo suelto" in W.places_rule({}, 3, {})
     line = W._places([{"nombre": "A", "descripcion": "d", "objetivo": "subir a la torre", "porque": "Sin luz no se ve"}])[0]
     assert line.endswith("porque sin luz no se ve")
+
+
+def test_al_crear_el_mundo_cada_ambientacion_va_a_fondo():
+    """Miguel: «¿tiene suficiente info de cada contexto?». Todas las del formulario, con su descripción larga al crear
+    el mundo y la corta en cada turno; la histórica elige y dice su época."""
+    settings = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Cyberpunk", "Histórica",
+                "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"]
+    for name in settings:
+        assert W.setting_briefs({"ambientacion": [name]}) != [name], name
+        assert "(" in W.setting_turn({"ambientacion": [name]}), name
+    assert "época" in W.mix_rule({"ambientacion": ["Histórica"]})

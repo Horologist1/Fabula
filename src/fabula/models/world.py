@@ -384,6 +384,43 @@ SETTING_LOOK = {
 }
 
 
+# Más a fondo, solo al crear el mundo (Miguel, 7 dic: «¿tiene suficiente info de cada contexto?»): cómo es la gente,
+# qué cosas hay y de qué se habla. En cada turno basta la línea corta (SETTING_LOOK): el mundo ya nace con ello
+SETTING_BRIEF = {
+    "fantas": "la magia o lo sobrenatural existe y la gente convive con ello (quién la usa, qué cuesta, quién la teme); "
+              "oficios, armas, viajes y objetos de otra época; se habla de linajes, pactos, criaturas y caminos",
+    "ciencia ficci": "una tecnología o ciencia que no tenemos cambia cómo se vive (trabajo, viajes, cuerpo, poder); "
+                     "naves, estaciones, colonias, máquinas o IA; se habla de turnos, órbitas, señales y lo que falla",
+    "cyberpunk": "ciudad enorme y vertical de neón y lluvia; corporaciones que mandan más que el gobierno; implantes, "
+                 "redes, drones y deudas de datos; se habla de contratos, accesos, mejoras y de quién te vigila",
+    "postapocal": "el mundo de antes cayó (di qué pasó) y se vive entre sus ruinas; chatarra reutilizada, refugios, "
+                  "rutas peligrosas y trueque; se habla de lo que queda, de quién controla el agua y de los de fuera",
+    "steampunk": "época de vapor con inventos imposibles: autómatas, dirigibles, calderas, relojería; fábricas, "
+                 "clases muy marcadas e inventores; se habla de patentes, presión, máquinas y progreso",
+    "cuento": "lógica de cuento antiguo: bosques, reyes, molineros, pruebas de tres, prohibiciones que se rompen, "
+              "animales que hablan y dones con condición; los personajes son claros y las promesas obligan",
+    "histór": "una época y un lugar reales y concretos (elígelos y dilos en la situación): sus oficios, ropa, "
+              "comida, leyes, creencias y forma de hablar, sin anacronismos; los problemas son los de esa época",
+    "urban": "una ciudad de hoy: barrios, pisos compartidos, trabajos y horarios, móviles y redes, bares y transporte; "
+             "se habla de alquiler, trabajo, familia y lo que sale en las noticias",
+    "rural": "un pueblo de hoy o de hace poco: campo, oficios del lugar, vecinos que lo saben todo, "
+             "familias antiguas, la plaza, el bar y la carretera; se habla de tierras, herencias y de quién se fue",
+    "instituto": "un instituto o universidad: clases, pasillos, exámenes, profesores, grupos y redes sociales; se "
+                 "habla de notas, fiestas de otros, rumores, quién sale con quién y qué harás después",
+    "guerra": "una guerra concreta (real o inventada, dila): frente o retaguardia, uniformes, órdenes, racionamiento, "
+              "miedo y lealtades; se habla de bajas, cartas de casa, desertores y de cuánto falta",
+}
+
+
+def setting_briefs(setup: dict) -> list[str]:
+    """«Fantasía: la magia…» por cada ambientación elegida (la corta si no tiene la larga)."""
+    out = []
+    for name in setup.get("ambientacion") or []:
+        brief = next((v for k, v in SETTING_BRIEF.items() if k in str(name).lower()), "")
+        out.append(f"{name}: {brief}" if brief else str(name))
+    return out
+
+
 def setting_looks(setup: dict) -> list[str]:
     """«Fantasía (magia, criaturas…)» por cada ambientación elegida que tenga cómo se nota."""
     out = []
@@ -402,13 +439,13 @@ def setting_turn(setup: dict) -> str:
 
 def mix_rule(setup: dict) -> str:
     """Para el mundo: la ambientación (o la mezcla, a partes iguales) se ve en todo, no solo de fondo."""
-    looks = setting_looks(setup)
+    looks = setting_briefs(setup)
     if not looks:
         return ""
     if len(looks) == 1:
-        return (f" AMBIENTACIÓN: {looks[0]}. Se ve en la situación, en las amenazas, en los lugares y en los oficios "
+        return (f" AMBIENTACIÓN, {looks[0]}. Se ve en la situación, en las amenazas, en los lugares y en los oficios "
                 "de los rostros, no solo de fondo.")
-    return (f" AMBIENTACIÓN MEZCLADA: {' y '.join(looks)} pesan lo mismo y conviven en un solo mundo, sin que una se "
+    return (f" AMBIENTACIÓN MEZCLADA ({'; '.join(looks)}): las dos pesan lo mismo y conviven en un solo mundo, sin que una se "
             "coma a la otra: las dos se ven en la situación, en las amenazas, en los lugares y en los oficios de los rostros.")
 
 
