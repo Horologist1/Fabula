@@ -1866,6 +1866,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       // solo se sigue el texto si estabas abajo del todo: si subes a leer, no te vuelve a bajar en cada trozo
       const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
       out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
+      markNames(out);  // los nombres ya conocidos, según se escribe (no al final)
       if (following) log.scrollTop = log.scrollHeight;
     }
     markNames(out);
@@ -2741,8 +2742,12 @@ function learnNames(data) {
     const [who, ...rest] = row.texto.split(": ");
     where[who.trim()] = rest.join(": ");
   }
-  const firsts = {};
-  for (const c of data.personajes || []) firsts[c.nombre.split(/\s+/)[0]] = (firsts[c.nombre.split(/\s+/)[0]] || 0) + 1;
+  const firsts = {}, lasts = {};
+  const lastOf = (n) => n.split(/\s+/).length > 1 ? n.split(/\s+/).pop() : "";
+  for (const c of data.personajes || []) {
+    firsts[c.nombre.split(/\s+/)[0]] = (firsts[c.nombre.split(/\s+/)[0]] || 0) + 1;
+    lasts[lastOf(c.nombre)] = (lasts[lastOf(c.nombre)] || 0) + 1;
+  }
   for (const c of data.personajes || []) {
     const key = "p:" + c.nombre;
     // quién es, para tener contexto (Miguel): su oficio y qué es para ti; sus manías y lo que quiere, en su ficha
@@ -2754,6 +2759,8 @@ function learnNames(data) {
     add(exact, c.nombre, key);
     const first = c.nombre.split(/\s+/)[0];
     if (first !== c.nombre && firsts[first] === 1 && !ARTICLE.test(first + " ")) add(exact, first, key);  // «Mira» por «Mira Valdés»
+    const last = lastOf(c.nombre);  // «Valdés» (o «la señora Valdés») por «Mira Valdés»
+    if (last.length >= 4 && lasts[last] === 1 && /^\p{Lu}/u.test(last)) add(exact, last, key);
   }
   for (const p of data.lugares || []) {
     const key = "l:" + p.nombre;
