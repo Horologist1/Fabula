@@ -110,7 +110,16 @@ Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
 ```powershell
 .venv\Scripts\pip install -e ".[dev]"
 .venv\Scripts\python -m pytest     # tests (no necesitan Ollama)
+.venv\Scripts\python -m fabula.playtest --perfil rompe --libre --turnos 20   # una partida de prueba con informe
+.venv\Scripts\python -m fabula.bench                                       # tanda de 12 configuraciones, juzgada
 ```
+
+La tanda (`bench.py`) juega 12 partidas de 20 turnos repartidas entre DeepSeek (la API elegida) y Gemma e4b, modo
+guiado o libre, narradores, tramas, mecánicas, prosa y cinco perfiles de jugador simulado (`ronda`, `charla`,
+`impulsivo`, `rompe`, `ignora`). La API juzga cada partida con una lista fija de fallos (nombres, objetos, plazos,
+jugador, contradicciones, invenciones, repeticiones, ritmo, rumbo), con nota de 0 a 10 por tipo, y el informe compara
+con la tanda anterior. Queda en `%LOCALAPPDATA%\Fabula\pruebas\tandas\`. Los pulgares por turno y la valoración final
+que se dan en la página se guardan en `valoraciones.jsonl` y salen en el informe de la tanda si son de sus partidas.
 
 ```
 src/fabula/

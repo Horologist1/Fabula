@@ -17,6 +17,7 @@ from fabula import config
 from fabula.controllers.chat import WORLD_CHARS, ChatController
 from fabula.controllers.ai_model import AIModelController
 from fabula.models.settings import Settings
+from fabula.models.feedback import Feedback
 from fabula.ollama_setup import gpu_memory_gb, ram_gb
 from fabula import image_setup
 from fabula.models.conversation_store import ConversationStore
@@ -70,6 +71,7 @@ def pick_painter():
 
 
 controller.painter = pick_painter()
+feedback = Feedback(config.DATA_DIR / "valoraciones.jsonl")  # pulgares por turno y valoración final (feedback.py)
 
 
 class ModelChoice(BaseModel):
@@ -456,6 +458,48 @@ def improve(conversation_id: int, body: Improvement):
     if result is None:
         raise HTTPException(409, "No hay mejora pendiente o esa aptitud ya está al máximo")
     return result
+
+
+class TurnRating(BaseModel):
+    turno: int = Field(ge=1, le=100_000)  # el n.º de narración de la partida, desde 1
+    voto: Literal["+", "-", ""]  # «» quita el voto
+    nota: str = Field(default="", max_length=500)
+
+
+class GameRating(BaseModel):
+    estrellas: int = Field(ge=1, le=5)
+    comentario: str = Field(default="", max_length=1000)
+
+
+def _rating_context(conversation_id: int, turn: int = 0) -> dict:
+    """Lo que se guarda junto a una valoración para compararla después: título, modelo y el principio del turno."""
+    conversation = controller.get(conversation_id)
+    if conversation is None:
+        raise HTTPException(404, "Partida no encontrada")
+    told = [m.content for m in conversation.messages if m.role == "assistant"]
+    extra = {"titulo": conversation.title, "modelo": client.model or ""}
+    if turn:
+        extra["texto"] = " ".join(told[turn - 1].split())[:200] if turn <= len(told) else ""
+    else:
+        extra["turnos"] = len(told)
+    return extra
+
+
+@app.get("/conversations/{conversation_id}/valoraciones")
+def ratings(conversation_id: int):
+    return feedback.of(conversation_id)
+
+
+@app.post("/conversations/{conversation_id}/valoracion")
+def rate_turn(conversation_id: int, r: TurnRating):
+    feedback.rate_turn(conversation_id, r.turno, r.voto, r.nota, **_rating_context(conversation_id, r.turno))
+    return {"ok": True}
+
+
+@app.post("/conversations/{conversation_id}/valoracion-final")
+def rate_game(conversation_id: int, r: GameRating):
+    feedback.rate_game(conversation_id, r.estrellas, r.comentario, **_rating_context(conversation_id))
+    return {"ok": True}
 
 
 @app.post("/conversations/{conversation_id}/pista")

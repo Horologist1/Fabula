@@ -47,7 +47,7 @@ async function refreshList() {
   }));
   if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
   $("deleteAll").hidden = !items.length;
-  $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
+  $("clear").hidden = $("folder").hidden = $("rateGame").hidden = !items.some((c) => c.id === currentId);
 }
 
 // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
@@ -1181,10 +1181,14 @@ async function openConversation(id) {
   ended = false;
   showInfluence(conv.influencia);
   portraitsOn = !!conv.imagenes;
-  if (conv.terminada) endStory();
+  if (conv.terminada) endStory(false);
   else if (conv.mejora) showImprovement(conv.mejora, conv.fin_aventura);
   else if (conv.fin_aventura) showAdventureEnd();
+  try { ratings = { id, ...(await (await api("GET", "/conversations/" + id + "/valoraciones")).json()) }; }
+  catch { ratings = { id, turnos: {}, final: null }; }
+  if (currentId !== id) return;  // mientras tanto se abrió otra partida
   conv.messages.forEach((m) => bubble(m.role, m.content));
+  log.querySelectorAll(".msg.assistant").forEach(rateBar);
   renderSheets();
   refreshList();
   document.body.classList.remove("menu");
@@ -1859,12 +1863,109 @@ async function paintPortraits() {
 }
 
 // la partida ha terminado (final dramático o epílogo): ya no se escribe
-function endStory() {
+function endStory(askRating = true) {
   form.hidden = true;
   ended = true;
   $("influence").hidden = true;
   trialBox.hidden = true;
   bubble("note", "La historia ha terminado. Puedes releerla, consultar las fichas o empezar una nueva partida.");
+  if (askRating && !ratingsOf(currentId).final) showGameRating();
+}
+
+// --- valoraciones (models/feedback.py): 👍/👎 con nota en cada turno y estrellas al final de la partida ---
+let ratings = { id: null, turnos: {}, final: null };
+// las de la partida abierta (una partida nueva aún no tiene ninguna)
+const ratingsOf = (id) => (ratings.id === id ? ratings : (ratings = { id, turnos: {}, final: null }));
+
+function rateBar(div) {
+  if (currentId === null || div.querySelector(".rate")) return;
+  const turn = [...log.querySelectorAll(".msg.assistant")].indexOf(div) + 1, id = currentId;
+  const saved = ratingsOf(id).turnos[turn] || { voto: "", nota: "" };
+  let vote = saved.voto;
+  const bar = el("div", "rate");
+  const up = el("button", null, "👍"), down = el("button", null, "👎");
+  up.type = down.type = "button";
+  up.title = "Este turno me gusta";
+  down.title = "Este turno no me gusta";
+  up.setAttribute("aria-label", up.title);
+  down.setAttribute("aria-label", down.title);
+  const note = el("input");
+  note.maxLength = 500;
+  note.placeholder = "¿Por qué? (opcional; Intro para guardar)";
+  note.setAttribute("aria-label", "Nota sobre este turno");
+  note.value = saved.nota || "";
+  note.hidden = !vote && !note.value;
+  const paint = () => { up.classList.toggle("on", vote === "+"); down.classList.toggle("on", vote === "-"); };
+  const save = async () => {
+    const nota = note.value.trim();
+    try {
+      await api("POST", "/conversations/" + id + "/valoracion", { turno: turn, voto: vote, nota });
+      ratingsOf(id).turnos[turn] = { voto: vote, nota };
+      note.title = "";
+      bar.classList.remove("failed");
+    } catch (err) {
+      note.title = "No se pudo guardar (" + err.message + ")";
+      bar.classList.add("failed");
+    }
+  };
+  const pick = (v) => {
+    vote = vote === v ? "" : v;
+    paint();
+    note.hidden = !vote && !note.value;
+    if (vote) note.focus();
+    save();
+  };
+  up.onclick = () => pick("+");
+  down.onclick = () => pick("-");
+  note.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); note.blur(); } });
+  note.addEventListener("change", save);
+  paint();
+  bar.append(up, down, note);
+  div.append(bar);
+}
+
+function showGameRating() {
+  if (currentId === null) return;
+  log.querySelector(".rate-final")?.remove();
+  const id = currentId, saved = ratingsOf(id).final || {};
+  let stars = saved.estrellas || 0;
+  const box = el("div", "msg note rate-final");
+  const buttons = [1, 2, 3, 4, 5].map((n) => {
+    const b = el("button", null, "★");
+    b.type = "button";
+    b.title = n + (n === 1 ? " estrella" : " estrellas");
+    b.setAttribute("aria-label", b.title);
+    b.onclick = () => { stars = n; paint(); };
+    return b;
+  });
+  const paint = () => buttons.forEach((b, i) => b.classList.toggle("on", i < stars));
+  const row = el("div", "stars");
+  row.append(...buttons);
+  const comment = el("textarea");
+  comment.rows = 2;
+  comment.maxLength = 1000;
+  comment.placeholder = "Lo que más te ha gustado y lo que menos (opcional)";
+  comment.setAttribute("aria-label", "Comentario sobre la partida");
+  comment.value = saved.comentario || "";
+  const status = el("small");
+  const ok = el("button", null, "Guardar valoración");
+  ok.type = "button";
+  ok.onclick = async () => {
+    if (!stars) { status.textContent = "Elige de 1 a 5 estrellas."; return; }
+    const comentario = comment.value.trim();
+    try {
+      await api("POST", "/conversations/" + id + "/valoracion-final", { estrellas: stars, comentario });
+      ratingsOf(id).final = { estrellas: stars, comentario };
+      status.textContent = "Valoración guardada.";
+    } catch (err) {
+      status.textContent = "No se pudo guardar (" + err.message + ").";
+    }
+  };
+  paint();
+  box.append(el("p", null, "¿Qué te ha parecido la partida?"), row, comment, ok, status);
+  log.append(box);
+  log.scrollTop = log.scrollHeight;
+  buttons[Math.max(stars, 1) - 1].focus();
 }
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1941,6 +2042,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       if (following) log.scrollTop = log.scrollHeight;
     }
     markNames(out);
+    if (currentId === id) rateBar(out);
     refreshList();  // el título sale del primer mensaje y la partida sube arriba
     if (currentId !== id) {  // te has ido a otra partida: el análisis se hace igual, sin tocar la que tienes abierta
       await api("POST", "/conversations/" + id + "/analyze").catch(() => {});
@@ -2662,6 +2764,7 @@ text.addEventListener("keydown", (e) => {
 $("new").onclick = newConversation;
 $("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
+$("rateGame").onclick = showGameRating;
 $("openFolder").onclick = openFolder;
 $("deleteAll").onclick = deleteAll;
 $("menu").onclick = () => {

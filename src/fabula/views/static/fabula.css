@@ -88,6 +88,17 @@ button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
 .msg { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
 .user { background: var(--me); align-self: flex-end; max-width: 85%; white-space: pre-wrap; }
 .assistant { background: var(--bot); }
+/* valoraciones (feedback.py): un pulgar con nota bajo cada turno, discreto hasta que se usa */
+.rate { display: flex; gap: 4px; align-items: center; margin-top: 6px; opacity: 0.45; transition: opacity 0.15s; }
+.assistant:hover .rate, .rate:focus-within, .rate:has(.on) { opacity: 1; }
+.rate button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 0 6px; font-size: 0.9rem; filter: grayscale(1); }
+.rate button.on { filter: none; border-color: var(--accent); }
+.rate input { flex: 1; min-width: 0; font-size: 0.8125rem; padding: 3px 8px; }
+.rate.failed input { border-color: #9b2c1f; }
+.rate-final { display: grid; gap: 6px; justify-items: center; padding: 10px 14px; }
+.rate-final .stars button { background: none; color: var(--muted); font-size: 1.4rem; padding: 0 3px; }
+.rate-final .stars button.on { color: var(--accent); }
+.rate-final textarea { width: min(420px, 90vw); }
 /* pensamientos de los personajes y avisos: se ven, pero no compiten con la narración */
 .thought { align-self: flex-start; max-width: 85%; padding: 6px 14px; font-style: italic; color: var(--muted); border-style: dashed; background: transparent; }
 .note { align-self: center; padding: 2px 12px; font-size: 0.8125rem; color: var(--muted); border: none; }

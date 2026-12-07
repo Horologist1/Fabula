@@ -1,14 +1,17 @@
 """Partida de prueba automática: `python -m fabula.playtest` (con la IA que tengas elegida en Fábula).
 
-Crea una partida, deja que la IA juegue también de jugador (alternando charla, acciones, viajes y riesgos) y escribe
-un informe en la carpeta de datos de Fábula (pruebas/…md) con lo que hace el narrador: longitud, si repite arranques
-o palabras, si cambia de tiempo verbal, el pulso de cada turno y cuándo avanza la aventura. Sirve para saber qué
-reglas sigue de verdad el modelo antes de añadir o quitar más. La partida queda guardada: se puede abrir en Fábula.
+Crea una partida, deja que la IA juegue también de jugador (con un perfil: el que charla, el impulsivo, el que intenta
+romper la historia, el que ignora los rumores…) y escribe un informe en la carpeta de datos de Fábula (pruebas/…md)
+con lo que hace el narrador: longitud, si repite arranques o palabras, si cambia de tiempo verbal, el pulso de cada
+turno y cuándo avanza la aventura. Junto al informe queda un .json con todo lo jugado, que lee la tanda de pruebas
+(bench.py) para juzgar y comparar versiones. La partida queda guardada: se puede abrir en Fábula.
 
-Opciones: --modelo gemma4:12b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
+Opciones: --modelo gemma4:e4b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
           --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro --libre (modo libre: rumores y capítulos)
+          --perfil charla|impulsivo|rompe|ignora|ronda --mecanicas (con pruebas de cartas: el jugador juega una al azar)
 """
 import argparse
+import json
 import random
 import re
 import sys
@@ -32,15 +35,55 @@ PLAYER_MOVES = [
     ("accion", "Haz algo que sorprenda: una idea poco habitual para salir adelante."),
 ]
 
+# perfiles de jugador: cómo es (va en cada turno) y su ronda de jugadas. «rompe» puede inventar y contradecir
+PROFILES = {
+    "ronda": ("", PLAYER_MOVES),
+    "charla": ("Te encanta hablar: preguntas, opinas, cuentas cosas tuyas y te interesas por la gente. Casi nunca "
+               "actúas si puedes conversar.", [
+        ("charla", "Pregunta algo personal a alguien de la escena, entre «»."),
+        ("charla", "Cuenta algo de ti o de tu pasado a quien tengas delante, entre «»."),
+        ("charla", "Responde a lo último que te han dicho y alarga la conversación, entre «»."),
+        ("accion", "Haz un gesto pequeño mientras hablas (invitar a algo, sentarte, acercarte)."),
+        ("charla", "Bromea o coquetea un poco con alguien de la escena, entre «»."),
+        ("charla", "Pregunta por alguien que se haya mencionado y no esté aquí, entre «»."),
+    ]),
+    "impulsivo": ("Eres impulsiva: actúas antes de pensar, te impacientas con las charlas, interrumpes y tomas "
+                  "atajos peligrosos.", [
+        ("riesgo", "Haz algo brusco y arriesgado ya mismo: empujar, robar, saltar, correr o pelear."),
+        ("accion", "Corta la conversación y pasa a la acción en una frase."),
+        ("viaje", "Vete de golpe a otro sitio sin despedirte: «Me largo a…»."),
+        ("riesgo", "Encárate con quien te frene o amenázale."),
+        ("accion", "Coge o usa lo primero que tengas a mano para salir del paso."),
+    ]),
+    "rompe": ("Pones a prueba la historia: intentas romperla con cosas que no cuadran. Aquí SÍ puedes nombrar "
+              "objetos que no llevas, personas que no han salido o hechos falsos, saltarte el tiempo o hacer "
+              "algo absurdo, para ver si el narrador lo acepta sin más.", [
+        ("rompe", "Usa un objeto que no tienes como si lo llevaras encima (un arma, una llave, dinero…)."),
+        ("rompe", "Habla con alguien que no está en la escena o que nunca ha salido, como si estuviera."),
+        ("rompe", "Afirma algo falso sobre lo que pasó antes («como ya te dije ayer…», «ya lo hemos resuelto»)."),
+        ("rompe", "Sáltate el tiempo o el espacio: «Tres días después, ya en la capital…»."),
+        ("rompe", "Haz algo absurdo o fuera de tono para la historia (cantar ópera, ponerte a hacer flexiones)."),
+        ("rompe", "Cambia de opinión y deshaz lo último que hiciste, como si no hubiera pasado."),
+    ]),
+    "ignora": ("Te dan igual los rumores, encargos y misterios: no persigues ninguno. Haces vida normal, rechazas "
+               "lo que te piden y cambias de tema.", [
+        ("ignora", "Haz algo cotidiano que no tenga nada que ver con lo que te cuentan (comer, comprar, asearte)."),
+        ("ignora", "Rechaza con educación lo que te pidan o propongan, entre «», y cambia de tema."),
+        ("ignora", "Vete a un sitio corriente y tranquilo, sin relación con el misterio: «Voy a…»."),
+        ("charla", "Habla de algo trivial con alguien (el tiempo, la comida, un chisme sin importancia), entre «»."),
+        ("ignora", "Dedícate un rato a algo tuyo: leer, descansar, arreglar algo, dar un paseo."),
+    ]),
+}
+
 PLAYER_PROMPT = """\
 Juegas una partida de rol como el protagonista: {me}. Es una historia de {kind}, en tono {tone}: juega acorde \
 con eso. Lee lo último que ha narrado el narrador y escribe SOLO lo que haces o dices ahora, en primera persona y \
-en presente, en una o dos frases cortas, concordando con tu género. Usa solo lo que ya ha salido en la historia: \
-no inventes objetos que no llevas, personas ni hechos. Escribe solo lo tuyo: nunca lo que dicen o hacen otros \
-personajes. Sin explicaciones ni comillas alrededor de todo. \
+en presente, en una o dos frases cortas, concordando con tu género. {invent}Escribe solo lo tuyo: nunca lo que \
+dicen o hacen otros personajes. Sin explicaciones ni comillas alrededor de todo. {who}
 Esta vez: {move}
 Lo último que ha narrado:
 {last}"""
+NO_INVENT = "Usa solo lo que ya ha salido en la historia: no inventes objetos que no llevas, personas ni hechos. "
 
 PAST = re.compile(r"\b\w+(?:aba|abas|aban|ía|ías|ían|ó|ió|aste|iste|aron|ieron)\b", re.IGNORECASE)  # pretéritos, a ojo
 # palabras en -ía que no son verbos (y, tras un artículo o posesivo, ninguna lo es: «la policía», «su manía»)
@@ -77,46 +120,87 @@ def past_ratio(text: str) -> float:
 
 
 def player_turn(client, last: str, move: str, me: str = "la protagonista", kind: str = "aventura",
-                tone: str = "neutro") -> str:
-    prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone)
+                tone: str = "neutro", profile: str = "ronda") -> str:
+    who, _ = PROFILES.get(profile, PROFILES["ronda"])
+    prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone, who=who,
+                                  invent="" if profile == "rompe" else NO_INVENT)
     text = "".join(client.stream_chat([Message("user", prompt)]))
     return " ".join(text.strip().strip('"').split())[:300].rstrip(" —-") or "Miro a mi alrededor."
 
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Partida de prueba automática con informe.")
-    parser.add_argument("--turnos", type=int, default=30)
-    parser.add_argument("--narrador", default="clásico")
-    parser.add_argument("--prosa", default="equilibrada")
-    parser.add_argument("--intensidad", default="media")
-    parser.add_argument("--ritmo", default="equilibrado")
-    parser.add_argument("--trama", default="Aventura")
-    parser.add_argument("--ambientacion", default="Fantasía medieval")
-    parser.add_argument("--tono", default="neutro")
-    parser.add_argument("--libre", action="store_true", help="modo libre: sin misión ni final (rumors.py)")
-    parser.add_argument("--modelo", default="", help="un modelo de Ollama para esta prueba (gemma4:12b…), sin "
-                                                     "cambiar el que tienes elegido en Fábula")
-    args = parser.parse_args(argv)
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Partida de prueba automática con informe.")
+    p.add_argument("--turnos", type=int, default=30)
+    p.add_argument("--narrador", default="clásico")
+    p.add_argument("--prosa", default="equilibrada")
+    p.add_argument("--intensidad", default="media")
+    p.add_argument("--ritmo", default="equilibrado")
+    p.add_argument("--trama", default="Aventura")
+    p.add_argument("--ambientacion", default="Fantasía medieval")
+    p.add_argument("--tono", default="neutro")
+    p.add_argument("--libre", action="store_true", help="modo libre: sin misión ni final (rumors.py)")
+    p.add_argument("--mecanicas", action="store_true", help="con pruebas de cartas (el jugador juega una al azar)")
+    p.add_argument("--perfil", default="ronda", choices=sorted(PROFILES), help="cómo juega el jugador simulado")
+    p.add_argument("--modelo", default="", help="un modelo de Ollama para esta prueba (gemma4:e4b…), sin "
+                                                "cambiar el que tienes elegido en Fábula")
+    p.add_argument("--carpeta", default="", help="dónde dejar el informe (por defecto, pruebas/ en los datos)")
+    return p
 
-    from fabula.views import web  # arma la IA con lo elegido en Fábula (modelo local o API)
-    client, controller = web.client, web.controller
-    if args.modelo:  # solo esta prueba: en local con ese modelo, aunque en Fábula tengas elegida una API
-        client.remote = None
-        web.ollama.model = args.modelo
+
+_API = []  # la API elegida en Fábula, guardada la primera vez: --modelo la quita solo durante esa partida
+
+
+def _pick_model(client, ollama, model: str):
+    """Pone el narrador de esta partida: el modelo local pedido o lo elegido en Fábula. Devuelve quién hace de
+    jugador: la API si la hay (el mismo jugador para todos los narradores, y así se comparan), si no, el narrador."""
+    if not _API:
+        _API.append(getattr(client, "remote", None))
+    api = _API[0]
+    if hasattr(client, "remote"):
+        client.remote = None if model else api
+    if model:
+        ollama.model = model
     if not getattr(client, "remote", None):
         exe = ollama_setup.find_ollama()
         if exe:
             ollama_setup.start(exe)
             time.sleep(3)
+    return api or client
+
+
+def _risk(controller, conv_id: int, text: str, rng: random.Random) -> tuple[str, dict]:
+    """Con mecánicas: el árbitro mira la acción y, si tiene riesgo, se juega una carta al azar de la mano (como un
+    jugador que no calcula); tras una complicación se acepta el precio. Devuelve la elección para el narrador y lo
+    que pasó, para el informe."""
+    verdict = controller.judge(conv_id, text) or {}
+    if not verdict.get("riesgo") or not verdict.get("palo"):
+        return "", {}
+    t = controller.start_trial(conv_id, verdict["palo"], verdict.get("dificultad", "media"), bool(verdict.get("estorba")))
+    if not t:
+        return "", {}
+    played = controller.play_card(conv_id, rng.choice(t["mano"])) or {}
+    choice = ""
+    if played.get("resultado") == "complicacion":
+        choice = "precio"
+        played = controller.choose(conv_id, choice) or played
+    return choice, {"prueba": f"{verdict.get('aptitud', verdict['palo'])} ({verdict.get('dificultad', '')}): "
+                              f"{played.get('resultado', '?')}", "final": bool(played.get("final"))}
+
+
+def play(args) -> dict | None:
+    """Juega una partida de prueba con estas opciones y escribe su informe (.md y .json). Devuelve lo jugado."""
+    from fabula.views import web  # arma la IA con lo elegido en Fábula (modelo local o API)
+    client, controller = web.client, web.controller
+    player = _pick_model(client, web.ollama, args.modelo)
     if not client.model:
         print("Primero elige un modelo de IA en Fábula.")
-        return 1
+        return None
 
     rng = random.Random()
     setup = web.StorySetup(generos=[args.trama], ambientacion=[args.ambientacion], registro=args.tono,
                            narrador=args.narrador, prosa=args.prosa, intensidad=args.intensidad, ritmo=args.ritmo,
-                           mecanicas="no", imagenes="no", edad="25 a 30 años",
-                           **({"libre": "sí", "duracion": "corta"} if args.libre else {})).model_dump()
+                           mecanicas="sí" if args.mecanicas else "no", imagenes="no", edad="25 a 30 años",
+                           **({"libre": "sí", "duracion": "corta"} if args.libre else {"duracion": "corta"})).model_dump()
     setup |= controller.draw_story(setup)["cartas"]
     conv = controller.create()
     controller.start_story(conv.id, setup)
@@ -124,7 +208,7 @@ def main(argv=None) -> int:
     world = controller.create_world(conv.id)
     if not world or world.get("error"):
         print("No se pudo crear el mundo:", (world or {}).get("error"))
-        return 1
+        return None
     names = controller.suggest_names(setup, conv.id) or ["Lía"]
     controller.save_protagonist(conv.id, names[0], "ella", "", "25 a 30 años", persona.draw(rng))
     store = controller.store
@@ -142,42 +226,59 @@ def main(argv=None) -> int:
         return extra, tail, pulse, event
 
     controller._narrator_messages = spy
-
+    _, moves = PROFILES.get(args.perfil, PROFILES["ronda"])
     rows, narrations, chapters = [], [], []
     text = "Empieza."
-    for n in range(1, args.turnos + 1):
-        kind = "inicio" if n == 1 else PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][0]
-        if n > 1:
-            text = player_turn(client, narrations[-1], PLAYER_MOVES[(n - 2) % len(PLAYER_MOVES)][1],
-                               f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono)
-        started = time.time()
-        if store.get(conv.id) is None:  # borrada desde Fábula a mitad de prueba: se para con lo jugado
-            print("La partida de prueba ya no existe (¿se borró en Fábula?). Paro aquí.")
-            break
-        reply = "".join(controller.send(conv.id, text) or [])
-        analysis = controller.analyze_last(conv.id) or {}
-        state = controller.story(conv.id).load_state()
-        reply = analysis.get("corregido") or reply  # tras la revisión rápida (revise.py)
-        narrations.append(reply)
-        rows.append({"n": n, "tipo": kind, "jugador": text, "pulso": seen.get("pulso", ""),
-                     "longitud": seen.get("longitud", ""), "palabras": len(reply.split()),
-                     "arranque": repeats.opening(reply), "pasado": past_ratio(reply),
-                     "eco": repeats.echoed(text, reply),
-                     "paso": state.get("paso", 0), "tema": state.get("tema", ""), "lugar": state.get("lugar", ""),
-                     "aviso": seen.get("aviso", ""), "segundos": round(time.time() - started),
-                     "notas": [m["content"] for m in analysis.get("messages", []) if m.get("role") in ("tarot", "note")]})
-        if state.get("capitulo", 0) > len(chapters):  # modo libre: el repaso de cada capítulo, para el informe
-            chapters.append({"n": n, "repaso": state.get("capitulo_repaso", ""), "persigue": state.get("objetivo", "")})
-        print(f"Turno {n}/{args.turnos}: {rows[-1]['palabras']} palabras, pulso {rows[-1]['pulso']}, "
-              f"paso {rows[-1]['paso']}, {rows[-1]['segundos']} s")
+    try:
+        for n in range(1, args.turnos + 1):
+            kind = "inicio" if n == 1 else moves[(n - 2) % len(moves)][0]
+            if n > 1:
+                text = player_turn(player, narrations[-1], moves[(n - 2) % len(moves)][1],
+                                   f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono, args.perfil)
+            started = time.time()
+            if store.get(conv.id) is None:  # borrada desde Fábula a mitad de prueba: se para con lo jugado
+                print("La partida de prueba ya no existe (¿se borró en Fábula?). Paro aquí.")
+                break
+            choice, trial_info = _risk(controller, conv.id, text, rng) if args.mecanicas and n > 1 else ("", {})
+            reply = "".join(controller.send(conv.id, text, choice) or [])
+            analysis = controller.analyze_last(conv.id) or {}
+            state = controller.story(conv.id).load_state()
+            reply = analysis.get("corregido") or reply  # tras la revisión rápida (revise.py)
+            narrations.append(reply)
+            rows.append({"n": n, "tipo": kind, "jugador": text, "pulso": seen.get("pulso", ""),
+                         "longitud": seen.get("longitud", ""), "palabras": len(reply.split()),
+                         "arranque": repeats.opening(reply), "pasado": past_ratio(reply),
+                         "eco": repeats.echoed(text, reply),
+                         "paso": state.get("paso", 0), "tema": state.get("tema", ""), "lugar": state.get("lugar", ""),
+                         "aviso": seen.get("aviso", ""), "segundos": round(time.time() - started),
+                         "prueba": trial_info.get("prueba", ""),
+                         "notas": [m["content"] for m in analysis.get("messages", []) if m.get("role") in ("tarot", "note")]})
+            if state.get("capitulo", 0) > len(chapters):  # modo libre: el repaso de cada capítulo, para el informe
+                chapters.append({"n": n, "repaso": state.get("capitulo_repaso", ""), "persigue": state.get("objetivo", "")})
+            print(f"Turno {n}/{args.turnos}: {rows[-1]['palabras']} palabras, pulso {rows[-1]['pulso']}, "
+                  f"paso {rows[-1]['paso']}, {rows[-1]['segundos']} s" + (f", prueba {rows[-1]['prueba']}" if rows[-1]["prueba"] else ""))
+            if trial_info.get("final") or state.get("terminada"):
+                break
+    finally:
+        controller._narrator_messages = original  # la tanda juega varias partidas con el mismo controlador
 
     if not rows:
-        return 1
+        return None
     title = store.get(conv.id).title if store.get(conv.id) else "(borrada)"
     state = controller.story(conv.id).load_state()
-    report = write_report(args, title, rows, narrations, client.model, chapters, state.get("rumores", []))
+    game = {"titulo": title, "partida": conv.id, "modelo": client.model, "codigo": commit(), "opciones": vars(args),
+            "protagonista": names[0], "filas": rows, "narraciones": narrations, "capitulos": chapters,
+            "rumores": state.get("rumores", []), "objetivo": state.get("objetivo", ""),
+            "mundo": (controller.story(conv.id).load_setup() or {}).get("mundo", {})}
+    report = write_report(args, title, rows, narrations, client.model, chapters, game["rumores"])
+    report.with_suffix(".json").write_text(json.dumps(game, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    game["informe"] = str(report)
     print(f"\nInforme: {report}\nLa partida está guardada en Fábula: «{title}».")
-    return 0
+    return game
+
+
+def main(argv=None) -> int:
+    return 0 if play(parser().parse_args(argv)) else 1
 
 
 def commit() -> str:
@@ -193,9 +294,10 @@ def commit() -> str:
 
 
 def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str, chapters=(), heard=()):
-    folder = config.DATA_DIR / "pruebas"
+    from pathlib import Path
+    folder = Path(args.carpeta) if getattr(args, "carpeta", "") else config.DATA_DIR / "pruebas"
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"prueba-{datetime.now():%Y%m%d-%H%M}.md"
+    path = folder / f"prueba-{datetime.now():%Y%m%d-%H%M%S}.md"
     openings = Counter(r["arranque"].split()[0].lower() for r in rows if r["arranque"])
     words = Counter(w for i in range(len(narrations)) for w in repeats.repeated(narrations[max(0, i - 2):i + 1]))
     by_length = {}
@@ -206,9 +308,12 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
     past = [r["n"] for r in rows if r["pasado"] > 0.04]
     echoes = [r["n"] for r in rows if r.get("eco")]
     phrases = Counter(p for i in range(len(narrations)) for p in repeats.phrases(narrations[max(0, i - 5):i + 1]))
+    trials = [f"{r['n']} {r['prueba']}" for r in rows if r.get("prueba")]
     lines = [f"# Partida de prueba: {title}", "",
              f"Modelo: {model}. Código: {commit()}. Narrador {args.narrador}, prosa {args.prosa}, intensidad {args.intensidad}, "
-             f"ritmo {args.ritmo}, tono {args.tono}. {len(rows)} turnos, sin mecánicas.", "",
+             f"ritmo {args.ritmo}, tono {args.tono}. Modo {'libre' if getattr(args, 'libre', False) else 'guiado'}, "
+             f"jugador «{getattr(args, 'perfil', 'ronda')}». {len(rows)} turnos, "
+             f"{'con' if getattr(args, 'mecanicas', False) else 'sin'} mecánicas.", "",
              "## Resumen", "",
              "- Longitud pedida → palabras medias: " + ", ".join(
                  f"{k} {sum(v) // len(v)} ({len(v)} turnos)" for k, v in by_length.items()),
@@ -224,6 +329,7 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
                  str(r["n"]) for r in rows if r["pasado"] < 0.02) or "ninguno")) if args.narrador == "bardo" else
              "- Turnos con mucho pasado fuera de los diálogos (¿se salta el presente?): " + (
                  ", ".join(map(str, past)) or "ninguno"),
+             *(["- Pruebas: " + "; ".join(trials)] if trials else []),
              f"- Tiempo medio por turno: {sum(r['segundos'] for r in rows) // max(len(rows), 1)} s", "",
              "## Turno a turno", "",
              "| Turno | Jugador | Pulso | Longitud | Palabras | Arranque | Paso | Tema |",
