@@ -45,7 +45,7 @@ class Trials:
                 verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
                     setup, now) is not None, self._facts_text(story, now), now.get("objetivo", ""), challenge,
                     [s["objeto"] for s in now.get("especiales", [])])
-        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
+        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Tirar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
         # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
         state = story.load_state()

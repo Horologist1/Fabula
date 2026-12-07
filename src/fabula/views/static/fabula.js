@@ -1698,7 +1698,7 @@ function handGroup(label, cards) {  // «Tu mano» encima de sus cartas: así la
   return group;
 }
 
-// El árbitro mira si hay riesgo (forced: el jugador pulsó «Arriesgar» y la prueba va sí o sí)
+// El árbitro mira si hay riesgo (forced: el jugador pulsó «Tirar» y la prueba va sí o sí)
 async function judgeAndPlay(question, forced) {
   send.disabled = $("risk").disabled = true;
   const wait = bubble("note", forced ? "El árbitro prepara la prueba…" : "El árbitro mira si hay riesgo…");

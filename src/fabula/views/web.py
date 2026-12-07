@@ -93,7 +93,7 @@ class Question(BaseModel):
     # tras una prueba: lo elegido en un éxito con complicación, y lo que cuenta el jugador en un éxito total
     eleccion: Literal["precio", "retirarse", ""] = ""
     relato: str = Field(default="", max_length=1000)
-    forzado: bool = False  # el jugador pulsó «Arriesgar»: el árbitro prepara la prueba sí o sí
+    forzado: bool = False  # el jugador pulsó «Tirar»: el árbitro prepara la prueba sí o sí
 
 
 class TrialStart(BaseModel):
