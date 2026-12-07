@@ -806,7 +806,7 @@ class TurnPrompt:
         known = facts.load(state)
         if alive := [c for c in absent if not facts.is_dead(known, c.name)]:
             # en la tanda de pruebas, la contradicción más repetida: gente que estaba lejos aparecía en la escena sin más
-            parts.append("Fuera de escena (pueden volver, nunca de golpe: si alguno aparece, cuenta cómo llega):\n"
+            parts.append("Fuera de escena (si alguno vuelve, cuenta cómo llega):\n"
                          + "\n".join(c.line() + facts.whereabouts(known, c.name) for c in alive))
         if dead := [c.name for c in characters if facts.is_dead(known, c.name)]:
             parts.append("Han muerto (no vuelven; solo se les recuerda): " + ", ".join(dead) + ".")
