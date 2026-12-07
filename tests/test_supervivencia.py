@@ -61,3 +61,31 @@ def test_en_partida_las_provisiones_llegan_al_narrador_y_a_la_ficha(tmp_path):
     play(controller, conv.id, "prólogo")
     assert "Provisiones: vais justos" in "\n".join(m.content for m in client.received)
     assert controller.sheets(conv.id)["protagonista"]["provisiones"].startswith("●●●○○")
+
+
+def test_buscar_a_otros_es_un_tipo_de_supervivencia():
+    from fabula.models import plot_types
+    assert plot_types.best(plot_types.TYPES["supervivencia"], "busco un asentamiento para no estar solo") == "otros"
+    assert "no seguir solo" in plot_types.TYPES["supervivencia"]["otros"]["meta"]
+
+
+def test_el_mundo_dice_que_lo_llevo_a_esta_situacion():
+    from fabula.models import world
+    assert world.needs_cause({"trama": ["supervivencia"]})
+    assert world.needs_cause({"trama": ["aventura"], "ambientacion": ["Postapocalíptico"]})
+    assert not world.needs_cause({"trama": ["aventura"], "ambientacion": ["Fantasía"]})
+    assert "causa" in world.schema(False, (), True)["required"]
+    assert "causa" not in world.schema(False)["properties"]
+    view = world.narrator_view({"nombre": "Yermo", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b",
+                                "estilo_nombres": "e", "secreto": "x", "causa": "una guerra de drones"})
+    assert "Qué llevó a esta situación: una guerra de drones" in view
+
+
+def test_la_causa_se_pide_y_se_guarda(tmp_path):
+    client = WorldClient([analysis()] * 2)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | SURVIVAL)
+    controller.create_world(conv.id)
+    assert "- causa: qué llevó al mundo" in client.world_prompt and "causa" in client.world_schema["required"]
+    assert "causa" in controller.story(conv.id).load_setup()["mundo"]  # se guarda (vacía si la IA no la da)

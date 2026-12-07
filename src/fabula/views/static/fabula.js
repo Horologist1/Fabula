@@ -990,7 +990,8 @@ function worldView(m, acts = [], story = null) {
     threats.append(t);
   });
   // primero el mundo; tu historia (el resumen), en «Tu aventura», cuando ya sabes quién es cada uno (Miguel)
-  box.append(section("El mundo", "", el("p", null, m.situacion), threats));
+  // qué llevó al mundo a esta situación (supervivencia y postapocalíptico, Miguel)
+  box.append(section("El mundo", "", el("p", null, m.situacion), m.causa ? el("p", null, "Qué pasó: " + m.causa) : "", threats));
   const faces = el("div", "wv-faces");
   for (const f of m.rostros) {
     const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
@@ -2589,7 +2590,7 @@ function worldCards(data) {
     cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
     return cards;
   }
-  cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion),
+  cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion), field("Qué pasó", w.causa),
     field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
     field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho, "secret"),
     field("Lo que acecha", data.amenaza, "secret"),

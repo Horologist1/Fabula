@@ -199,7 +199,19 @@ _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type":
             "required": ["nombre", "oculto"]}
 
 
-def schema(romance: bool, positions: list[str] = ()) -> dict:
+# Qué llevó al mundo a esta situación (Miguel, 7 dic): en Supervivencia y en lo postapocalíptico es muy relevante para
+# la historia, así que el mundo lo dice claro (world "causa") y se ve en el paso Mundo y en la pestaña Mundo
+CAUSE_RULE = ("- causa: qué llevó al mundo (o a vosotros) a esta situación, en una frase concreta: un desastre, una "
+              "guerra, una plaga, un naufragio, un error humano… Que se note en la situación, las amenazas y los lugares.")
+
+
+def needs_cause(setup: dict) -> bool:
+    """¿Este mundo dice qué lo llevó a su situación? Con trama principal Supervivencia o ambientación postapocalíptica."""
+    return ((setup.get("trama") or [""])[0] == "supervivencia"
+            or any("postapocal" in _fold(str(a)) for a in setup.get("ambientacion") or []))
+
+
+def schema(romance: bool, positions: list[str] = (), cause: bool = False) -> dict:
     """Forma exacta del JSON. Con romance, se pide además el interés romántico; con tirada, una lectura por carta."""
     props = {
         "nombre": _TEXT, "situacion": _TEXT, "amenaza_vigente": _TEXT, "amenaza_acecho": _TEXT,
@@ -225,6 +237,8 @@ def schema(romance: bool, positions: list[str] = ()) -> dict:
         # el interés romántico es siempre uno de los tres rostros (el que mejor encaje), no una persona aparte;
         # las partidas antiguas, con su ficha propia, se siguen leyendo en parse
         props[ROMANCE_ROLE[0]] = {"type": "string", "enum": list(ROLES)}  # siempre uno de los tres rostros
+    if cause:
+        props["causa"] = _TEXT
     if positions:
         props["lecturas"] = {"type": "object", "properties": {k: _TEXT for k in positions}, "required": list(positions)}
     return {"type": "object", "properties": props, "required": list(props)}
@@ -1297,6 +1311,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "mision": _text(mission.get("descripcion", ""), 35),
         "rostro_mision": _text(mission.get("rostro", ""), 4),
         "secreto": _text(data.get("secreto", ""), 30),
+        "causa": _text(data.get("causa", ""), 30),
         "objetivo_final": _text(data.get("objetivo_final", ""), 35),
         "resumen": _text(data.get("resumen", ""), 50),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
@@ -1352,7 +1367,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        core=CORE_RULE + "\n" if wished(setup) else "",
+        core=(CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else ""),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
@@ -1369,7 +1384,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"]),
         **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
-    data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread]),
+    data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread], needs_cause(setup)),
                             temperature=0.8, max_tokens=WORLD_TOKENS, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
@@ -1742,7 +1757,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
-            "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": "" if world.get("comienzo") == "solo" else world.get("rostro_mision", ""),
+            "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": "" if world.get("comienzo") == "solo" else world.get("rostro_mision", ""), "causa": world.get("causa", ""),
             "comienzo": starts.name(world.get("comienzo", "")),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world),
             "forma": world.get("forma", "")}  # la página explica los actos solo en la forma 3
@@ -1753,6 +1768,7 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
     Los rostros le llegan como fichas de personaje; el lugar actual y el paso de la aventura, aparte."""
     return "\n".join([
         f"Mundo: {world['nombre']}. {world['situacion']}",
+        *([f"Qué llevó a esta situación: {world['causa']}"] if world.get("causa") else []),
         f"{names['amenaza_vigente']}: {world['amenaza_vigente']}",
         f"{names['amenaza_acecho']} (aún no ha estallado; anúncialo con señales): {world['amenaza_acecho']}",
         f"Estilo de nombres (úsalo para cualquier personaje nuevo): {world['estilo_nombres']}",

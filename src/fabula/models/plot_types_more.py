@@ -282,6 +282,21 @@ MORE_TYPES = {
             "tension": "un reparto injusto, una regla que se rompe, alguien que se marcha de noche",
             "actitud": "unos apoyan al líder, otros conspiran; los débiles callan",
         },
+        # Miguel (7 dic): «encontrar un asentamiento o a alguien para no estar solo es un objetivo de survival»
+        "otros": {
+            "nombre": "Buscar a otros",
+            "palabras": ("asentamiento", "no estar solo", "estoy solo", "superviviente", "otros supervivientes",
+                         "buscar a", "comunidad", "último"),
+            "vigente": "estás solo, o casi, y la soledad pesa tanto como el hambre; dicen que hay otros en algún sitio",
+            "acecho": "lo que pasará si no encuentras a nadie: el frío, el miedo, o volverte alguien que ya no quieres ser",
+            "giro": "Los encuentras, y no es lo que esperabas: {acecho} Hay que ganarse un sitio, o el sitio no existe.",
+            "revelacion": ("Lo que son", "El asentamiento o la persona que buscabas tiene sus propias reglas y "
+                                         "secretos; {adversario} sabe qué precio pide entrar."),
+            "climax": "Quedarte con ellos, aceptando sus reglas, o seguir solo, con un precio.",
+            "meta": "encontrar [el asentamiento o la persona] para no seguir solo, y que te acepten",
+            "tension": "una señal que se apaga, huellas que no son tuyas, alguien que se esconde al verte",
+            "actitud": "los pocos que quedan desconfían de los desconocidos, pero también necesitan a otros",
+        },
     },
     "competicion": {
         "torneo": {
