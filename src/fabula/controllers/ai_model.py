@@ -2,8 +2,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import asdict
 
-from fabula.models import anthropic_client
-from fabula.models.api_client import API_CONTEXT_TOKENS, PROVIDERS, AIClient, ApiClient, infomaniak_url, make_client
+from fabula.models.api_client import API_CONTEXT_TOKENS, PROVIDERS, AIClient, ApiClient, infomaniak_url
 from fabula.models.conversation import Message
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import DEFAULT_OPTIONS, ModelOption, find_option, recommended_option
@@ -17,9 +16,6 @@ MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*
 NOT_FOR_CHAT = ("embed", "bge-", "minilm")
 
 
-# modelos que se proponen en la casilla «Modelo» de cada servicio, el primero por defecto: [{"id", "name"}]
-SUGGESTED = {"anthropic": [{"id": i, "name": n} for i, n in anthropic_client.SUGGESTED]}
-
 TEST_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
 
 
@@ -28,7 +24,7 @@ class AIModelController:
 
     def __init__(self, client: OllamaClient, settings: Settings, gpu_memory_gb: float | None,
                  override: str | None = None, options: tuple[ModelOption, ...] = DEFAULT_OPTIONS,
-                 ai: AIClient | None = None, make_api=make_client, find_infomaniak=infomaniak_url,
+                 ai: AIClient | None = None, make_api=ApiClient, find_infomaniak=infomaniak_url,
                  ram_gb: float | None = None):
         self.client = client      # Ollama
         self.settings = settings
@@ -58,8 +54,7 @@ class AIModelController:
             # la clave nunca vuelve a la página: solo el final, para reconocerla
             "api": {k: api.get(k) for k in ("provider", "url", "model")} | {"key_hint": "…" + api["key"][-4:]}
             if api.get("key") else None,
-            "providers": [{"id": k, "name": n, "url": u, "keys": keys, "suggested": SUGGESTED.get(k, [])}
-                          for k, (n, u, keys) in PROVIDERS.items()],
+            "providers": [{"id": k, "name": n, "url": u, "keys": keys} for k, (n, u, keys) in PROVIDERS.items()],
             "ollama": installed is not None,
             "fixed": self.override is not None,
             "gpu_memory_gb": round(self.gpu_memory_gb, 1) if self.gpu_memory_gb else None,

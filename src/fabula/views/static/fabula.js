@@ -1608,14 +1608,12 @@ function showProvider() {
   $("apiUrlRow").hidden = p.id !== "otro";
   $("apiKeysLink").hidden = !p.keys;
   if (p.keys) $("apiKeysLink").href = p.keys;
-  // los modelos recomendados de ese servicio (Claude): se ven al desplegar «Modelo» sin consultar la API
-  $("apiModels").replaceChildren(...(p.suggested || []).map((m) => new Option(m.name, m.id)));
+  $("apiModels").replaceChildren();
 }
 $("apiProvider").onchange = () => {
   showProvider();
   const same = $("apiProvider").value === modelState.api?.provider;
-  const p = modelState.providers.find((x) => x.id === $("apiProvider").value);
-  $("apiModel").value = same ? modelState.api.model : p.suggested?.[0]?.id || "";
+  $("apiModel").value = same ? modelState.api.model : "";
   $("apiKey").placeholder = same && modelState.api?.key_hint ? "Guardada (" + modelState.api.key_hint + ")" : "";
 };
 
