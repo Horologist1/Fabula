@@ -111,7 +111,8 @@ def test_con_mucha_atraccion_la_escena_romantica_no_la_corta_nada(tmp_path):
     play(controller, conv.id, "Le cojo de la mano a Teles y le beso")
     sent = "\n".join(m.content for m in client.received)
     assert "Momento romántico con Teles" in sent and "nadie lo interrumpe" in sent
-    assert story.load_state()["turno_rol"] is True  # no gasta turno de la misión
+    # Aria juega un dark romance: en una historia de amor la escena romántica es trama y sí cuenta para el paso
+    assert story.load_state()["turno_rol"] is False
     assert controller.judge(conv.id, "Le insisto a Teles: quiero que me bese")["riesgo"] is False
 
 

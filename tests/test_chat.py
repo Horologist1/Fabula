@@ -210,7 +210,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",
         **{f"carta_{i}": "" for i in range(1, 11)}, "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [], "elemento_propio": "",
+        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "pretendientes": "", "pretendientes_quien": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [], "elemento_propio": "",
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": "", "estilo_retratos": ""}
@@ -671,7 +671,8 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     controller.create_world(conv.id)
     story = controller.story(conv.id)
     book = {c.name: c for c in story.characters.all()}
-    assert book["Nela"].feelings == {"afinidad": 4.5, "confianza": 2.5, "atracción": 4.0, "obsesión": 1.0,
+    # Aria juega un dark romance: el romance es la trama principal y su interés empieza con más atracción
+    assert book["Nela"].feelings == {"afinidad": 4.5, "confianza": 2.5, "atracción": 5.0, "obsesión": 1.0,
                                      "miedo": 1.0, "lealtad": 1.0}  # interés romántico y, además, obsesiva en secreto
     assert book["Bram"].sections["Aparenta"] == "amable con todos"
     assert story.load_state()["obsesivos"] == ["Nela"]
@@ -682,7 +683,7 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     assert {"sentimiento": "confianza", "sube": False, "oculto": False} in shown["Nela"]
     assert {"sentimiento": "obsesión", "sube": True, "oculto": True} in shown["Nela"]  # la página la tapa sin spoilers
     nela_now = CharacterBook.find("Nela", story.characters.all())
-    assert nela_now.feelings == {"afinidad": 5.5, "confianza": 1.5, "atracción": 4.0, "obsesión": 2.0,
+    assert nela_now.feelings == {"afinidad": 5.5, "confianza": 1.5, "atracción": 5.0, "obsesión": 2.0,
                                  "miedo": 2.0, "lealtad": 1.0}  # medio punto por turno; la obsesión sube sola
     assert CharacterBook.find("Bram", story.characters.all()).feelings["afinidad"] == 3.5
 

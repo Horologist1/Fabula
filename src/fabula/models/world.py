@@ -826,7 +826,8 @@ def minor_safe(setup: dict) -> dict:
     limite: así vale también para lo que se escriba a mano)."""
     if not is_minor(setup):
         return setup
-    safe = dict(setup, romance="no", interes="", interes_pronombres="", obsesion="nunca")
+    safe = dict(setup, romance="no", interes="", interes_pronombres="", obsesion="nunca", pretendientes="no",
+                pretendientes_quien="")
     safe["generos"] = [g for g in setup.get("generos") or [] if not any(w in g.lower() for w in ADULT_PLOT_WORDS)]
     if setup.get("registro") == "oscuro":
         safe["registro"] = "drama"

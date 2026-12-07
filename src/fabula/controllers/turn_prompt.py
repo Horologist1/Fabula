@@ -20,7 +20,7 @@ from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
-from fabula.models import rumors, spine
+from fabula.models import romance, rumors, spine, suitors
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -307,7 +307,7 @@ class TurnPrompt:
         shape, used = deal_shape(style, state.get("formas", []), self.rng)  # la forma, como una baraja
         state["formas"] = used
         story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
-        intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), intensities(setup))
+        intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse, text), intensities(setup))
         if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
                                 epilogue, closing, shape,
                                 " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
@@ -322,20 +322,36 @@ class TurnPrompt:
         i = state.get("paso", 0)
         if self._beat(setup, state, pulse) == "pico" or (kinds and i < len(kinds) and kinds[i] == "prologo"):
             return "larga"
+        if self._love_scene(setup, pulse, text):  # en una historia de amor, la escena romántica es trama: con sitio
+            return "larga"
         if is_romantic(text) and pulse == "rol":  # una escena romántica necesita algo de sitio para desarrollarse
             return "media"
         if pulse == "rol" or (is_roleplay(text) and len(text.split()) <= 12):
             return "corta"
         return "media"
 
-    def _beat(self, setup: dict, state: dict, pulse: str) -> str:
+    def _beat(self, setup: dict, state: dict, pulse: str, text: str = "") -> str:
         """Cómo va la intensidad este turno: «pico» en los grandes momentos (suceso, clímax), «calma» en los
-        respiros, "" en lo demás (la elegida, tal cual)."""
+        respiros, "" en lo demás (la elegida, tal cual; también la escena romántica de una historia de amor)."""
         kinds = self._kinds(setup)
         i = state.get("paso", 0)
         if kinds and i < len(kinds) and kinds[i] in ("suceso", "climax"):
             return "pico"
+        if self._love_scene(setup, pulse, text):
+            return ""
         return "calma" if pulse in ("respiro", "retomar", "prueba_suave", "rol") else ""
+
+    @staticmethod
+    def _love_scene(setup: dict, pulse: str, text: str) -> bool:
+        """¿Un gesto romántico en una historia de amor (romance de trama principal)? Entonces no es un paréntesis:
+        llega a la intensidad elegida, tiene sitio y hace avanzar el paso (Miguel, 7 dic)."""
+        return pulse == "rol" and is_romantic(text) and romance.is_main(setup) and setup.get("romance") != "no" \
+            and not is_minor(setup)
+
+    def _bond_stage(self, setup: dict, state: dict) -> str:
+        """En qué punto está el vínculo con el interés romántico (romance.stage), para su ficha."""
+        steps = self._steps(setup)
+        return romance.stage(steps, self._kinds(setup), state.get("paso", 0), plots.main(setup)["pasos"][1])
 
     def _climax_clock(self, setup: dict, state: dict) -> int | None:
         """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
@@ -396,6 +412,28 @@ class TurnPrompt:
         named = [c for c in present if mentioned(c.name, text)]
         target = max(named or present, key=lambda c: c.feelings.get("atracción", 0.0), default=None)
         return (target.name, target.feelings.get("atracción", 0.0)) if target else ("", 0.0)
+
+    @staticmethod
+    def _love_line(story: Story, setup: dict, state: dict, who: tuple[str, float]) -> str:
+        """Hasta dónde llega el gesto romántico; con «Más de un pretendiente», insistir con quien te aprecia le ablanda."""
+        name, attraction = who
+        if not name:
+            return ""
+        if attraction < ROMANCE_SHY and suitors.wanted(setup) and suitors.insisting(state, name):
+            target = next((c for c in story.characters.all() if c.name == name), None)
+            if target and target.feelings.get("afinidad", 0) >= suitors.INSIST_LIKE:
+                return suitors.insist_line(name)
+        line = romance_line(name, attraction)
+        if romance.is_main(setup) and name == TurnPrompt._romance_name(setup):  # historia de amor: es la trama
+            line += " " + romance.MAIN_SCENE.format(name=name)
+        return line
+
+    def _flirt_line(self, setup: dict, state: dict, present: list) -> str:
+        """Un pretendiente en escena coquetea de vez en cuando (suitors.py); no si es la escena de otro gesto."""
+        if not suitors.wanted(setup):
+            return ""
+        wooers = [c.name for c in present if c.name in state.get("pretendientes", [])]
+        return suitors.flirt_line(wooers[0], self._romance_name(setup), state.get("turno", 0) + 1) if wooers else ""
 
     @staticmethod
     def _setup_message(story: Story) -> Message | None:
@@ -886,7 +924,7 @@ class TurnPrompt:
                                     f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
                                    self._step_line(setup, state, pulse, sp), self._part_line(setup, state, sp), pulse_line,
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",
-                                   romance_line(*who) if who[0] else "",
+                                   self._love_line(story, setup, state, who),
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
                                    facts.carried_line(facts.load(state)), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
@@ -915,6 +953,8 @@ class TurnPrompt:
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")
+        if calm and not who[0] and (flirt := self._flirt_line(setup, state, present)):  # otros pretendientes
+            parts.append(flirt)
         if present and (purpose := self._purpose_line(state | ({"tema": ""} if stuck else {}), present)):
             parts.append(purpose)
         if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)

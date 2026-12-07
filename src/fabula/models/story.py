@@ -63,6 +63,7 @@ SETUP_FIELDS = {
     "situacion": (STORY, "Tu idea del mundo"), "amenaza_vigente": (STORY, "Tu amenaza vigente"),
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"), "romance": (STORY, "Romance"),
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
+    "pretendientes": (STORY, "Más de un pretendiente"), "pretendientes_quien": (STORY, "Otros pretendientes deseados"),
     "trama_tipo": (STORY, "Tipo de trama"),  # plot_types.TYPES: de «¿De qué va tu historia?» o al azar
     "romance_tipo": (STORY, "Tipo de romance"),
     "comienzo": (STORY, "Cómo empiezas"),  # starts.TYPES o «sorpresa»: el arranque que pidió el jugador  # romance.TYPES: de lo que escribe en «interés romántico» o al azar

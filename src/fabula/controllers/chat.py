@@ -23,7 +23,7 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, relics, romance, spine, starts, usage, tidy
+from fabula.models import plot_types, relics, romance, spine, starts, suitors, usage, tidy
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
@@ -332,6 +332,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # contigo y lo esconde. Quién es (y si lo hay, con «a veces») solo lo sabe estado.json
         chance = OBSESSION_CHANCE.get(setup.get("obsesion"), OBSESSION_CHANCE["a veces"])
         obsessive = self.rng.choice(faces)["nombre"] if faces and self.rng.random() < chance else ""
+        # «Más de un pretendiente» (suitors.py): uno o dos rostros más, además del interés romántico, se sienten atraídos
+        loved = next((f["nombre"] for f in faces if f["papel"].endswith(ROMANCE_ROLE[1])), "")
+        wooers = suitors.pick(faces, setup, loved, self.rng)
         for face in faces:  # los rostros nacen con su ficha completa
             sections = {ROLE: face["papel"], SEEMS: face.get("aparenta", ""), WANTS: face.get("quiere", ""),
                         HIDES: face.get("oculta", "")}
@@ -351,6 +354,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 sections[PRONOUNS] = face["pronombres"]
             character = Character(face["nombre"], face.get("quien", ""), sections | {THOUGHTS: "", MEMORIES: ""})
             start = dict(feel.ROMANCE_START if face["papel"].endswith(ROMANCE_ROLE[1]) else feel.START)
+            if face["papel"].endswith(ROMANCE_ROLE[1]) and romance.is_main(setup):  # el romance es la trama principal
+                start["atracción"] = romance.MAIN_START
+            if face["nombre"] in wooers:
+                start["atracción"] = suitors.START
             if face["nombre"] == obsessive:
                 start["obsesión"] = 1.0
             character.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
@@ -372,7 +379,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                            + (f", porque {world['motivo'].rstrip('. ')}." if world.get("motivo") else "."))
             rumors.add(state, hilos, first, 0)
         threads.save(story.threads_path, hilos)  # «Otro mundo»: sin los hilos del anterior
-        story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {}))
+        story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {})
+                         | ({"pretendientes": wooers} if wooers else {}))
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces, titles(setup)),
@@ -511,6 +519,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 sheet["perfil"] = {"carta": c.sections[PROFILE], "lectura": cast.profile(c.sections[PROFILE])}
             if spoilers:
                 sheet["oculta"] = c.sections.get(HIDES, "")
+            if role.endswith(ROMANCE_ROLE[1]) and romance.is_main(setup):  # en una historia de amor, en qué punto estáis
+                sheet["vinculo"] = self._bond_stage(setup, state)
             characters.append(sheet)
         player = {k: setup.get(k, "") for k in ("nombre", "pronombres", "edad", "quien", "generos", "ambientacion", "registro", "tono", "intensidad")}
         if setup.get("personalidad") and persona.meaning(setup["personalidad"]):  # tu carta, en tu perfil
@@ -774,7 +784,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # la racha del pulso; una prueba narrada cuenta como tensión, y el prólogo, el giro y el clímax la cortan
         kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
-        state["turno_rol"] = pulse == "rol"  # un turno de charla no cuenta para el tope del paso
+        # un turno de charla no cuenta para el tope del paso; en una historia de amor, la escena romántica sí
+        state["turno_rol"] = pulse == "rol" and not self._love_scene(setup_now, pulse, text)
         if pulse == "desenlace":  # el juego ya ha escrito cómo se cierra la misión: tras este turno, se pasa
             state["desenlace"] = state.get("paso", 0)
         last, streak = state.get("pulso") or ["", 0]
@@ -1021,6 +1032,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 
         emotions = self._move_feelings(analysis, present, state, setup, changed)
+        if suitors.wanted(setup) and (wooed := self._romance(story, setup, state, player_text)[0]):
+            # «Más de un pretendiente»: insistir con quien te aprecia le ablanda un poco más cada vez (suitors.py)
+            insisted = suitors.insisting(state, wooed)
+            suitors.count(state, wooed)
+            if (target := CharacterBook.find(wooed, characters)) is not None:
+                warmer = suitors.warm(target.feelings, insisted)
+                if warmer != target.feelings:
+                    target.set_feelings(warmer)
+                    changed.add(target.name)
         for who, other, link in analysis.links:  # cómo se llevan entre ellos (no contigo)
             if (a := CharacterBook.find(who, characters)) and (b := CharacterBook.find(other, characters)) \
                     and a is not b and arcs.set_link(a, b.name, link):

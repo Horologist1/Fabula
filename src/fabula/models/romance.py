@@ -148,3 +148,32 @@ def overlay(plot: dict, kind: str) -> dict:
 def phase(i: int, total: int) -> str:
     """La fase del vínculo en la mini-misión i de total (0, 1… total-1)."""
     return PHASES[min(i * len(PHASES) // max(total, 1), len(PHASES) - 1)]
+
+
+# --- Romance como trama principal (Miguel, 7 dic: «¿se sube la intensidad o la importancia?»). No se sube la
+# intensidad (la elige el jugador); sube el peso: las escenas románticas hacen avanzar la historia, llegan a la
+# intensidad elegida (sin quedarse un escalón por debajo, como un respiro) y tienen sitio; el vínculo se ve en la ficha
+MAIN_START = 5.0  # atracción inicial del interés romántico cuando el romance es la trama principal (si no, 4)
+MAIN_SCENE = ("Es una historia de amor: este momento con {name} es la trama principal, no un paréntesis. Si encaja, "
+              "puede cumplir el objetivo del paso, y que deje huella en el vínculo.")
+STAGES = {"crisis": "crisis, algo os separa", "eleccion": "la elección"}
+
+
+def is_main(setup: dict) -> bool:
+    """¿El romance es la trama principal de la partida (la primera)?"""
+    return (setup.get("trama") or [])[:1] == ["romance"]
+
+
+def stage(steps: list[tuple[str, str]], kinds: list[str], i: int, crisis_title: str) -> str:
+    """En qué punto está el vínculo en el paso i: la fase de la mini-misión (chispa, acercamiento, duda), la crisis
+    tras el giro o la elección en el clímax. "" antes de la primera fase (prólogo) o sin pasos."""
+    for j in range(min(i, len(steps) - 1), -1, -1):
+        title, guide = steps[j]
+        if j < len(kinds) and kinds[j] in ("climax", "despues"):
+            return STAGES["eleccion"]
+        if title == crisis_title:
+            return STAGES["crisis"]
+        for p in PHASES:
+            if f": {p}." in guide:
+                return p
+    return ""

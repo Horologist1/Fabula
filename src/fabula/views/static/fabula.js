@@ -362,8 +362,12 @@ const showRomance = () => {  // «Sin romance» apaga el interés romántico
   const off = $("noRomance").checked;
   $("interest").disabled = $("interestPron").disabled = off;
   $("interestRow").style.opacity = off ? 0.5 : "";
+  $("suitors").disabled = off;  // «Más de un pretendiente» (suitors.py): sin romance, tampoco
+  $("suitorsOption").style.opacity = off ? 0.5 : "";
+  $("suitorsRow").hidden = off || !$("suitors").checked;
 };
 $("noRomance").addEventListener("change", showRomance);
+$("suitors").addEventListener("change", showRomance);
 chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
 chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], ["media"]);
 // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
@@ -474,6 +478,8 @@ storyForm.addEventListener("submit", async (e) => {
     interes: $("noRomance").checked ? "" : $("interest").value.trim(),
     interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
     romance: $("noRomance").checked ? "no" : "sí",
+    pretendientes: !$("noRomance").checked && $("suitors").checked ? "sí" : "no",
+    pretendientes_quien: !$("noRomance").checked && $("suitors").checked ? $("suitorsWho").value.trim() : "",
     situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
     amenaza_acecho: "",  // ya no se pregunta (Miguel, 7 dic): lo que acecha es la sorpresa y lo pone Fábula
     mecanicas: $("mechanics").checked ? "sí" : "no",
@@ -2384,7 +2390,7 @@ function characterCard(c) {
   // el orden de la ficha (Miguel): quién es, qué tiene que ver contigo, cómo es, y luego lo de dentro
   return card(portrait, h,
     ...section("Quién es", field("Oficio", c.oficio), c.descripcion && el("p", null, c.descripcion)),
-    ...section("Contigo", field("Para ti", c.para_ti), feelingBars(c.sentimientos || []), field("Choca contigo", c.choque),
+    ...section("Contigo", field("Para ti", c.para_ti), field("Vuestro vínculo", c.vinculo && c.vinculo[0].toUpperCase() + c.vinculo.slice(1)), feelingBars(c.sentimientos || []), field("Choca contigo", c.choque),
       last && field("Piensa", thoughtText(last), "quote")),
     ...section("Cómo es", field("Aspecto", c.aspecto), field("Aparenta", c.aparenta)),
     // lo de dentro (lo que quiere, su brújula, sus lazos, lo que oculta y su carta), solo con «Ver secretos» (Miguel)

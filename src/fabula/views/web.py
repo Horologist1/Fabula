@@ -152,6 +152,8 @@ class StorySetup(BaseModel):
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
     interes_pronombres: Literal["", "ella", "él", "elle"] = ""  # vacío: da igual
     romance: Literal["sí", "no"] = "sí"  # «no»: sin interés romántico ni flirteos
+    pretendientes: Literal["sí", "no"] = "no"  # «sí»: uno o dos rostros más coquetean contigo (suitors.py)
+    pretendientes_quien: str = Field(default="", max_length=200)  # quiénes (opcional; vacío: según la trama)
     # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
     nombre: str = Field(default="", max_length=60)
     pronombres: Literal["ella", "él", "elle"] = "ella"
