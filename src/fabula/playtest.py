@@ -157,6 +157,7 @@ def main(argv=None) -> int:
         reply = "".join(controller.send(conv.id, text) or [])
         analysis = controller.analyze_last(conv.id) or {}
         state = controller.story(conv.id).load_state()
+        reply = analysis.get("corregido") or reply  # tras la revisión rápida (revise.py)
         narrations.append(reply)
         rows.append({"n": n, "tipo": kind, "jugador": text, "pulso": seen.get("pulso", ""),
                      "longitud": seen.get("longitud", ""), "palabras": len(reply.split()),

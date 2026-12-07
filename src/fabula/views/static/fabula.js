@@ -1888,7 +1888,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       return;
     }
     if (extra.final) endStory();
-    await updateCharacters();
+    await updateCharacters(out);
   } catch (err) {
     out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
   } finally {
@@ -1900,12 +1900,16 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
 
 // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
 // No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
-async function updateCharacters() {
+async function updateCharacters(turn) {  // turn: la burbuja del turno, por si la revisión lo corrige
   const wait = bubble("note", "Actualizando personajes…"), id = currentId;
   try {
     const result = await (await api("POST", "/conversations/" + id + "/analyze")).json();
     wait.remove();
     if (currentId !== id) return;  // te has ido a otra partida: lo de esta ya está guardado
+    if (result.corregido && turn) {  // la revisión rápida arregló alguna frase (revise.py)
+      turn.innerHTML = render(result.corregido);
+      markNames(turn);
+    }
     result.messages.forEach((m) => bubble(m.role, m.content));
     if (portraitsPending || result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
     if (result.error) bubble("note", result.error);

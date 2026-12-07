@@ -1,3 +1,4 @@
+import pytest
 """Que el narrador no se repita: lo ya usado, la forma como baraja y la intensidad que sube y baja."""
 import random
 
@@ -455,3 +456,38 @@ def test_el_interes_romantico_tiene_la_edad_del_protagonista_tambien_al_regenera
     ok = {"rostro_cambia": face("Sol", "19"), ROMANCE_ROLE[0]: "rostro_cambia"}
     assert respect_romance_age(ok, setup) == ok
     assert AGE_BANDS.index("18 a 20 años") == 1
+
+
+@pytest.mark.revision
+def test_la_revision_rapida_arregla_solo_trozos_que_existen():
+    from fabula.models import revise
+
+    class Fake:
+        def chat_json(self, messages, schema, **kw):
+            return {"arreglos": [{"mal": "Ahora nada de tontas", "bien": "Ahora, nada de tonterías"},
+                                 {"mal": "esto no está en el texto", "bien": "x"},
+                                 {"mal": "la mecha que aún hueles a cera", "bien": "la mecha, que aún huele a cera"}]}
+
+    text = "—Ahora nada de tontas —dice Isel, sopesando la mecha que aún hueles a cera."
+    fixes = revise.review(Fake(), text)
+    assert len(fixes) == 2
+    assert revise.apply(text, fixes) == "—Ahora, nada de tonterías —dice Isel, sopesando la mecha, que aún huele a cera."
+
+
+@pytest.mark.revision
+def test_la_revision_cambia_el_turno_guardado(tmp_path):
+    from fabula.controllers.chat import ChatController
+    from fabula.models.conversation_store import ConversationStore
+    from fabula.models.narrator_prompt import NARRATOR_PROMPT
+
+    class Fake:
+        model = "x"
+        def chat_json(self, messages, schema, **kw):
+            return {"arreglos": [{"mal": "nada de tontas", "bien": "nada de tonterías"}]}
+
+    controller = ChatController(Fake(), ConversationStore(tmp_path / "t.db", NARRATOR_PROMPT), 8192, tmp_path / "p")
+    conv = controller.create()
+    controller.store.add_message(conv.id, "user", "Hola")
+    controller.store.add_message(conv.id, "assistant", "Ahora nada de tontas.")
+    fixed = controller._revise(conv.id, controller.story(conv.id), "Ahora nada de tontas.")
+    assert fixed == "Ahora nada de tonterías." and controller.store.get(conv.id).turns()[-1].content == fixed

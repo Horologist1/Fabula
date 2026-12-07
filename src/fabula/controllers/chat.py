@@ -18,6 +18,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw, draw_vision, label, new_decks
 from fabula.models import facts
 from fabula.models import repeats
+from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
@@ -848,9 +849,26 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             # si la narración falló no se guardó nada: no hay turno nuevo y no se vuelve a analizar el anterior
             if len(turns) < 2 or turns[-1].role != "assistant" or story.load_state().get("analizados") == len(turns):
                 return {"messages": []}
-            result = self._update_story(conversation_id, story, turns[-2].content, turns[-1].content, len(turns))
+            narration = turns[-1].content
+            fixed = self._revise(conversation_id, story, narration)
+            result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
+            if fixed != narration:  # la página cambia el turno por el corregido
+                result["corregido"] = fixed
             self._summarize_old_turns(story, turns)
             return result
+
+    def _revise(self, conversation_id: int, story: Story, narration: str) -> str:
+        """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto
+        corregido. Si falla, el turno se queda como estaba."""
+        try:
+            with self._measure(story, "revision"):
+                fixes = revise.review(self.client, narration)
+        except (OSError, ValueError):
+            return narration
+        fixed = revise.apply(narration, fixes)
+        if fixed != narration:
+            self.store.replace_last(conversation_id, "assistant", fixed)
+        return fixed
 
     def _summarize_old_turns(self, story: Story, turns: list[Message]) -> None:
         """Resume los turnos más antiguos sin resumir cuando ya no caben enteros: si hay más de RECENT_TURNS +

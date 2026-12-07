@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 KEPT = 20
-NAMES = {"narrador": "Narrador", "arbitro": "Árbitro", "juez": "Juez de hechos", "analista": "Analista",
+NAMES = {"narrador": "Narrador", "arbitro": "Árbitro", "juez": "Juez de hechos", "analista": "Analista", "revision": "Revisión del texto",
          "resumen": "Resumen", "repaso": "Repaso entre partes", "parte": "Preparar lo que viene", "pista": "Pista"}
 
 

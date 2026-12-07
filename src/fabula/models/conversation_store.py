@@ -70,6 +70,16 @@ class ConversationStore:
                 db.execute("UPDATE conversations SET title = ? WHERE id = ? AND title = ?",
                            (title, conversation_id, DEFAULT_TITLE))
 
+    def replace_last(self, conversation_id: int, role: str, content: str) -> bool:
+        """Cambia el texto del último mensaje de ese papel (la revisión del turno, revise.py)."""
+        with self._db() as db:
+            row = db.execute("SELECT id FROM messages WHERE conversation_id = ? AND role = ? ORDER BY id DESC LIMIT 1",
+                             (conversation_id, role)).fetchone()
+            if row is None:
+                return False
+            db.execute("UPDATE messages SET content = ? WHERE id = ?", (content, row[0]))
+            return True
+
     def rename(self, conversation_id: int, title: str) -> bool:
         with self._db() as db:
             return db.execute("UPDATE conversations SET title = ? WHERE id = ?",

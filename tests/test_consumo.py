@@ -10,7 +10,7 @@ def test_cada_llamada_a_la_ia_apunta_lo_que_tarda_y_gasta(tmp_path):
     conv = controller.create()
     play(controller, conv.id, "Hola")
     rows = {r["nombre"]: r for r in controller.usage(conv.id)}
-    assert set(rows) == {"Narrador", "Analista"}
+    assert set(rows) == {"Narrador", "Analista", "Revisión del texto"}
     assert rows["Analista"]["veces"] == 1 and rows["Analista"]["contexto"] == 3000 and rows["Narrador"]["segundos"] >= 0
     path = controller.story(conv.id).folder / "consumo.json"
     for _ in range(usage.KEPT + 5):
