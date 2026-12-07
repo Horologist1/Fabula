@@ -4,7 +4,7 @@ import re
 import zlib
 
 from fabula.models.conversation import Message
-from fabula.models import plots, romance, starts
+from fabula.models import plots, romance, starts, supplies
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
@@ -70,6 +70,14 @@ def opening(world: dict, style: str = "") -> str:
     own = list(start["aperturas"]) or OPENINGS
     pool = (STYLE_OPENINGS.get(style, []) * 2 if start["gente"] else []) + own  # las del estilo, con más peso
     return pool[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(pool)]
+
+
+def alone_start(world: dict, main: dict) -> bool:
+    """¿La aventura empieza sin gente al lado? Con el arranque «Solo y en apuros» o, en una historia de supervivencia,
+    también «En plena acción»: entonces nadie trae la misión al momento (Miguel: «no te encuentras con gente siempre
+    inmediatamente en todos los inicios»)."""
+    start = world.get("comienzo", "")
+    return start == "solo" or (start == "accion" and "superviv" in main.get("palabras", ()))
 
 
 def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
@@ -148,8 +156,13 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
     steps = [("Prólogo", prologue(world, player, style, prose), "prologo")]
-    propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
-               f"{world['mision']}. Que lo diga claro: qué pasa, qué necesita del protagonista y por qué.{meet}")
+    if alone_start(world, main):  # sin gente al momento (Miguel, 7 dic): la misión sale de la situación misma
+        propose = (f"La misión sale de la propia situación, sin que nadie la traiga: {world['mision']}. Que el "
+                   f"protagonista vea claro qué le falta o qué necesita y por qué. "
+                   f"{world['rostro_mision'] or 'Un rostro'} aparece más adelante en esta parte, no de inmediato.{meet}")
+    else:
+        propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
+                   f"{world['mision']}. Que lo diga claro: qué pasa, qué necesita del protagonista y por qué.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
     endings = (" Finales posibles según lo vivido (decisiones, cómo le has tratado): " + "; ".join(main["finales"]) + "."
                if main.get("finales") and romance_name else "")
@@ -159,6 +172,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     loving = next((p for p in [main, *threads] if p.get("fases")), None) if romance_name else None
     bond = lambda i, total: (f" Vínculo con {romance_name}: {romance.phase(i, total)}."
                              if loving and i < total else "")
+    hard = supplies.HARD_CHOICE if "superviv" in main.get("palabras", ()) else ""  # una decisión dura por misión
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
@@ -177,7 +191,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             goal = rest.partition("| Objetivo:")[2].strip()
             steps.append((name.strip(), f"Viaje hasta {name.strip()}; por el camino, {road(len(steps))}. Luego, escena "
                                         "allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread
-                          + bond(len(steps) - 2, len(places)), "mision"))
+                          + bond(len(steps) - 2, len(places)) + hard, "mision"))
         return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
 
     act1, act2, act3 = act_sizes(duration, world)
@@ -200,6 +214,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
                 guide = (f"Una nueva parte de la misión, en un lugar nuevo y con un objetivo que acerque al final; por "
                          f"el camino, {road(len(steps))}.")
             guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + extra_all + bond(i, act1 + act2)
+            guide += hard
             if k == n - 1 and extra_last:
                 guide += " " + extra_last
             steps.append((title, guide, "mision"))

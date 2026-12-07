@@ -396,7 +396,8 @@ SETTING_LOOK = {
     "fantas": "magia, criaturas, oficios y objetos de otra época",
     "ciencia ficci": "tecnología, máquinas, ciencia y lo que cambian en la vida",
     "cyberpunk": "neón, implantes, corporaciones, redes y ciudad vertical",
-    "postapocal": "ruinas, chatarra y lo que quedó del mundo de antes",
+    "postapocal": "ruinas y chatarra; se paga con trueque; restos del mundo de antes que se usan o se entienden mal; "
+                  "el entorno también es un peligro (tormentas, zonas que nadie pisa)",
     "steampunk": "vapor, engranajes, autómatas y dirigibles",
     "cuento": "lógica de cuento: pruebas, prohibiciones, animales que hablan",
     "histór": "objetos, oficios y costumbres de su época, sin anacronismos",
@@ -417,7 +418,9 @@ SETTING_BRIEF = {
     "cyberpunk": "ciudad enorme y vertical de neón y lluvia; corporaciones que mandan más que el gobierno; implantes, "
                  "redes, drones y deudas de datos; se habla de contratos, accesos, mejoras y de quién te vigila",
     "postapocal": "el mundo de antes cayó (di qué pasó) y se vive entre sus ruinas; chatarra reutilizada, refugios, "
-                  "rutas peligrosas y trueque; se habla de lo que queda, de quién controla el agua y de los de fuera",
+                  "rutas peligrosas y trueque (no hay dinero: balas, agua, piezas); restos del mundo de antes que la "
+                  "gente usa o entiende mal; el entorno es un peligro más (tormentas, zonas prohibidas); se habla de lo "
+                  "que queda, de quién controla el agua y de los de fuera",
     "steampunk": "época de vapor con inventos imposibles: autómatas, dirigibles, calderas, relojería; fábricas, "
                  "clases muy marcadas e inventores; se habla de patentes, presión, máquinas y progreso",
     "cuento": "lógica de cuento antiguo: bosques, reyes, molineros, pruebas de tres, prohibiciones que se rompen, "
@@ -1739,7 +1742,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
-            "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": world.get("rostro_mision", ""),
+            "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": "" if world.get("comienzo") == "solo" else world.get("rostro_mision", ""),
             "comienzo": starts.name(world.get("comienzo", "")),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world),
             "forma": world.get("forma", "")}  # la página explica los actos solo en la forma 3

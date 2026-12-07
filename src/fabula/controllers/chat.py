@@ -23,14 +23,14 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, relics, romance, spine, starts, suitors, usage, tidy
+from fabula.models import plot_types, relics, romance, spine, starts, suitors, supplies, usage, tidy
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
-from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, tidy_goal, goal_ok
 
 
@@ -533,6 +533,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                 "consecuencias": self._consequences_view(state),
                                                 # en un misterio, las pistas halladas se ven: «Lo que sabes»
                                                 "pistas": state.get("halladas", []) if main_plot(setup) == "misterio" else [],
+                                                # en una historia de supervivencia, cuánto os queda
+                                                "provisiones": supplies.view(state) if supplies.active(setup) else "",
                                                 "retrato": self._portrait_url(conversation_id, story, None,
                                                                               self._portraits_dir(story) / PROTAGONIST_FILE),
                                                 # pintar o poner tu imagen, solo si se eligió al crear la partida
@@ -1087,6 +1089,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # los hechos (facts.py): lo que llevas, dónde está cada uno y quién ya no está
         canon = lambda name: (c.name if (c := CharacterBook.find(name, characters)) else name)
         special = analysis.special if setup.get("mecanicas") != "no" else None  # objetos especiales: relics.py
+        if supplies.active(setup) and supplies.gain(state, analysis.gained):  # comida o agua: provisiones
+            messages.append(("tarot", f"Provisiones: {supplies.view(state)}"))
         gained = analysis.gained + ([special[0]] if special and not any(
             facts.same_item(special[0], g) for g in analysis.gained) else [])
         state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
@@ -1183,6 +1187,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena
                     messages.append(("tarot", f"Se te pasa: {conseq.label(healed)}"))
+                if (supplies.active(setup) and step + 1 < len(kinds) and kinds[step + 1] == "mision"
+                        and mission_index(kinds, step + 1) > 0):  # supervivencia: cada nueva parte gasta provisiones
+                    messages += self._spend_supplies(setup, state, turn)
                 if step + 1 == len(steps) - 1 and not state.get("final") and not free:  # fin de la aventura: elige qué sigue
                     state["fin_aventura"] = True
                 if step + 1 < len(kinds) and kinds[step + 1] in ("suceso", "climax"):
@@ -1361,6 +1368,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             return {"error": f"No se pudo pedir la pista: {e}"}
         text = " ".join(text.split()).strip('"«» ')
         return {"accion": text} if text else {"error": "La IA no ha propuesto nada."}
+
+    @staticmethod
+    def _spend_supplies(setup: dict, state: dict, turn: int) -> list[tuple[str, str]]:
+        """Supervivencia (supplies.py): se gasta una provisión; si no quedaba nada, hambre y sed (con mecánicas)."""
+        if not supplies.spend(state):
+            return [("tarot", f"Provisiones: {supplies.view(state)}")]
+        if setup.get("mecanicas") == "no":
+            return [("tarot", "Provisiones: no os queda nada")]
+        slots = state.setdefault("consecuencias", conseq.empty())
+        slot, dead = conseq.add(slots, "leve", "física", can_die(setup), turn + 1)
+        if dead:
+            state["final"] = "muerte"
+        if slot is not None:
+            slots[slot]["texto"] = supplies.HUNGER.lower()
+        return [("tarot", f"Provisiones: no os queda nada · **{supplies.HUNGER}** (física, leve)")]
 
     @staticmethod
     def _goal(setup: dict, state: dict) -> str:
