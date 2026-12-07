@@ -147,8 +147,7 @@ class Trials:
             pass  # fallar al percibir no deja consecuencias ni acerca la amenaza; acertar no llena el reloj
         elif t["resultado"] == "fallo":
             state["amenaza"] = offscreen.advance(state.get("amenaza", 0))  # cada fallo acerca lo que acecha
-            gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card),
-                                      (story.load_setup() or {}).get("intensidad", "media"))
+            gravity = conseq.severity(t["dificultad"], (story.load_setup() or {}).get("intensidad", "media"))
             messages += self._add_consequence(conversation_id, state, t, gravity)
         elif t["resultado"] == "total":
             messages += self._advance_clock(conversation_id, state, t, 2)

@@ -32,7 +32,8 @@ def test_el_protagonista_solo_muere_si_se_marca_con_mecanicas_y_sin_suave():
 
 
 def test_la_intensidad_cambia_lo_que_cuesta_un_fallo():
-    assert conseq.severity(9, 3) == "moderada" and conseq.severity(9, 3, "intensa") == "grave"
-    assert conseq.severity(5, 2) == "leve" and conseq.severity(5, 2, "intensa") == "moderada"
-    assert conseq.severity(11, 2, "suave") == "moderada"  # en suave, nunca grave
+    assert conseq.severity("difícil") == "moderada" and conseq.severity("difícil", "intensa") == "grave"
+    assert conseq.severity("media") == "leve" and conseq.severity("media", "intensa") == "moderada"
+    assert conseq.severity("fácil", "intensa") == "leve"
+    assert {conseq.severity(d, "suave") for d in ("fácil", "media", "difícil")} == {"leve"}  # en suave, solo leves
 

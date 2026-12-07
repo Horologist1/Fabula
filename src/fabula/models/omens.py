@@ -149,6 +149,11 @@ def stored(setup: dict) -> list[dict]:
             for key in STORY_CARDS if setup.get(SETUP_KEY.format(key))]
 
 
+# cuántas cartas de la tirada salen invertidas (en contra) según la intensidad (Miguel, 7 dic): antes, la mitad siempre,
+# y en una partida corta el único elemento iba en tu contra una de cada dos veces
+REVERSED = {"suave": 0.25, "media": 0.4, "intensa": 0.5}
+
+
 def draw_story(setup: dict, rng: random.Random, only: int = 0) -> dict:
     """Saca la tirada entera (o vuelve a sacar la carta `only`, desde 1) sin repetir cartas. Devuelve lo que hay que
     guardar en el setup: {"carta_1": "La Luna, invertida", …, y vacías las que sobran de una tirada más larga}."""
@@ -164,7 +169,7 @@ def draw_story(setup: dict, rng: random.Random, only: int = 0) -> dict:
         elif not only or n == only or n not in current:
             card = rng.choice([v for v in VISIONS if v not in taken])
             taken.add(card)
-            result[key] = card + (", invertida" if rng.random() < 0.5 else "")
+            result[key] = card + (", invertida" if rng.random() < REVERSED.get(setup.get("intensidad"), 0.4) else "")
     return result
 
 

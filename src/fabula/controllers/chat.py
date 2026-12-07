@@ -204,7 +204,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         `current`: las que ya hay ({"carta_1": …}) y los elementos marcados. Devuelve {"cartas": {carta_*: …},
         "tirada": vista con el elemento que trae cada carta, "huecos": las posiciones, "nombre": de la tirada}; las
         cartas viajan con el resto del formulario. Con draw=False no tira: solo pone al día los elementos."""
-        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k in ("duracion", "elementos")}
+        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k in ("duracion", "elementos", "intensidad")}
         if draw:
             cards |= omens.draw_story(cards, self.rng, only)
         view = omens.spread_view(cards)

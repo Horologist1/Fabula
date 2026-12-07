@@ -2,10 +2,12 @@
 
 1. El árbitro (una llamada corta) lee lo que intentas y decide si hay riesgo, con qué aptitud y cómo de difícil es.
 2. Robas tantas cartas de Números como tus puntos en esa aptitud, más dos. El mundo roba 1, 2 o 3 y juega la mejor.
-   Simulado: en una prueba media aciertas el 51 % de las veces con 0 puntos y el 72 % con 3 (como 2d6 + atributo).
+   Simulado: en una prueba media aciertas el 51 % de las veces con 0 puntos y el 72 % con 3 (como 2d6 + atributo);
+   el éxito total sube del 35 % con 0 puntos al 64 % con 3 y al 74 % con 5 (así cada punto ganado se nota).
 3. Eliges qué carta juegas. El palo de la aptitud es el triunfo:
-   - la tuya es de triunfo y la del mundo no → éxito total;
-   - las dos de triunfo, o ninguna, y la tuya es igual o más alta (el As vale 11) → éxito con complicación;
+   - la tuya es de triunfo y la del mundo no, o las dos lo son y la tuya es más alta → éxito total (Miguel, 7 dic:
+     antes, si el mundo sacaba triunfo nunca había éxito total);
+   - empate de triunfo, o ninguna de triunfo y la tuya es igual o más alta (el As vale 11) → éxito con complicación;
    - si no → fallo, y algo cambia a peor.
 """
 import random
@@ -82,7 +84,7 @@ def best(cards: list[str], trump: str) -> str:
 def resolve(mine: str, world: str, trump: str) -> str:
     """«total», «complicacion» o «fallo»."""
     mine_trump, world_trump = suit(mine) == trump, suit(world) == trump
-    if mine_trump and not world_trump:
+    if mine_trump and (not world_trump or value(mine) > value(world)):
         return "total"
     if mine_trump == world_trump and value(mine) >= value(world):
         return "complicacion"
@@ -151,7 +153,8 @@ def play(decks: dict, trial: dict, card: str) -> str:
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.trial
     assert resolve("Dos de Copas", "Diez de Oros", "Copas") == "total"
     assert resolve("As de Oros", "Diez de Oros", "Copas") == "complicacion"  # ninguna de triunfo, el As vale 11
-    assert resolve("Tres de Copas", "Tres de Copas", "Copas") == "complicacion"  # empate de triunfo: gana el jugador
+    assert resolve("Tres de Copas", "Tres de Copas", "Copas") == "complicacion"  # empate de triunfo: con complicación
+    assert resolve("Cinco de Copas", "Tres de Copas", "Copas") == "total"  # triunfo más alto que el del mundo
     assert resolve("Nueve de Oros", "Dos de Copas", "Copas") == "fallo"  # solo el mundo tiene triunfo
     assert resolve("Dos de Bastos", "Cinco de Espadas", "Copas") == "fallo"
     assert best(["As de Oros", "Dos de Copas", "Cinco de Copas"], "Copas") == "Cinco de Copas"

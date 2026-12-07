@@ -235,7 +235,7 @@ const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + actOf(c.act
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
-    const body = { duracion: pickedDuration(), elementos: isFree() ? [] : pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
+    const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: isFree() ? [] : pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
     const result = await (await api("POST", "/tirada", body)).json();
     formStory = result.cartas;
     formSpread = result.tirada.map(spreadCard);
@@ -1686,7 +1686,7 @@ function playingCard(name, trump, extraClass) {  // «Siete de Copas» → «7»
 const CARD_WORTH = { As: 11, Dos: 2, Tres: 3, Cuatro: 4, Cinco: 5, Seis: 6, Siete: 7, Ocho: 8, Nueve: 9, Diez: 10 };
 function cardOutcome(mine, world, trump) {
   const [rm, sm] = mine.split(" de "), [rw, sw] = world.split(" de ");
-  if (sm === trump && sw !== trump) return "total";
+  if (sm === trump && (sw !== trump || CARD_WORTH[rm] > CARD_WORTH[rw])) return "total";  // igual que trial.resolve
   if ((sm === trump) === (sw === trump) && CARD_WORTH[rm] >= CARD_WORTH[rw]) return "complicacion";
   return "fallo";
 }
@@ -2753,7 +2753,7 @@ function fillCardTip(host) {
     const game = el("span", "game");
     if (host.classList.contains("world")) {
       game.textContent = "La juega el mundo. Vale " + worth + (suit === trump
-        ? ", y es de triunfo: para superarla, juega una de triunfo igual o más alta."
+        ? ", y es de triunfo: una de triunfo más alta le gana del todo; una igual, con complicación."
         : ", y no es de triunfo: una de triunfo le gana del todo; otra igual o más alta, con complicación.");
     } else {
       game.textContent = "Vale " + worth + (suit === trump ? ". Es de triunfo (" + trump + ")." : ". No es de triunfo.")

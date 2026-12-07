@@ -169,8 +169,8 @@ Dos tipos:
 
 | Cartas | Resultado |
 |---|---|
-| La tuya es de triunfo y la del mundo no | **Éxito total:** lo consigues (y puedes contarlo tú, ver 4.3) |
-| Ninguna es de triunfo, o las dos lo son, y la tuya es más alta o igual (el As vale 11) | **Éxito con complicación:** lo consigues, pero hay un precio |
+| La tuya es de triunfo y la del mundo no, o las dos lo son y la tuya es más alta | **Éxito total:** lo consigues (y puedes contarlo tú, ver 4.3) |
+| Ninguna es de triunfo y la tuya es más alta o igual (el As vale 11), o empate de triunfo | **Éxito con complicación:** lo consigues, pero hay un precio |
 | Gana la del mundo | **Fallo:** no lo consigues y algo cambia (ver 4.2) |
 
 6. **Lo que se ve en el chat:** tu carta, la del mundo y el resultado. Al narrador le llega una línea («Fallo. Consecuencia moderada, social: …»).
@@ -196,7 +196,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 
 - ✅ **6 casillas:** 1-2 leves, 3-4 moderadas y 5-6 graves. Pueden ser **físicas, mentales o sociales**.
 - ✅ **Duración:** las leves, cinco turnos o hasta el siguiente paso, lo que llegue antes; las moderadas, hasta el final de la aventura; las graves, para siempre.
-- ✅ **Gravedad con cartas:** según la diferencia entre la carta del mundo y la tuya: 1-3 (o si la tuya era más alta pero sin triunfo), leve; 4-6, moderada; 7 o más, grave. Si la casilla ya está ocupada, se usa la siguiente.
+- ✅ **Gravedad según la prueba** (7 dic; antes salía de la resta de las cartas y el 95 % eran leves): según la dificultad y la intensidad. Suave: siempre leve. Media: fácil y media leve, difícil moderada. Intensa: fácil leve, media moderada, difícil grave. Si la casilla ya está ocupada, se usa la siguiente.
 - ✅ **El tipo**, según la aptitud con que lo intentaste: Vigor → física; Empatía → social; Ingenio o Saber → mental. El narrador decide cuál es en concreto y el analista la anota en pocas palabras («costilla rota»).
 - ✅ **Recuperar Influencia:** al recibir una consecuencia (sustituye a «al fallar»).
 - ✅ **Se ven** en el chat al recibirlas y al curarse, en el panel y en pequeño junto a tu Influencia.

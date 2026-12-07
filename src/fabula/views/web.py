@@ -217,6 +217,7 @@ class StoryCard(BaseModel):
     duracion: Literal["", "corta", "media", "larga"] = ""
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)
     tirar: bool = True  # False: no saca cartas, solo pone al día los elementos (al marcar uno)
+    intensidad: Literal["", "suave", "media", "intensa"] = ""  # cuántas salen invertidas (omens.REVERSED)
     carta_1: str = Field(default="", max_length=60)
     carta_2: str = Field(default="", max_length=60)
     carta_3: str = Field(default="", max_length=60)
