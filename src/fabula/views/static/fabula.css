@@ -567,14 +567,18 @@ form.free .slot-element { display: none; }
 .rumors .rumor-cerrado { opacity: .6; }
 .free-ideas { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 4px; }
 .free-ideas .link { text-align: left; }
-/* Enviar, el botón principal; a su derecha, pequeños y apilados, «Tirar» (con mecánicas) y «Corregir» (nota al narrador) */
-#send { padding: 0 22px; font-size: 0.95rem; }
-.side-actions { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
-.side-actions button { padding: 5px 10px; font-size: 0.75rem; background: transparent; color: var(--fg); border-color: var(--line); }
-.side-actions button:hover { border-color: var(--accent); color: var(--accent); }
+/* Enviar, el botón principal; a su derecha, apilados, «Tirar» (con mecánicas) y «Corregir» (nota al narrador). Los
+   dos pequeños ocupan juntos la misma altura que Enviar y el cuadro, con el mismo ancho y el mismo borde redondeado */
+form#form { align-items: stretch; }
+#send { width: 104px; flex: none; font-size: 0.95rem; }
+.side-actions { display: flex; flex-direction: column; gap: 6px; width: 92px; flex: none; }
+.side-actions button { flex: 1; min-height: 0; padding: 0 8px; font: 600 0.78rem system-ui; background: var(--bot);
+                       color: var(--fg); border: 1px solid var(--line); }
+.side-actions button:not(:disabled):hover { border-color: var(--accent); color: var(--accent); filter: none; }
 @media (max-width: 560px) {
   form#form { flex-wrap: wrap; }
   form#form textarea { flex: 1 1 100%; }
-  form#form #send { flex: 1; padding: 10px; }
-  .side-actions { flex-direction: row; }
+  #send { flex: 1; width: auto; height: 42px; }
+  .side-actions { flex-direction: row; width: auto; flex: 1; }
+  .side-actions button { height: 42px; }
 }
