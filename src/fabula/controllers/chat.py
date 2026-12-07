@@ -23,7 +23,7 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, relics, romance, starts, usage, tidy
+from fabula.models import plot_types, relics, romance, spine, starts, usage, tidy
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
@@ -181,6 +181,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                   "personalidad": persona.clean(personality)}
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
+        self.plan_spine(conversation_id)  # el esqueleto (spine.py); si luego cambian tus frases, se rehace
         return True
 
     def _need_model(self) -> None:
@@ -441,6 +442,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 setup[k] = value
         setup["aspecto"] = " ".join(defs.get("aspecto", "").split())
         story.save_setup(setup)
+        # con el mundo y tu personaje ya hechos, el esqueleto de la aventura (spine.py), mientras miras el resumen
+        self.plan_spine(conversation_id)
         return True
 
     @staticmethod
@@ -1254,11 +1257,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         last = "\n".join(m.content for m in (conversation.turns() if conversation else [])[-6:])[-3500:]
         told = "\n".join([*story.load_summary()[-4:], *story.load_log()[-6:], last])
         done = [g for g in [before.split(", porque")[0]] if g] + [h for h in state.get("halladas", [])][-3:]
+        part = self._kinds(setup)[:i + 1].count("suceso") + 1
+        toward = spine.toward_line(self._spine(story, setup), part)  # hacia el hito de esta parte (spine.py)
         try:
             with self._measure(story, "objetivo"):
                 fresh = refresh_goal(self.client, self._mission(setup), steps[i][0], planned, told,
                                      facts.summary(facts.load(state), state.get("presentes", [])), done,
-                                     self._names(story, setup)) or {}
+                                     self._names(story, setup), toward=toward) or {}
         except (OSError, ValueError):
             fresh = {}
         goal = fresh.get("objetivo", "") if isinstance(fresh, dict) else ""

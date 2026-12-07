@@ -20,7 +20,7 @@ from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
-from fabula.models import rumors
+from fabula.models import rumors, spine
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -499,7 +499,7 @@ class TurnPrompt:
         """El tipo de cada paso (ver steps.adventure_kinds); vacío si no hay mundo."""
         return adventure_kinds(setup["mundo"], step_duration(setup)) if setup.get("mundo") else []
 
-    def _step_line(self, setup: dict, state: dict, pulse: str = "") -> str:
+    def _step_line(self, setup: dict, state: dict, pulse: str = "", sp: dict | None = None) -> str:
         steps = self._steps(setup, state)
         if not steps:
             return ""
@@ -517,6 +517,8 @@ class TurnPrompt:
             guide = (f"{climax} (va {progress}). Solo se resuelve cuando el "
                      "protagonista lo consiga arriesgándose; mientras, cada intento cambia la situación y sube la "
                      "tensión. No lo resuelvas por tu cuenta.")
+            if (sp or {}).get("final"):  # el esqueleto (spine.py): cómo se puede lograr, escrito al empezar
+                guide += f" Se puede lograr así: {sp['final']}."
         happens = state.get("momentos", {}).get(str(i), "")  # escrito al llegar, con lo vivido
         if happens:
             guide += f" En esta historia, ocurre así: {happens}"
@@ -672,7 +674,8 @@ class TurnPrompt:
                 and state.get("opuesto") != i and (threat := (setup.get("mundo") or {}).get("amenaza_vigente"))):
             return "oposicion", offscreen.oppose_line(threat)
         if i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED and (setup.get("mundo") or {}).get("secreto"):
-            return "pista", offscreen.CLUE_LINE
+            # con esqueleto, la respuesta del secreto: así todas las pistas apuntan a lo mismo (spine.py)
+            return "pista", offscreen.CLUE_LINE + spine.clue_line(spine.current(story.folder, setup))
         if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
             return "amenaza", threat
         if ahead := self._ahead_line(setup, state):
@@ -686,10 +689,12 @@ class TurnPrompt:
                 and state.get("turnos_en_paso", 0) >= CHALLENGE_AFTER and (state.get("reto") or {}).get("paso") != i
                 and setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo"))))
 
-    def _part_line(self, setup: dict, state: dict) -> str:
+    def _part_line(self, setup: dict, state: dict, sp: dict | None = None) -> str:
         """El rumbo, en una sola escalera: objetivo final → objetivo de esta parte (el del paso va en la línea del
         paso). Antes llegaban hasta cinco «metas» sueltas a la vez (misión, objetivo final, de la parte, del lugar
-        y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel)."""
+        y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel).
+        Con esqueleto (`sp`, spine.py), también el hito con que acaba esta parte (en las misiones llega a través de
+        su objetivo, que se escribe hacia él: ahí sigue habiendo un solo objetivo a la vista)."""
         if rumors.free(setup):  # modo libre: sin rumbo fijo, lo que persigue y el repaso del capítulo
             return rumors.narrator_line(state)
         kinds, i = self._kinds(setup), state.get("paso", 0)
@@ -697,10 +702,12 @@ class TurnPrompt:
             return ""  # llegaban a la vez el de la parte, el final y el del paso, y Gemma no sabía cuál perseguir)
         n, goal = self._part(setup, state)
         final = ((setup.get("mundo") or {}).get("objetivo_final") or "").rstrip(".")
-        if not goal and not final:
+        end = spine.hito(sp or {}, n) if i < len(kinds) and kinds[i] != "climax" else ""
+        if not goal and not final and not end:
             return ""
         ladder = [f"objetivo final de la aventura: {final}" if final else "",
-                  f"objetivo de esta parte (parte {n}): {goal}" if goal else ""]
+                  f"objetivo de esta parte (parte {n}): {goal}" if goal else "",
+                  f"esta parte acaba cuando: {end}" if end else ""]
         return ("Rumbo: " + " → ".join(x for x in ladder if x) + ". Lo que pase en la escena acerca o estorba "
                 "este rumbo; si surge algo nuevo, átalo a él: nada suelto.")
 
@@ -873,9 +880,10 @@ class TurnPrompt:
         if pulse == "desenlace":
             pulse_line = self._outcome(setup, state)
         who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
+        sp = spine.current(story.folder, setup) if setup.get("mundo") else {}  # el esqueleto (spine.py)
         parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
                                     f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
-                                   self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
+                                   self._step_line(setup, state, pulse, sp), self._part_line(setup, state, sp), pulse_line,
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",
                                    romance_line(*who) if who[0] else "",
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),

@@ -269,7 +269,7 @@ Personajes que existen: {people}. No inventes personajes con nombre: si hace fal
 Lo que ha pasado en la historia:
 {story}
 Momento de la aventura: {moment}
-{event}Devuelve solo JSON con localizaciones: {places} Lugares nuevos, distintos de los anteriores, coherentes con lo que \
+{spine}{event}Devuelve solo JSON con localizaciones: {places} Lugares nuevos, distintos de los anteriores, coherentes con lo que \
 ha pasado. {places_names}, sin repetir ninguno ya usado ni estos: {banned}. En los nombres evita palabras gastadas: {banned_words}.
 {language}
 """
@@ -289,6 +289,15 @@ quedó abierto.
 en infinitivo): concreto, consecuencia de lo que hizo y de lo que quedó abierto, y que le acerque al objetivo final. \
 Si lo que ha hecho el protagonista no encaja con lo previsto, manda lo que ha hecho.
 """
+# el esqueleto (spine.py, escrito al empezar): hacia dónde tiene que llevar esta parte. Si el jugador se ha salido del
+# plan y su hito ya no puede ocurrir, se reescribe; el secreto y el final, nunca
+SPINE_PROMPT = """El esqueleto de la historia (fijo, escrito al empezar; los momentos y los lugares llevan hacia ahí):
+{toward}
+"""
+HITO_PROMPT = """- hito: lo que tiene que ser verdad al acabar esta parte (máximo 18 palabras, con sujeto, verbo y nombre \
+propio). Si el del esqueleto aún puede ocurrir con lo vivido, cópialo; si choca con lo que ha hecho el protagonista, \
+reescríbelo para que lleve igual al mismo final.
+"""
 # la carta del acto que empieza (la tirada de la historia, omens.py): el rumbo de esta parte, sin fijar lo que pasa
 ACT_RULE = ("La tirada de la historia marca el rumbo de este acto con esta carta: {card}. Interprétala de forma "
             "concreta (sin nombrarla) para el objetivo de esta parte y el momento, siempre a partir de lo vivido.\n")
@@ -300,11 +309,13 @@ MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están un
 
 
 def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
-                  event: tuple[str, str] = (), part: dict | None = None, act: str = "") -> tuple[list[str], str]:
+                  event: tuple[str, str] = (), part: dict | None = None, act: str = "",
+                  toward: str = "") -> tuple[list[str], str]:
     """Al llegar a un gran momento: (lugares de las mini-misiones `start`..`start+count-1`, «Nombre: descripción | Objetivo: …»; cómo
     ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
     Con count 0 solo se escribe el momento. `part`: si llega (un dict), se pide además el cierre de la parte anterior y
-    el objetivo de la nueva, y se guardan en él («cierre», «objetivo»).
+    el objetivo de la nueva, y se guardan en él («cierre», «objetivo» y, con esqueleto, «hito»). `toward`: el
+    esqueleto de esta parte (spine.toward_line).
     Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
@@ -318,7 +329,9 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
             f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "
             "complique el camino hacia él.\n") if world.get("objetivo_final") else "")
         + (PART_PROMPT if part is not None else "")
-        + (ACT_RULE.format(card=act) if part is not None and act else "") if event else "",
+        + (ACT_RULE.format(card=act) if part is not None and act else "")
+        + (HITO_PROMPT if part is not None and toward else "") if event else "",
+        spine=SPINE_PROMPT.format(toward=toward) if toward else "",
         people=", ".join(r.partition(":")[0].strip() for r in world.get("rostros", [])) or "ninguno",
         banned=", ".join([*BANNED_NAMES, *used]), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         **names_fields(setup))
@@ -326,7 +339,7 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
              "required": ["nombre", "descripcion", "objetivo", "porque"]}
     properties = {"localizaciones": {"type": "array", "items": place}} | ({"momento": _TEXT} if event else {})
     if event and part is not None:
-        properties |= {"cierre": _TEXT, "objetivo_parte": _TEXT}
+        properties |= {"cierre": _TEXT, "objetivo_parte": _TEXT} | ({"hito": _TEXT} if toward else {})
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": properties,
                                                         "required": list(properties)},
                             temperature=0.8, max_tokens=EVENT_TOKENS)
@@ -338,6 +351,8 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
     if event and part is not None:
         part["cierre"] = _text(data.get("cierre") or "", 60)
         part["objetivo"] = _text(data.get("objetivo_parte") or "", 18).rstrip(".")
+        if toward and data.get("hito"):
+            part["hito"] = _text(data["hito"], 18).rstrip(".")
     return [p for p in _places(data.get("localizaciones"), count) if p.partition(":")[0].strip().lower() not in known
             and not any(_clashes(word, [*BANNED_NAMES, *used]) for word in p.partition(":")[0].split()
                         if word[:1].isupper())][:count], happens  # «Torre Vark»: cuenta cada nombre propio
@@ -354,7 +369,7 @@ INFINITIVE = re.compile(r"^[a-záéíóúñ]+(ar|er|ir|ír)(se|te|le|la|lo|les|l
 REFRESH_PROMPT = """Una historia interactiva llega a una parte nueva de su misión. Lo planeado para esta parte se escribió \
 al empezar la aventura y puede que ya no encaje con lo que ha pasado.
 Misión: {mission}
-Esta parte ocurre en (o empieza en): {title}. Lo planeado: {planned}.
+{toward}Esta parte ocurre en (o empieza en): {title}. Lo planeado: {planned}.
 Lo que ha pasado (lo último, al final):
 {story}
 Hechos: {facts}
@@ -399,13 +414,14 @@ def goal_ok(text: str) -> bool:
 
 
 def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
-                 done: list[str] = (), names: list[str] = ()) -> dict:
+                 done: list[str] = (), names: list[str] = (), toward: str = "") -> dict:
     """Al llegar a una mini-misión, una sola llamada: {"objetivo": «X, porque y» al día con lo que ha pasado ("" si
     lo que propone no es una frase de objetivo: entonces se queda el planeado), "clave": lo que se descubre o consigue
     al cumplirlo, "pistas": [dos pistas]}. La clave es la respuesta escrita de la misión (Miguel, tanda 3: con
     objetivos como «descifrar la cifra», el narrador no sabía la respuesta y la escena daba vueltas 8 turnos).
-    {} si la IA falla."""
-    prompt = REFRESH_PROMPT.format(mission=mission or "-", title=title, planned=planned or "-", story=story or "-",
+    {} si la IA falla. `toward`: el esqueleto de esta parte (spine.toward_line): el objetivo lleva hacia su hito."""
+    prompt = REFRESH_PROMPT.format(mission=mission or "-", toward=(
+        f"El esqueleto de la historia (el objetivo tiene que llevar hacia aquí):\n{toward}\n" if toward else ""), title=title, planned=planned or "-", story=story or "-",
                                    facts=facts_text or "-", done="; ".join(done) or "-", language=LANGUAGE)
     try:
         data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=400)

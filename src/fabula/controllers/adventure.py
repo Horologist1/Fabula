@@ -1,6 +1,8 @@
 """La aventura por partes: la pausa entre partes (tejer), preparar lo que viene, el progreso, terminar u otra
 aventura.
 ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
+import contextlib
+import threading
 
 from fabula.models.characters import COMPASS, FOR_YOU, HIDES, JOB, MEMORIES, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook
 from fabula.models import feelings as feel
@@ -8,7 +10,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
-from fabula.models import plot_types, review, romance, rumors, starts, tidy
+from fabula.models import plot_types, review, romance, rumors, spine, starts, tidy
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
 from fabula.models.steps import mission_index, prepare_event, tidy_goal
@@ -49,6 +51,8 @@ class Adventure:
                 summary = ""  # sin repaso se planea como antes: con lo último que ha pasado
             if summary:
                 state["repaso"] = summary
+        if new_part:  # sin esqueleto (no se llegó a escribir al empezar): ahora, con lo que haya
+            self._ensure_spine(conversation_id, story, locked=True, keep=True)
         setup = self._prepare_missions(story, setup, step, state, summary)
         messages = []
         if new_part:
@@ -214,11 +218,13 @@ class Adventure:
         if fixed := memory.always_line(memory.load(story.diary_path)):
             told.append(fixed)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
+        # el esqueleto (spine.py): hacia dónde lleva la parte que empieza (o en la que está, en el clímax)
+        toward = spine.toward_line(self._spine(story, setup), kinds[:step + 1].count("suceso") + 1)
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
             with self._measure(story, "parte"):
                 new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                             self.used_names.recent(), event, part, act)
+                                             self.used_names.recent(), event, part, act, toward)
         except (OSError, ValueError):
             return setup
         if happens:
@@ -229,6 +235,8 @@ class Adventure:
                 story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
             if part.get("objetivo"):
                 state.setdefault("partes", {})[str(n)] = tidy_goal(part["objetivo"])
+            if part.get("hito"):  # el jugador se salió del plan: el hito de esta parte, al día (el final no cambia)
+                spine.set_hito(story.folder, setup, n, part["hito"])
         if not new:
             return setup
         # si faltaban lugares de antes (una llamada fallida), se rellenan en orden
@@ -237,6 +245,93 @@ class Adventure:
         story.save_setup(setup)
         self.used_names.add(*(p.partition(":")[0] for p in new))
         return setup
+
+    # --- el esqueleto de la aventura (spine.py): lo fijo, escrito una vez al empezar ---
+
+    spine_background = True  # en los tests se apaga (conftest): los clientes falsos contestan en orden
+
+    def _spine(self, story: Story, setup: dict) -> dict:
+        """El esqueleto de este mundo ({} si no hay: partidas de antes, modo libre o aún escribiéndose)."""
+        return spine.current(story.folder, setup) if setup.get("mundo") else {}
+
+    def _spine_parts(self, setup: dict) -> list[str]:
+        """Con qué acaba cada parte de la aventura: cada gran momento que mueve el mundo y, la última, el clímax."""
+        kinds, steps = self._kinds(setup), self._steps(setup)
+        out = []
+        for kind, (title, guide) in zip(kinds, steps):
+            if kind == "suceso":
+                out.append(f"«{title}»: {' '.join(guide.split()[:25])}")
+            elif kind == "climax":
+                climax = plots.fill(plots.main(setup)["climax"], self._romance_name(setup)).rstrip(".")
+                out.append(f"el clímax: {climax}")
+        return out
+
+    def _ensure_spine(self, conversation_id: int, story: Story, locked: bool = False, keep: bool = False) -> dict:
+        """Escribe el esqueleto si falta o es de otro mundo o de otras frases de «Tu personaje». `locked`: quien
+        llama ya tiene la tarjeta (la pausa entre partes); `keep`: si ya hay uno de este mundo, se queda aunque
+        hayan cambiado las frases (ya se está jugando). Si la IA falla, {} y todo sigue como antes."""
+        setup = story.load_setup() or {}
+        if not setup.get("mundo") or rumors.free(setup) or not self._kinds(setup):
+            return {}
+        have = self._spine(story, setup)
+        if have and (keep or have.get("firma") == spine.signature(setup)):
+            return have
+        parts = self._spine_parts(setup)
+        if not parts:
+            return {}
+        faces = [" ".join(filter(None, [f"{c.name} ({c.sections.get(ROLE, '')})" if c.sections.get(ROLE) else c.name,
+                                        f"quiere: {c.sections[WANTS]};" if c.sections.get(WANTS) else "",
+                                        f"oculta: {c.sections[HIDES]}" if c.sections.get(HIDES) else ""]))
+                 for c in story.characters.all()]
+        try:
+            with contextlib.nullcontext() if locked else self._text_turn(), self._measure(story, "esqueleto"):
+                new = spine.generate(self.client, setup, faces, parts)
+        except (OSError, ValueError):
+            return {}
+        with contextlib.nullcontext() if locked else self._analysis_lock:
+            now = story.load_setup() or {}
+            if spine.signature(now) != new["firma"]:  # otro mundo o «Tu personaje» cambiado mientras se escribía
+                return {}
+            spine.save(story.folder, new)
+            characters = story.characters.all()
+            for link in new["lazos"]:  # lo que une a los rostros, a sus fichas (si aún no lo tienen)
+                who = CharacterBook.find(link["de"], characters)
+                other = CharacterBook.find(link["con"], characters)
+                if who and other and who is not other and not any(
+                        i.partition(":")[0].strip().lower() == other.name.lower() for i in who._items(arcs.LINKS)):
+                    if arcs.set_link(who, other.name, link["lazo"]):
+                        story.characters.save(who)
+        return new
+
+    def plan_spine(self, conversation_id: int) -> None:
+        """En segundo plano (al guardar «Tu personaje», al empezar otra aventura): el esqueleto se escribe mientras
+        el jugador mira el resumen, sin hacerle esperar. Si ya se está escribiendo, se repite al acabar."""
+        if not self.spine_background:
+            return
+        lock = self.__dict__.setdefault("_spine_lock", threading.Lock())
+        running = self.__dict__.setdefault("_spine_running", set())
+        again = self.__dict__.setdefault("_spine_again", set())
+        with lock:
+            if conversation_id in running:
+                again.add(conversation_id)
+                return
+            running.add(conversation_id)
+
+        def work():
+            try:
+                while True:
+                    if self.store.get(conversation_id) is not None:
+                        self._ensure_spine(conversation_id, self.story(conversation_id))
+                    with lock:
+                        if conversation_id not in again:
+                            running.discard(conversation_id)
+                            return
+                        again.discard(conversation_id)
+            except Exception:  # nunca rompe nada: sin esqueleto, todo sigue como antes
+                with lock:
+                    running.discard(conversation_id)
+                    again.discard(conversation_id)
+        threading.Thread(target=work, daemon=True).start()
 
     def _progress_view(self, setup: dict, state: dict) -> dict | None:
         """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
@@ -334,6 +429,7 @@ class Adventure:
                   "aventura": state.get("aventura", 1) + 1, "objetivo": world["objetivo"].rstrip(".")}
         story.save_setup(setup | {"mundo": world})
         story.save_state(state)
+        self.plan_spine(conversation_id)  # el esqueleto de la aventura nueva (spine.py), en segundo plano
         self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
         messages = [*([tidied] if tidied else []),
                     f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
