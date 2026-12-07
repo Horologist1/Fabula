@@ -210,7 +210,7 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
 
 ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",
         **{f"carta_{i}": "" for i in range(1, 11)}, "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [],
+        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [], "elemento_propio": "",
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": "", "estilo_retratos": ""}

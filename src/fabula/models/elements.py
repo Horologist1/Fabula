@@ -43,7 +43,26 @@ ELEMENTS = {
     "fiesta": ("Una fiesta o celebración", "un rato de respiro (un banquete, un baile, una feria) que se complica",
                "trae un vínculo nuevo o un rumor útil", "se convierte en trampa o en escándalo", "cualquiera"),
 }
-NAMES = {key: value[0] for key, value in ELEMENTS.items()}  # para el formulario
+# El elemento propio (Miguel, 7 dic: «un hueco para escribir libremente»): lo escribe el jugador en el formulario
+# (setup "elemento_propio") y ocupa un hueco de la tirada como uno marcado. Va el primero de los marcados; su texto
+# viaja en el elemento repartido ("texto"). No sale nunca de una carta ni en las casillas
+OWN = "propio"
+OWN_MAX = 120
+ELEMENTS[OWN] = ("Tu elemento", "lo que el jugador pidió que saliera sí o sí", "llega a su favor",
+                 "llega torcido o le complica las cosas", "medio")
+NAMES = {key: value[0] for key, value in ELEMENTS.items() if key != OWN}  # para el formulario (las casillas)
+
+
+def own(setup: dict) -> str:
+    """El elemento que escribió el jugador; "" si no escribió ninguno."""
+    return " ".join(str(setup.get("elemento_propio") or "").split())[:OWN_MAX]
+
+
+def name(element: dict) -> str:
+    """El nombre de un elemento repartido: el suyo, o lo que escribió el jugador si es el propio."""
+    if element.get("clave") == OWN:
+        return element.get("texto") or ELEMENTS[OWN][0]
+    return NAMES.get(element.get("clave", ""), "")
 
 # Dos clases de elementos (idea de Miguel, para que pesen): los de PERSONAJE son uno de los tres rostros desde el
 # principio (le dan su papel, ver cast_roles) y llegan a su momento en su paso; los de GIRO se siembran en el mundo
@@ -64,7 +83,7 @@ CHARACTER_ROLES = {
                   ("rostro_acecho", "depende de ti, y lo que se avecina va a por él")],
 }
 CHARACTERS = tuple(CHARACTER_ROLES)
-TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES)
+TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES and k != OWN)
 NOT_IN_SURPRISE = ("fiesta",)  # salía demasiado (Miguel): en «sorpresa», nunca; se puede marcar con «elegir»
 
 
@@ -107,7 +126,7 @@ SLOT_KINDS = ("mision", "suceso")
 def keys_from(names: list[str]) -> list[str]:
     """Las claves de los elementos marcados, aceptando la clave o el nombre («Un mentor»); los desconocidos, fuera."""
     by_name = {name.lower(): key for key, name in NAMES.items()}
-    keys = [n if n in ELEMENTS else by_name.get(n.strip().lower(), "") for n in names]
+    keys = [n if n in NAMES else by_name.get(n.strip().lower(), "") for n in names]
     return list(dict.fromkeys(k for k in keys if k))  # sin repetidos, en orden
 
 
@@ -116,7 +135,8 @@ def choose(setup: dict, rng: random.Random) -> list[str]:
     partidas de antes, sorteados («sorpresa»), los marcados («elegir») o ninguno."""
     from fabula.models.omens import spread
     if cards := spread(setup):
-        return list(dict.fromkeys(e["clave"] for e in from_spread(cards, marked(setup), setup.get("duracion", ""))))
+        return list(dict.fromkeys(e["clave"] for e in from_spread(cards, marked(setup), setup.get("duracion", ""),
+                                                                 own(setup))))
     mode = setup.get("elementos_modo", "")
     if mode == "sorpresa":
         count = SURPRISE_COUNT.get(setup.get("duracion", ""), SURPRISE_DEFAULT)
@@ -176,8 +196,10 @@ MARKED_MAX = {"corta": 1, "media": 2, "larga": 3}
 
 
 def marked(setup: dict) -> list[str]:
-    """Los elementos que marcó el jugador, sin pasar del tope de su duración."""
-    return keys_from(setup.get("elementos", []))[:MARKED_MAX.get(setup.get("duracion", ""), MARKED_MAX["media"])]
+    """Los elementos que marcó el jugador, sin pasar del tope de su duración. El que escribió él (OWN), el primero:
+    también ocupa uno de esos huecos."""
+    keys = ([OWN] if own(setup) else []) + keys_from(setup.get("elementos", []))
+    return keys[:MARKED_MAX.get(setup.get("duracion", ""), MARKED_MAX["media"])]
 
 
 def from_card(card: str) -> str:
@@ -199,7 +221,7 @@ def element_cards(duration: str, count: int) -> list[int]:
     return [i for i in ACT_CARDS.get(duration, range(count)) if i < count]
 
 
-def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "") -> list[dict]:
+def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "", own_text: str = "") -> list[dict]:
     """Un elemento por cada carta de la tirada que lo trae (omens.spread, element_cards), en orden: [{"clave", "n",
     "carta", "invertida"}]. Los que marcó el jugador ocupan un hueco cada uno (el que mejor le encaja según
     ELEMENTS[…][4]) y mantienen la carta de ese hueco, que decide si va a favor o en contra; se marcan con "elegido"."""
@@ -211,14 +233,15 @@ def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "") -
     zones = {"pronto": range(0, third), "medio": range(third, max(third + 1, count - third)),
              "tarde": range(count - third, count), "cualquiera": range(count)}
     taken = set()
-    for key in keys_from(list(marked))[:count]:
+    picked = [k for k in marked if k != OWN or own_text]
+    for key in list(dict.fromkeys([k for k in picked if k == OWN] + keys_from(picked)))[:count]:
         if any(e["clave"] == key for e in out if not e.get("elegido")) and key not in taken:  # ya lo trae una carta
             spot = next(i for i, e in enumerate(out) if e["clave"] == key and i not in taken)
         else:
             free = [i for i in zones[ELEMENTS[key][4]] if i not in taken] or [i for i in range(count) if i not in taken]
             spot = free[0] if ELEMENTS[key][4] != "tarde" else free[-1]
         taken.add(spot)
-        out[spot] = out[spot] | {"clave": key, "elegido": True}
+        out[spot] = out[spot] | {"clave": key, "elegido": True} | ({"texto": own_text} if key == OWN else {})
     return out
 
 
@@ -241,6 +264,8 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
         item = {"clave": e["clave"], "paso": step, "carta": e["carta"], "invertida": e["invertida"], "n": e["n"]}
         if e.get("elegido"):
             item["elegido"] = True
+        if e.get("texto"):
+            item["texto"] = e["texto"]
         if e["clave"] in cast:
             item["rostro"] = True
             cast.discard(e["clave"])
@@ -252,7 +277,7 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
 
 def reveal_line(element: dict) -> str:
     """Lo que se ve en el chat al llegar a su paso: «**Elemento: Un mentor** · El Ermitaño — …»."""
-    return f"**Elemento: {NAMES[element['clave']]}** · {label(element['carta'], element['invertida'])}"
+    return f"**Elemento: {name(element)}** · {label(element['carta'], element['invertida'])}"
 
 
 # Los elementos son recursos, no tramas (Miguel, 7 dic: «un mentor o un rival o un love interest no deberían ser una
@@ -310,6 +335,11 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
             # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
             side = reversed_ if e["invertida"] else upright
+            if e["clave"] == OWN:  # lo escribió el jugador: tal cual, como algo de esta misión
+                lines.append(f"Entra en esta misión algo que el jugador pidió sí o sí: «{e.get('texto', '')}»; "
+                             f"{side}. Que pese en el camino hacia el objetivo de la misión, sin abrir una historia "
+                             "aparte.")
+                continue
             if e.get("vuelve"):  # ya salió antes en la tirada: no es otro nuevo
                 who = "el mismo personaje (nadie nuevo)" if e["clave"] in CHARACTERS else "lo mismo de antes"
                 lines.append(f"Vuelve un elemento que ya entró en la historia: {name.lower()}. Es {who}, que regresa "
@@ -334,6 +364,6 @@ def panel(elements: list[dict], step: int, mode: str, spoilers: bool) -> list[di
             continue
         seen = e["paso"] <= step or spoilers
         known = seen or e.get("elegido") or mode == "elegir"  # de la tirada o sorteados: se descubren al llegar
-        rows.append({"titulo": NAMES[e["clave"]] if known else "Elemento sorpresa",
+        rows.append({"titulo": name(e) if known else "Elemento sorpresa",
                      "carta": label(e["carta"], e["invertida"]) if seen else ""})
     return rows

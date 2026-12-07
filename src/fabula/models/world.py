@@ -1326,6 +1326,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
         ("ideas", "Lo que el jugador quiere que salga sí o sí (lugares, criaturas, grupos o escenas: siémbralo en el mundo y en la aventura)"),
+        ("elemento_propio", "Un elemento de la historia que el jugador pidió (llegará con fuerza en una de las misiones: siémbralo desde ya, sin resolverlo)"),
         ("situacion", "Tu idea del mundo (el centro de la historia, no un decorado)"), ("amenaza_vigente", "El problema de ahora (la amenaza vigente)"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)

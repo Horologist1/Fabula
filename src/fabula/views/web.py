@@ -136,6 +136,7 @@ class StorySetup(BaseModel):
     elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
+    elemento_propio: str = Field(default="", max_length=120)  # un elemento que escribe el jugador: ocupa un hueco (elements.OWN)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     comienzo: Literal["sorpresa", "rutina", "solo", "accion", "grupo", "forastero", "encargo", "regreso", "publico"] = "sorpresa"  # starts.py
     libre: Literal["sí", "no"] = "no"  # «sí»: modo libre, sin misión ni final; la tirada son rumores (rumors.py)
@@ -218,6 +219,7 @@ class StoryCard(BaseModel):
     posicion: int = Field(default=0, ge=0, le=10)
     duracion: Literal["", "corta", "media", "larga"] = ""
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)
+    elemento_propio: str = Field(default="", max_length=120)  # el elemento escrito por el jugador (elements.OWN)
     tirar: bool = True  # False: no saca cartas, solo pone al día los elementos (al marcar uno)
     intensidad: Literal["", "suave", "media", "intensa"] = ""  # cuántas salen invertidas (omens.REVERSED)
     carta_1: str = Field(default="", max_length=60)

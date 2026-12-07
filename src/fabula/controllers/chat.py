@@ -204,15 +204,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         `current`: las que ya hay ({"carta_1": …}) y los elementos marcados. Devuelve {"cartas": {carta_*: …},
         "tirada": vista con el elemento que trae cada carta, "huecos": las posiciones, "nombre": de la tirada}; las
         cartas viajan con el resto del formulario. Con draw=False no tira: solo pone al día los elementos."""
-        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k in ("duracion", "elementos", "intensidad")}
+        cards = {k: v for k, v in current.items() if k.startswith("carta_") or k in ("duracion", "elementos", "elemento_propio", "intensidad")}
         if draw:
             cards |= omens.draw_story(cards, self.rng, only)
         view = omens.spread_view(cards)
         dealt = {e["n"]: e for e in elements.from_spread(omens.spread(cards), elements.marked(cards),
-                                                          cards.get("duracion", ""))}
+                                                          cards.get("duracion", ""), elements.own(cards))}
         for card in view:
             e = dealt.get(card["n"], {})
-            card |= {"elemento": elements.NAMES.get(e.get("clave", ""), ""), "elegido": bool(e.get("elegido"))}
+            card |= {"elemento": elements.name(e) if e else "", "elegido": bool(e.get("elegido"))}
         return {"cartas": {k: v for k, v in cards.items() if k.startswith("carta_")}, "tirada": view,
                 "huecos": omens.slots(cards), "nombre": omens.SPREAD_NAMES.get(cards.get("duracion", ""), "")}
 
@@ -405,7 +405,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             rows.append({"n": i + 1, "titulo": title, "tipo": kind, "parte": part,
                          "carta": label(cards[i]["carta"], cards[i]["invertida"]) if i < len(cards) else "",
                          "rostro": face_names.get(faces.get(i, ""), ""),
-                         "elementos": [elements.NAMES.get(e["clave"], e["clave"]) for e in dealt if e["paso"] == i],
+                         "elementos": [elements.name(e) or e["clave"] for e in dealt if e["paso"] == i],
                          "objetivo": self._step_goal(setup, state, steps, i),
                          "momento": state.get("momentos", {}).get(str(i), ""),
                          "actual": i == state.get("paso", 0)})

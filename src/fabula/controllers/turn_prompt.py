@@ -483,7 +483,8 @@ class TurnPrompt:
         if not cards:
             return steps, elements.deal(chosen, kinds, decks, self.rng,
                                         step_faces(setup["mundo"], setup.get("duracion", "")))
-        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", "")),
+        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
+                                                          elements.own(setup)),
                                      kinds)
         missions = [i for i, kind in enumerate(kinds) if kind == "mision"]
         for step, card in zip(missions, cards):  # una sola carta tiñe cada misión: la suya de la tirada

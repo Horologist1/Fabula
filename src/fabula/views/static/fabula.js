@@ -190,6 +190,7 @@ function showAges() {
   $("minorNote").hidden = !minor;
   $("minorRomance").hidden = !minor;
   $("romanceBox").hidden = minor;
+  $("obsessionBox").hidden = minor;  // está en «Elementos de la historia»: con un menor, tampoco
   const block = (name, values) => storyForm.querySelectorAll('input[name="' + name + '"]').forEach((i) => {
     const off = minor && values.includes(i.value);
     if (off && i.checked) {
@@ -233,9 +234,10 @@ const freeSpread = () => ($("duration")?.isConnected && isFree()) || freeGame;
 const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + actOf(c.acto),
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
+const ownElement = () => (isFree() ? "" : $("ownElement").value.trim());  // el elemento escrito: ocupa un hueco (elements.OWN)
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
-    const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: isFree() ? [] : pickedMarked(), tirar: draw, ...(draw ? {} : formStory) };
+    const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: isFree() ? [] : pickedMarked(), elemento_propio: ownElement(), tirar: draw, ...(draw ? {} : formStory) };
     const result = await (await api("POST", "/tirada", body)).json();
     formStory = result.cartas;
     formSpread = result.tirada.map(spreadCard);
@@ -269,6 +271,7 @@ function spreadTable(cards, slots, duration) {
 function showStorySpread(name) {
   $("storyName").textContent = name ? " · " + name : "";
   $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
+  $("drawState").textContent = formSpread.length ? "(hecha: ábrelo para verla o tirar otra vez)" : "(sin hacer: ábrelo para tirar las cartas)";
   storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, pickedDuration()));
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
@@ -392,7 +395,7 @@ $("genres").addEventListener("change", limitGenres);
 // elementos marcados: como mucho 1 (corta), 2 (media) o 3 (larga), elements.MARKED_MAX; los demás los traen las cartas
 const MARKED_MAX = { corta: 1, media: 2, larga: 3 };
 function limitElements() {
-  const max = MARKED_MAX[picked("duration", "media")] || 2;
+  const max = (MARKED_MAX[picked("duration", "media")] || 2) - ($("ownElement").value.trim() ? 1 : 0);  // el tuyo ocupa uno
   const boxes = [...storyForm.querySelectorAll('input[name="element"]')];
   boxes.filter((i) => i.checked).slice(max).forEach((i) => { i.checked = false; });
   const full = boxes.filter((i) => i.checked).length >= max;
@@ -462,6 +465,7 @@ storyForm.addEventListener("submit", async (e) => {
     libre: isFree() ? "sí" : "no",
     elementos_modo: "tirada",
     elementos: isFree() ? [] : [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
+    elemento_propio: ownElement(),
     concepto: $("concept").value.trim(),
     ideas: $("ownIdeas").value.trim(),
     ...formStory,
@@ -486,7 +490,8 @@ storyForm.addEventListener("submit", async (e) => {
     $("settings").scrollIntoView({ block: "center" });
     return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
   }
-  if (!formStory.carta_1) {  // la tirada es obligatoria (Miguel): la historia sale de ella
+  if (!formStory.carta_1) {  // la tirada es obligatoria (Miguel): la historia sale de ella; plegada, se abre
+    $("drawFold").open = true;
     $("storyAgain").scrollIntoView({ block: "center" });
     return alert("Haz tu tirada antes de continuar.");
   }

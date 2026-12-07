@@ -99,8 +99,9 @@
         <!-- preguntas de jugador, no de diseñador (Miguel, 7 dic); sin «amenaza al acecho»: es la sorpresa y la pone Fábula -->
         <label><span>¿Cómo es tu mundo?</span><textarea id="wSituation" maxlength="400" rows="3" placeholder="Lo que tiene que tener: la oscuridad lo cubre todo, hay monstruos y algunos mestizos tienen sus poderes; una academia los vigila…"></textarea></label>
         <label><span>¿Qué problema hay ahora?</span><input type="text" id="wThreat" maxlength="300" placeholder="Lo que ya está pasando cuando empiezas: los monstruos han cruzado la muralla…"></label>
-        <label><span>¿Qué quieres que salga sí o sí?</span>
-          <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas: un duelo al amanecer, un hermano perdido, un mercado nocturno…"></textarea>
+        <!-- distinto del elemento propio (en «Elementos de la historia»): esto se siembra por todo el mundo, sin hueco ni carta -->
+        <label><span>¿Qué más quieres ver en tu mundo?</span>
+          <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas que aparezcan aquí y allá: un mercado nocturno, dragones en las montañas, un gremio de ladrones…"></textarea>
         </label>
       </details>
       <div class="feature">
@@ -114,11 +115,19 @@
         <details class="machine" id="elementsFold">
           <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
           <fieldset>
-            <legend>Marca los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
+            <legend>Marca o escribe los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
             <div id="elements" class="elements-groups">
               <small>Personajes</small><div class="genres" id="elementsPeople"></div>
               <small>Giros</small><div class="genres" id="elementsTwists"></div>
+              <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
+              <small>El tuyo <span class="muted">(escrito por ti: llega en una misión concreta, con su carta)</span></small>
+              <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
             </div>
+          </fieldset>
+          <!-- antes en «Romance y relaciones» (Miguel, 7 dic): es un personaje más, pero no ocupa hueco de carta -->
+          <fieldset id="obsessionBox">
+            <legend>Obsesión secreta <small>(un personaje más: alguien se obsesiona contigo y lo esconde; no sabrás quién · no ocupa hueco de carta)</small></legend>
+            <div class="genres" id="obsession"></div>
           </fieldset>
         </details>
       </div>
@@ -127,7 +136,7 @@
       </label>
     </section>
     <section class="step-box">
-      <h3 class="step">Romance y relaciones <small>(quién te atrae, y si alguien se obsesiona contigo)</small></h3>
+      <h3 class="step">Romance <small>(quién te atrae)</small></h3>
       <p id="minorRomance" class="minor-note" hidden>Con un personaje de 14 a 17 años no hay romance ni obsesiones.</p>
       <div id="romanceBox">
       <label class="check"><input type="checkbox" id="noRomance">
@@ -139,10 +148,6 @@
         </label>
         <label><span>Sus pronombres</span><select id="interestPron"><option value="">Da igual</option><option>ella</option><option>él</option><option>elle</option></select></label>
       </div>
-      <fieldset>
-        <legend>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién)</small></legend>
-        <div class="genres" id="obsession"></div>
-      </fieldset>
       </div>
     </section>
     <section class="step-box">
@@ -178,12 +183,15 @@
         <button type="button" class="link" id="imagesRemove" hidden>Borrar el motor de imágenes</button>
       </div>
     </section>
-    <section class="step-box story-draw">
-      <h4>Tu tirada<span id="storyName"></span></h4>
-      <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
-      <div id="storyCards"></div>
-      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
-    </section>
+    <!-- plegada al abrir el formulario (Miguel, 7 dic); si pulsas «Crear mundo» sin tirada, se abre sola -->
+    <details class="step-box story-draw" id="drawFold">
+      <summary><h4>Tu tirada<span id="storyName"></span></h4> <small id="drawState">(sin hacer: ábrelo para tirar las cartas)</small></summary>
+      <div class="story-draw-body">
+        <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
+        <div id="storyCards"></div>
+        <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
+      </div>
+    </details>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>

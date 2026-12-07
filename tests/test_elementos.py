@@ -80,3 +80,25 @@ def test_la_pagina_carga_sus_estilos_y_su_codigo_aparte():
     html = index().body.decode("utf-8")
     assert "/static/fabula.css?v=" in html and "/static/fabula.js?v=" in html
     assert "const ELEMENTS = {" in html and "{/*elementos*/}" not in html
+
+
+def test_el_elemento_propio_ocupa_un_hueco_y_llega_con_su_texto():
+    """Miguel (7 dic): un hueco para escribir libremente un elemento que salga sí o sí."""
+    from fabula.models import omens
+    setup = {"duracion": "media", "elementos": ["rival", "mentor"], "elemento_propio": "  un dragón   que me debe un favor "}
+    assert elements.own(setup) == "un dragón que me debe un favor"
+    assert elements.marked(setup) == [elements.OWN, "rival"]  # el tuyo, el primero; el tope sigue siendo 2
+    assert elements.marked({"duracion": "corta", "elementos": [elements.OWN]}) == []  # sin texto, no cuenta
+    assert elements.OWN not in elements.NAMES and elements.OWN not in elements.TWISTS  # ni casilla ni giro
+    setup |= omens.draw_story(setup, random.Random(2))
+    cards = omens.spread(setup)
+    dealt = elements.from_spread(cards, elements.marked(setup), "media", elements.own(setup))
+    mine = next(e for e in dealt if e["clave"] == elements.OWN)
+    assert mine["elegido"] and mine["texto"] == "un dragón que me debe un favor"
+    placed = elements.deal_spread(dealt, ["prologo", "mision", "mision", "suceso", "mision", "climax", "despues"])
+    step = next(e for e in placed if e["clave"] == elements.OWN)
+    assert elements.name(step) == "un dragón que me debe un favor"
+    assert "un dragón que me debe un favor" in elements.reveal_line(step)
+    assert any("un dragón que me debe un favor" in line for line in elements.narrator_lines(placed, step["paso"]))
+    assert elements.panel(placed, 0, "tirada", False)[[e["clave"] for e in placed].index(elements.OWN)]["titulo"] \
+        == "un dragón que me debe un favor"

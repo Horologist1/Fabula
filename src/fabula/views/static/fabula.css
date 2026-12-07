@@ -211,7 +211,10 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-steps td:nth-child(5) { min-width: 8em; }
 .wv-steps tr.current td { background: var(--bot); font-weight: 600; }
 @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
-.story-draw { display: grid; gap: 8px; }
+.story-draw-body { display: grid; gap: 8px; margin-top: 8px; }
+.story-draw > summary { cursor: pointer; }
+.story-draw > summary h4 { display: inline; }
+.story-draw > summary small { color: var(--muted); }
 .elements-groups { display: grid; gap: 6px; }
 .elements-groups > small { color: var(--muted); font-weight: 600; }
 .story-draw h4 { margin: 0; font: 600 1rem "Fraunces", Georgia, serif; }
