@@ -273,9 +273,12 @@ def test_todo_se_ata_a_la_mision_principal(tmp_path):
     story.save_setup(setup)
     mission = controller._kinds(setup).index("mision")
     scene = controller._scene_message(story, {"paso": mission}, "", "tension").content
-    assert "Rumbo: objetivo final de la aventura: Destronar al Conde antes del invierno → objetivo de esta parte" in scene
-    assert "nada suelto" in scene
+    assert "Rumbo:" not in scene and "Objetivo:" in scene  # en una misión, un solo objetivo a la vista: el del paso
     assert "estorbe o complique la misión" in scene
+    big = next(i for i, k in enumerate(controller._kinds(setup)) if k == "suceso")
+    scene = controller._scene_message(story, {"paso": big}, "", "").content  # en un gran momento, el rumbo entero
+    assert "Rumbo: objetivo final de la aventura: Destronar al Conde antes del invierno" in scene
+    assert "nada suelto" in scene
     assert controller.sheets  # el panel sigue enseñando solo el objetivo de la parte
     assert controller._part(setup, {"paso": mission})[1] == w["mision"].rstrip(".")
     move = {"nombre": "Brenn", "paso": 1, "carta": "El Sol", "invertida": False}
@@ -418,3 +421,15 @@ def test_la_mision_tiene_su_respuesta_y_se_cierra_con_un_desenlace(tmp_path):
     assert "Abrir la caja" in outcome_line({}, "Abrir la caja, porque sí", "", "", False)
     # sin clave (falló la llamada), la regla corta solo con objetivos de averiguar o encontrar
     assert clue_line({}, 1, 6, "Descifrar la cifra del libro") and not clue_line({}, 1, 6, "Recoger aceite")
+
+
+def test_una_sola_orden_por_turno():
+    from fabula.controllers.turn_prompt import one_order
+    # tanda 3: respiro + «llega el plazo» + escena atascada a la vez. Ahora el plazo manda y el pulso no se envía
+    assert one_order("respiro", "plazo", "llega el plazo", True) == ("plazo", "llega el plazo", "suceso")
+    assert one_order("desenlace", "plazo", "x", True) == ("", "", "pulso")  # el desenlace de la misión, antes que nada
+    assert one_order("empuje", "pista", "x", False) == ("", "", "pulso")  # el empuje ya es lo nuevo: la pista espera
+    assert one_order("rol", "eco", "x", False) == ("", "", "pulso")  # al rol no se le interrumpe
+    assert one_order("rol", "", "", True) == ("", "", "atasco")  # salvo si la charla da vueltas
+    assert one_order("tension", "", "", True) == ("", "", "atasco")
+    assert one_order("tension", "", "", False) == ("", "", "")

@@ -138,6 +138,31 @@ def stuck_line(state: dict, open_threads: list[str]) -> str:
     return line
 
 
+# lo que «hace pasar algo» y no se puede juntar con otra orden del mismo tipo: con todo a la vez, Gemma elegía al azar
+# (tanda 3: «respiro, nada de problemas nuevos» + «llega el plazo» + «la escena está atascada» en el mismo turno)
+PULSE_ORDERS = ("desenlace", "empuje", "retomar")  # pulsos que ya son el suceso del turno
+URGENT_EVENTS = ("cierre", "plazo")                 # sucesos que no esperan (salvo al desenlace de la misión)
+
+
+def one_order(pulse: str, event: str, line: str, stuck: bool) -> tuple[str, str, str]:
+    """Una sola orden por turno (auditoría, Miguel eligió «una sola orden»). Devuelve (suceso, su línea, orden), con
+    orden = «pulso» (manda el pulso), «suceso» (manda el suceso del director: el pulso no se envía), «atasco» (la
+    escena atascada: tampoco va el pulso) o «» (nada especial: el pulso y las pautas suaves de escena).
+    Por prioridad: el desenlace de la misión; un suceso urgente (plazo, cierre); un pulso que ya trae algo (empuje,
+    retomar); el suceso del director (salvo si el jugador rolea: espera); la escena atascada; el pulso."""
+    if pulse == "desenlace" and event != "cierre":
+        return "", "", "pulso"
+    if event in URGENT_EVENTS:
+        return event, line, "suceso"
+    if pulse in PULSE_ORDERS:
+        return "", "", "pulso"  # lo demás espera a otro turno
+    if event and pulse != "rol":  # al rol no se le interrumpe con un suceso: espera a otro turno
+        return event, line, "suceso"
+    if stuck:  # pero una charla que lleva seis turnos dando vueltas, sí (tanda 3: Raúl repetía la misma pregunta)
+        return "", "", "atasco"
+    return "", "", "pulso" if pulse == "rol" else ""
+
+
 # Percibir, buscar o recordar (Miguel: «Me paro a escuchar… ¿qué escucho?» debe pedir tirada sin pedirla aparte):
 # no es charla, así que va al árbitro, que decide si hay algo que descubrir (tirada de percepción, sin preguntar)
 PERCEPTION_WORDS = re.compile(r"(\b(me paro a (escuchar|mirar|observar)|aguzo|agudizo|presto atención|observo|examino|"
@@ -255,11 +280,12 @@ class TurnPrompt:
                              self._log_message(story)] if m]
         pulse = self._pulse(setup, state, story, text)
         event, event_line = self._event(story, setup, state, pulse)
-        tail = [m for m in [self._scene_message(story, state, text, pulse, event_line),
+        event, event_line, order = one_order(pulse, event, event_line, state.get("tema_turnos", 0) >= STUCK_TURNS)
+        tail = [m for m in [self._scene_message(story, state, text, pulse, event_line, order),
                             self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
         # lo que cambia la escena, cerca de la acción: si va en medio de la escena, Gemma no lo sigue (tanda 2)
-        if move := " ".join(filter(None, [travel_line(text),
-                                          stuck_line(state, threads.load(story.threads_path)[threads.OPEN])])):
+        stuck = stuck_line(state, threads.load(story.threads_path)[threads.OPEN]) if order == "atasco" else ""
+        if move := " ".join(filter(None, [travel_line(text), stuck])):
             tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
@@ -672,6 +698,9 @@ class TurnPrompt:
         y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel)."""
         if rumors.free(setup):  # modo libre: sin rumbo fijo, lo que persigue y el repaso del capítulo
             return rumors.narrator_line(state)
+        kinds, i = self._kinds(setup), state.get("paso", 0)
+        if i < len(kinds) and kinds[i] == "mision":  # un solo objetivo a la vista: el del paso (auditoría, tanda 3:
+            return ""  # llegaban a la vez el de la parte, el final y el del paso, y Gemma no sabía cuál perseguir)
         n, goal = self._part(setup, state)
         final = ((setup.get("mundo") or {}).get("objetivo_final") or "").rstrip(".")
         if not goal and not final:
@@ -825,11 +854,16 @@ class TurnPrompt:
             return f"{face.name}, que lleva tiempo sin aparecer, vuelve a cruzarse en tu camino o da señales."
         return ""
 
-    def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "", event: str = "") -> Message | None:
+    def _scene_message(self, story: Story, state: dict, text: str, pulse: str = "", event: str = "",
+                       order: str | None = None) -> Message | None:
         """Lo que cambia cada turno: el paso, el pulso, el suceso nuevo que elige el director (`event`, ver _event),
         el lugar actual y las fichas (completas para los que están en escena, una línea para los vistos hace poco)."""
         setup = story.load_setup() or {}
+        if order is None:  # sin pasar por one_order (tests, llamadas sueltas): lo que habría decidido
+            order = one_order(pulse, "x" if event else "", event, state.get("tema_turnos", 0) >= STUCK_TURNS)[2]
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
+        if order in ("suceso", "atasco"):  # el suceso o el atasco son la orden del turno: el pulso no se envía
+            pulse_line = ""
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         if pulse == "desenlace":
@@ -857,7 +891,8 @@ class TurnPrompt:
         if recalled := self._recall(story, state, scene, [c.name for c in present]):
             parts.append("Viene al caso de lo que pasó antes (tenlo en cuenta si encaja): " + " ".join(recalled))
         stuck = state.get("tema_turnos", 0) >= STUCK_TURNS  # stuck_line pide un suceso: nada aquí que lo contradiga
-        if STUCK_TURNS > state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento, algo cambia
+        calm = not order  # sin otra orden: solo entonces van las pautas suaves (bucle, elipsis)
+        if calm and STUCK_TURNS > state.get("tema_turnos", 0) >= THEME_TURNS:  # un bucle: nadie repite su argumento
             parts.append(f"La escena lleva {state['tema_turnos'] + 1} turnos igual: que alguien ceda, cambie de postura "
                          "o actúe; nadie repite lo dicho.")
         elif state.get("tema") and not stuck:  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
@@ -872,7 +907,7 @@ class TurnPrompt:
         if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
             parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
         parts += [line for line in [self._addressee_line(present, text, pulse),
-                                    "" if stuck else self._ellipsis_line(state, pulse),
+                                    self._ellipsis_line(state, pulse) if calm else "",
                                     self._memory_line(state, present)] if line]
         if present:
             parts.append("Personajes en escena:\n\n"

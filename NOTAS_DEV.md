@@ -731,6 +731,10 @@ Miguel notó repeticiones e incoherencias tras un día de cambios rápidos. La c
 
 **El director** (`TurnPrompt._event`): de todo lo que quiere entrar en la escena entra uno por turno, por prioridad (prueba de cartas y lo extraño del acto I → decisión que vuelve → rostro que mueve ficha → lo que te pesa o buscas → pista, amenaza o lo que se avecina, solo en tensión). Lo demás espera, no se pierde. Antes llegaban hasta 9 encargos juntos.
 
+**Una sola orden por turno** (`turn_prompt.one_order`, auditoría del 7 dic tras la tanda 3): el pulso, el suceso del director y la escena atascada también se pisaban (en un mismo turno llegaban «respiro, nada de problemas nuevos», «llega el plazo» y «la escena lleva 7 turnos sin moverse»). Ahora manda uno, por prioridad: desenlace de la misión → plazo o cierre → empuje o retomar → suceso del director (si el jugador rolea, espera) → escena atascada → pulso. Con suceso o atasco no se envía la línea del pulso, y las pautas suaves (bucle, elipsis) solo van si no hay otra orden. En una misión el narrador ve un solo objetivo, el del paso (sin la línea «Rumbo»).
+
+**Lo que ve el narrador** (`Conversation.context_window`, `KEEP_MESSAGES`): con Gemma el narrador acababa la partida sin ver ni su turno anterior («cabian» 0): la estimación de 3 caracteres por token creía llena una ventana medio vacía (4.400 de 8.192 tokens reales). Ahora se mide la proporción en cada turno con lo que cuenta la IA (state `car_token`, entre 3 y 4,5) y los 5 últimos mensajes van siempre enteros, aunque ya estén resumidos.
+
 **Memoria:** el resumen empieza en cuanto un turno deja de caber entero (`state["cabian"]`). Antes esperaba a tener 10 sin resumir, y con un mundo grande algunos turnos no llegaban ni enteros ni resumidos.
 
 **Cartas:** solo la carta del paso tiñe la escena con su significado; la decisión que vuelve, el rostro que mueve ficha y los elementos solo dicen si van a favor o en contra. El jugador sigue viendo todas.

@@ -388,7 +388,8 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
     kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
-    assert streak == 1 and PULSE[kind].partition("{tension}")[0] in scene
+    # una sola orden por turno: el pulso, o el suceso del director en su lugar (aquí, una pista del secreto)
+    assert streak == 1 and (PULSE[kind].partition("{tension}")[0] in scene) != ("Deja caer una pista" in scene)
 
     controller.start_story(conv.id, ARIA)  # cambiar los datos borra el mundo y sus rostros
     assert story.load_setup()["mundo"] is None and story.characters.all() == []
