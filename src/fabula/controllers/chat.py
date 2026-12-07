@@ -22,7 +22,7 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, relics, romance, starts, usage
+from fabula.models import plot_types, relics, romance, starts, usage, tidy
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
@@ -594,6 +594,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if action != "añadir" and not 0 <= index < len(items):
                 return None
             keep_turn = lambda old: f"(Turno {memory.turn_of(old)}) {text}" if memory.turn_of(old) is not None else text
+            # lo que el jugador corrige, añade o recupera manda: la limpieza de «Otra aventura» no lo toca (tidy.py)
+            if action in ("añadir", "corregir"):
+                tidy.remember_hand(state, text)
+            elif action == "recuperar":
+                tidy.remember_hand(state, threads.text_of(items[index]) if section == "resueltos" else items[index])
             if action == "añadir":
                 diary[memory.ALWAYS].append(text)
             elif action == "corregir" and section == "decisiones":
@@ -621,7 +626,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 story.save_chronicle(chronicle)
             if section == "resumen":
                 story.save_summary(summary)
-            if section == "decisiones":
+            if section == "decisiones" or action in ("añadir", "corregir", "recuperar"):
                 story.save_state(state)
             return self._diary_view(story, state)
 
@@ -638,6 +643,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 items[index] = text
             else:
                 items.pop(index)
+            if action != "quitar":
+                tidy.remember_hand(state, text)
             story.save_state(state)
             return self._diary_view(story, state)
 

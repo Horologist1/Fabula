@@ -8,7 +8,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
-from fabula.models import plot_types, review, romance, rumors, starts
+from fabula.models import plot_types, review, romance, rumors, starts, tidy
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
 from fabula.models.steps import step_faces, mission_index, prepare_event
@@ -277,6 +277,7 @@ class Adventure:
         setup, state = story.load_setup(), story.load_state()
         if not setup or not setup.get("mundo") or not state.get("fin_aventura") or self.store.get(conversation_id) is None:
             return None
+        tidied = self._tidy_memory(story, setup, state)  # antes de nada, la memoria en orden (tidy.py)
         decks = state.get("mazos") or new_decks(self.rng)
         change = draw_vision(decks, self.rng)
         # una tirada de la historia nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
@@ -326,7 +327,8 @@ class Adventure:
         story.save_setup(setup | {"mundo": world})
         story.save_state(state)
         self.used_names.add(*(f["nombre"] for f in faces), *(p.partition(":")[0] for p in world["localizaciones"]))
-        messages = [f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
+        messages = [*([tidied] if tidied else []),
+                    f"**El mundo cambia** · {label(change['carta'], change['invertida'])}" + (f"\n\n{changed}" if changed else ""),
                     *(f"Se te cura: {conseq.label(h)}" for h in healed),
                     "**La tirada de esta aventura** · " + " · ".join(f"{c['titulo']}: {c['carta']}"
                                                                     for c in omens.spread_view(setup)),
@@ -335,6 +337,58 @@ class Adventure:
             self.store.add_message(conversation_id, "tarot", m)
         return {"mensajes": messages, "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
                 "progreso": self._progress_view(setup | {"mundo": world}, state)}
+
+    def _tidy_memory(self, story: Story, setup: dict, state: dict) -> str:
+        """«Otra aventura»: la IA lee toda la memoria y la limpia (tidy.py): un resumen coherente de lo vivido en
+        lugar de los trozos, hilos resueltos cerrados, momentos sin peso al Archivo y contradicciones corregidas.
+        Lo fijado y lo tocado a mano no se toca. Cambia `state` (hilos y lo cierto) sin guardarlo; devuelve la línea
+        para el jugador ("" si no se hizo nada o la IA falló: entonces la memoria se queda como estaba)."""
+        diary = memory.load(story.diary_path)
+        archived = {tidy.norm(a) for a in diary[memory.ARCHIVE]}
+        chronicle = story.load_chronicle()
+        shown = [i for i, c in enumerate(chronicle) if tidy.norm(c) not in archived][-tidy.CHRONICLE_SHOWN:]
+        hilos = threads.load(story.threads_path)
+        items = {"R": story.load_summary(), "C": [chronicle[i] for i in shown], "H": list(hilos[threads.OPEN]),
+                 "V": list(state.get("cierto", []))}
+        if not any(items.values()):
+            return ""
+        numbered_titles = {"Lo que pasó hace tiempo (resumen)", "Crónica, turno a turno",
+                           "Lo que el jugador quiere tener siempre presente", "Hilos abiertos"}
+        context = review.digest([s for s in self._memory_sections(story, setup, state) if s[0] not in numbered_titles])
+        pinned = [memory.without_turn(p) for p in diary[memory.ALWAYS]]
+        try:
+            with self._text_turn(), self._measure(story, "limpieza"):
+                answer = tidy.ask(self.client, items, pinned, context, setup.get("nombre", ""))
+        except (OSError, ValueError):
+            return ""
+        hand = set(state.get("a_mano", [])) | {tidy.norm(p) for p in pinned}
+        done = tidy.plan(answer, items, hand)
+        with self._analysis_lock:
+            for (kind, i), text in done["corregir"].items():
+                if kind == "C":
+                    chronicle[shown[i]] = tidy.with_turn(chronicle[shown[i]], text)
+                elif kind == "H":
+                    hilos[threads.OPEN][i] = tidy.with_turn(hilos[threads.OPEN][i], text)
+                elif kind == "V":
+                    state["cierto"][i] = text
+                else:
+                    items["R"][i] = text
+            diary[memory.ARCHIVE] += [chronicle[shown[i]] for i in sorted(done["archivar"])]
+            threads.update(hilos, [], [i + 1 for i in done["cerrar"]], state.get("turno", 0))
+            if done["historia"]:  # el resumen nuevo sustituye a los trozos (lo corregido a mano se queda)
+                old = story.load_summary()
+                if old:
+                    backup = story.summary_path.with_name("resumen-anterior.md")
+                    with backup.open("a", encoding="utf-8") as f:
+                        f.write(f"\n## Antes de la aventura {state.get('aventura', 1) + 1}\n\n"
+                                + "".join(f"- {line}\n" for line in old))
+                kept = [r for r in items["R"] if tidy.norm(r) in hand]
+                items["R"] = kept + [f"(Aventuras 1-{state.get('aventura', 1)}) {done['historia']}"]
+            story.save_summary(items["R"])
+            story.save_chronicle(chronicle)
+            threads.save(story.threads_path, hilos)
+            memory.save(story.diary_path, diary)
+        return tidy.message(done)
 
     @staticmethod
     def _cast_next(story: Story, characters: list[Character], faces: list[dict], world: dict, setup: dict) -> None:
