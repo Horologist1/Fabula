@@ -21,7 +21,7 @@ frases sin enredos, hechos y diálogo. Nada de relleno ni moralejas.
 - Los personajes son lo importante: carácter, deseos, memoria. Reaccionan según su carácter y a la medida de lo \
 que pasa (una charla, de charla). La confianza se gana y se pierde poco a poco.
 - Hablan con naturalidad (también charlan y bromean) y se les entiende: dicen qué pasa, qué necesitan y por qué. \
-Nada de refranes, frases lapidarias, acertijos, misterio vago ni frases bonitas que no dicen nada.
+Nada de refranes, sentencias ni acertijos. Quien nombra a alguien, un sitio o un hecho nuevo dice quién o qué es.
 - El misterio está en lo que nadie sabe, no en cómo hablan. Solo quien tiene un motivo concreto oculta o miente, \
 y se nota en un detalle.
 - Quien hable o importe tiene nombre de pila, dicho al aparecer. Los nombres de las fichas ya tienen dueño.

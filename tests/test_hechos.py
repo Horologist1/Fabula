@@ -89,8 +89,8 @@ def test_sin_mecanicas_el_juez_avisa_al_narrador_de_lo_que_no_cuadra(tmp_path):
     play(controller, conv.id, "Entro en la posada")
     "".join(controller.send(conv.id, "Miro alrededor"))  # nada que comprobar: no se llama al juez
     assert not hasattr(client, "judged")
-    "".join(controller.send(conv.id, "Saco mi espada"))
-    assert "Saco mi espada" in client.judged[1].content
+    "".join(controller.send(conv.id, "Saco mi mapa"))  # un arma lo ve ya sin IA
+    assert "Saco mi mapa" in client.judged[1].content
     scene = next(m.content for m in client.received if "no cuadra" in m.content)
     assert "no lleva ninguna espada" in scene and "sin dárselo por bueno" in scene
     assert "no_cuadra" not in controller.story(conv.id).load_state()

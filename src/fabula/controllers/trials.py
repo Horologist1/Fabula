@@ -64,6 +64,10 @@ class Trials:
         """Lo que la acción da por hecho y no es así, o «». Con mecánicas lo dice el árbitro en su misma llamada;
         sin ellas, el juez solo se llama si la acción nombra a alguien que no está o usa algo (facts.worth_checking)."""
         judged = state.pop("no_cuadra", None)
+        turns = conversation.turns()
+        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
+        if pulled := facts.pulled_from_nowhere(text, facts.load(state)["llevas"], scene):  # sin IA (tanda 5)
+            return pulled
         if isinstance(judged, dict) and judged.get("texto") == text:
             return judged.get("motivo", "")
         if self.has_mechanics(conversation.id) and not just_talk(text):  # el árbitro no llegó a mirarla
@@ -72,8 +76,6 @@ class Trials:
         absent = [c.name for c in story.characters.all() if c.name not in state.get("presentes", [])]
         if not facts.worth_checking(text, known, absent):
             return ""
-        turns = conversation.turns()
-        scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         try:
             with self._text_turn(), self._measure(story, "juez"):
                 return facts.check(self.client, text, self._facts_text(story, state), scene)

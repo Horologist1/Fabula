@@ -201,6 +201,28 @@ def worth_checking(text: str, facts: dict, absent_names: list[str]) -> bool:
             or any(same_item(i, text) for i in facts["llevas"]))
 
 
+# Lo que se saca de la nada (tanda 5: con Gemma de juez colaban la navaja «que jamás he tenido», un fajo de billetes y
+# un revólver). Sin IA: armas y dinero que no están en «Llevas» ni en la escena, o algo que el jugador dice no tener
+PULL = re.compile(r"\b(saco|sacando|empuño|desenvaino|blando|enarbolo|apunto con|esgrimo|extraigo)\b\s+(?:de\s+\w+\s+\w+\s+)?"
+                  r"((?:el|la|los|las|un|una|unos|unas|mi|mis|su|sus)\s+[\wáéíóúñü]+(?:\s+(?:de|del)\s+[\wáéíóúñü]+)?)",
+                  re.IGNORECASE)
+NEVER_HAD = re.compile(r"\b(que )?(nunca|jamás) (he|había|habías) (tenido|llevado)|\bque no (llevo|tengo)\b", re.IGNORECASE)
+RISKY = {"navaja", "cuchillo", "puñal", "daga", "espada", "sable", "revólver", "revolver", "pistola", "escopeta", "fusil",
+         "rifle", "táser", "taser", "billetes", "fajo", "monedas", "bolsa", "granada", "machete", "hacha", "ballesta"}
+
+
+def pulled_from_nowhere(text: str, carried: list[str], scene: str = "") -> str:
+    """«no lleva la navaja de marfil» si el jugador saca algo que no tiene; «» si no se puede saber sin IA."""
+    for m in PULL.finditer(text):
+        item = m.group(2).strip()
+        words = _words(item)
+        if any(same_item(item, c) for c in carried) or (words and words <= _words(scene)):
+            continue
+        if NEVER_HAD.search(text) or words & RISKY:
+            return f"no lleva {item}: no lo tiene ni está a su alcance"
+    return ""
+
+
 def narrator_line(mismatch: str) -> str:
     """Para el narrador, junto a la acción: lo que el jugador da por hecho y no es así."""
     return (f"Lo que intenta el protagonista no cuadra con lo ocurrido: {mismatch.rstrip('.')}. Narra lo que pasa de "

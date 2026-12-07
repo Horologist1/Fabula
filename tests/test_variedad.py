@@ -672,4 +672,8 @@ def test_tanda_4_preguntas_repetidas_nombres_sin_presentar_y_lo_que_no_cuadra_ju
     play(controller, conv.id, "Entro en la posada")
     "".join(controller.send(conv.id, "Saco el cuchillo que nunca he tenido"))
     system = [m.content for m in client.received if m.role == "system"]
-    assert "no lleva ningún cuchillo" in system[-2]  # lo penúltimo: justo antes de la voz
+    assert "no lleva el cuchillo" in system[-2]  # sin IA (tanda 5) y lo penúltimo: justo antes de la voz
+    from fabula.models.facts import pulled_from_nowhere as pulled
+    assert pulled("Saco una navaja de marfil que jamás he tenido", []).startswith("no lleva una navaja")
+    assert pulled("Saco el fajo de billetes", []) and not pulled("Saco la llave y abro", [])
+    assert not pulled("Saco el revólver", ["un revólver viejo"]) and not pulled("Cojo el cuchillo", [], "un cuchillo")
