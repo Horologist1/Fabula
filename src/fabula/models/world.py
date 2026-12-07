@@ -1088,8 +1088,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     tone = tone_line(setup)
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
-        ("ideas", "Otras ideas del jugador (que pasen o aparezcan en la aventura; siémbralas en el mundo)"),
-        ("situacion", "Tu idea del mundo (el centro de la historia, no un decorado)"), ("amenaza_vigente", "Amenaza vigente"),
+        ("ideas", "Lo que el jugador quiere que salga sí o sí (lugares, criaturas, grupos o escenas: siémbralo en el mundo y en la aventura)"),
+        ("situacion", "Tu idea del mundo (el centro de la historia, no un decorado)"), ("amenaza_vigente", "El problema de ahora (la amenaza vigente)"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
     pref = ""

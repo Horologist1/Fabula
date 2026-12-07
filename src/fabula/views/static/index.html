@@ -98,9 +98,12 @@
       </fieldset>
       <details class="machine">
         <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
-        <label><span>¿Cómo está el mundo?</span><textarea id="wSituation" maxlength="300" rows="2" placeholder="La superficie está cubierta por mares de arena…"></textarea></label>
-        <label><span>Amenaza vigente</span><input type="text" id="wThreat" maxlength="300" placeholder="El peligro que ya está aquí"></label>
-        <label><span>Amenaza al acecho</span><input type="text" id="wLurking" maxlength="300" placeholder="Un peligro mayor que se acerca"></label>
+        <!-- preguntas de jugador, no de diseñador (Miguel, 7 dic); sin «amenaza al acecho»: es la sorpresa y la pone Fábula -->
+        <label><span>¿Cómo es tu mundo?</span><textarea id="wSituation" maxlength="400" rows="3" placeholder="Lo que tiene que tener: la oscuridad lo cubre todo, hay monstruos y algunos mestizos tienen sus poderes; una academia los vigila…"></textarea></label>
+        <label><span>¿Qué problema hay ahora?</span><input type="text" id="wThreat" maxlength="300" placeholder="Lo que ya está pasando cuando empiezas: los monstruos han cruzado la muralla…"></label>
+        <label><span>¿Qué quieres que salga sí o sí?</span>
+          <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas: un duelo al amanecer, un hermano perdido, un mercado nocturno…"></textarea>
+        </label>
       </details>
       <div class="feature">
         <h4>Reglas del juego</h4>
@@ -114,7 +117,7 @@
           <span>Modo libre <small>(sin misión ni final: la historia va donde la lleves; tu tirada son rumores que corren por el mundo, y cada pocos turnos se cierra un capítulo)</small></span>
         </label>
         <details class="machine" id="elementsFold">
-          <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno o escribir tus ideas)</small></summary>
+          <summary>Elementos de la historia: sorpresa <small>(te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
           <fieldset>
             <legend>Marca los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
             <div id="elements" class="elements-groups">
@@ -122,9 +125,6 @@
               <small>Giros</small><div class="genres" id="elementsTwists"></div>
             </div>
           </fieldset>
-          <label><span>Otras ideas tuyas</span>
-            <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lo que quieras que pase o aparezca: un duelo al amanecer, un hermano perdido, una carta sin abrir… (opcional)"></textarea>
-          </label>
         </details>
       </div>
       <label><span>Evitar</span>

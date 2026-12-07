@@ -468,7 +468,7 @@ storyForm.addEventListener("submit", async (e) => {
     interes_pronombres: $("noRomance").checked ? "" : $("interestPron").value,
     romance: $("noRomance").checked ? "no" : "sí",
     situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
-    amenaza_acecho: $("wLurking").value.trim(),
+    amenaza_acecho: "",  // ya no se pregunta (Miguel, 7 dic): lo que acecha es la sorpresa y lo pone Fábula
     mecanicas: $("mechanics").checked ? "sí" : "no",
     obsesion: picked("obsession", "a veces"),
     muerte: $("death").checked ? "sí" : "no",

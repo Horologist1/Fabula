@@ -348,7 +348,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     controller.start_story(conv.id, ARIA | {"amenaza_vigente": "la niebla"})
     result = controller.create_world(conv.id)
     assert client.world_temperature > 0  # «Otro mundo» tiene que dar algo distinto
-    assert "Amenaza vigente: la niebla" in client.world_prompt  # la idea del jugador se respeta
+    assert "El problema de ahora (la amenaza vigente): la niebla" in client.world_prompt  # la idea del jugador se respeta
     assert "interes_romantico" in client.world_schema["properties"]  # Dark romance → interés romántico
     assert client.world_schema["properties"]["interes_romantico"]["enum"] == [  # siempre uno de los tres rostros
         "rostro_aprovecha", "rostro_acecho", "rostro_cambia"]
