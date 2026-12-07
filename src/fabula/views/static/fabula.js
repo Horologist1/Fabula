@@ -428,6 +428,7 @@ function showStorySetup(keepAnswers = false) {
   showRomance();
   storyForm.hidden = false;
   form.hidden = true;  // no se escribe hasta que empieza la historia
+  storyPresets.refresh(storyForm.querySelector(".preset-bar select").value);
   if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
 }
 // Lo elegido en el formulario al volver del mundo, para deshacer los cambios si cancelas «se va a regenerar el mundo»
@@ -737,6 +738,121 @@ async function savePlayerSheet() {
   await api("PUT", "/conversations/" + currentId + "/player", body);
 }
 
+// Configuraciones guardadas (Miguel, 7 dic): una barra arriba del formulario y otra arriba de «Tu personaje», con
+// «Cargar», «Borrar» y «Guardar como…». Se guardan con un nombre en la carpeta de datos (models/presets.py)
+function presetBar(kind, { what, collect, apply }) {
+  const bar = el("div", "preset-bar"), pick = el("select"), name = el("input");
+  const load = el("button", "ghost", "Cargar"), remove = el("button", "link", "Borrar"), save = el("button", "ghost", "Guardar como…");
+  for (const b of [load, remove, save]) b.type = "button";
+  name.type = "text"; name.maxLength = 60; name.placeholder = "Nombre para guardar " + what;
+  name.setAttribute("aria-label", name.placeholder);
+  pick.setAttribute("aria-label", "Configuraciones guardadas");
+  const url = (n) => "/configuraciones/" + kind + "/" + encodeURIComponent(n);
+  const refresh = async (selected = "") => {
+    let names = [];
+    try { names = (await (await api("GET", "/configuraciones/" + kind)).json()).nombres; } catch { /* sin lista: barra vacía */ }
+    const first = el("option", null, names.length ? "Elige una guardada…" : "Aún no hay ninguna guardada");
+    first.value = "";
+    pick.replaceChildren(first, ...names.map((n) => { const o = el("option", null, n); o.value = n; return o; }));
+    pick.value = names.includes(selected) ? selected : "";
+    load.disabled = remove.disabled = !pick.value;
+  };
+  pick.onchange = () => { load.disabled = remove.disabled = !pick.value; if (pick.value) name.value = pick.value; };
+  load.onclick = async () => {
+    try { apply(await (await api("GET", url(pick.value))).json()); }
+    catch (err) { alert("No se pudo cargar «" + pick.value + "» (" + err.message + ")."); }
+  };
+  remove.onclick = async () => {
+    if (!confirm("¿Borrar la configuración «" + pick.value + "»?")) return;
+    try { await api("DELETE", url(pick.value)); } catch (err) { alert("No se pudo borrar (" + err.message + ")."); }
+    refresh();
+  };
+  save.onclick = async () => {
+    const n = name.value.trim();
+    if (!n) return name.focus();
+    if ([...pick.options].some((o) => o.value === n) && !confirm("Ya hay una que se llama «" + n + "». ¿Cambiarla por esta?")) return;
+    try { await api("PUT", url(n), collect()); }
+    catch (err) { return alert("No se pudo guardar (" + err.message + ")."); }
+    await refresh(n);
+    save.textContent = "Guardada ✓";
+    setTimeout(() => { save.textContent = "Guardar como…"; }, 1500);
+  };
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
+  bar.append(el("span", "preset-title", "Configuraciones"), pick, load, remove, name, save);
+  bar.refresh = refresh;
+  refresh();
+  return bar;
+}
+
+// Mundo: todo lo del formulario menos la tirada (se hace nueva cada vez) y el motor de imágenes (es del ordenador)
+const PRESET_SKIP = ["imagesEngine"];
+function collectStoryForm() {
+  const fields = {}, groups = {};
+  for (const e of storyForm.elements) {
+    if (e.closest(".preset-bar") || e.type === "file" || e.type === "button" || e.type === "submit") continue;
+    if (e.id) { if (!PRESET_SKIP.includes(e.id)) fields[e.id] = e.type === "checkbox" ? e.checked : e.value; }
+    else if (e.name && (e.type === "checkbox" || e.type === "radio")) {
+      groups[e.name] ||= [];
+      if (e.checked) groups[e.name].push(e.value);
+    }
+  }
+  return { campos: fields, opciones: groups, orden_tramas: [...genreOrder] };
+}
+function applyStoryForm(data) {
+  for (const [id, value] of Object.entries(data.campos || {})) {
+    const e = storyForm.querySelector("#" + CSS.escape(id));
+    if (!e || e.type === "file" || PRESET_SKIP.includes(id)) continue;
+    if (e.type === "checkbox") e.checked = !!value; else e.value = value;
+  }
+  for (const [name, values] of Object.entries(data.opciones || {})) {
+    storyForm.querySelectorAll('input[name="' + CSS.escape(name) + '"]').forEach((i) => {
+      i.checked = values.includes(i.value);
+      i.disabled = false;  // los límites (tramas, ambientaciones, elementos, menores) se vuelven a poner abajo
+    });
+  }
+  genreOrder = (data.orden_tramas || []).slice();
+  // abre los plegables que traen algo escrito o marcado, para que se vea lo cargado
+  storyForm.querySelectorAll("details").forEach((d) => {
+    if ([...d.querySelectorAll("input, textarea")].some((i) => (i.type === "checkbox" ? i.checked : i.value.trim()))) d.open = true;
+  });
+  formStory = {}; formSpread = [];  // la tirada no se guarda: otra vez los huecos vacíos
+  showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
+  drawStory(false);
+}
+const storyPresets = presetBar("mundo", { what: "esta configuración", collect: collectStoryForm, apply: applyStoryForm });
+storyForm.querySelector(".story-nav").after(storyPresets);
+
+// Personaje: nombre, pronombres, cómo es, la carta, las tres frases, el aspecto y los puntos (la edad va con el mundo)
+function collectPlayer() {
+  const sheet = inWorld("playerSheet"), pc = {
+    nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
+    personalidad: pcPersona,
+  };
+  sheet.querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
+  if (!sheet.hidden) {
+    pc.puntos = [...sheet.querySelectorAll('input[type="number"]')].map((i) => Number(i.value));
+    pc.descripciones = [...sheet.querySelectorAll("input[data-note]")].map((i) => i.value.trim());
+  }
+  return pc;
+}
+function applyPlayer(pc) {
+  const sheet = inWorld("playerSheet");
+  if (pc.nombre) inWorld("pcName").value = pc.nombre;
+  if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
+  inWorld("pcWho").value = pc.quien || "";
+  if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
+  sheet.querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
+  const points = [...sheet.querySelectorAll('input[type="number"]')];
+  if (pc.puntos?.length === points.length) {
+    points.forEach((p, n) => { p.value = pc.puntos[n]; });
+    points[0]?.dispatchEvent(new Event("input"));  // vuelve a contar los 4 puntos
+  }
+  const notes = [...sheet.querySelectorAll("input[data-note]")];
+  if (pc.descripciones?.length === notes.length) notes.forEach((i, n) => { i.value = pc.descripciones[n]; });
+}
+const playerPresets = presetBar("personaje", { what: "este personaje", collect: collectPlayer, apply: applyPlayer });
+inWorld("pcStep").querySelector("h3").after(playerPresets);
+
 // El mundo, ordenado y en palabras de quien acaba de llegar (Miguel: «la parte de mundo no está nada clara»):
 // qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
 // Qué ha hecho cada carta de los actos (Miguel: «enséñame qué ha hecho»): cómo la leyó la IA y para qué se usa.
@@ -907,6 +1023,7 @@ function showPhase(next) {
   phase = next;
   inWorld("worldStep").hidden = next !== "mundo";
   inWorld("pcStep").hidden = next !== "personaje";
+  if (next === "personaje") playerPresets.refresh(inWorld("pcStep").querySelector(".preset-bar select").value);
   inWorld("recapStep").hidden = next !== "resumen";
   inWorld("worldAgain").hidden = next !== "mundo";
   inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];

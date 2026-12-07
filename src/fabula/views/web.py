@@ -27,6 +27,7 @@ from fabula.models.model_catalog import build_options
 from fabula.models import elements, persona, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
+from fabula.models.presets import Presets
 
 STATIC = Path(__file__).parent / "static"
 
@@ -71,6 +72,7 @@ def pick_painter():
 
 
 controller.painter = pick_painter()
+presets = Presets(config.DATA_DIR / "configuraciones")  # «Guardar como…» / «Cargar» del formulario y de «Tu personaje»
 feedback = Feedback(config.DATA_DIR / "valoraciones.jsonl")  # pulgares por turno y valoración final (feedback.py)
 
 
@@ -338,6 +340,47 @@ def save_player(conversation_id: int, sheet: PlayerSheet):
     if not controller.save_player(conversation_id, sheet.puntos, sheet.descripciones,
                                   {k: getattr(sheet, k) for k in ("eres", "pesa", "buscas", "aspecto")}):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
+    return {"ok": True}
+
+
+PresetKind = Literal["mundo", "personaje"]
+PresetName = Annotated[str, Field(min_length=1, max_length=60)]
+
+
+@app.get("/configuraciones/{kind}")
+def list_presets(kind: PresetKind):
+    """Los nombres de las configuraciones guardadas de ese tipo."""
+    return {"nombres": presets.names(kind)}
+
+
+@app.get("/configuraciones/{kind}/{name}")
+def load_preset(kind: PresetKind, name: PresetName):
+    try:
+        data = presets.load(kind, name)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    if data is None:
+        raise HTTPException(404, "Configuración no encontrada")
+    return data
+
+
+@app.put("/configuraciones/{kind}/{name}")
+def save_preset(kind: PresetKind, name: PresetName, data: dict):
+    try:
+        presets.save(kind, name, data)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    return {"ok": True}
+
+
+@app.delete("/configuraciones/{kind}/{name}")
+def delete_preset(kind: PresetKind, name: PresetName):
+    try:
+        found = presets.delete(kind, name)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    if not found:
+        raise HTTPException(404, "Configuración no encontrada")
     return {"ok": True}
 
 

@@ -588,3 +588,10 @@ form#form { align-items: stretch; }
   .side-actions { flex-direction: row; width: auto; flex: 1; }
   .side-actions button { height: 42px; }
 }
+
+/* Configuraciones guardadas: barra arriba del formulario y de «Tu personaje» */
+.preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin: 6px 0 12px;
+              border: 1px dashed var(--line, #8884); border-radius: 8px; font-size: 0.9rem; }
+.preset-bar .preset-title { font-weight: 600; margin-right: 4px; }
+.preset-bar select { max-width: 14rem; }
+.preset-bar input[type="text"] { flex: 1 1 10rem; min-width: 8rem; }
