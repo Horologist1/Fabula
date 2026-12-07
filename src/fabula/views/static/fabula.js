@@ -2218,13 +2218,20 @@ function characterCard(c) {
     }
     portrait.append(own);
   }
-  return card(portrait, h, c.descripcion && el("p", null, c.descripcion), feelingBars(c.sentimientos || []),
-    !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })(),
-    field("Aspecto", c.aspecto), field("Aparenta", c.aparenta), field("Quiere", c.quiere),
-    field("Lazos", (c.lazos || []).join(" · ")),
-    field("Choca contigo", c.choque), field("Brújula", c.brujula), field("Oculta", c.oculta, "secret"), profileFlip(c),
-    last && field("Piensa", thoughtText(last), "quote"),
-    fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)));
+  // el orden de la ficha (Miguel): quién es, qué tiene que ver contigo, cómo es, y luego lo de dentro
+  return card(portrait, h,
+    ...section("Quién es", field("Oficio", c.oficio), c.descripcion && el("p", null, c.descripcion)),
+    ...section("Contigo", field("Para ti", c.para_ti), feelingBars(c.sentimientos || []), field("Choca contigo", c.choque),
+      last && field("Piensa", thoughtText(last), "quote")),
+    ...section("Cómo es", field("Aspecto", c.aspecto), field("Aparenta", c.aparenta)),
+    ...section("Por dentro", field("Quiere", c.quiere), field("Brújula", c.brujula), field("Lazos", (c.lazos || []).join(" · ")),
+      field("Oculta", c.oculta, "secret"), profileFlip(c)),
+    fold("Recuerdos", c.recuerdos), fold("Pensamientos anteriores", older.map(thoughtText)),
+    !portrait && (() => { const row = el("div", "no-portrait"); row.append(own); return row; })());
+}
+function section(title, ...parts) {  // un apartado de la ficha con su titulillo, solo si tiene algo
+  parts = parts.filter(Boolean);
+  return parts.length ? [el("h4", "sheet-sec", title), ...parts] : [];
 }
 
 // La figura del tarot de un secundario (cast.py): boca abajo hasta que la gires; se recuerda cuáles has girado
@@ -2952,7 +2959,10 @@ function learnNames(data) {
     // quién es, para tener contexto (Miguel): su oficio y qué es para ti; sus manías y lo que quiere, en su ficha
     const who = c.oficio || (c.descripcion || "").split(/(?<=[.;])\s/)[0];
     info[key] = { titulo: c.nombre, tipo: c.papel ? "Personaje · " + c.papel : "Personaje",
+                  // el mismo orden que su ficha: quién es, qué es para ti y qué siente, cómo es, y dónde está
                   lineas: [who, c.para_ti && "Para ti: " + c.para_ti,
+                           (c.sentimientos || []).filter((f) => !f.oculto && f.palabra).map((f) => f.palabra).join(" · "),
+                           c.aspecto && "Aspecto: " + c.aspecto.split(/(?<=[.;])\s/)[0],
                            c.en_escena ? "Está aquí, contigo." : where[c.nombre] && "Dónde está: " + where[c.nombre]],
                   retrato: c.retrato };
     add(exact, c.nombre, key);

@@ -438,6 +438,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card details summary { cursor: pointer; font-size: 0.8125rem; color: var(--muted); }
 .card details summary:hover { color: var(--accent); }
 .card details[open] summary { margin-bottom: 6px; }
+/* los apartados de la ficha de un personaje: Quién es · Contigo · Cómo es · Por dentro */
+.card h4.sheet-sec { margin: 4px 0 -4px; display: flex; align-items: center; gap: 8px; font: 600 0.8rem "Fraunces", Georgia, serif;
+                     color: var(--accent); letter-spacing: .02em; }
+.card h4.sheet-sec::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .card .hint { margin-top: -4px; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
 /* el Diario: cada recuerdo en su renglón, con sus botones debajo, discretos */
 .diary ul { padding-left: 0; gap: 0; list-style: none; }
