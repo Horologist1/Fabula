@@ -1,0 +1,21 @@
+"""Capas opcionales del narrador que se pueden apagar para medir si ayudan (Miguel, 7 dic: «¿empezamos a simplificar?»).
+
+FABULA_SIN=carta,elementos,mientras,pretendientes,raro las apaga (las tandas lo ponen con `python -m fabula.bench
+--sin ...`). Sin la variable, todo como siempre."""
+import os
+
+LAYERS = {
+    "carta": "la carta de cada paso tiñe el tono y lo que ocurre",
+    "elementos": "los elementos de la tirada (mentor, rival, traición…) en el paso y en las fichas",
+    "mientras": "«Mientras tanto»: un rostro mueve ficha fuera de escena al cambiar de misión",
+    "pretendientes": "otros pretendientes que coquetean en escenas tranquilas",
+    "raro": "«lo extraño» de la trama al final del acto I",
+}
+
+
+def off() -> set[str]:
+    return {x.strip() for x in os.environ.get("FABULA_SIN", "").split(",") if x.strip()}
+
+
+def on(name: str) -> bool:
+    return name not in off()

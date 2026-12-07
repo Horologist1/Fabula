@@ -157,3 +157,12 @@ def test_sin_api_solo_juega_en_local_y_nadie_usa_la_api(tmp_path, monkeypatch):
     monkeypatch.setattr(playtest, "play", lambda a: played.append((a.modelo, list(playtest._API))) or None)
     assert bench.main(["--sin-api", "--sin-juez", "--turnos", "1"]) == 0
     assert len(played) == 6 and all(m == bench.LOCAL and api == [None] for m, api in played)
+
+
+def test_las_capas_se_apagan_para_medir_si_ayudan(monkeypatch):
+    from fabula.models import layers
+    monkeypatch.setenv("FABULA_SIN", "carta, mientras")
+    assert not layers.on("carta") and not layers.on("mientras") and layers.on("elementos")
+    assert layers.off() <= set(layers.LAYERS)
+    monkeypatch.delenv("FABULA_SIN")
+    assert layers.on("carta")

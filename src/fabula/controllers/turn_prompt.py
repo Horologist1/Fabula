@@ -17,7 +17,7 @@ from fabula.models import trial
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, facts, memory, offscreen, persona, plots, threads
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
-from fabula.models import repeats
+from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
@@ -635,7 +635,7 @@ class TurnPrompt:
         # en un respiro, la carta solo tiñe el tono: una Torre («derrumbe, caos») no puede traer peligro ese turno
         tint = "solo el tono (este turno es de respiro)" if pulse == "respiro" else "el tono y lo que ocurre"
         card = (f" Carta de este paso: {label(cards[i]['carta'], cards[i]['invertida'])}; que tiña {tint}, "
-                "sin nombrarla.") if i < len(cards) else ""
+                "sin nombrarla.") if i < len(cards) and layers.on("carta") else ""
         clock = self._climax_clock(setup, state)
         if clock is not None:
             progress = "sin avances" if clock == 0 else "a punto" if clock >= CLIMAX_CLOCK - 1 else "a medias"
@@ -662,7 +662,7 @@ class TurnPrompt:
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *elements.narrator_lines(state.get("elementos", []), i)])
+                         *(elements.narrator_lines(state.get("elementos", []), i) if layers.on("elementos") else [])])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
         """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
@@ -670,6 +670,8 @@ class TurnPrompt:
         (el primero o el segundo), con una semilla fija por partida y aventura: no cambia de un turno a otro, pero
         no es predecible. "" si no toca. (Antes world lo metía en el texto del paso y aquí se recortaba buscando
         frases exactas: cambiar una coma en world.py lo rompía sin avisar.)"""
+        if not layers.on("raro"):
+            return ""
         kinds = self._kinds(setup)
         if setup.get("duracion") not in DURATIONS or "suceso" not in kinds or i != kinds.index("suceso") - 1:
             return ""
@@ -1044,7 +1046,7 @@ class TurnPrompt:
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
             parts.append("Entre ellos: " + "; ".join(links) + ".")
-        if calm and not who[0] and (flirt := self._flirt_line(setup, state, present)):  # otros pretendientes
+        if calm and not who[0] and layers.on("pretendientes") and (flirt := self._flirt_line(setup, state, present)):  # otros pretendientes
             parts.append(flirt)
         if present and (purpose := self._purpose_line(state | ({"tema": ""} if stuck else {}), present)):
             parts.append(purpose)
@@ -1061,7 +1063,7 @@ class TurnPrompt:
             parts.append("Personajes en escena:\n\n"
                          + "\n\n".join("\n".join(filter(None, [
                              c.card(text, feel.narrator_line(c.feelings, self._hidden(setup))),
-                             elements.use_line(c.name, dealt, c.sections.get(ROLE, ""), now)]))  # lo que puedes usar
+                             elements.use_line(c.name, dealt, c.sections.get(ROLE, ""), now) if layers.on("elementos") else ""]))  # lo que puedes usar
                                          for c in present))
         known = facts.load(state)
         if alive := [c for c in absent if not facts.is_dead(known, c.name)]:

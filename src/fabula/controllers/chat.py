@@ -12,7 +12,7 @@ from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB
                                       same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models import rumors, feelings as feel
+from fabula.models import layers, rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
@@ -1269,7 +1269,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
                                                          2 if plots.main(setup).get("amenaza_rapida") else 1)
                 # fuera de escena, un rostro mueve ficha (no en la primera mini-misión: ahí aún se están presentando)
-                if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0:
+                if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0                         and layers.on("mientras"):
                     faces = [c.name for c in story.characters.all()
                              if c.sections.get(ROLE) and not facts.is_dead(facts.load(state), c.name)]
                     if mover := offscreen.pick_mover(faces, [c.name for c in present], state.get("movimientos", [])):

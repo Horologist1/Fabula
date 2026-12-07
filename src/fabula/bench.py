@@ -11,6 +11,7 @@ Opciones: --turnos 20  --solo 1,4,7 (solo esas configuraciones)  --sin-local (so
 """
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -283,6 +284,7 @@ def main(argv=None) -> int:
     p.add_argument("--juzgar", default="", help="carpeta de una tanda ya jugada: solo juzgar y escribir el informe")
     p.add_argument("--sin-api", action="store_true", help="sin gastar la API: solo las partidas locales, y el "
                                                           "jugador simulado y el juez también en local")
+    p.add_argument("--sin", default="", help="capas del narrador apagadas, separadas por comas (models/layers.py)")
     p.add_argument("--sin-juez", action="store_true", help="jugar sin juzgar (se juzga luego con --juzgar)")
     args = p.parse_args(argv)
     playtest.live_output()
@@ -299,7 +301,10 @@ def main(argv=None) -> int:
     chosen = {int(x) for x in args.solo.split(",") if x.strip()}
     configs = [config_of(c) for c in CONFIGS if (not chosen or c[0] in chosen) and not (args.sin_local and c[1])
                and not (args.sin_api and not c[1])]
-    folder = config.DATA_DIR / "pruebas" / "tandas" / f"tanda-{datetime.now():%Y%m%d-%H%M}"
+    if args.sin:  # para medir si una capa ayuda: se apaga en toda la tanda
+        os.environ["FABULA_SIN"] = args.sin
+    folder = config.DATA_DIR / "pruebas" / "tandas" / (f"tanda-{datetime.now():%Y%m%d-%H%M}"
+                                                       + (f"-sin-{args.sin.replace(',', '-')}" if args.sin else ""))
     folder.mkdir(parents=True, exist_ok=True)
     results = []
     # primero todas las de la API y luego las locales: el modelo local se carga una sola vez
