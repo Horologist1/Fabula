@@ -94,15 +94,14 @@ storyForm.querySelectorAll("legend > small, label.check span > small").forEach((
     const help = el("span", "help", "?");
     help.tabIndex = 0;
     help.setAttribute("aria-label", text);
-    const tip = el("span", "tip");  // cada «·» es una línea: la idea arriba y cada opción debajo
-    const lines = text.split(" · ");
+    // cada «·» es una línea: la idea arriba y, debajo, una tabla con cada opción a la izquierda y lo que hace a la
+    // derecha (Miguel, 7 dic: antes cada línea saltaba donde caía y costaba leerlo)
+    const tip = el("span", "tip");
+    const lines = text.split(" · "), up = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     lines.forEach((line, n) => {
-      const row = el(n || lines.length === 1 ? "span" : "b", "tip-line", line.charAt(0).toUpperCase() + line.slice(1));
-      if (n) {  // «suave: pasa fuera de plano» → la opción en negrita
-        const [name, rest] = line.split(/: (.*)/s);
-        if (rest) row.replaceChildren(el("b", null, name.charAt(0).toUpperCase() + name.slice(1) + ": "), rest);
-      }
-      tip.append(row);
+      const [name, rest] = line.split(/: (.*)/s);
+      if (n && rest && name.length <= 24) tip.append(el("b", "tip-name", up(name)), el("span", "tip-text", up(rest)));
+      else tip.append(el(n || lines.length === 1 ? "span" : "b", "tip-line", up(line)));
     });
     help.append(tip);
     help.addEventListener("mouseenter", () => placeTip(help));
@@ -277,15 +276,30 @@ function showStorySpread(name) {
   $("storyGo").classList.toggle("waiting", !formSpread.length);
   storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, pickedDuration()));
   $("storyReading").replaceChildren(...spreadReading(formSpread));
+  linkReading($("storyCards"), $("storyReading"));
 }
-// Debajo de la mesa, carta a carta (Miguel, 7 dic): qué posición es, qué carta ha caído, qué significa y qué hará
+// Al pasar el ratón por una carta se ilumina su lectura, y al revés: así se lee de un vistazo qué es cada una
+function linkReading(table, list) {
+  const pair = (n) => [table.querySelector(".story-slot.s" + n), list.querySelector('[data-n="' + n + '"]')].filter(Boolean);
+  const on = (n, yes) => pair(n).forEach((e) => e.classList.toggle("lit", yes));
+  table.querySelectorAll(".story-slot").forEach((slot) => {
+    const n = (slot.className.match(/\bs(\d+)\b/) || [])[1];
+    slot.addEventListener("mouseenter", () => on(n, true));
+    slot.addEventListener("mouseleave", () => on(n, false));
+  });
+  list.querySelectorAll("[data-n]").forEach((row) => {
+    row.addEventListener("mouseenter", () => on(row.dataset.n, true));
+    row.addEventListener("mouseleave", () => on(row.dataset.n, false));
+  });
+}
+// Junto a la mesa, carta a carta (Miguel, 7 dic): qué posición es, qué carta ha caído, qué significa y qué hará
 function spreadReading(cards) {
   return [...cards].sort((a, b) => a.n - b.n).map((c) => {
     const reversed = /invertida/i.test(c.carta);
     const row = el("div", "reading-row");
+    row.dataset.n = c.n;
     const head = el("div", "reading-head");
-    head.append(el("b", null, c.n + " · " + c.puesto),
-                el("span", "reading-card", c.carta));
+    head.append(el("span", "reading-num", String(c.n)), el("b", null, c.puesto), el("span", "reading-card", c.carta));
     const meaning = el("p", "reading-meaning", c.significado ? c.significado.charAt(0).toUpperCase() + c.significado.slice(1) + "." : "");
     const what = [];
     if (freeSpread()) what.push("Un rumor que corre por el mundo: " + c.sentido + ".");

@@ -685,3 +685,24 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 body.creating #rateGame, body.creating #clear { display: none; }
 #pcPortraitBox { display: flex; padding: 12px 14px; border-top: 1px solid var(--line); }
 #pcPortraitBox h4 { margin: 0 0 4px; }
+/* Globos de «?»: la idea arriba y, debajo, cada opción con su explicación en dos columnas */
+.help .tip { max-width: 380px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
+.help .tip .tip-line { grid-column: 1 / -1; }
+.help .tip .tip-name { font-weight: 600; white-space: nowrap; color: var(--accent); }
+/* Tu tirada: la mesa a la izquierda y la lectura a la derecha, enlazadas por el número */
+.draw-layout { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.draw-layout:has(#storyReading:empty) { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .draw-layout { grid-template-columns: 1fr; } }
+#storyReading { gap: 6px; }
+.reading-row { padding: 6px 10px; cursor: default; transition: background .12s, border-color .12s; }
+.reading-head { gap: 2px 8px; }
+.reading-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: #c9a227; color: #22172b; font: 700 .72rem system-ui; }
+.reading-row.lit { background: color-mix(in srgb, var(--accent) 12%, var(--bot)); border-color: var(--accent); }
+.story-slot.lit .tarot-img, .story-slot.lit .slot-empty { outline: 2px solid #e0b25a; outline-offset: 2px; border-radius: 5px; }
+/* Modo libre, con color propio: la opción «libre» y la tirada de rumores en azul noche */
+#duration label:has(input[value="libre"]:checked) { background: #3b4fa0; color: #fff; border-color: #3b4fa0; }
+form.free #drawFold { --panel: #3b4fa0; }
+form.free #drawFold > h3.step::before { background: #3b4fa0; }
+form.free .story-spread { background: radial-gradient(ellipse at 40% 45%, #2f3f86, #141a3a 75%); }
+form.free .reading-row { border-left-color: #3b4fa0; }
+form.free .reading-num { background: #8fa6ff; }
