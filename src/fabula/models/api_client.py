@@ -23,6 +23,8 @@ PROVIDERS = {
     "gemini": ("Google Gemini (gratis)", "https://generativelanguage.googleapis.com/v1beta/openai",
                "https://aistudio.google.com/apikey"),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+    # Claude: no es compatible con OpenAI; va por su propia API (anthropic_client.py, make_client)
+    "anthropic": ("Anthropic (Claude)", "https://api.anthropic.com", "https://console.anthropic.com/settings/keys"),
     "deepseek": ("DeepSeek", "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys"),
     "openai": ("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
     "mistral": ("Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys"),
@@ -194,6 +196,14 @@ def infomaniak_url(key: str) -> str:
     if not products:
         raise OSError("Tu cuenta de Infomaniak no tiene AI Services: actívalo en el Manager.")
     return f"{INFOMANIAK}/2/ai/{products[0]['product_id']}/openai/v1"
+
+
+def make_client(base_url: str, key: str, model: str | None, context_tokens: int = API_CONTEXT_TOKENS):
+    """El cliente para esa dirección: Claude con su propia API y el resto con la compatible con OpenAI."""
+    if "api.anthropic.com" in base_url:
+        from fabula.models.anthropic_client import ANTHROPIC_CONTEXT_TOKENS, AnthropicClient  # evita un ciclo
+        return AnthropicClient(base_url, key, model, max(context_tokens, ANTHROPIC_CONTEXT_TOKENS))
+    return ApiClient(base_url, key, model, context_tokens)
 
 
 class AIClient:
