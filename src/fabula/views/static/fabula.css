@@ -652,7 +652,7 @@ body:not(.creating) #presetsBtn, body:not(.creating) #presetPanel { display: non
 #story { counter-reset: apartado; }
 #story > .step-box, .wv-block, .recap-box, #pcStep .sheet-box { border-left: 4px solid var(--panel, var(--accent)); }
 #story > .step-box { background: var(--bot); }
-#story > .step-box:nth-of-type(even), .recap-box:nth-child(even), #pcStep .sheet-box:nth-of-type(even) { --panel: var(--alt); }
+#story > .step-box:nth-of-type(even), .recap-box:nth-child(even), #pcStep .sheet-box.unused { --panel: var(--alt); }
 .wv-panel-2, .wv-panel-4 { --panel: var(--alt); }
 #story > .step-box > h3.step { border-bottom: none; padding-bottom: 0; color: inherit; }
 #story > .step-box > h3.step::before { counter-increment: apartado; content: counter(apartado); display: inline-grid; place-items: center;
@@ -671,3 +671,17 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 /* la tirada, lo primero que falta: su botón destaca y «Crear mundo» espera */
 #storyAgain.primary { background: var(--accent); color: var(--bot); padding: 9px 20px; }
 #storyGo.waiting { background: var(--btn); color: var(--btn-fg); opacity: .55; }
+/* «Tu personaje» en paneles numerados: lo básico, tu forma de ser, tu ficha, tu retrato */
+#pcStep { counter-reset: pcpanel; }
+#pcStep .sheet-box > h4::before, #pcPortraitBox > div > h4::before { counter-increment: pcpanel; content: counter(pcpanel);
+  display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 8px; vertical-align: 2px; border-radius: 50%;
+  background: var(--panel, var(--accent)); color: var(--bot); font: 700 .75rem system-ui; }
+#pcStep .sheet-box { --panel: var(--accent); }
+#pcStep #playerSheet .sheet-box:first-child, #pcStep #pcPortraitBox { --panel: var(--alt); }
+#pcStep #playerSheet { border-top: none; padding-top: 0; }
+#pcStep .sheet-box h4 { font: 600 1.05rem "Fraunces", Georgia, serif; }
+#pcBasics { display: grid; gap: 12px; }
+/* mientras creas la partida, en la cabecera solo lo que sirve aquí */
+body.creating #rateGame, body.creating #clear { display: none; }
+#pcPortraitBox { display: flex; padding: 12px 14px; border-top: 1px solid var(--line); }
+#pcPortraitBox h4 { margin: 0 0 4px; }
