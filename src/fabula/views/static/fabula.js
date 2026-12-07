@@ -231,7 +231,7 @@ $("elements").addEventListener("change", () => { if (formSpread.length) drawStor
 let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo que persigues (lo deduce la IA)
 const actOf = (a) => (a && !freeSpread() ? " (" + a.split(" · ")[0] + ")" : "");  // en el modo libre no hay actos
 const freeSpread = () => ($("duration")?.isConnected && isFree()) || freeGame;
-const spreadCard = (c) => ({ ...c, titulo: c.n + " · " + c.titulo + actOf(c.acto),
+const spreadCard = (c) => ({ ...c, puesto: c.titulo, significado: c.lectura, titulo: c.n + " · " + c.titulo + actOf(c.acto),
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
 const ownElement = () => (isFree() ? "" : $("ownElement").value.trim());  // el elemento escrito: ocupa un hueco (elements.OWN)
@@ -271,8 +271,31 @@ function spreadTable(cards, slots, duration) {
 function showStorySpread(name) {
   $("storyName").textContent = name ? " · " + name : "";
   $("storyAgain").textContent = formSpread.length ? "Otra tirada" : "Hacer tirada";
-  $("drawState").textContent = formSpread.length ? "(hecha: ábrelo para verla o tirar otra vez)" : "(sin hacer: ábrelo para tirar las cartas)";
+  $("drawState").textContent = formSpread.length ? "" : "(sin hacer)";
   storyForm.querySelector("#storyCards").replaceChildren(...spreadTable(formSpread, formSlots, pickedDuration()));
+  $("storyReading").replaceChildren(...spreadReading(formSpread));
+}
+// Debajo de la mesa, carta a carta (Miguel, 7 dic): qué posición es, qué carta ha caído, qué significa y qué hará
+function spreadReading(cards) {
+  return [...cards].sort((a, b) => a.n - b.n).map((c) => {
+    const reversed = /invertida/i.test(c.carta);
+    const row = el("div", "reading-row");
+    const head = el("div", "reading-head");
+    head.append(el("b", null, c.n + " · " + c.puesto),
+                el("span", "reading-card", c.carta));
+    const meaning = el("p", "reading-meaning", c.significado ? c.significado.charAt(0).toUpperCase() + c.significado.slice(1) + "." : "");
+    const what = [];
+    if (freeSpread()) what.push("Un rumor que corre por el mundo: " + c.sentido + ".");
+    else {
+      what.push("Misión " + c.n + ": " + c.sentido + ".");
+      if (c.acto) what.push("Abre el " + c.acto + ".");
+      if (c.elemento) what.push("Trae «" + c.elemento + "»" + (c.elegido ? " (el que elegiste)" : "")
+                                + (reversed ? ", en tu contra porque sale invertida." : ", a tu favor porque sale del derecho."));
+      else what.push("No trae elemento: solo da su tono a esa misión.");
+    }
+    row.append(head, meaning, el("p", "reading-effect", what.join(" ")));
+    return row;
+  });
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
 $("register").addEventListener("change", showRegister);
@@ -497,8 +520,7 @@ storyForm.addEventListener("submit", async (e) => {
     $("settings").scrollIntoView({ block: "center" });
     return alert("Elige al menos una ambientación (o escribe la tuya) antes de continuar.");
   }
-  if (!formStory.carta_1) {  // la tirada es obligatoria (Miguel): la historia sale de ella; plegada, se abre
-    $("drawFold").open = true;
+  if (!formStory.carta_1) {  // la tirada es obligatoria (Miguel): la historia sale de ella
     $("storyAgain").scrollIntoView({ block: "center" });
     return alert("Haz tu tirada antes de continuar.");
   }

@@ -208,15 +208,14 @@
         <button type="button" class="link" id="imagesRemove" hidden>Borrar el motor de imágenes</button>
       </div>
     </section>
-    <!-- plegada al abrir el formulario (Miguel, 7 dic); si pulsas «Crear mundo» sin tirada, se abre sola -->
-    <details class="step-box story-draw" id="drawFold">
-      <summary><h4>Tu tirada<span id="storyName"></span></h4> <small id="drawState">(sin hacer: ábrelo para tirar las cartas)</small></summary>
-      <div class="story-draw-body">
-        <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
-        <div id="storyCards"></div>
-        <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
-      </div>
-    </details>
+    <!-- siempre a la vista (Miguel, 7 dic: «no debería aparecer oculta»), con lo que significa y hace cada carta -->
+    <section class="step-box story-draw" id="drawFold">
+      <h3 class="step">Tu tirada<span id="storyName"></span> <small id="drawState">(sin hacer)</small></h3>
+      <small id="storyDrawHelp">Haz tu tirada para continuar. Cada carta es una misión de tu aventura y trae un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.</small>
+      <div id="storyCards"></div>
+      <div id="storyReading"></div>
+      <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
+    </section>
     <button id="storyGo">Crear mundo</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>

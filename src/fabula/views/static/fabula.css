@@ -210,10 +210,6 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .wv-steps td:nth-child(5) { min-width: 8em; }
 .wv-steps tr.current td { background: var(--bot); font-weight: 600; }
 @media (max-width: 600px) { .wv-threats { grid-template-columns: 1fr; } }
-.story-draw-body { display: grid; gap: 8px; margin-top: 8px; }
-.story-draw > summary { cursor: pointer; }
-.story-draw > summary h4 { display: inline; }
-.story-draw > summary small { color: var(--muted); }
 /* elementos: el nombre de cada grupo a la izquierda y sus opciones a la derecha */
 .elements-groups { display: grid; grid-template-columns: 6.5rem 1fr; gap: 10px 12px; align-items: start; }
 .elements-groups > small { padding-top: 7px; color: var(--muted); font-weight: 600; }
@@ -638,3 +634,12 @@ body:not(.creating) #presetsBtn, body:not(.creating) #presetPanel { display: non
 .story label.inline-field > span { margin: 0; }
 .story label.inline-field select { width: auto; }
 .story label.inline-field .minor-note { order: 3; flex-basis: 100%; }
+/* la lectura de la tirada, carta a carta, bajo la mesa */
+#storyReading { display: grid; gap: 8px; }
+#storyReading:empty { display: none; }
+.reading-row { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid #c9a227; border-radius: 10px; background: var(--bot); }
+.reading-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.reading-card { color: var(--accent); font-weight: 600; font-size: .875rem; }
+.story .reading-row p { margin: 0; }
+.story .reading-meaning { color: var(--fg); font-size: .875rem; }
+.story .reading-effect { color: var(--muted); font-size: .8125rem; }
