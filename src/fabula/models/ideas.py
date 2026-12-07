@@ -36,7 +36,7 @@ SEEDS = {
               "una elección que divide la ciudad", "un mentor que esconde algo", "dos hermanos en bandos opuestos",
               "un amor que es también un enemigo", "una ley injusta", "un impostor en el poder", "un pasado de soldado",
               "una fuga de prisión", "un chantaje", "un matrimonio de conveniencia", "una expedición que salió mal",
-              "un invento peligroso", "una profecía falsa que todos creen", "un asesinato en una familia poderosa",
+              "un invento peligroso", "una mentira antigua que todos creen", "un asesinato en una familia poderosa",
               "un barco con un pasajero de más", "un ascenso a cualquier precio", "un viejo amigo convertido en rival",
               "un nombre manchado que limpiar", "una frontera que se cierra", "un pacto de silencio",
               "una huida con lo puesto", "una rebelión que empieza en voz baja", "una apuesta que se paga con sangre"],
@@ -144,10 +144,10 @@ QUIRK_SEEDS = ["nunca se sienta de espaldas a una puerta", "tararea cuando mient
                "habla con los animales", "colecciona secretos ajenos en un cuaderno", "se muerde las uñas cuando piensa",
                "siempre llega antes que nadie", "cambia de tema si le preguntan por su familia", "regala consejos que nadie pide",
                "va descalzo siempre que puede", "guarda las cartas sin abrir", "repara cosas que no están rotas",
-               "nunca termina una comida", "se inventa refranes", "mira el cielo antes de decidir"]
+               "nunca termina una comida", "colecciona palabras raras", "mira el cielo antes de decidir"]
 
 
-SPEECH_SEEDS = ["frases cortas y secas", "refranes", "contesta con preguntas", "palabras de su oficio",
+SPEECH_SEEDS = ["frases cortas y secas", "repite la última palabra que oye", "contesta con preguntas", "palabras de su oficio",
                 "diminutivos para todo", "formalidad excesiva", "palabrotas ingeniosas", "silencios largos",
                 "bromas a destiempo", "habla muy deprisa", "cita a su madre", "exagera todo", "susurra",
                 "termina las frases de los demás", "habla de sí en tercera persona", "metáforas de cocina",
@@ -361,7 +361,7 @@ SETTING_SEEDS = {
                   "un linaje que guarda un poder que no pidió", "una frontera con un reino vecino que cambia cada noche",
                   "una orden de guardianes que ya no recuerda qué guarda", "un objeto sagrado robado del templo",
                   "una criatura que pide algo a cambio de ayudar", "un hechizo que salió mal hace generaciones",
-                  "una profecía que todos interpretan distinto", "un mapa de un lugar que no debería existir",
+                  "un juramento antiguo que todos interpretan distinto", "un mapa de un lugar que no debería existir",
                   "un mago que ha perdido su nombre", "una ruina que despierta con la luna"],
         "estructuras": ["el viaje de ida y vuelta: salir de casa, cambiar fuera y volver distinto",
                         "la búsqueda de un objeto que, al final, no era lo que importaba",
@@ -475,16 +475,6 @@ SETTING_SEEDS = {
                         "la unidad pequeña donde cada pérdida pesa",
                         "la guerra vista por quien no la eligió"]},
 }
-
-
-# Subtramas para las aventuras largas: un hilo propio que nace en el acto II y se cierra antes del giro
-SUBPLOT_SEEDS = [
-    "alguien de tu pasado aparece y pide ayuda", "una deuda pequeña que se hace grande", "un rumor sobre ti que corre",
-    "un objeto perdido que todos buscan", "dos personajes secundarios enfrentados que te piden que elijas",
-    "un aprendiz, un niño o un animal que se te pega", "una carta o un encargo que no es para ti",
-    "una apuesta o una competición en paralelo", "un amor ajeno que se complica", "un enemigo menor con cuentas pendientes",
-    "una promesa que hiciste y ahora te reclaman", "un lugar que hay que salvar del cierre o la ruina",
-]
 
 
 # El plazo de cada misión, puesto por Python al empezarla (si se esperaba a que lo dijera la narración, en las pruebas

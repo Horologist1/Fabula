@@ -497,7 +497,7 @@ class TurnPrompt:
             lines.append(f"Tono: {setup['tono']}")
         if setup["evitar"]:
             lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
-        lines.append("Fantasía: " + FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))
+        lines.append(FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))  # cada texto ya dice «Fantasía…»
         if wish := romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
             lines.append("Interés romántico: " + wish)
         if setup.get("romance") == "no":

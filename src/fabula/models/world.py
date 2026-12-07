@@ -336,9 +336,10 @@ INTENSITY = {
               "se sugiere, sin heridas ni detalles crudos, y los conflictos se resuelven antes con palabras que con golpes"),
     "media": "muestra la tensión, el peligro y la violencia, con detalles cuando aportan y sin recrearte en la sangre",
     "intensa": ("no suavices la oscuridad, el miedo ni la tensión: violencia, heridas, crueldad y deseo explícitos, con "
-                "detalles vívidos que dejan huella; personajes que pueden ser despiadados; con calidad literaria. "
-                "Intensa no es repetir: cada golpe es nuevo, sin volver a imágenes ni frases de otros turnos"),
+                "detalles vívidos que dejan huella; personajes que pueden ser despiadados; con calidad literaria"),
 }
+# solo para el narrador (turno a turno): al creador del mundo no le dice nada
+INTENSE_TURN = ". Intensa no es repetir: cada golpe es nuevo, sin volver a imágenes ni frases de otros turnos"
 INTENSITY_SEX = {"media": "el deseo se nota, pero el sexo se corta antes (fundido a negro)",
                  "intensa": "sexo explícito si la historia lleva a ello, solo entre adultos que consienten"}
 NO_SEX = "nada de sexo"
@@ -350,12 +351,14 @@ def can_die(setup: dict) -> bool:
     return setup.get("muerte") == "sí" and setup.get("mecanicas") != "no" and setup.get("intensidad") != "suave"
 
 
-def intensities(setup: dict) -> dict[str, str]:
+def intensities(setup: dict, turn: bool = True) -> dict[str, str]:
     """Qué significa cada intensidad en esta partida: lo sexual solo si hay romance y el protagonista es adulto
-    (con «Sin romance» o un menor, nada de sexo en ninguna), y, si no puede morir, que no muera."""
-    sex = setup.get("romance", "sí") != "no" and not is_minor(setup)
+    (con «Sin romance» o un menor, nada de sexo en ninguna), y, si no puede morir, que no muera. `turn`: para el
+    narrador (con INTENSE_TURN); False para el creador del mundo."""
+    sex = romance_allowed(setup)
     tail = "" if can_die(setup) else f". {NO_DEATH[:-1]}"
-    return {level: text + (f"; {INTENSITY_SEX[level] if sex else NO_SEX}" if level in INTENSITY_SEX else "") + tail
+    return {level: text + (INTENSE_TURN if turn and level == "intensa" else "")
+            + (f"; {INTENSITY_SEX[level] if sex else NO_SEX}" if level in INTENSITY_SEX else "") + tail
             for level, text in INTENSITY.items()}
 
 
@@ -397,12 +400,6 @@ SETTING_MARKS = {
     "postapocal": ("ruina", "radiac", "yermo", "refugio", "mutant", "chatarra", "colapso", "antes del fin", "superviv"),
     "steampunk": ("vapor", "engranaje", "dirigible", "automata", "caldera", "mecanismo", "valvula"),
 }
-
-
-def mixed_settings(setup: dict) -> list[str]:
-    """Las ambientaciones elegidas si son dos o más; [] si una o ninguna."""
-    picked = [a for a in (setup.get("ambientacion") or []) if str(a).strip()]
-    return picked if len(picked) > 1 else []
 
 
 # Cómo se nota cada ambientación (revisión del 7 dic: en las partidas de prueba, mundos de «Fantasía» sin nada de
@@ -627,10 +624,9 @@ FANTASY = {
                "hacen. Si es de terror, el miedo es humano: alguien que acecha o vigila, un asesino, una secta, una "
                "familia que oculta algo, el aislamiento, la locura o la duda; lo que parezca sobrenatural acaba "
                "teniendo una explicación humana.",
-    "contenida": "Fantasía contenida: si el tipo de historia es de fantasía, terror, ciencia ficción o cuento, hay "
-                 "exactamente UN elemento fantástico o sobrenatural (una magia, una criatura, una maldición, una "
-                 "tecnología…), con reglas claras y un precio, y está en el centro de las amenazas. Todo lo demás "
-                 "es cotidiano y creíble. Se ve desde el principio: no es un secreto.",
+    "contenida": "Fantasía contenida: en fantasía, terror, ciencia ficción o cuento hay UN solo elemento fantástico "
+                 "o sobrenatural (una magia, una criatura, una maldición, una tecnología…). Tiene reglas claras y un "
+                 "precio, está en el centro de las amenazas y se ve desde el principio. Lo demás es cotidiano y creíble.",
     "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales, cada uno con reglas, límites "
                    "y un precio; la vida diaria sigue siendo creíble.",
     "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
@@ -649,8 +645,7 @@ def age_of(setup: dict) -> str:
 
 # Raza: todos humanos salvo que el jugador pida otra cosa (Miguel eligió «solo si lo pido»). Las criaturas de la
 # fantasía (monstruos, espíritus) siguen saliendo como amenazas; esto es sobre quién es cada personaje
-RACE_RULE = ("Todos los personajes son humanos, salvo que el jugador pida otra raza o pueblo (para su personaje, en "
-             "la idea de la historia o en lo que escriba): entonces respétalo.")
+RACE_RULE = "Todos son humanos, salvo que el jugador pida otra raza o pueblo."
 
 
 # Las franjas de edad del formulario (Miguel: más finas, de cinco en cinco). Las de los rostros salen de aquí
@@ -742,9 +737,9 @@ def age_rule(setup: dict) -> str:
         return MINOR_RULE + told + " " + RACE_RULE
     if faces and wants_romance(setup):
         told += f" El interés romántico, uno de los de la edad del protagonista: {', '.join(romance_keys(setup))}."
-    return (f"De edad, que tiendan a la del protagonista ({age_of(setup)}), salvo que su papel pida de verdad otra "
-            "(una mentora, un patriarca); los nuevos, variados." + told + " Cualquier personaje con romance, atracción "
-            "o coqueteo es adulto y de una edad cercana a la del protagonista. " + RACE_RULE)
+    return (f"Edad: cercana a la del protagonista ({age_of(setup)}), salvo que el papel pida otra (una mentora, un "
+            "patriarca); los nuevos, variados." + told + " Romance, atracción o coqueteo: solo entre adultos de edad "
+            "cercana. " + RACE_RULE)
 
 
 def romance_wish(setup: dict) -> str:
@@ -854,8 +849,13 @@ def minor_safe(setup: dict) -> dict:
     return safe
 
 
+def romance_allowed(setup: dict) -> bool:
+    """¿Cabe algo romántico? Nunca con «Sin romance» (manda sobre todo lo demás) ni con un protagonista menor."""
+    return setup.get("romance") != "no" and not is_minor(setup)
+
+
 def wants_romance(setup: dict) -> bool:
-    if setup.get("romance") == "no" or is_minor(setup):  # «Sin romance» en el formulario: manda sobre todo lo demás
+    if not romance_allowed(setup):
         return False
     text = " ".join(setup.get("generos") or []) + " " + setup.get("tono", "") + " " + setup.get("interes", "")
     return ("romance" in text.lower() or "romántic" in text.lower() or bool(setup.get("interes"))
@@ -1420,7 +1420,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
 def tone_line(setup: dict) -> str:
     return " ".join(filter(None, [
         f"Tono: {setup['tono']}." if setup.get("tono") else "",
-        f"Intensidad {setup['intensidad']}: {intensities(setup)[setup['intensidad']]}."
+        f"Intensidad {setup['intensidad']}: {intensities(setup, turn=False)[setup['intensidad']]}."
         if setup.get("intensidad") in INTENSITY else "",
         f"Evita por completo: {setup['evitar']}." if setup.get("evitar") else "",
     ]))

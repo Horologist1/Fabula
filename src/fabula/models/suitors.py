@@ -23,15 +23,14 @@ INSIST_LIKE = 4.0    # afinidad mínima para que insistir sirva (le caes bien)
 
 def wanted(setup: dict) -> bool:
     """¿La partida tiene «Más de un pretendiente»? Nunca con «Sin romance» ni un menor."""
-    from fabula.models.world import is_minor
-    return setup.get("pretendientes") == "sí" and setup.get("romance") != "no" and not is_minor(setup)
+    return setup.get("pretendientes") == "sí" and can_insist(setup)
 
 
 def can_insist(setup: dict) -> bool:
     """¿Insistir puede ablandar a alguien? Siempre que haya romance (Miguel: también sin la casilla; la casilla solo
     añade quién da el primer paso). Nunca con «Sin romance» ni un menor."""
-    from fabula.models.world import is_minor
-    return setup.get("romance") != "no" and not is_minor(setup)
+    from fabula.models.world import romance_allowed
+    return romance_allowed(setup)
 
 
 def how_many(setup: dict) -> int:

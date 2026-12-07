@@ -99,7 +99,9 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # auditoría; 9.300-9.520 el 6 dic; hasta 9.950 el 7 dic (y el tope, subido tres veces). Limpieza del 7 dic: fuera las
 # órdenes repetidas o contradichas, 9.490-9.680 con 60 semillas. Se prueba con semillas fijas: antes el azar de la voz
 # hacía que fallara de vez en cuando sin cambiar nada. Si lo superas, mira qué sobra antes de subirlo.
-FIXED_CHARS_MAX = 9750
+# Limpieza de la tarde del 7 dic (prompt del narrador en frases cortas, idioma, edad, fantasía, clave de la misión):
+# de 9.409 a 9.126 con estas semillas; el tope baja de 9.750 a 9.500.
+FIXED_CHARS_MAX = 9500
 SEEDS = range(6)
 
 
@@ -122,3 +124,11 @@ def test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta(tmp_path):
             play(controller, conv.id, f"Hago algo {i}")
             biggest = max(biggest, sum(len(m.content) for m in client.received if m.role == "system"))
     assert biggest <= FIXED_CHARS_MAX, biggest
+
+
+def test_las_bolsas_no_piden_refranes_ni_profecias():
+    """El narrador prohíbe refranes y el mundo, profecías (salvo con su elemento): las ideas sorteadas no pueden
+    pedirlos (limpieza del 7 dic: «se inventa refranes» y «una profecía que todos interpretan distinto»)."""
+    from fabula.models import ideas
+    text = json.dumps({k: v for k, v in vars(ideas).items() if k.isupper()}, ensure_ascii=False).lower()
+    assert "refran" not in text and "profec" not in text

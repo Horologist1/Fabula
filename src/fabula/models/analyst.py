@@ -95,13 +95,13 @@ en menos de 15 palabras y empezando por un verbo en infinitivo. Si sigue siendo 
 - consecuencia: {consequence}
 - tema: de qué va la escena ahora mismo, en menos de 12 palabras: la conversación, la pregunta o el problema que \
 tiene el jugador entre manos al acabar el turno («Nela explica por qué huyó del puerto»).
+Hilos abiertos:
+{threads}
 - hilos_nuevos: lo que este turno deja pendiente para más adelante y conviene no olvidar: una promesa, una pregunta \
 sin respuesta, una pista, una deuda, un objeto que importa. Una frase corta cada uno, nombrando a quien toque. Como \
 mucho dos; casi siempre ninguno ([]). No repitas los que ya están abiertos.
 - hilos_cerrados: los números de los hilos abiertos que este turno ha resuelto o cumplido del todo. Si ninguno, [].
 - caracter: {character}
-Hilos abiertos:
-{threads}
 - decision: si en este turno el jugador ha tomado una decisión con coste o con peso (perdonar o castigar a alguien, \
 traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y no a otro), cuéntala en una frase en \
 segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \

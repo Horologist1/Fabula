@@ -845,18 +845,9 @@ como «descifrar la cifra» el narrador no sabía la respuesta y la escena daba 
   derecha: quien protagoniza la misión (o quien la propuso) trae lo que faltaba; invertida: el rival se adelanta y se
   sabe a un precio. `state["desenlace"]` hace que tras ese turno se pase de paso (no da punto de ficha).
 
-### Elementos atados a la estructura (2026-12-07, Miguel eligió «las tres cosas»; SUSTITUIDO por la forma 3, abajo)
-- **Menos elementos.** Solo traen elemento las cartas de `elements.ELEMENT_CARDS`: corta 1.ª y 3.ª, media 1.ª, 3.ª y
-  5.ª (las de acto), larga 1.ª, 4.ª, 6.ª, 8.ª y 10.ª (antes, uno por carta: 10 en la larga, sueltos y repetidos). Cada
-  elemento va a la misión de su carta (`deal_spread`); todas las cartas siguen tiñendo su misión (`_deal_steps`).
-  Los marcados siguen ocupando hueco (1/2/3 caben). En la tirada, las cartas sin elemento muestran solo su posición.
-- **El elemento de personaje es el arco de su rostro.** `elements.character_element` reconoce el rostro por su papel
-  (CHARACTER_ROLES) y `elements.arc_line` sustituye al arco genérico de `arcs.py`: tramos propios (ELEMENT_ARCS) y, en
-  la última parte, la carta del elemento decide si sale bien o mal.
-- **Cerrados antes del clímax y atados al objetivo final.** Al preparar cada gran momento, `elements.story_line` va en
-  lo que lee la IA (en juego, por llegar, que ninguno quede suelto). Al narrador: en la última misión antes del clímax,
-  que se cierren los abiertos; en el clímax, los que van a favor ayudan y los que van en contra estorban
-  (`narrator_lines` con `kind`/`last`).
+### Elementos atados a la estructura (2026-12-07, 25573d4; SUSTITUIDO por la forma 3, abajo)
+Menos elementos (solo en las cartas de acto), el elemento de personaje como arco de su rostro y todos cerrados antes
+del clímax. La forma 3 deshizo el arco por elemento y el cierre obligatorio; queda en la historia de git.
 
 ### Forma 3: actos según la duración y elementos como recursos (2026-12-07, Miguel: «Sí, todo junto»)
 Miguel: «un mentor o un rival o un love interest no deberían ser una trama en sí, solo elementos que el jugador puede
@@ -878,3 +869,39 @@ elemento y el «cerrar todos antes del clímax» de la sección anterior.
 - **En el resumen del mundo** (Miguel: «que quede claro»): «Tu meta final» va la primera y a la vista (antes,
   tapada); debajo, cómo va la historia según la duración (`STORY_SHAPES` en fabula.js, solo con `forma` 3, que
   `public_view` ahora envía) y qué son los elementos. En «Tu tirada»: la carta que abre cada acto trae su elemento.
+
+## Limpieza de la tarde del 7 dic: instrucciones más cortas y sin choques
+
+Miguel: «simplifica, ordena, optimiza cambios, y mira cómo el juego leerá mejor las instrucciones». Sin cambiar el
+juego. Medido con una partida simulada de 30 turnos (misterio + fantasía, romance, larga), sin IA, a ~4,2 car/token
+(Gemma) y 8.192 tokens de contexto. Máximo de cada llamada, antes → después:
+
+| Llamada | Caracteres | ~Tokens | Respuesta máx. |
+|---|---|---|---|
+| Idea central (premise.py) | 1.895 → 1.839 | ~440 | 400 |
+| Mundo (world.PROMPT) | 12.758 → 12.397 | ~2.950 | 3.700 |
+| Ambientación que no se ve (respect_mix) | 1.519 → 1.463 | ~350 | 1.000 |
+| Esqueleto (spine.py) | 3.890 → 3.741 | ~890 | 700 |
+| Narrador, turno entero (noir) | 16.024 → 15.663 | ~3.730 | — |
+| Narrador, lo fijo (noir) | 10.039 → 9.684 | ~2.300 | — |
+| Analista | 7.669 → 7.613 | ~1.810 | 1.050 |
+| Revisión rápida (revise.py) | 1.536 → 1.480 | ~350 | 300 |
+| Objetivo al día (refresh_goal) | 4.187 → 4.131 | ~980 | 400 |
+| Misiones (MISSIONS_PROMPT) | 6.940 → 6.824 | ~1.630 | 1.500 |
+
+Todas caben en 8.192 tokens con su respuesta; la que más aprieta es el mundo (~6.650 con la respuesta). Lo fijo del
+narrador con un mundo real (más largo que el de los tests) va de 9.200 (clásico) a 9.700 (bardo).
+- **Prompt del narrador en frases cortas**, una idea por línea (sujeto + verbo + nombre); las mismas reglas.
+- **Idioma** (`LANGUAGE`, en todas las llamadas): 260 → 190 caracteres.
+- **Edad y raza** (`world.age_rule`, `RACE_RULE`), **fantasía contenida** (`FANTASY`; la línea del narrador ya no
+  dice «Fantasía: Fantasía contenida») y **clave de la misión** (`steps.clue_line`), más cortas.
+- **Choques quitados**: las bolsas de ideas pedían «se inventa refranes» y hablar con «refranes» (el narrador los
+  prohíbe) y «una profecía…» en las ideas de fantasía (el mundo prohíbe profecías salvo con su elemento). Test nuevo
+  `test_las_bolsas_no_piden_refranes_ni_profecias`.
+- **Intensa**: «Intensa no es repetir…» solo va al narrador (`world.INTENSE_TURN`); al creador del mundo no le dice
+  nada (`intensities(setup, turn=False)`).
+- **Analista**: los hilos abiertos van justo antes de `hilos_nuevos` (antes, en medio de `caracter` y `decision`).
+- **Código**: fuera `ideas.SUBPLOT_SEEDS` y `world.mixed_settings` (sin uso); `world.romance_allowed` junta «ni sin
+  romance ni menor» (antes copiado en suitors.py y en `intensities`).
+- `FIXED_CHARS_MAX` baja de 9.750 a 9.500 (el test da 9.126 con sus semillas; antes 9.409).
+

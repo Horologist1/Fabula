@@ -1779,11 +1779,12 @@ def test_cada_turno_sigue_al_anterior_y_el_cronista_no_repite_la_hora():
     """Miguel: los turnos no hilaban y el cronista citaba la hora en cada turno."""
     import random
     from fabula.models.narrator_prompt import NARRATOR_STYLES, STYLE_EXAMPLES, voice_block
-    from fabula.models.world import INTENSITY
-    block = voice_block("cronista", "", "drama", INTENSITY["intensa"], random.Random(1))
+    from fabula.models.world import intensities
+    block = voice_block("cronista", "", "drama", intensities({})["intensa"], random.Random(1))
     assert "Arranca donde acabó tu turno anterior" in block and "no el hilo" in block
     assert block.index("Prioridad: lo que acaba de hacer o decir el jugador") < block.index("Forma de este turno")
-    assert "Intensa no es repetir" in block
+    assert "Intensa no es repetir" in block  # al narrador sí; al creador del mundo, no
+    assert "Intensa no es repetir" not in intensities({}, turn=False)["intensa"]
     assert "horas" not in NARRATOR_STYLES["cronista"] and "medianoche" not in STYLE_EXAMPLES["cronista"]
     assert "Continuidad" not in voice_block("cronista", "", "drama", "", random.Random(1), epilogue=True)
 

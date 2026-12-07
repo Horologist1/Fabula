@@ -468,12 +468,12 @@ def clue_line(key: dict, turns: int, most: int, goal: str = "") -> str:
         return "Lo que hay que averiguar, decídelo tú y dalo cuando lo busque." if SEEK_WORDS.search(goal) else ""
     clues = "; ".join(key.get("pistas") or [])
     late = turns >= max(most // 2, 2)
-    when = ("Ya toca: si el protagonista hace o pregunta algo con sentido hacia ello, dale la clave entera este turno."
-            if late else "Cuando el protagonista busque, pregunte o actúe con sentido hacia ello, dale una pista nueva; "
-                         "a la segunda o tercera vez, la clave entera.")
-    return (f"Lo que se descubre o consigue en esta misión (tú lo sabes; el protagonista aún no): {key['clave']}."
-            + (f" Pistas que puedes dar: {clues}." if clues else "") + f" {when} Nadie da largas ni repite la misma "
-            "pregunta: cada turno de búsqueda trae algo nuevo.")
+    when = ("Ya toca: si el protagonista busca con sentido, dale la clave entera este turno." if late else
+            "Si el protagonista busca, pregunta o actúa con sentido, dale una pista nueva; a la segunda o tercera, "
+            "la clave entera.")
+    return (f"Clave de esta misión (tú la sabes; el protagonista aún no): {key['clave']}."
+            + (f" Pistas que puedes dar: {clues}." if clues else "") + f" {when} Cada turno de búsqueda trae algo "
+            "nuevo: nadie da largas.")
 
 
 def outcome_line(key: dict, goal: str, helper: str, rival: str, reversed_card: bool) -> str:
