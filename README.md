@@ -6,19 +6,20 @@ Máster de rol narrado **local y privado**. Eliges qué historia quieres vivir y
 
 - **100 % local y gratis:** usa un modelo de IA en tu ordenador a través de [Ollama](https://ollama.com). Tus historias no salen de tu máquina.
 - **O con una IA de internet:** si tu ordenador no tiene tarjeta gráfica y va lento, puedes usar tu propia clave de Infomaniak (Suiza, energía renovable), Groq (gratis), Gemini, OpenRouter, DeepSeek, OpenAI, Mistral u otra API compatible con OpenAI. Entonces lo que escribes se envía a ese servicio. Con Infomaniak, además, puedes elegir que pinte los retratos sin descargar el motor de imágenes (gasta créditos).
-- **Un mundo nuevo en cada partida:** con una amenaza presente y otra al acecho, tres personajes clave enfrentados por ellas (y un interés romántico si hay romance), una misión y un secreto que solo conoce el narrador. Puedes diseñarlo tú en parte o dejarlo todo a Fábula.
-- **Trama, ambientación y tono, por separado:** venganza en un pueblo con tono melancólico, un golpe en una ciudad actual, un misterio en un cuento oscuro… Las tramas sin plantilla (o la que escribas tú) las inventa Fábula con la misma forma que las demás. Y si no quieres nada fantástico, elige «Fantasía: ninguna».
-- **Una tirada de tarot inspira cada mundo:** cada carta (baraja Rider-Waite-Smith de 1909, de dominio público) da una pieza de la historia: cómo está el mundo, el enigma, el sospechoso, el primer paso…
-- **Aventuras en tres actos:** de 3, 5 o 10 mini-misiones (corta, media o larga), cada una con uno de los personajes clave. Entre acto y acto, el mundo mueve ficha: algo extraño que luego encaja, la verdadera cara de tu adversario y la amenaza que estalla. Fábula lleva un registro de cómo terminó cada parte para que el narrador no lo olvide.
-- **Personajes con memoria:** cada personaje que aparece tiene su propia ficha (`.md`) con lo que quiere, lo que piensa de ti y lo que recuerda. Sus pensamientos se ven en el chat.
-- **Sentimientos hacia ti:** afinidad, confianza, atracción, obsesión y otros propios de cada historia, con barras en el panel. Los personajes disimulan lo que sienten y traman: se les nota en detalles.
-- **Tus propios retratos:** en la ficha de cada personaje y en la tuya, **Poner imagen** usa una imagen tuya (dibujada por ti o de internet) como retrato. Tu protagonista también puede pintarla la IA con su aspecto. No hace falta ninguna IA de imágenes, y se queda solo en tu partida. Si al crear la historia marcas **Poner yo las imágenes**, Fábula te pide una para cada personaje del mundo nuevo, y durante la partida basta con pulsar la carta de quien aún no tenga.
-- **Panel de fichas:** el botón **Fichas** muestra personajes, lugares, mundo e historia en tarjetas, sin spoilers salvo que los pidas. Desde ahí también puedes abrir la carpeta para editarlas a mano.
-- **Varias partidas** guardadas, que se pueden reiniciar o borrar.
-- **Tema claro u oscuro:** rosa o «noche estrellada», cambiando con un clic desde la cabecera.
-- **Texto a tu medida:** botones A− y A+ para hacerlo más pequeño o hasta tres veces más grande.
+- **Tu historia, a tu medida:** eliges el narrador (clásico, noir, bardo, cronista, acogedor o romántico), la prosa, el tono, la intensidad (suave, media o intensa), la trama (hasta 2: misterio, aventura, terror, romance, venganza, supervivencia…), la ambientación, cuánta fantasía hay, el ritmo y la duración. Si quieres, escribes tu idea en una frase; Fábula la convierte en una idea central coherente antes de crear el mundo.
+- **Una tirada de tarot de verdad inspira la historia:** tres cartas en una aventura corta, la cruz (5) en una media y la cruz celta (10) en una larga (baraja Rider-Waite-Smith de 1909, de dominio público). Cada carta es una mini-misión, y las que abren cada acto traen un **elemento** (un mentor, un rival, una traición, una cuenta atrás…). Puedes marcar los elementos que quieras o escribir uno tuyo.
+- **Un mundo nuevo en cada partida:** una amenaza presente y otra al acecho, tres personajes clave (uno de ellos tu interés romántico si hay romance), una meta final y un secreto que solo conoce el narrador.
+- **Aventuras por actos:** corta (un acto, unos 25 turnos), media (dos, unos 40) o larga (tres, unos 80). Al acabar, puedes seguir con **otra aventura** en el mismo mundo. O el **modo libre**: sin misión ni final, la historia va donde la lleves y tu tirada son rumores que corren por el mundo.
+- **Tu personaje:** nombre, edad, quién eres, tu pasado y qué quieres, y tu forma de ser con una carta de los Arcanos Mayores. Con mecánicas, cuatro aptitudes (Ingenio, Vigor, Empatía y Saber) que suben un punto con cada misión cumplida.
+- **Cartas en lugar de dados:** cuando haces algo arriesgado, eliges una carta de tu mano contra la del mundo: éxito total, éxito con un precio o fallo con consecuencia. Con cada éxito total ganas **Influencia**, y los **objetos especiales** que consigues te dan una carta más. Todo se puede desactivar («Con mecánicas de juego»).
+- **Personajes con memoria y voz propia:** cada uno tiene su ficha (`.md`) con lo que quiere, lo que siente por ti (afinidad, confianza, atracción…), lo que recuerda y cómo habla. Los secundarios toman su carácter de una de las 16 figuras del tarot.
+- **Sin spoilers:** las fichas se van llenando a medida que conoces a cada personaje; lo oculto, solo con «Ver secretos».
+- **Mientras juegas:** los nombres de personajes y lugares se resaltan en el relato (un clic abre su ficha), el panel **En escena** muestra quién está contigo y dónde, **Pedir pista** te ayuda si te atascas, **Tirar** fuerza una tirada y **Corregir** arregla el último turno si al narrador se le va algo.
+- **Retratos:** con «Con retratos», Fábula pinta a los personajes en tu ordenador (o con Infomaniak). También puedes poner imágenes tuyas.
+- **Configuraciones:** guarda lo que eliges en el formulario o en «Tu personaje» para reutilizarlo, y expórtalo a un fichero para pasarlo a otro ordenador.
+- **Varias partidas** guardadas, tema claro u oscuro («noche estrellada») y texto más grande o más pequeño (A− y A+).
 
-<img src="docs/capturas/mundo.png" alt="La tirada que inspira el mundo y la ficha de tu personaje" width="49%"> <img src="docs/capturas/fichas.png" alt="Panel de fichas: lo que siente cada personaje por ti, su aspecto, lo que quiere y lo que piensa" width="49%">
+<img src="docs/capturas/mundo.png" alt="La tirada que inspira el mundo y la ficha de tu personaje" width="49%"> <img src="docs/capturas/fichas.png" alt="Panel de información: lo que siente cada personaje por ti, su aspecto, lo que quiere y lo que piensa" width="49%">
 
 ## Requisitos
 
@@ -86,11 +87,11 @@ El enlace de descarga (`releases/latest/download/Fabula.exe`) pasa a dar la vers
 
 ## Cómo se juega
 
-1. Pulsa **+ Nueva partida** y cuenta qué historia quieres: hasta 3 tipos combinados (fantasía oscura + dark romance + terror…), el tono con tus palabras, la intensidad y temas a evitar. Después, el nombre y los pronombres de tu personaje y, si quieres, quién es.
-2. Pulsa **Crear mundo**: verás el mundo que ha inventado Fábula. Si no te convence, **Otro mundo**.
-3. Pulsa **Empezar historia**. El narrador describe la escena y se detiene cuando te toca actuar: escribe tu acción o lo que dices, como en una partida de rol.
-4. Tras cada turno, Fábula actualiza a los personajes (unos segundos). Verás sus pensamientos (en cursiva) y un aviso cuando aparezca alguien nuevo.
-5. **Fichas** abre el panel lateral: personajes, lugares, mundo e historia. «Ver secretos» muestra lo oculto (spoilers) y «Abrir carpeta» te deja editar los archivos.
+1. Pulsa **+ Nueva partida**. En **Tu historia** eliges narrador, tono, trama, ambientación, duración, reglas y romance, y pulsas **Hacer tirada** (es obligatoria). Luego, **Crear mundo**.
+2. **Tu mundo:** lee qué está pasando, quién importa y tu aventura. Si no te convence, **Regenerar mundo** o **Cambiar mundo**; si sí, **Aceptar mundo**.
+3. **Tu personaje:** nombre, edad, descripción, tu carta de personalidad y tu ficha. Después, **Antes de empezar** resume todo, y empieza la historia.
+4. El narrador describe la escena y se detiene cuando te toca: escribe lo que haces o dices y pulsa **Enviar**. Tras cada turno, Fábula actualiza a los personajes (unos segundos).
+5. **Información** abre el panel lateral: personajes, lugares, «Tú y el mundo», el Diario y Ajustes (para cambiar el narrador en mitad de la partida). «Ver secretos» muestra lo oculto y «Abrir carpeta» te deja editar los archivos.
 
 Las partidas se guardan en `%LOCALAPPDATA%\Fabula`.
 
@@ -118,33 +119,39 @@ La tanda (`bench.py`) juega 12 partidas de 20 turnos repartidas entre DeepSeek (
 guiado o libre, narradores, tramas, mecánicas, prosa y cinco perfiles de jugador simulado (`ronda`, `charla`,
 `impulsivo`, `rompe`, `ignora`). La API juzga cada partida con una lista fija de fallos (nombres, objetos, plazos,
 jugador, contradicciones, invenciones, repeticiones, ritmo, rumbo), con nota de 0 a 10 por tipo, y el informe compara
-con la tanda anterior. Queda en `%LOCALAPPDATA%\Fabula\pruebas\tandas\`. Los pulgares por turno y la valoración final
-que se dan en la página se guardan en `valoraciones.jsonl` y salen en el informe de la tanda si son de sus partidas.
+con la tanda anterior. Queda en `%LOCALAPPDATA%\Fabula\pruebas\tandas\`. Los pulgares por turno que se dan en la
+página se guardan en `valoraciones.jsonl` y salen en el informe de la tanda si son de sus partidas.
 
 ```
 src/fabula/
 ├── __main__.py           arranque: prepara Ollama, servidor en segundo plano y ventana
 ├── config.py             configuración (variables FABULA_*)
 ├── ollama_setup.py       encuentra, arranca o instala Ollama (winget)
+├── image_setup.py        el motor de imágenes (sd-server con Z-Image Turbo)
+├── playtest.py           partida de prueba automática con jugador simulado
+├── bench.py              tanda de partidas de prueba, juzgadas
 ├── models/
-│   ├── conversation.py         mensajes y recorte del contexto
-│   ├── conversation_store.py   guarda las partidas en SQLite
-│   ├── llm_client.py           habla con la API de Ollama
-│   ├── api_client.py           IA en internet (APIs compatibles con OpenAI) y el conmutador Ollama/API
-│   ├── model_catalog.py        los modelos que se ofrecen (Ligero / Potente)
-│   ├── settings.py             preferencias guardadas (modelo elegido)
-│   ├── narrator_prompt.py      instrucciones del narrador (su "personalidad")
-│   ├── world.py                crea el mundo de cada historia (una vez, al empezar)
-│   ├── analyst.py              el analista: tras cada turno, qué ha pasado (JSON)
-│   ├── characters.py           fichas .md de personajes: pensamientos, recuerdos
-│   └── story.py                carpeta de cada partida (historia, fichas, crónica)
+│   ├── IA:           llm_client (Ollama) · api_client (IA en internet) · model_catalog · settings · usage (consumo)
+│   ├── guardar:      conversation · conversation_store (SQLite) · story (carpeta de la partida) · used_names · presets
+│   ├── crear:        premise (idea central) · world (el mundo) · spine (esqueleto) · steps (la aventura paso a paso)
+│   │                 plots, plots_more, plot_types, plot_types_more, romance (tramas y sus tipos) · starts (arranque)
+│   │                 omens (tu tirada) · elements (elementos) · persona (tu carta) · cast (secundarios) · ideas (bolsas)
+│   ├── narrar:       narrator_prompt (voces y reglas) · repeats (repeticiones) · revise (revisión de cada turno)
+│   ├── después:      analyst (el analista) · characters (fichas .md) · feelings · facts (hechos) · memory (Diario)
+│   │                 threads (hilos) · decisions · arcs · offscreen (el mundo se mueve) · review, tidy (repasos)
+│   │                 rumors (modo libre) · suitors (pretendientes) · supplies (provisiones) · feedback (pulgares)
+│   └── cartas:       tarot (la baraja) · trial (pruebas) · consequences · relics (objetos especiales) · portraits
 ├── controllers/
-│   ├── chat.py                 partidas y turnos (narrar + analizar)
+│   ├── chat.py                 partidas y turnos (narrar, revisar, analizar)
+│   ├── turn_prompt.py          lo que recibe el narrador en cada turno (y el director: una sola orden por turno)
+│   ├── trials.py               árbitro, juez de hechos, pruebas, consecuencias e Influencia
+│   ├── adventure.py            pausa entre partes, otra aventura, terminar
+│   ├── painting.py             retratos
 │   └── ai_model.py             elegir, descargar y recordar el modelo
-└── views/                rutas web (FastAPI) y la página
+└── views/                rutas web (FastAPI) y la página (static/index.html, fabula.js, fabula.css)
 ```
 
-Las explicaciones de cada decisión están en [`NOTAS_DEV.md`](NOTAS_DEV.md).
+Las explicaciones de cada decisión están en [`NOTAS_DEV.md`](NOTAS_DEV.md), y lo que queda por hacer, en [`PLAN.md`](PLAN.md).
 
 ## Licencia
 

@@ -905,3 +905,63 @@ narrador con un mundo real (más largo que el de los tests) va de 9.200 (clásic
   romance ni menor» (antes copiado en suitors.py y en `intensities`).
 - `FIXED_CHARS_MAX` baja de 9.750 a 9.500 (el test da 9.126 con sus semillas; antes 9.409).
 
+
+## Lo que se añadió del 5 al 7 de diciembre (resumen para ponerse al día)
+
+Muchos cambios de estos días se hicieron en paralelo y solo quedaron en los mensajes de los commits. Aquí va un mapa
+corto de dónde vive cada cosa; el porqué de cada una está en el docstring de su módulo y en su commit.
+
+### Crear la partida
+- **Pasos del creador:** Tu historia → Tu mundo → Tu personaje → Antes de empezar (`static/index.html`, `fabula.js`).
+  La tirada es obligatoria para pasar al mundo.
+- **Narrador y prosa:** seis voces (`narrator_prompt.NARRATOR_STYLES`: clásico, noir, bardo, cronista, acogedor,
+  romántico) y tres niveles de prosa (`PROSE_LEVELS`). Cada voz = vocabulario, tono y tiempo verbal (el bardo, en
+  pasado; el resto, en presente). Se pueden cambiar en mitad de la partida (pestaña «Ajustes», `PUT /ajustes`).
+- **Intensidad** (`world.intensities`, `can_die`): suave sin violencia ni sexo explícitos y sin muerte del PJ; media,
+  violencia sin recrearse y fundido en negro; intensa, explícita (solo adultos, nunca con «Sin romance» ni menores).
+- **Idea central** (`premise.py`): antes del mundo, una llamada corta convierte lo elegido en una idea coherente.
+- **Tramas y sus tipos** (`plot_types.py`, `plot_types_more.py`, `romance.py`): cada trama tiene varios tipos con su
+  meta; como mucho 2 tramas (la segunda tiñe). Arranque sorteado (`starts.py`). Supervivencia con provisiones
+  (`supplies.py`).
+- **Tu tirada** (`omens.SPREADS`): corta 3 cartas, media la cruz (5), larga la cruz celta (10); libre, rumores
+  (`rumors.py`). Cada carta es una mini-misión; las de acto traen un **elemento** (`elements.py`), que es un recurso
+  que puedes usar, no una trama. Se pueden marcar elementos o escribir uno propio (`elements.OWN`).
+- **Esqueleto de la aventura** (`spine.py`): hitos, la respuesta del secreto, cómo lograr el final, objetos y lazos,
+  escritos una vez al empezar.
+- **Tu personaje:** carta de personalidad obligatoria (`persona.py`), «Quién eres / Tu pasado / Qué quieres» con
+  ideas por tono (`ideas.DEFINER_TONES`), edad en franjas (`world.AGE_BANDS`; de 14 a 17, sin romance).
+- **Romance:** el interés romántico es siempre uno de los tres rostros, de tu franja de edad y del género pedido
+  (`world.respect_romance_gender`, `respect_romance_age`); «Otros intereses románticos» (`suitors.py`).
+- **Configuraciones guardadas** (`presets.py`): «Configuraciones» en la cabecera; guardar, cargar, exportar a
+  Descargas e importar.
+
+### Jugar
+- **Una sola orden por turno** (`turn_prompt.one_order`), misiones con respuesta escrita y pistas
+  (`steps.refresh_goal`), plazo por misión y desenlace si se agota el tiempo.
+- **Cartas:** triunfo más alto que el del mundo = éxito total; gravedad según dificultad e intensidad
+  (`consequences.SEVERITY`); Influencia que se gana (éxito total o misión cumplida, máx. 3); **percepción** directa
+  (`trial.PERCEPTION`); **reto** por misión (`CHALLENGE_AFTER`); **punto de aptitud** por misión cumplida
+  (`world.APTITUDE_TOP`); **objetos especiales** (`relics.py`).
+- **Botones del turno:** Enviar, **Tirar** (fuerza una tirada) y **Corregir** (antes «Nota al narrador»: arregla el
+  último turno y lo fija en el Diario). «Pedir pista» tras 4 turnos atascado. Se quitaron «Fundido» y «Valorar».
+- **Revisión de cada turno** (`revise.py`): tras narrar, una llamada corta arregla diálogos que no se entienden. Con IA
+  de internet va a la vez que el analista.
+- **Voz propia de cada personaje:** «## Habla» en la ficha (rostros: `world.voice_rule`; secundarios: figura del
+  tarot, `cast.voice`). Sin frase de ejemplo desde el 7 dic (salían refranes).
+- **Repeticiones** (`repeats.py`): avisa de arranques, palabras y muletillas repetidas y filtra la salida.
+
+### Ver la partida sin spoilers
+- **Información** (antes «Fichas»): pestañas Personajes, Lugares, «Tú y el mundo», Diario y Ajustes. Las fichas se
+  llenan según conoces a cada uno; lo oculto, con «Ver secretos». El Diario tiene «Tu historia» y «La memoria del
+  narrador».
+- **En escena:** dónde estáis, quién está y el plazo. **Nombres resaltados** en el relato (`markNames` en `fabula.js`):
+  rosa la primera vez, luego subrayado; clic abre la ficha.
+
+### Herramientas de prueba
+- `python -m fabula.playtest` (una partida con jugador simulado) y `python -m fabula.bench` (12 partidas juzgadas).
+  `usage.py` mide segundos y tokens por llamada (`consumo.json`). Los pulgares por turno van a `valoraciones.jsonl`
+  (`feedback.py`); la valoración final ya no sale en la página, solo por la API.
+
+### IA en internet
+- Con una API, la ventana es de 32.768 tokens (`api_client.API_CONTEXT_TOKENS`). Anthropic (Claude) se añadió y se
+  quitó el mismo 7 dic (1234c57): Fábula no necesita la librería `anthropic`.
