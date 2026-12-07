@@ -2258,3 +2258,12 @@ def test_el_formulario_ya_no_elige_arranque_ni_muerte_en_suave():
     setup = web.StorySetup(comienzo="forastero", intensidad="suave", muerte="sí")
     assert (setup.comienzo, setup.muerte) == ("sorpresa", "no")  # el arranque se sortea; en suave no se muere
     assert web.StorySetup(intensidad="media", muerte="sí").muerte == "sí"
+
+
+def test_el_resumen_no_destripa_al_adversario():
+    from fabula.models import plots
+    hidden = {"trama": ["aventura"], "papeles": {"rostro_aprovecha": plots.ROLE_DECK["rostro_aprovecha"][0]}}
+    assert "[rostro_aprovecha]" not in plots.summary(hidden) and "sin el secreto" in plots.summary(hidden)
+    own = plots.resolve({"trama": ["venganza"]})[0]["roles"]["rostro_aprovecha"]
+    assert "[rostro_aprovecha]" in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": own}})
+    assert "[rostro_aprovecha]" not in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": "provocó lo que pasa, aunque nadie lo sabe"}})

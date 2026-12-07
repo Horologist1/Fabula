@@ -865,7 +865,8 @@ def plot_fields(setup: dict) -> dict[str, str]:
     goal = (main.get("meta") or "").replace("{romance}", "el interés romántico")
     final = FINAL_GOAL + (f" En esta historia, con esta forma: {goal} (los corchetes, con nombres de este mundo)."
                           if goal else "")
-    return {"plot": line.strip(), "final": final, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
+    return {"plot": line.strip(), "final": final, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos")},
+            "resumen": plots.summary(setup),
             **main["roles"]}
 
 

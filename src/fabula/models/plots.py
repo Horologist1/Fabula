@@ -41,7 +41,7 @@ PLOTS = {
                   "rostro_cambia": "intenta cambiar las cosas frente a la amenaza vigente"},
         "mision": "una misión ligada a uno de los rostros",
         "objetivos": "recoger, destruir, entregar, sabotear, descubrir, rescatar, convencer...",
-        "resumen": "«Te enfrentas a [rostro_aprovecha], cuyos planes provocarán [lo que está en juego]. Debes ir a "
+        "resumen": "«[Lo que pasa ahora] y, si nadie lo impide, [lo que está en juego]. Debes ir a "
                    "[el primer lugar o la ubicación inicial] para descubrir cómo [el objetivo de la misión].»",
         "pasos": ("La misión", "La amenaza despierta", "Clímax"),
         "giro": "Estalla la amenaza al acecho: {acecho} Todo empeora de golpe y algún rostro aprovecha el caos.",
@@ -119,7 +119,7 @@ PLOTS = {
                   "rostro_cambia": "busca la verdad contigo, a su manera"},
         "mision": "resolver el enigma o una parte de él, ligado a uno de los rostros",
         "objetivos": "encontrar una pista, interrogar, comprobar una coartada, seguir a alguien, registrar, desenmascarar...",
-        "resumen": "«[Lo que ha ocurrido], y [rostro_aprovecha] sabe más de lo que dice. Debes ir a [el primer lugar] "
+        "resumen": "«[Lo que ha ocurrido], y alguien sabe más de lo que dice. Debes ir a [el primer lugar] "
                    "para averiguar [la primera pregunta].»",
         "pasos": ("El caso", "El giro", "La revelación"),
         "giro": "El giro: {acecho} Aparece algo que reordena las pistas: el sospechoso evidente no lo es, o hay otra víctima.",
@@ -156,7 +156,7 @@ PLOTS = {
                   "rostro_cambia": "intenta protegerse y proteger a otros, aunque nadie le cree"},
         "mision": "entender qué pasa y sobrevivir a ello, ligado a uno de los rostros",
         "objetivos": "encontrar, esconder, huir, sellar, rescatar, comprobar, aguantar la noche...",
-        "resumen": "«Algo va mal en [la ubicación]: [lo que va mal]. [rostro_aprovecha] sabe más de lo que dice. "
+        "resumen": "«Algo va mal en [la ubicación]: [lo que va mal], y nadie quiere hablar de ello. "
                    "Debes ir a [el primer lugar] para [el objetivo] antes de que [lo que acecha].»",
         "pasos": ("La señal", "Ya no hay duda", "La última noche"),
         "giro": "Ya no hay duda: {acecho} Lo que acechaba se muestra; nadie está a salvo y alguien cae.",
@@ -190,7 +190,7 @@ PLOTS = {
                   "rostro_cambia": "quiere destaparla, pero no se sabe si es de fiar"},
         "mision": "destapar o detener la conspiración, o una parte de ella, ligado a uno de los rostros",
         "objetivos": "infiltrarse, robar información, vigilar, sabotear, proteger a un testigo, escapar...",
-        "resumen": "«[rostro_aprovecha] prepara [el golpe]. Debes ir a [el primer lugar] para [el objetivo] antes de "
+        "resumen": "«Alguien prepara [el golpe]. Debes ir a [el primer lugar] para [el objetivo] antes de "
                    "que sea tarde, sin saber de quién fiarte.»",
         "pasos": ("El encargo", "La traición", "La carrera final"),
         "giro": "La traición: {acecho} Alguien de confianza cambia de bando o se revela, y el plan se adelanta.",
@@ -331,6 +331,25 @@ ROLE_DECK = {
         "intenta cambiar las cosas y lo arriesga todo en ello",
     ],
 }
+# El resumen del paso Mundo es lo que el protagonista sabe al empezar (Miguel, 7 dic: «te enfrentas a Nai» desvelaba
+# a la traidora). Nombra al adversario solo si su papel es el de la trama y es abierto (venganza, golpe, competición…);
+# con un papel de ROLE_DECK (parece de tu lado, nadie lo sabe…) sale este, sin él
+SUMMARY_NO_FOE = ("«[Lo que pasa ahora] y, si nadie lo impide, [lo que está en juego]. Debes ir a [el primer lugar] "
+                  "para [el objetivo de la misión].»")
+SUMMARY_RULE = (" Solo lo que el protagonista sabe al empezar: sin el secreto, ni planes ocultos, traiciones o quién "
+                "está detrás de verdad.")
+
+
+def summary(setup: dict) -> str:
+    """La forma del resumen para el prompt del mundo, sin destripar al adversario si su papel es oculto."""
+    template = main(setup)["resumen"]
+    own = resolve({k: v for k, v in setup.items() if k != "papeles"})[0]["roles"].get("rostro_aprovecha")
+    dealt = (setup.get("papeles") or {}).get("rostro_aprovecha")
+    if "[rostro_aprovecha]" in template and dealt and dealt != own:
+        template = SUMMARY_NO_FOE
+    return template + SUMMARY_RULE
+
+
 def deal_roles(setup: dict, chosen_elements: list[str], rng) -> dict[str, str]:
     """El papel de cada rostro para este mundo: el de un elemento de personaje que haya salido (mentor, rival…,
     elements.cast_roles) o, si no, al azar entre el de la trama y los de ROLE_DECK."""
