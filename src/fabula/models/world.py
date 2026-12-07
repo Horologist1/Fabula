@@ -310,15 +310,35 @@ COZY_WORDS = ("cozy", "acogedor", "slice of life", "cuento", "hadas", "infantil"
 # si hay alguno de estos, manda lo oscuro (aunque también haya un cuento de hadas: entonces, un cuento oscuro)
 DARK_WORDS = ("oscur", "terror", "dark", "thriller", "postapocal", "gótic", "horror", "crimen", "noir", "macabr",
               "cruel", "violent", "sangr", "tortur")
-# qué significa cada intensidad (la reciben el creador del mundo y el narrador)
+# qué significa cada intensidad (la reciben el creador del mundo y el narrador). Miguel, 7 dic: la intensidad manda
+# también sobre el contenido: suave, sin violencia ni sexo explícitos; media, la violencia se ve y el sexo se corta;
+# intensa, violencia y sexo explícitos. Lo sexual va aparte (INTENSITY_SEX) porque depende del romance y la edad
 INTENSITY = {
-    "suave": ("lo violento y lo íntimo pasan fuera de plano o se insinúan; el miedo se sugiere, sin heridas ni "
-              "detalles crudos, y los conflictos se resuelven antes con palabras que con golpes"),
-    "media": "muestra la tensión, el peligro y la oscuridad, con detalles cuando aportan y sin recrearte",
-    "intensa": ("no suavices la oscuridad, el miedo ni la tensión: heridas, crueldad y deseo se ven con detalles "
-                "vívidos y dejan huella; los personajes pueden ser despiadados; siempre con calidad literaria. Intensa no "
-                "es repetir: cada golpe es nuevo y sale de lo que pasa, sin volver a imágenes ni frases de otros turnos"),
+    "suave": ("sin violencia ni sexo explícitos: lo violento y lo íntimo pasan fuera de plano o se insinúan; el miedo "
+              "se sugiere, sin heridas ni detalles crudos, y los conflictos se resuelven antes con palabras que con golpes"),
+    "media": "muestra la tensión, el peligro y la violencia, con detalles cuando aportan y sin recrearte en la sangre",
+    "intensa": ("no suavices la oscuridad, el miedo ni la tensión: violencia, heridas, crueldad y deseo explícitos, con "
+                "detalles vívidos que dejan huella; personajes que pueden ser despiadados; con calidad literaria. "
+                "Intensa no es repetir: cada golpe es nuevo, sin volver a imágenes ni frases de otros turnos"),
 }
+INTENSITY_SEX = {"media": "el deseo se nota, pero el sexo se corta antes (fundido a negro)",
+                 "intensa": "sexo explícito si la historia lleva a ello, solo entre adultos que consienten"}
+NO_SEX = "nada de sexo"
+NO_DEATH = "El protagonista no muere."
+
+
+def can_die(setup: dict) -> bool:
+    """Si el protagonista puede morir: lo ha marcado, juega con mecánicas y la intensidad no es suave (Miguel)."""
+    return setup.get("muerte") == "sí" and setup.get("mecanicas") != "no" and setup.get("intensidad") != "suave"
+
+
+def intensities(setup: dict) -> dict[str, str]:
+    """Qué significa cada intensidad en esta partida: lo sexual solo si hay romance y el protagonista es adulto
+    (con «Sin romance» o un menor, nada de sexo en ninguna), y, si no puede morir, que no muera."""
+    sex = setup.get("romance", "sí") != "no" and not is_minor(setup)
+    tail = "" if can_die(setup) else f". {NO_DEATH[:-1]}"
+    return {level: text + (f"; {INTENSITY_SEX[level] if sex else NO_SEX}" if level in INTENSITY_SEX else "") + tail
+            for level, text in INTENSITY.items()}
 
 
 def objectives(plot_verbs: str, rng=random) -> str:
@@ -1362,7 +1382,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
 def tone_line(setup: dict) -> str:
     return " ".join(filter(None, [
         f"Tono: {setup['tono']}." if setup.get("tono") else "",
-        f"Intensidad {setup['intensidad']}: {INTENSITY[setup['intensidad']]}."
+        f"Intensidad {setup['intensidad']}: {intensities(setup)[setup['intensidad']]}."
         if setup.get("intensidad") in INTENSITY else "",
         f"Evita por completo: {setup['evitar']}." if setup.get("evitar") else "",
     ]))

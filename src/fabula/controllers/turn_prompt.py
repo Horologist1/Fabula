@@ -18,7 +18,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps
 from fabula.models import rumors
 
@@ -226,6 +226,17 @@ def just_talk(text: str) -> bool:
     return is_roleplay(text) and not SOCIAL_RISK.search(text)
 
 
+# «Fundido a negro» (Miguel, 7 dic): el botón manda esta frase como turno del jugador, sin árbitro; la escena en
+# curso se salta, resumida en una frase, y la historia sigue después
+FADE_TEXT = "Fundido a negro."
+FADE_LINE = ("Fundido a negro: el jugador se salta la escena en curso. Cuéntala en una sola frase, sin detalles, y sigue "
+             "justo después, cuando ya ha pasado.")
+
+
+def is_fade(text: str) -> bool:
+    return text.strip().lower() == FADE_TEXT.lower()
+
+
 GENDER_WORD = ("ella", "él", "elle")
 PC_AGREE = {"ella": "quieta", "él": "quieto", "elle": "quiete"}  # con un ejemplo, se nota más
 MAX_PLACES = 8
@@ -279,7 +290,7 @@ class TurnPrompt:
         shape, used = deal_shape(style, state.get("formas", []), self.rng)  # la forma, como una baraja
         state["formas"] = used
         story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
-        intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), INTENSITY)
+        intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse), intensities(setup))
         if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
                                 epilogue, closing, shape,
                                 " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
@@ -796,7 +807,8 @@ class TurnPrompt:
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
-        parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
+        parts = [line for line in [FADE_LINE if is_fade(text) else "",
+                                   (f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
                                     f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
                                    self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",

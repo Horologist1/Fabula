@@ -318,6 +318,8 @@ class Adventure:
         steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
+        if setup.get("intensidad") == "suave":  # en suave, ni las graves se quedan para siempre (Miguel)
+            healed += conseq.heal(state.get("consecuencias") or [], "grave")
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
                     "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso"):
             state.pop(key, None)

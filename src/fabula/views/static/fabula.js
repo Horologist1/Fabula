@@ -164,6 +164,16 @@ for (const id of ["portraits", "ownPortraits", "portraitStyle"]) $(id).addEventL
 const pickedPortraitStyle = () => $("portraitStyle").value === "otro" ? $("portraitStyleOther").value.trim()
                                                                        : $("portraitStyle").value;
 chips($("intensity"), "radio", "intensity", ["suave", "media", "intensa"], ["media"]);
+// intensa: aviso de contenido adulto; suave: el protagonista no puede morir (como world.can_die)
+const INTENSE_NOTE = "Contenido adulto explícito: violencia y sexo con detalle. Solo para mayores de 18.";
+function showIntensity() {
+  const level = picked("intensity", "media");
+  $("intenseNote").hidden = level !== "intensa";
+  $("softNote").hidden = level !== "suave";
+  if (level === "suave") $("death").checked = false;
+  $("death").disabled = level === "suave";
+}
+$("intensity").addEventListener("change", showIntensity);
 chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
 chips($("settings"), "checkbox", "setting", SETTINGS, []);
 chips($("register"), "radio", "register", Object.keys(REGISTERS), ["neutro"]);
@@ -191,6 +201,7 @@ function showAges() {
   block("register", ["oscuro"]);
   block("intensity", ["intensa"]);
   block("genre", ["Romance"]);
+  showIntensity();
   limitGenres();
   // en «Tu personaje», la edad sigue en el mismo lado: el mundo ya está hecho para un menor o para un adulto
   [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
@@ -1454,6 +1465,8 @@ form.addEventListener("submit", (e) => {
   text.value = "";
   if (mechanics && currentId !== null) judgeAndPlay(question, false); else playTurn(question);
 });
+// «Fundido a negro»: se salta la escena en curso (turn_prompt.FADE_TEXT); sin árbitro, que no hay nada que arbitrar
+$("fadeBtn").onclick = () => { if (currentId !== null && !send.disabled) playTurn("Fundido a negro."); };
 // «Nota al narrador»: lo escrito en el cuadro no es una acción, sino una corrección (models/revise.py, ChatController.note)
 $("noteBtn").onclick = async () => {
   const note = text.value.trim(), id = currentId;
@@ -2602,7 +2615,9 @@ function voiceCards(now) {
           const r = await (await api("PUT", "/conversations/" + currentId + "/ajustes", { [key]: input.value })).json();
           Object.assign(now, r.ajustes || {});
           if (key === "narrador") example.textContent = NARRATORS[now.narrador] || "";
-          status.textContent = title + ": " + input.value + ". Se nota desde el próximo turno.";
+          status.textContent = title + ": " + input.value + ". Se nota desde el próximo turno."
+            + (key === "intensidad" && input.value === "intensa" ? " " + INTENSE_NOTE : "")
+            + (key === "intensidad" && input.value === "suave" ? " En suave, el protagonista no puede morir." : "");
         } catch (err) {
           status.textContent = "No se pudo guardar (" + err.message + ").";
         }

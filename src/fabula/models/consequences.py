@@ -11,11 +11,14 @@ LIGHT_TURNS = 5  # turnos que dura, como mucho, una consecuencia leve (antes se 
 KIND = {"Bastos": "física", "Copas": "social", "Espadas": "mental", "Oros": "mental"}  # Vigor, Empatía, Ingenio, Saber
 
 
-def severity(world_value: int, my_value: int) -> str:
+def severity(world_value: int, my_value: int, intensity: str = "media") -> str:
     """Cuánto has perdido: la carta del mundo menos la tuya. 1-3 (o si la tuya era más alta), leve; 4-6, moderada;
-    7 o más, grave."""
+    7 o más, grave. La intensidad pesa (Miguel): intensa, cuesta más (3-5 moderada, 6 o más grave); suave, nunca
+    grave (contratiempos que se arreglan)."""
     diff = world_value - my_value
-    return "grave" if diff >= 7 else "moderada" if diff >= 4 else "leve"
+    hard, mid = (6, 3) if intensity == "intensa" else (7, 4)
+    gravity = "grave" if diff >= hard else "moderada" if diff >= mid else "leve"
+    return "moderada" if intensity == "suave" and gravity == "grave" else gravity
 
 
 def empty() -> list:
@@ -77,5 +80,7 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.con
     s[1]["turno"] = 7
     assert [e["tipo"] for e in heal(s, "leve", before_turn=7)] == ["física"] and s[1] is not None  # la de este turno, no
     assert [e["tipo"] for e in heal(s, "leve")] == ["social"] and s[1] is None and s[2] is not None
+    assert severity(9, 3, "intensa") == "grave" and severity(5, 2, "intensa") == "moderada"
+    assert severity(11, 2, "suave") == "moderada"
     assert label({"gravedad": "leve", "tipo": "física", "texto": "un tobillo torcido"}) == "un tobillo torcido (física, leve)"
     print("ok")
