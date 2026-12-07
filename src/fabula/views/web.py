@@ -24,7 +24,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
-from fabula.models import elements, persona, tarot
+from fabula.models import elements, persona, share, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 from fabula.models.presets import Presets, export, export_folder
@@ -355,6 +355,38 @@ PresetName = Annotated[str, Field(min_length=1, max_length=60)]
 def list_presets(kind: PresetKind):
     """Los nombres de las configuraciones guardadas de ese tipo."""
     return {"nombres": presets.names(kind)}
+
+
+class ShareMessage(BaseModel):
+    rol: Literal["user", "assistant", "note", "tarot", "thought"]
+    texto: str = Field(max_length=20000)
+
+
+class ShareBody(BaseModel):
+    mensajes: list[ShareMessage] = Field(min_length=1, max_length=2000)
+    titulo: str = Field(default="", max_length=120)
+    guardar: bool = True  # False: solo el texto, para copiarlo
+
+
+@app.post("/conversations/{conversation_id}/compartir")
+def share_story(conversation_id: int, body: ShareBody):
+    """«Compartir»: los mensajes elegidos (un turno, una escena o toda la partida) en una página HTML con los
+    retratos de quien sale, en Descargas, y el Explorador la enseña marcada. También devuelve el texto plano."""
+    conversation = controller.get(conversation_id)
+    if conversation is None:
+        raise HTTPException(404, "Partida no encontrada")
+    hero, world, portraits = controller.share_info(conversation_id)
+    messages = [m.model_dump() for m in body.mensajes]
+    if not body.guardar:
+        return {"texto": share.plain(messages, hero)}
+    title = body.titulo.strip() or conversation.title
+    subtitle = " · ".join(filter(None, [hero, world]))
+    path = share.free_name(export_folder(), f"Fábula - {title}", ".html")
+    path.write_text(share.page(title, subtitle, messages, portraits, hero), encoding="utf-8")
+    if hasattr(os, "startfile"):  # solo Windows: abre el Explorador con el fichero marcado
+        import subprocess
+        subprocess.Popen(["explorer", "/select,", str(path)])
+    return {"ruta": str(path), "texto": share.plain(messages, hero)}
 
 
 class PresetExport(BaseModel):

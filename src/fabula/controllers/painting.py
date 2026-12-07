@@ -105,6 +105,16 @@ class Painting:
         sections = {LOOKS: setup.get("aspecto") or setup.get("quien", ""), PRONOUNS: setup.get("pronombres", "")}
         return Character(setup.get("nombre") or "Protagonista", who, {k: v for k, v in sections.items() if v})
 
+    def share_info(self, conversation_id: int) -> tuple[str, str, list[tuple[str, Path]]]:
+        """Para «Compartir»: (tu nombre, el del mundo, [(nombre, retrato)] de ti y de cada personaje con retrato)."""
+        story = self.story(conversation_id)
+        setup = story.load_setup() or {}
+        folder = self._portraits_dir(story)
+        hero = setup.get("nombre", "")
+        portraits = [(hero, folder / PROTAGONIST_FILE)] if hero else []
+        portraits += [(c.name, self._portrait_path(story, c)) for c in story.characters.all()]
+        return hero, (setup.get("mundo") or {}).get("nombre", ""), [(n, p) for n, p in portraits if p.is_file()]
+
     def _portrait_target(self, story: Story, setup: dict, name: str) -> tuple[Character, Path] | None:
         """(personaje, archivo de su retrato) para ese nombre; la protagonista va en «protagonista.png»."""
         if setup.get("nombre") and same_person(name, setup["nombre"]):

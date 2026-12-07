@@ -27,6 +27,7 @@
       <!-- un solo botón (Miguel, 7 dic): abre arriba el panel con guardar, cargar, exportar e importar -->
       <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar la configuración de lo que tienes delante: el formulario o «Tu personaje»">Configuraciones</button>
       <button class="ghost" id="stageToggle" title="Mostrar u esconder los personajes que están en escena" hidden>En escena</button>
+      <button class="ghost" id="shareBtn" title="Elige qué mensajes compartir (un turno, una escena o toda la partida) y cópialos o guárdalos como página" hidden>Compartir</button>
       <button class="ghost" id="folder" title="Fichas: personajes, lugares, mundo y diario de la partida" hidden>Información</button>
       <button class="ghost danger" id="clear" title="Vuelve a empezar desde el prólogo, con el mismo mundo, personaje y configuración" hidden>Reiniciar partida</button>
     </div>
@@ -295,6 +296,16 @@
     </div>
   </form>
   <div id="trial" hidden aria-live="polite"></div>
+  <!-- «Compartir»: pulsa los mensajes que quieras (Mayús+clic, un tramo) y cópialos o guárdalos como página -->
+  <div id="shareBar" hidden role="toolbar" aria-label="Compartir">
+    <span id="shareCount">Nada elegido</span>
+    <button type="button" class="link" id="shareAll">Todo</button>
+    <button type="button" class="link" id="shareNone">Nada</button>
+    <span class="spacer"></span>
+    <button type="button" class="ghost" id="shareCancel">Cancelar</button>
+    <button type="button" class="ghost" id="shareCopy">Copiar texto</button>
+    <button type="button" id="shareSave">Guardar página</button>
+  </div>
 </main>
 <section id="stage" hidden aria-label="Personajes en escena">
   <div class="stage-head"><h2>En escena</h2><button id="stageClose" aria-label="Esconder los personajes en escena" title="Esconder">×</button></div>

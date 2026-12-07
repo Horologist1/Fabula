@@ -47,7 +47,7 @@ async function refreshList() {
   }));
   if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
   $("deleteAll").hidden = !items.length;
-  $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
+  $("clear").hidden = $("folder").hidden = $("shareBtn").hidden = !items.some((c) => c.id === currentId);
 }
 
 // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
@@ -1433,6 +1433,7 @@ function newConversation() {
 }
 
 async function openConversation(id, restarted = false) {  // restarted: reiniciada, vuelve a empezar sin el creador
+  if (sharing) stopSharing();  // lo elegido era de la otra partida
   const conv = await (await api("GET", "/conversations/" + id)).json();
   currentId = id;
   $("sheets").hidden = true;  // las fichas, cerradas al entrar: se abren con «Información», arriba (Miguel)
@@ -3065,6 +3066,102 @@ text.addEventListener("keydown", (e) => {
 $("new").onclick = newConversation;
 $("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
+
+// --- Compartir (Miguel, 7 dic): un turno, una escena o toda la partida, como texto o como página con retratos ---
+// Se eligen los mensajes pulsándolos (Mayús+clic: todo el tramo). Desde un mensaje del narrador, «Compartir» ya
+// trae ese turno elegido (tu acción y lo que se narra); desde la barra de arriba, toda la partida.
+const SHARE_ROLES = ["user", "assistant", "note", "tarot", "thought"];
+let sharing = false, lastPicked = null;
+const shareables = () => [...log.children].filter((m) => m.classList.contains("msg") && SHARE_ROLES.some((r) => m.classList.contains(r)));
+const roleOf = (m) => SHARE_ROLES.find((r) => m.classList.contains(r));
+function shareText(m) {  // lo que se ve, sin el botón de compartir
+  const copy = m.cloneNode(true);
+  copy.querySelectorAll(".share-one").forEach((b) => b.remove());
+  return roleOf(m) === "user" ? copy.textContent : copy.innerText.replace(/\n{3,}/g, "\n\n");
+}
+function pickedMessages() { return shareables().filter((m) => m.classList.contains("picked")).map((m) => ({ rol: roleOf(m), texto: shareText(m).trim() })).filter((m) => m.texto); }
+function shareCount() {
+  const n = log.querySelectorAll(".msg.picked").length;
+  $("shareCount").textContent = n ? n + (n === 1 ? " mensaje elegido" : " mensajes elegidos") : "Pulsa los mensajes que quieras compartir";
+  $("shareCopy").disabled = $("shareSave").disabled = !n;
+}
+function startSharing(picked) {
+  sharing = true;
+  document.body.classList.add("sharing");
+  shareables().forEach((m) => m.classList.toggle("picked", picked.includes(m)));
+  lastPicked = picked[picked.length - 1] || null;
+  $("shareBar").hidden = false;
+  shareCount();
+}
+function stopSharing() {
+  sharing = false;
+  document.body.classList.remove("sharing");
+  log.querySelectorAll(".msg.picked").forEach((m) => m.classList.remove("picked"));
+  $("shareBar").hidden = true;
+}
+$("shareBtn").onclick = () => sharing ? stopSharing()
+  : startSharing(shareables().filter((m) => m.classList.contains("user") || m.classList.contains("assistant")));
+$("shareCancel").onclick = stopSharing;
+$("shareAll").onclick = () => { shareables().forEach((m) => m.classList.add("picked")); shareCount(); };
+$("shareNone").onclick = () => { log.querySelectorAll(".msg.picked").forEach((m) => m.classList.remove("picked")); shareCount(); };
+log.addEventListener("click", (e) => {
+  const one = e.target.closest(".share-one");
+  if (one) {  // «Compartir» de un mensaje del narrador: ese turno (tu acción de antes y lo narrado)
+    const m = one.closest(".msg"), all = shareables(), i = all.indexOf(m);
+    const prev = all.slice(0, i).reverse().find((x) => x.classList.contains("user") || x.classList.contains("assistant"));
+    startSharing(prev && prev.classList.contains("user") ? [prev, m] : [m]);
+    return;
+  }
+  if (!sharing) return;
+  const m = e.target.closest(".msg");
+  if (!m || !shareables().includes(m) || e.target.closest("a, button")) return;
+  e.preventDefault();
+  if (e.shiftKey && lastPicked) {  // el tramo entero, de la última elegida a esta
+    const all = shareables(), [a, b] = [all.indexOf(lastPicked), all.indexOf(m)].sort((x, y) => x - y);
+    all.slice(a, b + 1).forEach((x) => x.classList.add("picked"));
+  } else m.classList.toggle("picked");
+  lastPicked = m;
+  shareCount();
+});
+log.addEventListener("mouseover", (e) => {  // el botón aparece al pasar por un mensaje del narrador ya terminado
+  const m = e.target.closest(".msg.assistant");
+  if (!m || sharing || m.querySelector(".share-one") || send.disabled && m === log.lastElementChild) return;
+  const b = el("button", "share-one", "Compartir");
+  b.type = "button";
+  b.title = "Compartir este turno (después puedes añadir o quitar mensajes)";
+  m.append(b);
+});
+async function copyText(textToCopy) {
+  try { await navigator.clipboard.writeText(textToCopy); return true; }
+  catch {  // la ventana de la app a veces no deja usar el portapapeles moderno
+    const area = el("textarea");
+    area.value = textToCopy;
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  }
+}
+$("shareCopy").onclick = async () => {
+  let ok = false;
+  try {
+    const r = await (await api("POST", "/conversations/" + currentId + "/compartir", { mensajes: pickedMessages(), guardar: false })).json();
+    ok = await copyText(r.texto);
+  } catch { /* sin copiar */ }
+  $("shareCount").textContent = ok ? "Copiado: pégalo donde quieras" : "No se pudo copiar";
+};
+$("shareSave").onclick = async () => {
+  $("shareSave").disabled = true;
+  try {
+    const r = await (await api("POST", "/conversations/" + currentId + "/compartir", { mensajes: pickedMessages() })).json();
+    stopSharing();
+    bubble("note", "Guardada para compartir: " + r.ruta + " (se abre en cualquier navegador o móvil).");
+  } catch (err) {
+    $("shareCount").textContent = "No se pudo guardar (" + err.message + ")";
+    $("shareSave").disabled = false;
+  }
+};
 $("openFolder").onclick = openFolder;
 $("deleteAll").onclick = deleteAll;
 $("menu").onclick = () => {
