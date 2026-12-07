@@ -156,3 +156,21 @@ def test_cada_semilla_da_otra_cara_salvo_lo_que_diga_el_aspecto():
     assert len(faces) > 40 and all(" hair " in f for f in faces)
     assert " hair " not in portraits.variation(3, "pelo rizado y pelirrojo") and "skin" not in portraits.variation(3, "piel oscura")
     assert portraits.prompt(ilo, {}, 1) != portraits.prompt(ilo, {}, 2)
+
+def test_el_mundo_que_escribe_el_jugador_manda_en_el_retrato():
+    """Partida de Sanae (7 dic): con Fantasía, Histórica y «Japon feudal fantástico», solo contaban las dos primeras
+    y, sin aspecto en la ficha, salió una pelirroja con capa de aventurera medieval."""
+    setup = {"nombre": "Sanae", "pronombres": "ella", "edad": "20 a 25 años",
+             "ambientacion": ["Fantasía", "Histórica", "Japon feudal fantástico"],
+             "situacion": "Japon feudal fantástico inspirado en época Edo con casas feudales"}
+    sanae = Character("Sanae", "heredera de la casa Teshima", {PRONOUNS: "ella"})
+    for seed in range(0, 4000, 97):
+        text = portraits.prompt(sanae, setup, seed)
+        assert "época Edo" in text and "Fantasy world: medieval" not in text and "cloak" not in text
+        assert not any(f"{color} hair" in text for color in portraits.HAIR_COLORS)
+        assert "Who they are (in Spanish): heredera" in text and "Appearance (in Spanish)" not in text
+    assert text.count("Japon feudal fantástico") == 1  # la ambientación propia, dentro de la idea: una vez
+    assert "World: Japon feudal" in short_prompt(sanae, setup, 7) and "jacket" not in short_prompt(sanae, setup, 7)
+    # sin mundo propio, como siempre
+    plain = {k: v for k, v in setup.items() if k not in ("situacion",)} | {"ambientacion": ["Fantasía"]}
+    assert "Fantasy world: medieval" in portraits.prompt(sanae, plain, 7) and portraits.own_world(plain) == ""

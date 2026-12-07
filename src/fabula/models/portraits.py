@@ -102,6 +102,25 @@ SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax
 COZY_LOOK = ("cozy", "slice of life", "acogedor", "costumbrista")
 
 
+# las ambientaciones del formulario; cualquier otra la escribió el jugador («Japón feudal fantástico»)
+KNOWN_SETTINGS = ("fantasía", "ciencia ficción", "cuento de hadas", "postapocalíptica", "cyberpunk", "histórica",
+                  "contemporánea urbana", "pueblo o vida rural", "instituto o universidad", "guerra")
+OWN_WORLD_MAX = 220
+
+
+def own_world(setup: dict) -> str:
+    """Lo que el jugador escribió de su mundo: sus ambientaciones propias y «Tu idea del mundo». Partida de Sanae
+    (7 dic): «Japón feudal fantástico» se perdía (solo contaban las dos primeras, Fantasía e Histórica) y sin aspecto
+    en la ficha salió una pelirroja de capa medieval."""
+    parts = [s.strip() for s in setup.get("ambientacion") or [] if s.strip() and s.strip().lower() not in KNOWN_SETTINGS]
+    idea = str(setup.get("situacion") or "").strip()
+    if idea:
+        parts.append(idea)
+    parts = [p for i, p in enumerate(parts)  # sin repetir: la ambientación suele estar dentro de la idea
+             if not any(p.lower() in q.lower() for j, q in enumerate(parts) if j != i and (len(q) > len(p) or j < i))]
+    return _cut("; ".join(p.rstrip(". ") for p in parts), OWN_WORLD_MAX)
+
+
 def setting_looks(setup: dict) -> list[tuple[str, str]]:
     """[(cómo se ve ese mundo, qué hay detrás)] de cada ambientación elegida (como mucho dos); si no hay ninguna que
     se reconozca, del tipo de historia (una historia cozy, aunque no tenga ambientación)."""
@@ -159,15 +178,18 @@ def _pick(items: list, n: int, salt: int) -> str:
     return items[(n // salt) % len(items)] if salt else items[n % len(items)]
 
 
-def variation(n: int, looks: str = "") -> str:
+def variation(n: int, looks: str = "", native: bool = False) -> str:
     """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
-    aspecto)."""
+    aspecto). `native`: el jugador describió su mundo; el color de pelo y la piel, los de su gente (no al azar)."""
     low = looks.lower()
     face = [pick for words, pick in ((FACE_WORDS, _pick(FACES, n, 3)), (EYE_WORDS, _pick(EYES, n, 11)),
                                      (NOSE_WORDS, _pick(NOSES, n, 17))) if not any(w in low for w in words)]
     if not any(w in low for w in HAIR_WORDS):
-        face.append(f"{_pick(HAIR_COLORS, n, 29)} hair {_pick(HAIRS, n, 37)}")
-    if not any(w in low for w in SKIN_WORDS):
+        color = "hair in a color common among the people of that world," if native else f"{_pick(HAIR_COLORS, n, 29)} hair"
+        face.append(f"{color} {_pick(HAIRS, n, 37)}")
+    if native and not any(w in low for w in SKIN_WORDS):
+        face.append("skin and features like the people of that world")
+    elif not any(w in low for w in SKIN_WORDS):
         face.append(_pick(SKINS, n, 41))
     features = f" Facial features: {', '.join(face)}." if face else ""
     return (f"{_pick(SHOTS, n, 5)}, {_pick(POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
@@ -225,11 +247,17 @@ CLOTHING_WORDS = ("viste", "lleva", "ropa", "túnica", "traje", "abrigo", "chaqu
                   "jubón", "corsé", "pantal", "falda", "botas", "capucha", "bata", "gabardina", "chaleco")
 
 
+# con un mundo propio, sin prendas de aquí: «camisa, chaqueta o capa» vestía a una dama de Edo de aventurera medieval
+COVERED_NATIVE = "Dressed in several layers of the clothing typical of that world, closed up to the neck."
+
+
 def wardrobe(setup: dict, looks: str = "", romantic: bool = False) -> str:
     """La regla del vestuario: la de la ambientación (si el aspecto no dice cómo viste) y la intensidad."""
     intensity = INTENSITY_LOOK.get(setup.get("intensidad"), COVERED)
     if romantic and setup.get("intensidad") == "intensa":
         intensity = ROMANTIC_LOOK
+    if own_world(setup):
+        intensity = intensity.replace(COVERED, COVERED_NATIVE)
     if any(w in looks.lower() for w in CLOTHING_WORDS):  # lo que no diga el aspecto lo rellenaba con sus clichés
         return f"Clothes as their appearance says. {intensity}"
     return intensity
@@ -272,16 +300,23 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
     who = character.description
     custom = (setup.get("estilo_retratos") or "").strip() not in ("", *ART_STYLES)  # su estilo, sin paleta nuestra
     worlds = setting_looks(setup)
+    world = own_world(setup)  # el mundo que escribió el jugador manda sobre el genérico (la fantasía medieval)
+    setting = (f"Their world, described by the player in Spanish; their looks, clothes and background belong to it: "
+               f"{world}." if world else " ".join(look for look, _ in worlds))
+    background = "a place from that world" if world else worlds[0][1]
     expression = (f"Their expression and gesture show their personality ({who.rstrip('.')}); for instance "
                   f"{_pick(EXPRESSIONS, n, 13)}." if who and who != looks else
                   f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
     return " ".join(filter(None, [
         # el aspecto de la ficha, antes que lo sorteado: lo que dice tu descripción es lo que tiene que salir
-        art_style(setup), subject(character, setup), f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}.",
-        variation(n, looks), expression,
-        " ".join(look for look, _ in worlds), "" if custom else MOODS[tint(setup)],
+        art_style(setup), subject(character, setup),
+        # sin aspecto en la ficha (tu personaje, si no lo escribiste), lo que es: no es su aspecto
+        (f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}." if character.sections.get(LOOKS) else
+         f"Who they are (in Spanish): {looks.rstrip('. ')}." if looks else ""),
+        variation(n, looks, native=bool(world)), expression,
+        setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
-        f"Background: {worlds[0][1]}, softly blurred and painterly, so the character stands out.", HANDS]))
+        f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS]))
 
 
 FANTASY_LOOKS = ("Fantasy world", "Fairy-tale world")
@@ -379,8 +414,11 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
     head = " ".join([art_style_en(setup), TINTS_EN[tint(setup)],
                      f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
                      f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.",
-                     ", ".join(look.split(":")[0] for look, _ in setting_looks(setup)) + ".",
-                     ROMANTIC_EN if romantic else CLOTHES_EN,
+                     (f"World: {_cut(own_world(setup), 90)}." if own_world(setup) else
+                      ", ".join(look.split(":")[0] for look, _ in setting_looks(setup)) + "."),
+                     (ROMANTIC_EN if romantic else CLOTHES_EN).replace(  # con mundo propio, su ropa
+                         "buttoned shirt, high neckline, jacket or coat", "clothes of that world, high neckline")
+                     if own_world(setup) else ROMANTIC_EN if romantic else CLOTHES_EN,
                      GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]).strip()
     room = API_PROMPT_MAX - len(head) - 1
     looks = dressed(character.sections.get(LOOKS, "") or character.description)

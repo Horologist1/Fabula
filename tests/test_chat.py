@@ -1132,7 +1132,8 @@ def test_retratos_una_tanda_por_los_que_faltan(tmp_path):
 
     def painter(jobs):
         for path, text, seed in jobs:
-            assert "Appearance (in Spanish)" in text and seed >= 0
+            # sin aspecto (tu personaje, si no lo escribiste), lo que eres: «Who they are»
+            assert ("Appearance (in Spanish)" in text or "Who they are (in Spanish)" in text) and seed >= 0
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"png")
             painted.append(path.name)
