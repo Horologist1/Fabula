@@ -148,7 +148,7 @@ def to_anthropic(messages: list[Message]) -> tuple[list[str], list[dict]]:
     return system, turns
 
 
-def _error(e: anthropic.APIError) -> str:
+def _error(e: "anthropic.APIError") -> str:  # entre comillas: sin el paquete instalado, Fábula arranca igual
     """Un mensaje que se entienda, como api_client._api_error."""
     message = getattr(e, "message", "") or str(e)
     if isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):

@@ -3308,7 +3308,11 @@ function learnNames(data) {
 function markNames(root) {
   root.querySelectorAll("span.kw").forEach((s) => s.replaceWith(s.textContent));  // desmarcar lo de antes
   root.normalize();
-  const set = names.exact, marked = new Set();  // todas las veces; la primera de cada turno, en color (Miguel)
+  // todas las veces; en rosa solo la primera de toda la partida (Miguel): lo que ya salió en un turno anterior, subrayado
+  const set = names.exact, marked = new Set(
+    [...log.querySelectorAll(".msg.assistant .kw")]
+      .filter((k) => !root.contains(k) && (k.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING))
+      .map((k) => k.dataset.kw));
   if (namesOn && set?.re) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => n.parentElement.closest(".kw, a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });

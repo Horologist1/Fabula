@@ -361,7 +361,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .msg .kw { cursor: help; border-bottom: 1px dotted var(--accent); color: var(--accent); font-weight: 600; outline: none; }
 .msg .kw:hover, .msg .kw:focus-visible { border-bottom-style: solid; }
 .msg .kw.l { font-weight: inherit; font-style: italic; }
-.msg .kw.again { color: inherit; font-weight: inherit; border-bottom-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.msg .kw.again { color: inherit; font-weight: inherit; border-bottom-color: color-mix(in srgb, var(--muted) 70%, transparent); }
 .msg .kw { cursor: pointer; }
 .msg .kw.m { color: inherit; font-weight: inherit; cursor: help; border-bottom: 1px dotted var(--muted); }
 .card.flash { animation: card-flash 1.4s ease-out; }
