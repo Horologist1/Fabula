@@ -10,7 +10,7 @@ from pathlib import Path
 from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import (CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
-from fabula.models.conversation import Conversation, Message
+from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
@@ -37,6 +37,7 @@ from fabula.models.steps import step_faces, step_goal, mission_index, refresh_go
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
 RECENT_TURNS_BIG = 16    # con una IA de internet (contexto grande), turnos que el narrador recibe enteros
 BIG_HISTORY = 16000      # a partir de este historial (tokens), se usa RECENT_TURNS_BIG
+KEEP_MESSAGES = 5        # el mensaje del jugador y los dos turnos anteriores van siempre enteros al narrador
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 HINT_PROMPT = """\
 Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
@@ -739,7 +740,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling, recent)
         setup_now = story.load_setup() or {}
         conversation.add("user", text)
-        window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0))
+        ratio = state.get("car_token") or CHARS_PER_TOKEN
+        window = conversation.context_window(self.history_tokens, extra, tail, skip=state.get("resumidos", 0),
+                                             keep=KEEP_MESSAGES, chars_per_token=ratio)
         fits = sum(1 for m in window if m.role in ("user", "assistant")) - 1  # turnos anteriores que han cabido…
         if fits >= len(conversation.turns()) - state.get("resumidos", 0) - 1:  # …si no ha quedado ninguno fuera
             fits = None
@@ -797,7 +800,20 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             echo["vuelto"] = True
             state["eco_aviso"] = decisions.reveal_line(echo)
         state["cabian"] = fits  # para que el resumen alcance a lo que se ha quedado fuera (_summarize_old_turns)
+        if measured := self._calibrate(window):
+            state["car_token"] = measured
         story.save_state(state)
+
+    def _calibrate(self, window: list[Message]) -> float | None:
+        """Caracteres por token del último envío al narrador, según lo que contó la IA (Ollama o la API), entre
+        3 y CHARS_PER_TOKEN_MAX. Con 3 fijos, Gemma creía llena una ventana medio vacía (tanda 3: 4.400 tokens
+        de 8.192) y el narrador acababa sin ver ni su turno anterior. None si la IA no lo dice."""
+        used = getattr(self.client, "last_usage", None)
+        tokens = used.get("contexto") if isinstance(used, dict) else None
+        if not isinstance(tokens, int) or tokens <= 0:
+            return None
+        chars = sum(len(m.content) for m in window)
+        return round(min(CHARS_PER_TOKEN_MAX, max(CHARS_PER_TOKEN, chars / tokens)), 2)
 
     # --- llamadas a la IA de texto: medir y esperar a la tarjeta (retratos en painting.py, pruebas en trials.py) ---
 

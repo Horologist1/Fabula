@@ -2191,3 +2191,26 @@ def test_objeto_especial_da_una_carta_mas_y_se_pierde(tmp_path):
     story.save_state(story.load_state() | {"prueba": {}})
     play(controller, conv.id, "Lo tiro al río")
     assert story.load_state()["especiales"] == []
+
+
+def test_el_narrador_ve_siempre_sus_dos_ultimos_turnos_aunque_esten_resumidos_o_no_quepan():
+    # tanda 3 con Gemma: el resumen cubría casi todo y lo fijo «llenaba» la ventana; el narrador no veía su turno anterior
+    conv = Conversation("x" * 30000)
+    for i in range(6):
+        conv.add("user", f"jugador {i}")
+        conv.add("assistant", f"narrador {i} " + "y" * 3000)
+    conv.add("user", "ahora")
+    window = conv.context_window(max_tokens=6144, skip=12, keep=5)
+    sent = [m.content for m in window if m.role in ("user", "assistant")]
+    assert sent[0] == "jugador 4" and sent[-1] == "ahora" and len(sent) == 5
+
+
+def test_con_los_caracteres_por_token_medidos_caben_mas_turnos():
+    conv = Conversation("x" * 15000)
+    for i in range(10):
+        conv.add("user", f"jugador {i}")
+        conv.add("assistant", "y" * 1200)
+    conv.add("user", "ahora")
+    few = len(conv.context_window(max_tokens=6144))
+    more = len(conv.context_window(max_tokens=6144, chars_per_token=4.2))
+    assert more > few
