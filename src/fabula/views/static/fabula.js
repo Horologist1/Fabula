@@ -231,7 +231,8 @@ let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo q
 const actOf = (a) => (a && !freeSpread() ? " (" + a.split(" · ")[0] + ")" : "");  // en el modo libre no hay actos
 const freeSpread = () => ($("duration")?.isConnected && isFree()) || freeGame;
 const spreadCard = (c) => ({ ...c, puesto: c.titulo, significado: c.lectura, titulo: c.n + " · " + c.titulo + actOf(c.acto),
-                             lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase() + "." : "") });
+                             lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase()
+                             + (/invertida/i.test(c.carta) ? ", en tu contra." : ", a tu favor.") : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
 const ownElement = () => (isFree() ? "" : $("ownElement").value.trim());  // el elemento escrito: ocupa un hueco (elements.OWN)
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
@@ -278,13 +279,10 @@ function showStorySpread(name) {
   $("storyReading").replaceChildren(...spreadReading(formSpread));
   linkReading($("storyCards"), $("storyReading"));
 }
-// Una tirada como en el formulario, en cualquier paso (Miguel, 7 dic: «unificar tiradas»): la mesa y, debajo, su lectura
-function spreadWithReading(cards, slots, duration) {
-  const table = el("div"), list = el("div", "spread-reading"), box = el("div", "draw-layout");
-  table.append(...spreadTable(cards, slots, duration));
-  list.append(...spreadReading(cards));
-  linkReading(table, list);
-  box.append(table, list);
+// Tu mundo y Antes de empezar (Miguel, 7 dic: no repetir la lectura): solo la mesa; cada carta da su lectura en el globo
+function spreadOnly(cards, slots, duration) {
+  const box = el("div", "draw-layout");
+  box.append(...spreadTable(cards, slots, duration), el("small", "wv-hint", "Pasa el ratón por una carta para leerla."));
   return box;
 }
 // Al pasar el ratón por una carta se ilumina su lectura, y al revés: así se lee de un vistazo qué es cada una
@@ -1051,7 +1049,7 @@ function worldView(m, acts = [], story = null) {
   // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
   if (story?.tirada?.length || acts.length) {
     const table = story?.tirada?.length
-      ? [spreadWithReading(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media")] : [];
+      ? [spreadOnly(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media")] : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
                        m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión; la que abre cada acto trae además un elemento de la historia.", ...table,
                        acts.length && actsView(acts)));
@@ -1229,7 +1227,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     table.append(column("Tu personalidad", line));
   }
   if (lastStory?.tirada?.length) table.append(column("Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : ""),
-                                                     spreadWithReading(lastStory.tirada.map(spreadCard), lastStory.huecos,
+                                                     spreadOnly(lastStory.tirada.map(spreadCard), lastStory.huecos,
                                                                        lastSetup.duracion || "media")));
   if (table.children.length) { cards.append(el("h4", null, "Tus cartas"), table); grid.append(cards); }
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
