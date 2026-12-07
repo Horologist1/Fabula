@@ -54,3 +54,32 @@ def test_la_ia_pinta_a_la_protagonista_con_su_aspecto(tmp_path):
     assert "/retratos/protagonista.png" in r["retrato"]
     path, prompt, _ = jobs[0]
     assert path.name == "protagonista.png" and "pelo rapado" in prompt and "The character is a woman" in prompt
+
+
+def test_si_cambias_tu_descripcion_tu_retrato_se_repinta(tmp_path):
+    """Miguel: tu retrato tiene que coincidir con tu descripción. Si la cambias después de pintarlo, se repinta;
+    si la imagen la pusiste tú, se respeta."""
+    jobs = []
+
+    def painter(batch):
+        jobs.extend(batch)
+        for path, _, _ in batch:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(JPG)
+
+    controller, cid, story = game(tmp_path)
+    controller.painter = painter
+    story.save_setup(story.load_setup() | {"imagenes": "sí", "aspecto": "pelo rapado, ojos verdes"})
+    controller.paint_portraits(cid)
+    assert {p.name for p, _, _ in jobs} == {"protagonista.png", "nela.png"}
+    assert "follow it closely: pelo rapado, ojos verdes" in jobs[0][1]
+    from fabula.models.portraits import EYES, variation  # lo que dice tu descripción no se sortea
+    assert not any(e in variation(n, "pelo rapado, ojos verdes") for e in EYES for n in range(50))
+    jobs.clear()
+    assert controller.paint_portraits(cid)["pintados"] == []  # nada cambió: nada que pintar
+    story.save_setup(story.load_setup() | {"aspecto": "melena rubia y gafas"})
+    assert controller.paint_portraits(cid)["pintados"] == ["Aria"] and "melena rubia" in jobs[0][1]
+    jobs.clear()
+    controller.set_portrait(cid, "Aria", JPG)
+    story.save_setup(story.load_setup() | {"aspecto": "barba larga"})
+    assert controller.paint_portraits(cid)["pintados"] == [] and not jobs

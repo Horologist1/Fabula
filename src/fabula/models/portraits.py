@@ -8,7 +8,7 @@ historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
 - Todos con rasgos armoniosos; tu personaje y el interés romántico, guapos de verdad (si tu personaje es adulto).
   Tu retrato lleva la edad del formulario.
 - Semilla al azar cada vez que se pinta: de ella salen encuadre, pose, luz, color, expresión y rasgos de la cara
-  (forma, ojos, nariz, pelo y piel, solo los que no diga el aspecto). La expresión sigue a su carácter.
+  (forma, ojos, nariz, pelo y piel, solo los que no diga el aspecto: el aspecto va antes y manda). La expresión sigue a su carácter.
 - El género va explícito, según sus pronombres: si el aspecto no lo dejaba claro, una mujer podía salir pintada
   como un hombre.
 - Sin el nombre del personaje ni palabras como «carta» o «libro»: el modelo las dibuja. El marco y el nombre los
@@ -148,6 +148,9 @@ SKINS = ["fair skin", "olive skin", "light brown skin", "deep brown skin", "pale
          "warm golden skin"]
 HAIR_WORDS = ("pelo", "cabell", "calv", "rapad", "trenza", "melena", "rizos", "coleta", "moño", "rubi", "pelirroj",
               "moren", "canos", "flequillo")
+FACE_WORDS = ("cara", "rostro", "mandíbula", "mentón", "barbilla", "pómulo", "facciones")
+EYE_WORDS = ("ojo", "mirada")
+NOSE_WORDS = ("nariz",)
 SKIN_WORDS = ("piel", "tez", "pecas", "bronce", "pálid", "tostad")
 
 
@@ -160,13 +163,15 @@ def variation(n: int, looks: str = "") -> str:
     """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
     aspecto)."""
     low = looks.lower()
-    face = [_pick(FACES, n, 3), _pick(EYES, n, 11), _pick(NOSES, n, 17)]
+    face = [pick for words, pick in ((FACE_WORDS, _pick(FACES, n, 3)), (EYE_WORDS, _pick(EYES, n, 11)),
+                                     (NOSE_WORDS, _pick(NOSES, n, 17))) if not any(w in low for w in words)]
     if not any(w in low for w in HAIR_WORDS):
         face.append(f"{_pick(HAIR_COLORS, n, 29)} hair {_pick(HAIRS, n, 37)}")
     if not any(w in low for w in SKIN_WORDS):
         face.append(_pick(SKINS, n, 41))
+    features = f" Facial features: {', '.join(face)}." if face else ""
     return (f"{_pick(SHOTS, n, 5)}, {_pick(POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
-            f"{_pick(COLORS, n, 53)}. Facial features: {', '.join(face)}.")
+            f"{_pick(COLORS, n, 53)}.{features}")
 
 
 def tint(setup: dict) -> str:
@@ -271,8 +276,9 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
                   f"{_pick(EXPRESSIONS, n, 13)}." if who and who != looks else
                   f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
     return " ".join(filter(None, [
-        art_style(setup), subject(character, setup), variation(n, looks),
-        f"Appearance (in Spanish): {looks.rstrip('. ')}.", expression,
+        # el aspecto de la ficha, antes que lo sorteado: lo que dice tu descripción es lo que tiene que salir
+        art_style(setup), subject(character, setup), f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}.",
+        variation(n, looks), expression,
         " ".join(look for look, _ in worlds), "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
         f"Background: {worlds[0][1]}, softly blurred and painterly, so the character stands out.", HANDS]))

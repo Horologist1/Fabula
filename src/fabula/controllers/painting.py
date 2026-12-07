@@ -9,6 +9,7 @@ from fabula.models.story import Story
 from fabula.models import portraits
 from fabula.models.world import definers
 
+PROTAGONIST_LOOKS = "protagonista.txt"  # con qué descripción se pintó tu retrato («propio»: lo pusiste tú)
 PROTAGONIST_FILE = "protagonista.png"  # su retrato (no tiene ficha); ningún personaje se llama así por slug
 PORTRAIT_MAX_BYTES = 8 * 1024 * 1024  # retratos que pone el jugador (la página ya los reduce antes de enviarlos)
 IMAGE_SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")  # PNG, JPG, GIF y WEBP (RIFF…WEBP)
@@ -51,7 +52,7 @@ class Painting:
         targets = [(c, self._portrait_path(story, c)) for c in story.characters.all()]
         if setup.get("nombre"):  # también el tuyo, en la misma tanda (cada tanda arranca y para el motor)
             targets.insert(0, (self._protagonist(setup), self._portraits_dir(story) / PROTAGONIST_FILE))
-        missing = [(c, path) for c, path in targets if not path.exists()]
+        missing = [(c, path) for c, path in targets if not path.exists() or self._outdated(story, setup, path)]
         if not missing:
             return {"pintados": []}
         error = self._paint(story, setup, [c for c, _ in missing], [path for _, path in missing])
@@ -60,6 +61,7 @@ class Painting:
         result = {"pintados": [c.name for c, _ in done], "faltan": len(missing) - len(done)}
         mine = next((path for c, path in done if path.name == PROTAGONIST_FILE), None)
         if mine:
+            self._remember_looks(story, setup)
             result["protagonista"] = self._portrait_url(conversation_id, story, None, mine)
         return result | ({"error": error} if error else {})
 
@@ -73,7 +75,27 @@ class Painting:
             return None
         character, path = target
         error = self._paint(story, setup, [character], [path])
+        if not error and path.name == PROTAGONIST_FILE and path.exists():
+            self._remember_looks(story, setup)
         return {"error": error} if error else {"retrato": self._portrait_url(conversation_id, story, character, path)}
+
+    # Tu retrato sale de tu descripción («Descripción» en «Tu personaje»): si la cambias después de pintarlo (vuelves
+    # del resumen a «Cambiar personaje»), el de antes ya no coincide y se repinta en la siguiente tanda
+    @staticmethod
+    def _looks_key(setup: dict) -> str:
+        return " | ".join(str(setup.get(k, "")) for k in ("aspecto", "quien", "pronombres", "edad"))
+
+    def _remember_looks(self, story: Story, setup: dict, own: bool = False) -> None:
+        marker = self._portraits_dir(story) / PROTAGONIST_LOOKS
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("propio" if own else self._looks_key(setup), encoding="utf-8")
+
+    def _outdated(self, story: Story, setup: dict, path: Path) -> bool:
+        """Si tu retrato se pintó con otra descripción (los de partidas antiguas, sin marca, se respetan)."""
+        marker = self._portraits_dir(story) / PROTAGONIST_LOOKS
+        if path.name != PROTAGONIST_FILE or not marker.exists():
+            return False
+        return marker.read_text(encoding="utf-8") not in ("propio", self._looks_key(setup))
 
     @staticmethod
     def _protagonist(setup: dict) -> Character:
@@ -102,6 +124,8 @@ class Painting:
             return {"error": "Esa imagen no vale: tiene que ser PNG, JPG, WEBP o GIF, de menos de 8 MB."}
         character, path = target
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.name == PROTAGONIST_FILE:  # tu imagen manda: no se repinta aunque cambie tu descripción
+            self._remember_looks(story, setup, own=True)
         path.write_bytes(image)  # se llama .png aunque sea JPG, como los de Infomaniak: el navegador lo reconoce igual
         return {"retrato": self._portrait_url(conversation_id, story, character, path)}
 
