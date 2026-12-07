@@ -1333,6 +1333,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["objetivo"] = tidy_goal(goal, self._names(story, setup))
         else:
             new = tidy_goal(analysis.goal, self._names(story, setup))  # lo que no es una frase de objetivo no entra
+            if now != step and (not goal_ok(new) or (before and facts.same_item(new, before))):
+                # paso nuevo (un suceso o el clímax): el objetivo de la misión de antes ya no vale (partida de Sanae,
+                # 8 dic: tras cruzar las estelas con Haruki, «La elección» seguía con «Pedirle a Haruki que cruce…»)
+                new = tidy_goal(self._stage_goal(setup, state, now), self._names(story, setup))
             state["objetivo"] = new if goal_ok(new) else tidy_goal(self._goal(setup, state), self._names(story, setup))
         # cuántos turnos lleva el mismo objetivo: para no inventar trabas sin fin (TurnPrompt._goal_line) y para que
         # el capítulo del modo libre no corte a mitad (rumors.chapter_due)
@@ -1341,7 +1345,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if free and state.get("paso", 0) > 0 and "cierre" not in state and not state.get("final") \
                 and rumors.chapter_due(state):  # modo libre: cierre de capítulo
             state["tejer"] = len(self._steps(setup, state)) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
-        if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
+        if now != step and state.get("objetivo") and now < len(kinds_now) \
+                and kinds_now[now] in ("mision", "suceso", "climax"):
             # al cambiar de paso, qué has conseguido; lo que toca ahora, cuando la historia te lo haya planteado
             # (partida de Sanae, 7 dic: «Ahora: …» y la barra lo contaban antes que el relato). El narrador lo plantea
             # en el primer turno de la parte; hasta entonces, «Objetivo actual: por descubrir».
@@ -1511,6 +1516,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _goal(setup: dict, state: dict) -> str:
         """Lo que el jugador intenta conseguir ahora: lo que anotó el analista o, al empezar, el objetivo del arranque."""
         return state.get("objetivo") or (setup.get("mundo") or {}).get("objetivo", "").rstrip(".")
+
+    def _stage_goal(self, setup: dict, state: dict, i: int) -> str:
+        """El objetivo al llegar a un paso que no es misión: en el clímax, la meta final; si no, el de su parte o,
+        sin él, la misión de la aventura."""
+        kinds, world = self._kinds(setup), setup.get("mundo") or {}
+        final = world.get("objetivo_final", "") if i < len(kinds) and kinds[i] == "climax" else ""
+        return (final or self._part(setup, state)[1] or world.get("mision", "")).rstrip(".")
 
     @classmethod
     def _goal_view(cls, setup: dict, state: dict) -> str:

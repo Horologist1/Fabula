@@ -687,3 +687,29 @@ def test_tanda_4_preguntas_repetidas_nombres_sin_presentar_y_lo_que_no_cuadra_ju
     assert pulled("Saco una navaja de marfil que jamás he tenido", []).startswith("no lleva una navaja")
     assert pulled("Saco el fajo de billetes", []) and not pulled("Saco la llave y abro", [])
     assert not pulled("Saco el revólver", ["un revólver viejo"]) and not pulled("Cojo el cuchillo", [], "un cuchillo")
+
+
+def test_al_llegar_al_climax_el_objetivo_de_la_mision_de_antes_no_se_queda(tmp_path):
+    """Partida de Sanae (8 dic): tras cumplir la última misión, «La elección» seguía con su objetivo ya logrado."""
+    from tests.test_chat import WorldClient
+    client = WorldClient([analysis()] + [analysis() | {"paso_cumplido": True}] * 60)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    setup = story.load_setup()
+    story.save_setup(setup | {"mundo": setup["mundo"] | {"objetivo_final": "Decidir con Bram qué hacer con la campana"}})
+    kinds = controller._kinds(story.load_setup())
+    play(controller, conv.id, "Empieza")
+    for i in range(40):
+        before = story.load_state()
+        if kinds[before["paso"]] == "climax":
+            break
+        result = play(controller, conv.id, f"Hago lo que toca {i}")
+    else:
+        pytest.fail("no se llegó al clímax")
+    final = (story.load_setup()["mundo"].get("objetivo_final") or "").rstrip(".")
+    goal = before["objetivo"]
+    assert final and final.lower()[:20] in goal.lower()  # la meta final, no la misión de antes
+    assert result["objetivo"] == "" and result["objetivo_pendiente"]  # se ve cuando la historia lo plantee
