@@ -273,6 +273,15 @@ function limitSettings() {  // como los géneros, pero sin orden: al llegar a MA
 $("settings").addEventListener("change", limitSettings);
 $("settingOther").addEventListener("input", limitSettings);
 chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
+// cómo empieza la partida (starts.py): la clave va en el valor; se lee su nombre, y debajo, qué es
+chips($("start"), "radio", "start", STARTS.map((t) => t.clave), ["sorpresa"]);
+$("start").querySelectorAll("label").forEach((l, i) => { l.lastChild.textContent = STARTS[i].nombre; });
+const showStart = () => {
+  const t = STARTS.find((t) => t.clave === picked("start", "sorpresa"));
+  $("startHelp").textContent = t ? t.nombre + ": " + t.ayuda + "." : "";
+};
+$("start").addEventListener("change", showStart);
+showStart();
 chips($("narrator"), "radio", "narrator", Object.keys(NARRATORS), ["clásico"]);
 const showNarrator = () => {
   $("narratorHelp").textContent = NARRATORS[picked("narrator", "clásico")];
@@ -414,6 +423,7 @@ function showStorySetup(keepAnswers = false) {
   showRegister();
   showNarrator();
   showRomance();
+  showStart();
   storyForm.hidden = false;
   form.hidden = true;  // no se escribe hasta que empieza la historia
   if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
@@ -431,7 +441,7 @@ function restoreForm() {
   formStory = { ...formSnapshot.formStory };
   formSpread = [...formSnapshot.formSpread];
   $("storyCards").replaceChildren(...formSnapshot.cards);
-  limitGenres(); limitElements(); limitSettings(); showFree(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
+  limitGenres(); limitElements(); limitSettings(); showFree(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance(); showStart();
 }
 
 storyForm.addEventListener("submit", async (e) => {
@@ -442,6 +452,7 @@ storyForm.addEventListener("submit", async (e) => {
     intensidad: picked("intensity", "media"),
     fantasia: picked("fantasy", "contenida"),
     ritmo: picked("rhythm", "equilibrado"),
+    comienzo: picked("start", "sorpresa"),
     narrador: picked("narrator", "clásico"),
     prosa: picked("prose", "equilibrada"),
     duracion: pickedDuration(),
@@ -784,7 +795,7 @@ function worldView(m, acts = [], story = null) {
   const [where, ...firstGoal] = (m.inicio || "").split(": ");
   const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
+  for (const [k, v] of [["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
                         ["Por qué", up(m.motivo)],
                         ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")],
                         ["La meta final", up(m.objetivo_final)]])
@@ -848,6 +859,7 @@ async function createWorld() {
 const pending = {}, creatorCache = {};
 function applyWorld(result) {
     lastWorld = result.world || "";
+    lastStart = result.mundo?.comienzo || "";
     if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
@@ -880,7 +892,7 @@ inWorld("worldAgain").onclick = async () => {
   createWorld();
 };
 // Crear partida en cuatro pasos: el formulario (narrador e historia) → el mundo → tu personaje → el resumen
-let phase = "mundo", lastSetup = {}, lastWorld = "";
+let phase = "mundo", lastSetup = {}, lastWorld = "", lastStart = "";
 function showPhase(next) {
   phase = next;
   inWorld("worldStep").hidden = next !== "mundo";
@@ -934,7 +946,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                        ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
     panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
                        ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
-                       ["Ritmo", cap(s.ritmo)], ["Duración", cap(s.duracion)],
+                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || pickedLabel("start")], ["Duración", cap(s.duracion)],
                        ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
   const world = panel("Mundo", [], true);
   if (lastWorld) {

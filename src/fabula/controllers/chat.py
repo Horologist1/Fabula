@@ -21,7 +21,7 @@ from fabula.models import repeats
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, romance, usage
+from fabula.models import plot_types, romance, starts, usage
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
@@ -76,6 +76,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.store = store
         self.stories_dir = stories_dir
         self.used_names = UsedNames(stories_dir.parent / "nombres_usados.json")  # para no repetirlos entre partidas
+        self.recent_starts = stories_dir.parent / "arranques_usados.json"  # tipos de arranque recientes (starts.py)
         # se reserva un cuarto del contexto para que quepa la respuesta del modelo
         self.history_tokens = max_context_tokens * 3 // 4
         self.rng = random.Random()
@@ -295,6 +296,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             shape = new_shape(setup.get("duracion", ""), self.rng, setup)  # y su forma: orden de rostros, revelación
             setup["rotacion"] = shape["rotacion"]
             setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")  # el mundo se crea con ella
+            # y cómo empieza (starts.py): el que pidió el jugador o uno que encaje, distinto de los últimos
+            setup["comienzo_tipo"] = starts.choose(setup, setup["trama"][0], self.rng, starts.recent(self.recent_starts)[-starts.RECENT_AVOID:])
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
@@ -305,9 +308,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         finally:
             self.world_progress.pop(conversation_id, None)
             self.inventing.pop(conversation_id, None)
-        world |= shape
+        world |= shape | {"comienzo": setup.pop("comienzo_tipo", "")}
         setup.pop("rotacion", None)  # vive en el mundo
         setup.pop("estructura_ambiente", None)
+        starts.remember(self.recent_starts, world["comienzo"])
         free = rumors.free(setup)
         if free:  # modo libre: ni misión ni meta final; la tirada son rumores (rumors.py)
             world |= {"mision": "", "rostro_mision": "", "objetivo_final": ""}

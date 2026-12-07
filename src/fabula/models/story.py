@@ -63,7 +63,8 @@ SETUP_FIELDS = {
     "amenaza_acecho": (STORY, "Tu amenaza al acecho"), "interes": (STORY, "Interés romántico deseado"), "romance": (STORY, "Romance"),
     "interes_pronombres": (STORY, "Pronombres del interés romántico"),
     "trama_tipo": (STORY, "Tipo de trama"),  # plot_types.TYPES: de «¿De qué va tu historia?» o al azar
-    "romance_tipo": (STORY, "Tipo de romance"),  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
+    "romance_tipo": (STORY, "Tipo de romance"),
+    "comienzo": (STORY, "Cómo empiezas"),  # starts.TYPES o «sorpresa»: el arranque que pidió el jugador  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"),
@@ -83,9 +84,10 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
                 "revelacion": "Tipo de revelación", "forma": "Forma", "segunda_en": "Segunda revelación tras la misión",
                 "segunda_revelacion": "Tipo de la segunda revelación", "subtrama": "Subtrama",
-                "momento_ambiente": "Momento de la ambientación", "estructura_ambiente": "Forma de la ambientación"}
+                "momento_ambiente": "Momento de la ambientación", "estructura_ambiente": "Forma de la ambientación",
+                "comienzo": "Tipo de arranque"}
 SHAPE_FIELDS = ("rotacion", "revelacion_en", "revelacion", "forma", "segunda_en", "segunda_revelacion", "subtrama",
-                "momento_ambiente", "estructura_ambiente")
+                "momento_ambiente", "estructura_ambiente", "comienzo")
 WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", "sentimientos": "Sentimientos propios",
                "tirada": "Tirada del mundo", "aptitudes": "Aptitudes del protagonista",
                "nombres_libres": "Nombres libres (para la gente nueva)"}
@@ -154,7 +156,7 @@ class Story:
                  for key, (sec, label) in SETUP_FIELDS.items()}
         for key in ("generos", "ambientacion", "trama", "elementos"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
-        for key in ("romance_tipo", "trama_tipo"):  # solo en las partidas con tipo (romance.py, plot_types.py)
+        for key in ("romance_tipo", "trama_tipo", "comienzo"):  # solo en las partidas con tipo (romance.py, plot_types.py, starts.py)
             if not setup[key]:
                 del setup[key]
         story_fields = sections.get(STORY, empty)["fields"]

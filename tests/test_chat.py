@@ -2029,3 +2029,20 @@ def test_la_partida_avisa_de_que_carta_de_acto_toma_el_relevo():
     assert omens.act_start(setup, 1) == "" and omens.act_start(setup, 3) == ""
     assert omens.act_start(setup, 2) == "Acto II · Nudo, con La Luna, invertida"
     assert omens.act_start(setup, 4) == "Acto III · Desenlace, con El Sol" and omens.act_start({}, 2) == ""
+
+
+def test_el_mundo_se_crea_con_su_tipo_de_arranque(tmp_path):
+    """Miguel: las introducciones se parecían todas. El arranque elegido llega al mundo, se guarda y cambia el prólogo;
+    con «sorpresa», uno distinto del de la partida anterior."""
+    client = WorldClient([analysis()] * 4)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"duracion": "media", "comienzo": "forastero"})
+    result = controller.create_world(conv.id)
+    assert "nadie le conoce" in client.world_prompt and result["mundo"]["comienzo"] == "Forastero"
+    world = controller.story(conv.id).load_setup()["mundo"]
+    assert world["comienzo"] == "forastero"
+    other = controller.create()
+    controller.start_story(other.id, ARIA | {"duracion": "media"})
+    controller.create_world(other.id)
+    assert controller.story(other.id).load_setup()["mundo"]["comienzo"] not in ("forastero", "")

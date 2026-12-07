@@ -1,0 +1,46 @@
+"""Tipos de arranque (Miguel, 7 dic: «las introducciones son todas similares»): starts.py."""
+import random
+
+from fabula.models import starts
+from fabula.models.steps import opening, prologue
+
+WORLD = {"nombre": "Grisal", "ubicacion": "el puerto de Grisal", "amenaza_vigente": "La marea sube cada noche.",
+         "objetivo": "averiguar quién cerró el faro", "motivo": "tu hermana trabaja allí"}
+
+
+def test_el_jugador_elige_o_se_sortea_sin_repetir():
+    assert starts.choose({"comienzo": "solo"}, "cozy") == "solo"  # lo elegido manda, aunque no le vaya a la trama
+    rng = random.Random(1)
+    drawn = {starts.choose({"comienzo": "sorpresa"}, "aventura", rng, avoid=["accion", "grupo"]) for _ in range(200)}
+    assert drawn and not drawn & {"accion", "grupo"} and len(drawn) > 3
+    cozy = {starts.choose({}, "cozy", rng) for _ in range(200)}
+    assert not cozy & {"solo", "accion"}  # no le van nada
+    every = list(starts.TYPES)
+    assert starts.choose({}, "aventura", rng, avoid=every) in starts.TYPES  # si no queda otro, se repite
+
+
+def test_la_trama_pesa_en_el_sorteo():
+    rng = random.Random(3)
+    terror = [starts.choose({}, "terror", rng) for _ in range(600)]
+    assert terror.count("solo") > terror.count("publico") * 2
+
+
+def test_cada_arranque_cambia_el_prologo():
+    texts = {k: prologue(WORLD | {"comienzo": k}, "Mira", "clásico") for k in starts.TYPES}
+    assert len(set(texts.values())) == len(starts.TYPES)
+    assert "vida diaria" in texts["rutina"] and "vida diaria" in prologue(WORLD, "Mira")  # los mundos de antes, igual
+    assert "solo" in texts["solo"] and "nadie le conoce" in texts["forastero"]
+    for text in texts.values():
+        assert "{" not in text and "Mira" in text and WORLD["objetivo"] in text
+    # solo y en plena acción no abren con una visita ni con alguien al lado
+    solo = {opening(WORLD | {"nombre": f"M{i}", "comienzo": "solo"}, "romántico") for i in range(30)}
+    assert solo <= set(starts.TYPES["solo"]["aperturas"])
+
+
+def test_el_mundo_sabe_como_empieza_y_se_recuerdan_los_ultimos(tmp_path):
+    assert "nadie le conoce" in starts.world_line("forastero") and starts.world_line("") == ""
+    path = tmp_path / "arranques_usados.json"
+    for key in ("solo", "grupo", "nada", "encargo", "publico"):
+        starts.remember(path, key)
+    assert starts.recent(path) == ["grupo", "encargo", "publico"]
+    assert starts.options()[0]["clave"] == "sorpresa" and len(starts.options()) == len(starts.TYPES) + 1

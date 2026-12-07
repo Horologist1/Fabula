@@ -87,6 +87,11 @@
         <legend>Ritmo <small>(cada cuánto llegan los problemas · tranquilo: más calma y charla · trepidante: problemas casi cada turno)</small></legend>
         <div class="genres" id="rhythm"></div>
       </fieldset>
+      <fieldset>
+        <legend>Cómo empiezas <small>(la primera escena · sorpresa: uno que encaje con tu historia y distinto de los últimos)</small></legend>
+        <div class="genres" id="start"></div>
+        <small id="startHelp"></small>
+      </fieldset>
       <fieldset id="durationBox">
         <legend>Duración de la aventura <small>(corta: unos 25 turnos · media: unos 40 · larga: unos 80; al acabar puedes seguir con otra aventura)</small></legend>
         <div class="genres" id="duration"></div>
@@ -312,6 +317,7 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/], TAROT = {/*tarot*/};
+  const STARTS = [/*comienzos*/];
   const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/];
 </script>
 <script src="/static/fabula.js"></script>

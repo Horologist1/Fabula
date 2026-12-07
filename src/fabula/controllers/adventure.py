@@ -8,7 +8,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
-from fabula.models import plot_types, review, romance, rumors
+from fabula.models import plot_types, review, romance, rumors, starts
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, POSITIONS, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
 from fabula.models.steps import step_faces, mission_index, prepare_event
@@ -300,14 +300,18 @@ class Adventure:
         shape = new_shape(setup.get("duracion", ""), self.rng, setup)
         setup["rotacion"] = shape["rotacion"]
         setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")
+        # aventura nueva, arranque nuevo (starts.py): sorteado siempre, sin repetir el de la anterior
+        setup["comienzo_tipo"] = starts.choose({k: v for k, v in setup.items() if k != "comienzo"}, main_key, self.rng,
+                                               [setup["mundo"].get("comienzo", ""), *starts.recent(self.recent_starts)[-1:]])
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent(), seeded=chosen)
         except (OSError, ValueError) as e:
             return {"error": f"No se pudo preparar la siguiente aventura: {e}"}
-        world |= shape
+        world |= shape | {"comienzo": setup.pop("comienzo_tipo", "")}
         setup.pop("rotacion", None)
         setup.pop("estructura_ambiente", None)
+        starts.remember(self.recent_starts, world["comienzo"])
         self._cast_next(story, characters, faces, world, setup)
         steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")

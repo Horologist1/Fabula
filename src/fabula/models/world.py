@@ -18,7 +18,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import elements, persona, omens, plots, rumors
+from fabula.models import elements, persona, omens, plots, rumors, starts
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, SUBPLOT_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
@@ -257,7 +257,7 @@ aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincid
 quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
 los demás, menos de 15 palabras: «aprueba la lealtad y el trabajo duro; no soporta la crueldad ni la cobardía»; \
 distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
-- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.
+- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase). Por ejemplo, del tipo: {secrets}.
@@ -1111,6 +1111,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         core=CORE_RULE + "\n" if wished(setup) else "",
+        start=starts.world_line(setup.get("comienzo_tipo", "")),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
                + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
@@ -1183,7 +1184,7 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
 si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
 palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
-- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.
+- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
 - secreto: el mismo secreto si el protagonista aún no lo ha descubierto (cópialo); si ya se reveló, una verdad \
@@ -1213,6 +1214,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(),
         premise=premise(setup),
+        start=starts.world_line(setup.get("comienzo_tipo", "")),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
@@ -1462,6 +1464,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
             "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": world.get("rostro_mision", ""),
+            "comienzo": starts.name(world.get("comienzo", "")),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}
 
 

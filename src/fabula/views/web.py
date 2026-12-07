@@ -23,7 +23,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
-from fabula.models import elements, persona, tarot
+from fabula.models import elements, persona, starts, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 
@@ -132,6 +132,7 @@ class StorySetup(BaseModel):
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
+    comienzo: Literal["sorpresa", "rutina", "solo", "accion", "grupo", "forastero", "encargo", "regreso", "publico"] = "sorpresa"  # starts.py
     libre: Literal["sí", "no"] = "no"  # «sí»: modo libre, sin misión ni final; la tirada son rumores (rumors.py)
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto
@@ -361,6 +362,7 @@ def index():
     html = html.replace("[/*personajes*/]", json.dumps(list(elements.CHARACTERS)), 1)  # los de personaje, aparte
     html = html.replace("{/*tarot*/}", json.dumps(tarot.glossary(), ensure_ascii=False), 1)
     html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
+    html = html.replace("[/*comienzos*/]", json.dumps(starts.options(), ensure_ascii=False), 1)  # tipos de arranque
     for name in ("fabula.css", "fabula.js"):  # con su fecha: tras actualizar, la ventana no se queda con el viejo
         html = html.replace(f"/static/{name}", f"/static/{name}?v={int((STATIC / name).stat().st_mtime)}", 1)
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))

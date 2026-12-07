@@ -3,7 +3,7 @@ cuánto se describe, y preparar cada gran momento al llegar (prepare_event). El 
 import zlib
 
 from fabula.models.conversation import Message
-from fabula.models import plots, romance
+from fabula.models import plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
@@ -62,9 +62,23 @@ def people_detail(style: str = "") -> str:
 
 
 def opening(world: dict, style: str = "") -> str:
-    """La forma de abrir el prólogo de este mundo: al azar entre mundos, siempre la misma para el mismo."""
-    pool = STYLE_OPENINGS.get(style, []) * 2 + OPENINGS  # las del estilo, con más peso
+    """La forma de abrir el prólogo de este mundo: al azar entre mundos, siempre la misma para el mismo.
+    Según el tipo de arranque (starts.py): las suyas, más las del estilo si hay gente en escena; «Tu rutina se rompe»
+    (y los mundos de antes), las de siempre."""
+    start = starts.TYPES.get(world.get("comienzo")) or starts.TYPES[starts.DEFAULT]
+    own = list(start["aperturas"]) or OPENINGS
+    pool = (STYLE_OPENINGS.get(style, []) * 2 if start["gente"] else []) + own  # las del estilo, con más peso
     return pool[zlib.crc32((world.get("nombre", "") + world.get("ubicacion", "")).encode()) % len(pool)]
+
+
+def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
+    """La guía del primer turno, según el tipo de arranque del mundo (starts.py)."""
+    start = starts.TYPES.get(world.get("comienzo")) or starts.TYPES[starts.DEFAULT]
+    who = player or "el protagonista"
+    fill = lambda text: text.format(player=who, place=world["ubicacion"], people=people_detail(style),
+                                    threat=world["amenaza_vigente"])
+    return (f"Este turno, 160-220 palabras. Abre {fill(opening(world, style))}; {place_detail(style, prose)}. "
+            f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 
 FREE = "libre"  # la «duración» de las partidas en modo libre (TurnPrompt._duration)
@@ -132,11 +146,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", f"Este turno, 160-220 palabras. Abre {opening(world, style)}; {place_detail(style, prose)}. Que se vea la vida de "
-                         f"{player or 'el protagonista'} en {world['ubicacion']}, con alguien de su vida diaria "
-                         f"(con nombre: {people_detail(style)}), y cómo le toca esto: "
-                         f"{world['amenaza_vigente']} Termina con el arranque: {world['objetivo']} ({world['motivo']}).",
-              "prologo")]
+    steps = [("Prólogo", prologue(world, player, style, prose), "prologo")]
     propose = (f"Haz que {world['rostro_mision'] or 'un rostro'} entre en escena y proponga o provoque la misión: "
                f"{world['mision']}. Que lo diga claro: qué pasa, qué necesita del protagonista y por qué.{meet}")
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
