@@ -1430,7 +1430,7 @@ def test_el_mundo_por_partes_para_la_pagina_y_sin_festivales_fijos():
     from fabula.models.world import parse, world_card, seeds, SCALE
     world, faces = parse(WORLD_JSON | {"interes_romantico": "rostro_cambia"})
     card = world_card(world, faces)
-    assert card["nombre"] == world["nombre"] and len(card["amenazas"]) == 2 and len(card["rostros"]) == 3
+    assert card["nombre"] == world["nombre"] and len(card["amenazas"]) == 1 and world["amenaza_acecho"] not in str(card) and len(card["rostros"]) == 3
     assert [f["romance"] for f in card["rostros"]].count(True) == 1 and "secreto" not in card
     assert "festival" not in SCALE["cozy"] and seeds({"registro": "amable"}).split(". Para la misión")[0].count(",") == 2
 

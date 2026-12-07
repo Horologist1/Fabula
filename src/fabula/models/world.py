@@ -1757,8 +1757,8 @@ def public_view(world: dict, faces: list[dict], names: dict[str, str] = POSITION
 def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS) -> dict:
     """Lo mismo que public_view, por partes, para que la página lo enseñe ordenado (sin el secreto)."""
     return {"nombre": world["nombre"], "resumen": world.get("resumen", ""), "situacion": world["situacion"],
-            "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]},
-                         {"titulo": names["amenaza_acecho"], "texto": world["amenaza_acecho"]}],
+            # lo que acecha no sale ni tapado (Miguel, 7 dic): la página solo dice que hay algo más
+            "amenazas": [{"titulo": names["amenaza_vigente"], "texto": world["amenaza_vigente"]}],
             # de los rostros, quién es (lo mismo que su ficha): su papel, sus motivos y lo que oculta se descubren jugando
             # (Miguel: en el resumen, solo su lugar en el mundo; ni manías ni carácter)
             "rostros": [{"nombre": p["nombre"], "quien": role_line(p), "contigo": p.get("contigo", ""), "edad": face_age(p),

@@ -337,7 +337,7 @@ ROLE_DECK = {
 SUMMARY_NO_FOE = ("«[Lo que pasa ahora] y, si nadie lo impide, [lo que está en juego]. Debes ir a [el primer lugar] "
                   "para [el objetivo de la misión].»")
 SUMMARY_RULE = (" Solo lo que el protagonista sabe al empezar: sin el secreto, ni planes ocultos, traiciones o quién "
-                "está detrás de verdad.")
+                "está detrás de verdad, ni lo que acecha y aún no ha estallado.")
 
 
 def summary(setup: dict) -> str:

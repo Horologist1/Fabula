@@ -1002,14 +1002,15 @@ function worldView(m, acts = [], story = null) {
     + "Léelo con calma: si te gusta, acéptalo y crearás a tu personaje; si no, pide otro."));
   box.append(el("h3", "wv-name", m.nombre));
   const threats = el("div", "wv-threats");
-  m.amenazas.forEach((a, n) => {
-    const t = el("div", "wv-threat" + (n ? " later" : ""));
-    t.append(el("b", null, (n ? "⏳ " : "⚠ ") + a.titulo), el("small", "wv-hint", n ? "Aún no ha estallado: irá asomando." : "Ya está pasando."));
-    if (n) {  // lo que acecha es un spoiler: tapado hasta que lo pidas (Miguel)
-      t.append(spoiler(a.texto));
-    } else t.append(el("span", null, a.texto));
+  m.amenazas.slice(0, 1).forEach((a) => {
+    const t = el("div", "wv-threat");
+    t.append(el("b", null, "⚠ " + a.titulo), el("small", "wv-hint", "Ya está pasando."), el("span", null, a.texto));
     threats.append(t);
   });
+  // lo que acecha, ni su nombre (Miguel, 7 dic): solo que hay algo más, sin pistas
+  const later = el("div", "wv-threat later");
+  later.append(el("b", null, "⏳ Algo más acecha"), el("small", "wv-hint", "Aún no ha estallado: lo descubrirás jugando."));
+  threats.append(later);
   // primero el mundo; tu historia (el resumen), en «Tu aventura», cuando ya sabes quién es cada uno (Miguel)
   // qué llevó al mundo a esta situación (supervivencia y postapocalíptico, Miguel)
   box.append(section("El mundo", "", el("p", null, m.situacion), m.causa ? el("p", null, "Qué pasó: " + m.causa) : "", threats));
