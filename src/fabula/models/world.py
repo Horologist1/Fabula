@@ -13,6 +13,7 @@ import inspect
 import json
 import random
 import re
+import unicodedata
 import zlib
 
 from fabula.models.conversation import Message
@@ -240,7 +241,7 @@ Concreto y sin grandilocuencia: ni metáforas hechas realidad (lágrimas, espera
 en cosas), {prophecy}ni elegidos. Las amenazas y los rostros tienen motivos humanos, a la escala de la historia.
 {cliches}
 Protagonista: {player}.
-{answers}{cards}
+{answers}{core}{cards}
 Devuelve solo JSON:
 - nombre: {world_name}
 - situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista. Nada de comercio, rutas, escasez, suministros ni deudas, salvo que lo pidan el jugador, la trama o una carta.
@@ -488,7 +489,8 @@ def respect_romance_age(data: dict, setup: dict) -> dict:
     same = wanted_pronouns(setup) or person.get("pronombres")
     for key in ROLES:  # otro rostro de su edad (y del género que toca)
         other = data.get(key)
-        if key != loved and fits(other) and (not same or other.get("pronombres") == same):
+        if (key != loved and fits(other) and (not same or other.get("pronombres") == same)
+                and (romance_fits(other, setup) or not romance_fits(person, setup))):  # sin perder lo pedido
             return data | {ROMANCE_ROLE[0]: key}
     now = years(person)
     age = str(min(hi, max(lo, now[0]))) if now else str((lo + hi) // 2)
@@ -911,6 +913,127 @@ def respect_romance_gender(client, data: dict, setup: dict, roles: dict[str, str
     return data | {loved: person | {k: v for k, v in new.items() if k in person} | {"nombre": new_name, "pronombres": pron}}
 
 
+# --- que la idea del jugador mande (Miguel, 7 dic): en su mundo de oscuridad, monstruos y mestizos con poderes, los
+# monstruos solo salían en la situación y la misión era «reparar una lámpara»; y pidió un «rival noble» como interés
+# romántico y le tocó el del taller. Se pide en el prompt y, después, se comprueba en Python (sin IA): si lo pedido
+# no está en el conflicto (amenazas, misión, meta), una llamada corta reescribe solo eso
+
+CORE_RULE = ("LO QUE HA PEDIDO EL JUGADOR ES EL CORAZÓN DE LA HISTORIA, no un decorado: sus criaturas, poderes, lugares "
+             "y conflictos están en la amenaza vigente, la misión y el objetivo final, no solo en la situación. Y la "
+             "misión está a la altura de ese mundo (si hay monstruos, va de ellos; nada de recados menores).")
+# lo que escribió el jugador sobre su mundo, en orden de peso
+WISH_KEYS = ("concepto", "situacion", "amenaza_vigente", "amenaza_acecho", "ideas")  # el tono a mano, no: «humor» no es un conflicto
+# los campos del conflicto: ahí tiene que estar lo pedido
+CORE_FIELDS = ("amenaza_vigente", "amenaza_acecho", "arranque", "mision", "objetivo_final", "resumen")
+STOP_WORDS = set("""alguien alguna alguno algunas algunos antes aunque cada casi cerca como contra cosas cuando desde
+donde durante entre esta estas este esto estos haber hacer hacia hasta mismo mucha mucho muchos nadie nunca otras otros
+otra otro para pero poco porque puede quien quiere sobre solo tambien tanto tiene tienen todas todos toda todo tras
+gente parte forma manera veces tiempo mundo historia personaje personajes protagonista jugador aparece aparecen
+aparecido muestra muestran algo nada mientras luego entonces quiero haya hayan estan esten sido siendo usan usar""".split())
+
+
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFD", str(text).lower()).encode("ascii", "ignore").decode()
+
+
+def _stems(text: str) -> set[str]:
+    """Las raíces (5 letras) de las palabras con contenido: «monstruos» y «monstruo» dan «monst»."""
+    return {w[:5] for w in re.findall(r"[a-zñ]{5,}", _fold(text)) if w not in STOP_WORDS}
+
+
+def wished(setup: dict) -> str:
+    """Todo lo que el jugador escribió de su mundo (idea, concepto, amenazas, ideas); "" si nada."""
+    return " ".join(str(setup.get(k, "")).strip() for k in WISH_KEYS if str(setup.get(k, "")).strip())
+
+
+def idea_kept(data: dict, setup: dict) -> bool:
+    """¿Está lo pedido en el conflicto del mundo? Basta con un tercio de sus palabras (al menos una)."""
+    wanted = _stems(wished(setup))
+    if not wanted:
+        return True
+    core = _stems(" ".join(json.dumps(data.get(k, ""), ensure_ascii=False) for k in CORE_FIELDS))
+    hits = sum(1 for w in wanted if w in core)
+    return hits >= max(1, round(len(wanted) / 3))
+
+
+IDEA_PROMPT = """En este mundo de una historia interactiva, lo que pidió el jugador se ha quedado de decorado. Reescribe solo el conflicto para que gire en torno a ello: amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion), mision (descripcion y rostro), objetivo_final, resumen (dos frases, la misma forma) y los objetivos de las localizaciones (mismos nombres y mismo número). La misión, a la altura de ese mundo: nada de recados menores.
+Lo que pidió el jugador: «{wish}»
+Conserva los nombres de los rostros y de los lugares, la situación y el secreto; usa solo los nombres que ya existen.
+El mundo ahora:
+{world}
+Devuelve solo JSON con esos campos.
+{language}"""
+
+
+def respect_idea(client, data: dict, setup: dict) -> dict:
+    """Si lo pedido no aparece en el conflicto (amenazas, misión, meta), una llamada corta lo reescribe en torno a ello.
+    Si falla o la respuesta no sirve, el mundo se queda como estaba."""
+    if client is None or idea_kept(data, setup):
+        return data
+    keys = (*CORE_FIELDS, "localizaciones")
+    props = schema(False)["properties"]
+    world = {k: data.get(k) for k in ("nombre", "situacion", "secreto", *keys) if k in data}
+    world["rostros"] = [f"{p.get('nombre', '')} ({p.get('oficio', '')})" for k in ROLES if isinstance(p := data.get(k), dict)]
+    prompt = IDEA_PROMPT.format(wish=wished(setup), world=json.dumps(world, ensure_ascii=False), language=LANGUAGE)
+    try:
+        new = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {k: props[k] for k in keys},
+                                                           "required": list(keys)}, temperature=0.7, max_tokens=1200)
+    except (OSError, ValueError):
+        return data
+    if not isinstance(new, dict):
+        return data
+    fixed = {k: v for k, v in new.items() if k in keys and v and type(v) is type(data.get(k, v))}
+    places = fixed.get("localizaciones")
+    if isinstance(places, list) and len(places) != len(data.get("localizaciones") or []):
+        fixed.pop("localizaciones")  # otro número de lugares descuadraría la misión
+    return data | fixed
+
+
+ROMANCE_FIT_PROMPT = """Reescribe este personaje de una historia para que sea el interés romántico que pidió el jugador: «{wish}». Conserva su nombre, sus pronombres, su edad y su papel en la historia ({role}); cambia lo que haga falta de oficio, contigo, quien, aspecto, aparenta, quiere, oculta y brujula para que encaje con lo pedido y con este mundo.
+El mundo: {situation}
+El personaje: {person}
+Devuelve solo JSON con los mismos campos.
+{language}"""
+WISH_FIELDS = ("oficio", "contigo", "quien", "aspecto", "aparenta", "quiere", "oculta")
+GENDER_WORDS = {w for words in WANTED_GENDER.values() for w in words}
+
+
+def romance_fits(person: dict, setup: dict) -> bool:
+    """¿El rostro elegido tiene algo de lo que pidió el jugador? (Sin contar el género, que ya mira el otro arreglo.)"""
+    wanted = _stems(setup.get("interes", "")) - _stems(" ".join(GENDER_WORDS))
+    if not wanted:
+        return True
+    return bool(wanted & _stems(" ".join(str(person.get(k, "")) for k in WISH_FIELDS)))
+
+
+def respect_romance_wish(client, data: dict, setup: dict, roles: dict[str, str]) -> dict:
+    """Si el interés romántico no se parece en nada a lo pedido: otro rostro que sí (del género pedido, si lo hay) o,
+    si ninguno, una llamada corta reescribe ese rostro con lo pedido (mismo nombre, papel y edad)."""
+    loved = data.get(ROMANCE_ROLE[0])
+    person = data.get(loved) if isinstance(loved, str) else None
+    if not romance_wish(setup) or not isinstance(person, dict) or romance_fits(person, setup):
+        return data
+    pron = wanted_pronouns(setup) or setup.get("interes_pronombres", "")
+    for key in roles:
+        other = data.get(key)
+        if (key != loved and isinstance(other, dict) and romance_fits(other, setup)
+                and (not pron or other.get("pronombres") == pron)):
+            return data | {ROMANCE_ROLE[0]: key}
+    if client is None:
+        return data
+    prompt = ROMANCE_FIT_PROMPT.format(wish=setup["interes"].strip(), role=roles.get(loved, ""),
+                                       situation=data.get("situacion", ""),
+                                       person=json.dumps(person, ensure_ascii=False), language=LANGUAGE)
+    try:
+        new = client.chat_json([Message("user", prompt)], _PERSON, temperature=0.7, max_tokens=500)
+    except (OSError, ValueError):
+        return data
+    if not isinstance(new, dict):
+        return data
+    keep = {k: person[k] for k in ("nombre", "pronombres", "edad") if person.get(k)}
+    return data | {loved: person | {k: v for k, v in new.items() if k in person and isinstance(v, str) and v.strip()} | keep}
+
+
 def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
     """Respuesta del modelo → (mundo, rostros). Los rostros se guardan como fichas de personaje.
     `roles`: el papel de cada rostro, que depende de la trama."""
@@ -966,7 +1089,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
         ("ideas", "Otras ideas del jugador (que pasen o aparezcan en la aventura; siémbralas en el mundo)"),
-        ("situacion", "Cómo está el mundo"), ("amenaza_vigente", "Amenaza vigente"),
+        ("situacion", "Tu idea del mundo (el centro de la historia, no un decorado)"), ("amenaza_vigente", "Amenaza vigente"),
         ("amenaza_acecho", "Amenaza al acecho")) if setup.get(key)]
     romance = wants_romance(setup)
     pref = ""
@@ -987,6 +1110,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
+        core=CORE_RULE + "\n" if wished(setup) else "",
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
                + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
@@ -1008,7 +1132,9 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         raise ValueError("la respuesta no es un objeto JSON")
     if romance:
         data = respect_romance_gender(client, data, setup, plots.main(setup)["roles"])
-        data = respect_romance_age(data, setup)
+        data = respect_romance_wish(client, data, setup, plots.main(setup)["roles"])
+        data = respect_romance_age(data, setup)  # después de lo pedido: si cambia, a uno que también encaje
+    data = respect_idea(client, data, setup)
     world, faces = parse(data, plots.main(setup)["roles"])
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
