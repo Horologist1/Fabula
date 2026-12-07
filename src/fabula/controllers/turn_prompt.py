@@ -19,7 +19,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors, supplies
 
@@ -1077,8 +1077,8 @@ class TurnPrompt:
             parts.append("Lugares (sin cambiarles el nombre): " + ", ".join(places) + ".")
         spare = free_names(setup.get("mundo"), [c.name for c in characters]
                            + [p["nombre"] for p in state.get("pendientes", {}).values()])
-        if spare:
-            parts.append("Nombres libres: si aparece alguien nuevo, dale el primero que encaje: " + ", ".join(spare[:6]) + ".")
+        if line := spare_line(spare):
+            parts.append(line)
         if setup.get("mundo") and (line := cast.narrator_line(self._next_profile(story, state, characters))):
             parts.append(line)  # la figura del tarot de la próxima persona nueva (con mundo)
         return Message("system", "\n\n".join(parts)) if parts else None

@@ -273,7 +273,7 @@ Devuelve solo JSON:
 - rostro_aprovecha (su papel): {rostro_aprovecha}.
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
-{romance}- De cada rostro: nombre de pila con el estilo de nombres; edad (en años, un número: «34»); oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); contigo (qué tiene que ver con el protagonista al empezar, en menos de 8 palabras y sin desvelar su papel ni lo que oculta: «te debe un favor», «tu vecina de toda la vida»); quien (quién es y su carácter de verdad: cómo es \
+{romance}- De cada rostro: nombre de pila con el estilo de nombres y de su género (sus pronombres); edad (en años, un número: «34»); oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); contigo (qué tiene que ver con el protagonista al empezar, en menos de 8 palabras y sin desvelar su papel ni lo que oculta: «te debe un favor», «tu vecina de toda la vida»); quien (quién es y su carácter de verdad: cómo es \
 y una manía; menos de 20 palabras; ideas de manías: {quirks}; ninguna repetida entre rostros); {voice_rule}; aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
@@ -287,8 +287,9 @@ distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
 - definidores: tres frases sencillas en primera persona, de 4 a 12 palabras, dichas como las diría alguien normal (sin metáforas, paradojas ni frases de póster), sin describir su aspecto: eres (a qué se dedica o qué sabe hacer: «remiendo redes en el puerto»), pesa (algo concreto de su pasado: «dejé a mi hermano en la cárcel») y buscas (lo que quiere conseguir: «comprar una barca propia»). Si el protagonista ya los tiene, cópialos.
-- nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después (mitad de mujer, mitad de \
-hombre), con el estilo de nombres y distintos de todos los demás de este mundo.
+- nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después, la mitad de mujer y la \
+mitad de hombre, cada uno con su género así: «Nela (ella)», «Bram (él)»; con el estilo de nombres y distintos de \
+todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo {feelings}): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
@@ -1089,21 +1090,46 @@ def _custom_feelings(items) -> list[str]:
 SPARE_NAMES = 12
 
 
+# el género de cada nombre libre, «Nela (ella)» (Miguel, 7 dic: que a una chica no le toque un nombre de chico)
+SPARE_GENDER = re.compile(r"\((ella|él|el|elle|mujer|hombre|f|m)\)", re.IGNORECASE)
+_SPARE_PRON = {"ella": "ella", "mujer": "ella", "f": "ella", "él": "él", "el": "él", "hombre": "él", "m": "él",
+               "elle": "elle"}
+
+
+def spare_gender(entry: str) -> str:
+    """«Nela (ella)» → «ella»; sin género apuntado (mundos de antes), ""."""
+    m = SPARE_GENDER.search(entry)
+    return _SPARE_PRON[m.group(1).lower()] if m else ""
+
+
 def _spare_names(items, faces: list[dict]) -> list[str]:
-    """Los nombres libres: una palabra cada uno, sin repetir y sin coincidir con un rostro."""
+    """Los nombres libres: una palabra cada uno con su género («Nela (ella)»), sin repetir y sin coincidir con un
+    rostro."""
     taken = {f["nombre"].split()[0].lower() for f in faces}
-    out = []
+    out, seen = [], set()
     for item in items if isinstance(items, list) else []:
-        name = (str(item).split() or [""])[0].strip(".,;:«»\"'")
-        if name and name.lower() not in taken and name.lower() not in map(str.lower, out):
-            out.append(name)
+        name = (str(item).split() or [""])[0].strip(".,;:«»\"'()")
+        if name and name.lower() not in taken and name.lower() not in seen:
+            seen.add(name.lower())
+            pron = spare_gender(str(item))
+            out.append(f"{name} ({pron})" if pron else name)
     return out[:SPARE_NAMES]
 
 
 def free_names(world: dict | None, used: list[str]) -> list[str]:
     """Los nombres libres que nadie lleva todavía (`used`: los de los personajes y los pendientes de ficha)."""
     taken = {u.split()[0].lower() for u in used if u.strip()}
-    return [n for n in (world or {}).get("nombres_libres", []) if n.lower() not in taken]
+    return [n for n in (world or {}).get("nombres_libres", []) if n.split()[0].lower() not in taken]
+
+
+def spare_line(spare: list[str], most: int = 6) -> str:
+    """Los nombres libres que ve el narrador, mitad de cada género si los tienen apuntados."""
+    women = [n for n in spare if spare_gender(n) == "ella"][:most // 2]
+    men = [n for n in spare if spare_gender(n) == "él"][:most // 2]
+    rest = [n for n in spare if not spare_gender(n)][:most - len(women) - len(men)]  # mundos de antes
+    names = [n for n in spare if n in women or n in men or n in rest]
+    return ("Nombres libres: si aparece alguien nuevo, dale el primero de su género que encaje: "
+            + ", ".join(names) + ".") if names else ""
 
 
 def custom_feelings(world: dict | None) -> list[tuple[str, bool]]:
@@ -1418,7 +1444,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
     world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
-    world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n, [*BANNED_NAMES, *used])]
+    world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n.split()[0], [*BANNED_NAMES, *used])]
     for c in spread:
         c["lectura"] = world["lecturas"].get(c["posicion"], "")
     del world["lecturas"]
@@ -1458,7 +1484,7 @@ continúa si la aventura no la resolvió, evoluciona si la cambió (más fuerte,
 por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha cambiado.
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
-nuevos (nombre con este estilo: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
+nuevos (nombre con este estilo y de su género: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
 si ya existe, cópialo), habla y frase (cómo habla y algo que diría; si ya existe, cópialos), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
 palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.{start}
@@ -1665,7 +1691,10 @@ def suggest_names(client, setup: dict, used: list[str] = (), n: int = 6) -> list
     """Nombres para el protagonista que encajan con la historia elegida (el botón «Sugerir nombres» del creador).
     Cada llamada da otros: temperatura alta y los ya usados, prohibidos. Lanza OSError si la IA falla."""
     pron = setup.get("pronombres") or "ella"
-    gender = {"ella": "Nombres femeninos.", "él": "Nombres masculinos."}.get(pron, "Nombres que no marquen género.")
+    # todos del género elegido (Miguel, 7 dic: que a una chica no le salga un nombre de chico)
+    gender = {"ella": "Todos de mujer: ninguno de hombre ni que suene a hombre.",
+              "él": "Todos de hombre: ninguno de mujer ni que suene a mujer."}.get(
+        pron, "Nombres que no marquen género (valen para cualquiera).")
     world = setup.get("mundo") or {}
     if world.get("estilo_nombres"):  # con el mundo ya creado, que suenen como los de ese mundo
         gender += f" Que suenen como los de este mundo ({world.get('nombre', '')}): {world['estilo_nombres']}."
@@ -1711,8 +1740,11 @@ def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str]
     repeated = [n for n in dict.fromkeys(names) if n and _clashes(n, forbidden)]
     if not repeated:
         return world, faces
-    prompt = (f"Estos nombres de una historia ya están usados o prohibidos: {', '.join(repeated)}. Para cada uno, "
-              f"inventa otro nuevo del mismo tipo (persona, lugar o mundo), con este estilo: {world['estilo_nombres']}. "
+    pron = {f["nombre"]: f.get("pronombres", "") for f in faces}  # una persona, con su género (Miguel, 7 dic)
+    shown = [f"{n} ({pron[n]})" if pron.get(n) else n for n in repeated]
+    prompt = (f"Estos nombres de una historia ya están usados o prohibidos: {', '.join(shown)}. Para cada uno, "
+              f"inventa otro nuevo del mismo tipo (persona, lugar o mundo) y, si es persona, del mismo género, con "
+              f"este estilo: {world['estilo_nombres']}. "
               f"No uses ninguno de estos, ni variantes parecidas: {', '.join([*forbidden, *names])}. Devuelve solo JSON.")
     try:
         data = client.chat_json([Message("user", prompt)], RENAME_SCHEMA, temperature=0.9, max_tokens=300)

@@ -371,6 +371,11 @@ suggestButton(inWorld("nameRoll"), inWorld("nameOptions"), {
   })).json()).nombres,
   pick: (name) => { inWorld("pcName").value = name; },
 });
+// al cambiar los pronombres, fuera los nombres sugeridos: eran del otro género
+inWorld("pcPron").addEventListener("change", () => {
+  inWorld("nameOptions").replaceChildren();
+  inWorld("nameRoll").textContent = "Sugerir nombres";
+});
 // «Tu carta»: la personalidad de partida sale de un arcano mayor (persona.py). Obligatoria; el carrusel empieza
 // en una al azar (del derecho, idea de Miguel), y se pasan con las flechas o se saca otra al azar (que puede salir invertida)
 const PERSONA_TEXT = Object.fromEntries(PERSONAS.map((p) => [p.carta, p]));

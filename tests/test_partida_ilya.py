@@ -58,3 +58,26 @@ def test_la_revision_quita_lo_que_el_narrador_pone_en_tu_boca():
 
     text = "—Venimos a matricularla —anuncias. El conserje te mira."
     assert revise.apply(text, revise.review(Fake(), text)) == "El conserje te mira."
+
+
+def test_los_nombres_libres_llevan_su_genero_y_el_narrador_ve_de_los_dos():
+    from fabula.models.world import _spare_names, free_names, spare_gender, spare_line
+    spare = _spare_names(["Nela (ella)", "Bram (él)", "Tieva (mujer)", "Orsk", "Nela (ella)", "Lia (ella)",
+                          "Isel (ella)", "Mara (ella)"], [{"nombre": "Orsk"}])
+    assert spare[:3] == ["Nela (ella)", "Bram (él)", "Tieva (ella)"] and spare_gender("Bram (él)") == "él"
+    assert free_names({"nombres_libres": spare}, ["Nela Brumosa"])[0] == "Bram (él)"
+    line = spare_line(spare, 4)
+    assert "Bram (él)" in line and line.count("(ella)") == 2  # mitad y mitad, aunque haya más de un género
+
+
+def test_sugerir_nombres_pide_todos_del_genero_elegido():
+    from fabula.models.world import suggest_names
+    sent = []
+
+    class Fake:
+        def chat_json(self, messages, schema, *a, **kw):
+            sent.append(messages[-1].content)
+            return {"nombres": ["Lucía"]}
+
+    suggest_names(Fake(), {"pronombres": "ella", "generos": []})
+    assert "Todos de mujer" in sent[0]

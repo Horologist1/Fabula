@@ -717,7 +717,7 @@ def test_si_gemma_repite_un_nombre_prohibido_se_le_pide_otro_y_se_sustituye_en_t
     world, faces = parse(WORLD_JSON)
     client = Renamer()
     world, faces = rename_repeated(client, world, faces, ["Orskel", "Brumagris", "Varkas"])
-    assert client.prompts[0].startswith("Estos nombres de una historia ya están usados o prohibidos: Brumagris, Orsk.")
+    assert client.prompts[0].startswith("Estos nombres de una historia ya están usados o prohibidos: Brumagris, Orsk (él).")
     assert world["nombre"] == "Cendal" and world["rostros"][0].startswith("Tavin:")
     assert faces[0]["nombre"] == "Tavin" and "Orsk" not in str(world) + str(faces)
     assert faces[1]["nombre"] == "Tieva"  # lo que no estaba repetido no se toca
@@ -1265,7 +1265,7 @@ def test_el_narrador_recibe_nombres_libres_sin_los_que_ya_tienen_dueño(tmp_path
     play(controller, conv.id, "Empieza")  # aparece Mira: queda pendiente de ficha, así que ya tiene dueña
     "".join(controller.send(conv.id, "Sigo"))
     scene = client.received[-3].content
-    assert "Nombres libres: si aparece alguien nuevo, dale el primero que encaje: Ramiro, Lucía." in scene
+    assert "Nombres libres: si aparece alguien nuevo, dale el primero de su género que encaje: Ramiro, Lucía." in scene
 
 
 def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
