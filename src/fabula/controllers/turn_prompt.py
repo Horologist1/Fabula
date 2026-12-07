@@ -228,17 +228,6 @@ def just_talk(text: str) -> bool:
     return is_roleplay(text) and not SOCIAL_RISK.search(text)
 
 
-# «Fundido a negro» (Miguel, 7 dic): el botón manda esta frase como turno del jugador, sin árbitro; la escena en
-# curso se salta, resumida en una frase, y la historia sigue después
-FADE_TEXT = "Fundido a negro."
-FADE_LINE = ("Fundido a negro: el jugador se salta la escena en curso. Cuéntala en una sola frase, sin detalles, y sigue "
-             "justo después, cuando ya ha pasado.")
-
-
-def is_fade(text: str) -> bool:
-    return text.strip().lower() == FADE_TEXT.lower()
-
-
 GENDER_WORD = ("ella", "él", "elle")
 PC_AGREE = {"ella": "quieta", "él": "quieto", "elle": "quiete"}  # con un ejemplo, se nota más
 MAX_PLACES = 8
@@ -835,8 +824,7 @@ class TurnPrompt:
         if pulse == "desenlace":
             pulse_line = self._outcome(setup, state)
         who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
-        parts = [line for line in [FADE_LINE if is_fade(text) else "",
-                                   (f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
+        parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
                                     f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
                                    self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",

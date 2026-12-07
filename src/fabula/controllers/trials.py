@@ -10,7 +10,7 @@ from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import offscreen
 from fabula.models import relics
-from fabula.controllers.turn_prompt import just_talk, is_fade, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
+from fabula.controllers.turn_prompt import just_talk, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
 from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, can_die, raise_aptitude
 
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
@@ -27,8 +27,6 @@ class Trials:
             return None
         apt = aptitudes(setup.get("mundo"))
         if setup.get("mecanicas") == "no" or not apt:
-            return {"riesgo": False}
-        if is_fade(text):  # «Fundido a negro»: se salta la escena, no hay nada que arbitrar
             return {"riesgo": False}
         if not forced and just_talk(text):  # charla sin acción ni engaño: sin riesgo y sin gastar una llamada
             return {"riesgo": False}  # lo que no cuadre lo mira _mismatch, como sin mecánicas

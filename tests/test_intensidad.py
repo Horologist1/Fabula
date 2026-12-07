@@ -3,8 +3,6 @@ explícitos y sin muerte del protagonista; media, la violencia se ve y el sexo s
 explícitos (solo entre adultos que consienten, nunca con «Sin romance» ni con un menor) y fallos que cuestan más."""
 from fabula.models import consequences as conseq
 from fabula.models.world import can_die, intensities, tone_line, NO_DEATH, NO_SEX
-from fabula.controllers.turn_prompt import FADE_LINE, FADE_TEXT, is_fade
-from tests.test_chat import ARIA, WorldClient, analysis, make, play
 
 ADULT = {"edad": "30", "romance": "sí", "muerte": "sí", "mecanicas": "sí"}
 
@@ -38,15 +36,3 @@ def test_la_intensidad_cambia_lo_que_cuesta_un_fallo():
     assert conseq.severity(5, 2) == "leve" and conseq.severity(5, 2, "intensa") == "moderada"
     assert conseq.severity(11, 2, "suave") == "moderada"  # en suave, nunca grave
 
-
-def test_fundido_a_negro_salta_la_escena(tmp_path):
-    assert is_fade(" fundido a negro. ") and not is_fade("Fundido a negro en la pared")
-    client = WorldClient([analysis()] * 3)
-    controller, _ = make(tmp_path, client)
-    conv = controller.create()
-    controller.start_story(conv.id, ARIA)
-    controller.create_world(conv.id)
-    play(controller, conv.id, "Empieza")
-    assert controller.judge(conv.id, FADE_TEXT) == {"riesgo": False}  # sin árbitro ni cartas
-    play(controller, conv.id, FADE_TEXT)
-    assert any(FADE_LINE in m.content for m in client.received if m.role == "system")

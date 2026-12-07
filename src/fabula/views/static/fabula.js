@@ -1465,8 +1465,6 @@ form.addEventListener("submit", (e) => {
   text.value = "";
   if (mechanics && currentId !== null) judgeAndPlay(question, false); else playTurn(question);
 });
-// «Fundido a negro»: se salta la escena en curso (turn_prompt.FADE_TEXT); sin árbitro, que no hay nada que arbitrar
-$("fadeBtn").onclick = () => { if (currentId !== null && !send.disabled) playTurn("Fundido a negro."); };
 // «Nota al narrador»: lo escrito en el cuadro no es una acción, sino una corrección (models/revise.py, ChatController.note)
 $("noteBtn").onclick = async () => {
   const note = text.value.trim(), id = currentId;
