@@ -626,7 +626,9 @@ def test_mision_de_sirea_conseguido_solo_si_se_logra_y_el_objetivo_nuevo_sale_en
     from tests.test_chat import WorldClient
 
     def mission(done):
-        client = WorldClient([analysis()] + [analysis() | {"paso_cumplido": done}] * 12)
+        # cumplida, solo ese turno: la parte siguiente no se cumple sola
+        client = WorldClient([analysis()] + ([analysis() | {"paso_cumplido": True}] + [analysis()] * 12 if done
+                                             else [analysis()] * 12))
         controller, _ = make(tmp_path / str(done), client)
         conv = controller.create()
         controller.start_story(conv.id, ARIA)

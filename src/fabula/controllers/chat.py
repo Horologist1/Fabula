@@ -1250,7 +1250,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
                 beaten = (state.get("reto") or {}).get("paso") == step and state["reto"].get("superado")
-                achieved = (analysis.step_done or beaten) and in_step >= least
+                # una misión lograda se da por cumplida aunque sea pronto (partida de Sanae, 7 dic: con ritmo
+                # tranquilo, el mínimo de 3 turnos dejaba el objetivo colgado después de convencer a Haruki); el
+                # mínimo sigue frenando los sucesos y el prólogo
+                achieved = (analysis.step_done or beaten) and (in_step >= least or kind == "mision" and in_step >= 1)
                 closed = state.pop("desenlace", None) == step  # el desenlace escrito por el juego ya se narró
                 done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
                 won = bool(achieved or closed)

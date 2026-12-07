@@ -446,7 +446,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
 
 def test_los_pasos_avanzan_cuando_se_cumplen_o_por_tiempo(tmp_path):
     done = analysis() | {"paso_cumplido": True}
-    client = WorldClient([analysis(), done, analysis(), done] + [analysis() | {"resumen": "algo pasó"}] * 12)
+    client = WorldClient([analysis(), done, analysis(), done] + [analysis() | {"resumen": "algo pasó"}] * 30)
     controller, _ = make(tmp_path, client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
@@ -454,14 +454,19 @@ def test_los_pasos_avanzan_cuando_se_cumplen_o_por_tiempo(tmp_path):
     story = controller.story(conv.id)
     play(controller, conv.id, "prólogo")
     assert story.load_state()["paso"] == 1  # el prólogo dura un turno
+    assert controller._kinds(story.load_setup())[1] == "mision"
     play(controller, conv.id, "uno")
-    assert story.load_state()["paso"] == 1  # cumplido, pero aún no lleva los turnos mínimos
+    # una misión cumplida pasa ya, sin esperar los turnos mínimos (partida de Sanae, 7 dic: con ritmo tranquilo el
+    # objetivo se quedaba colgado después de lograrlo)
+    assert story.load_state()["paso"] == 2
     play(controller, conv.id, "dos")
+    assert story.load_state()["paso"] == 2
     play(controller, conv.id, "tres")
-    assert story.load_state()["paso"] == 2  # cumplido y con los turnos mínimos
+    reached = story.load_state()["paso"]
+    assert reached == 3  # cumplido
     for i in range(10):
         play(controller, conv.id, f"vuelta {i}")
-    assert story.load_state()["paso"] == 3  # sin cumplirse, pasa igualmente al llegar al máximo
+    assert story.load_state()["paso"] > reached  # sin cumplirse, pasa igualmente al llegar al máximo
 
 
 def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
@@ -1198,11 +1203,9 @@ def test_las_leves_tambien_se_curan_al_cambiar_de_paso(tmp_path):
     controller.start_story(conv.id, ARIA | {"mecanicas": "no"})
     controller.create_world(conv.id)
     story = controller.story(conv.id)
-    hurt = {"gravedad": "leve", "tipo": "física", "texto": "un tobillo torcido", "turno": 1}
+    hurt = {"gravedad": "leve", "tipo": "física", "texto": "un tobillo torcido", "turno": 0}  # de antes
     story.save_state(story.load_state() | {"consecuencias": [hurt] + [None] * 5, "paso": 1, "turnos_en_paso": 0})
-    play(controller, conv.id, "uno")
-    assert story.load_state()["consecuencias"][0] is not None
-    play(controller, conv.id, "dos")  # el paso se cumple (con su mínimo de turnos): cambia la escena y se cura
+    play(controller, conv.id, "uno")  # la misión se cumple: cambia la escena y se cura
     assert story.load_state()["paso"] == 2 and story.load_state()["consecuencias"][0] is None
 
 
@@ -2240,7 +2243,7 @@ def test_mision_cumplida_da_un_punto_de_ficha(tmp_path):
 
 def test_los_puntos_se_ganan_al_cumplir_no_por_tiempo(tmp_path):
     done = analysis() | {"paso_cumplido": True}
-    client = WorldClient([analysis(), done, done, done] + [analysis()] * 40)
+    client = WorldClient([analysis(), done] + [analysis()] * 40)
     controller, _ = make(tmp_path, client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
@@ -2248,8 +2251,7 @@ def test_los_puntos_se_ganan_al_cumplir_no_por_tiempo(tmp_path):
     story = controller.story(conv.id)
     play(controller, conv.id, "prólogo")
     kinds = controller._kinds(story.load_setup())
-    for word in ("uno", "dos", "tres"):
-        play(controller, conv.id, word)
+    play(controller, conv.id, "uno")  # cumplida al primer turno: pasa ya
     assert kinds[1] == "mision"
     assert story.load_state()["paso"] == 2 and story.load_state().get("mejora") is not None
     assert controller.improve(conv.id, "Bastos")
