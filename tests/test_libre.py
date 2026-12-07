@@ -43,6 +43,10 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     hilos = threads.load(story.threads_path)[threads.OPEN]
     assert "conseguir aceite" in hilos[0]  # el gancho del arranque, como hilo: no se olvida
     assert hilos[1].endswith("Rumor: Un barco llega sin tripulación (lo sabe Orsk).")
+    # sin oírlos aún, los rumores son un secreto: ni en el panel ni entre los hilos del Diario (Miguel)
+    sheets = controller.sheets(conv.id)
+    assert sheets["rumores"] == [] and not any("Rumor:" in h["texto"] for h in sheets["diario"]["hilos"])
+    assert [r["oido"] for r in controller.sheets(conv.id, spoilers=True)["rumores"]] == [False] * 3
 
     play(controller, conv.id, "Empiezo")  # prólogo
     narrated = client.received[-3].content + client.received[-2].content

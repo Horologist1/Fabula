@@ -2632,16 +2632,6 @@ function worldCards(data) {
     field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final, "secret"),
     field("Objetivo de esta parte", data.objetivo_parte, "secret"), field(data.libre ? "Lo que persigues" : "Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
     field("Paso de la aventura", data.paso, "secret")));
-  if (data.rumores?.length) {  // modo libre: rumor → encargo (diste con quien sabe) → resuelto
-    const STATES = { rumor: "Rumor", encargo: "Encargo", cerrado: "Resuelto" };
-    const list = el("ul", "rumors");
-    for (const r of data.rumores) {
-      const li = el("li", "rumor-" + r.estado);
-      li.append(el("span", "label", STATES[r.estado] || r.estado), r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : ""));
-      list.append(li);
-    }
-    cards.push(card(el("h3", null, "Rumores"), el("small", null, "Lo que se oye por ahí. Síguelos si quieres: nada te obliga."), list));
-  }
   return cards;
 }
 
@@ -2768,6 +2758,19 @@ function carriedCard(entries) {  // lo que llevas (los hechos): el narrador lo t
   box.append(add);
   return box;
 }
+// modo libre: los rumores que te han llegado (rumor → encargo → resuelto); los que aún no has oído, solo con «Ver secretos»
+function rumorsCard(rumores) {
+  if (!rumores.length) return null;
+  const STATES = { rumor: "Rumor", encargo: "Encargo", cerrado: "Resuelto" };
+  const list = el("ul", "rumors");
+  for (const r of rumores) {
+    const li = el("li", "rumor-" + r.estado + (r.oido === false ? " secret" : ""));
+    li.append(el("span", "label", r.oido === false ? "Aún no lo has oído" : STATES[r.estado] || r.estado),
+              r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : ""));
+    list.append(li);
+  }
+  return card(el("h3", null, "Rumores"), el("p", "hint", "Lo que se oye por ahí. Síguelos si quieres: nada te obliga."), list);
+}
 function historyCards(data) {
   const d = data.diario || {};
   const pinned = card(el("h3", null, "Siempre presente"),
@@ -2788,16 +2791,20 @@ function historyCards(data) {
     addCanon.onkeydown = (e) => { if (e.key === "Enter" && addCanon.value.trim()) diaryDo("cierto", -1, "añadir", addCanon.value); };
     canon.append(addCanon);
   }
-  const cards = [pinned, canon,
-    diaryCard("Hilos abiertos", "Lo pendiente. Llega al narrador cuando viene al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
+  // primero tu historia (lo pendiente, lo que llevas, lo vivido); luego lo que controla la memoria del narrador
+  const story = [rumorsCard(data.rumores || []),
+    diaryCard("Pendiente", "Promesas, preguntas y asuntos abiertos. Llegan al narrador cuando vienen al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
     carriedCard(d.llevas || []),
-    diaryCard("Dónde están", "Dónde se vio por última vez a cada uno. Quita lo que no sea así.", "paradero", d.paradero || [], ["quitar"], true),
+    diaryCard("Momentos clave", "Lo que ha pasado, lo último arriba.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),
     diaryCard("Tus decisiones", "Vuelven más adelante, a favor o en contra.", "decisiones", d.decisiones || [], ["corregir"]),
-    diaryCard("Momentos clave", "Lo que ha pasado. Vuelve cuando la escena lo toca.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),
+    diaryCard("Dónde están", "Dónde viste por última vez a cada uno. Quita lo que no sea así.", "paradero", d.paradero || [], ["quitar"], true)];
+  const memory = [pinned, canon,
     diaryCard("Resumen por tramos", "Lo que el narrador sabe de los turnos antiguos.", "resumen", d.resumen || [], ["corregir"], true),
-    diaryCard("Archivo", "No se envía al narrador. Recupéralo si vuelve a importar.", "archivo", d.archivo || [], ["recuperar"], true),
-    diaryCard("Hilos resueltos", null, "resueltos", d.resueltos || [], ["recuperar"], true)].filter(Boolean);
-  cards.forEach((c) => c.classList.add("diary"));
+    diaryCard("Hilos resueltos", null, "resueltos", d.resueltos || [], ["recuperar"], true),
+    diaryCard("Archivo", "No se envía al narrador. Recupéralo si vuelve a importar.", "archivo", d.archivo || [], ["recuperar"], true)];
+  const cards = [el("h4", "diary-sec", "Tu historia"), ...story.filter(Boolean),
+                 el("h4", "diary-sec", "La memoria del narrador"), ...memory.filter(Boolean)];
+  cards.forEach((c) => c.classList.contains("card") && c.classList.add("diary"));
   return cards;
 }
 
@@ -2928,13 +2935,16 @@ function renderStage(data) {
   const me = data.protagonista?.nombre ? [{ ...data.protagonista, tu: true }] : [];
   const present = (data.personajes || []).filter((c) => c.en_escena);
   const here = (data.lugares || []).find((p) => p.aqui);  // dónde estáis ahora (Miguel); su ficha, al pulsarlo
-  $("stagePlace").hidden = !here;
+  $("stagePlace").hidden = !here && !data.plazo;
+  $("stagePlace").replaceChildren();
   if (here) {
-    $("stagePlace").replaceChildren(el("span", "pin", "Estáis en"), el("span", "kw l", here.nombre));
-    $("stagePlace").lastChild.dataset.kw = "l:" + here.nombre;
-    $("stagePlace").lastChild.tabIndex = 0;
+    const name = el("span", "kw l", here.nombre);
+    name.dataset.kw = "l:" + here.nombre;
+    name.tabIndex = 0;
+    $("stagePlace").append(el("span", "pin", "Estáis en"), name);
   }
-  $("stageToggle").hidden = !present.length && !here;
+  if (data.plazo) $("stagePlace").append(el("span", "pin deadline", "Plazo"), el("span", "deadline-text", data.plazo));
+  $("stageToggle").hidden = !present.length && !here && !data.plazo;
   $("stageToggle").textContent = "En escena (" + present.length + ")";
   showStage(stageChoice ?? hasImages(data));
   $("stageCards").replaceChildren(...[...me, ...present].map((c) => {

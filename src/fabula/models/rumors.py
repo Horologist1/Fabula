@@ -209,9 +209,11 @@ def sync(state: dict, hilos: dict[str, list[str]], present: list[str], turn: int
     return messages
 
 
-def view(state: dict) -> list[dict]:
-    """Para el panel: los vivos primero, luego los cerrados más recientes."""
-    rows = [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"]} for r in live(state)]
+def view(state: dict, spoilers: bool = True) -> list[dict]:
+    """Para el panel: los vivos primero, luego los cerrados más recientes. Sin spoilers, solo los que ya te han
+    llegado (los que aún no has oído, con «Ver secretos», marcados "oido": False)."""
+    rows = [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"], "oido": r.get("oido", True)}
+            for r in live(state) if spoilers or r.get("oido", True) or r["estado"] != RUMOR]
     done = [r for r in state.get("rumores", []) if r["estado"] == DONE][::-1][:5]
     return rows + [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"]} for r in done]
 

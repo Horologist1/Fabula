@@ -562,7 +562,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "fin_aventura": bool(state.get("fin_aventura")),
                 "objetivo_parte": self._part(setup, state)[1] if spoilers else "",
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
-                "libre": rumors.free(setup), "rumores": rumors.view(state) if rumors.free(setup) else [],
+                "libre": rumors.free(setup), "rumores": rumors.view(state, spoilers) if rumors.free(setup) else [],
+                # el plazo que corre, ya contado en el relato (para «En escena»)
+                "plazo": "" if (state.get("plazo") or {}).get("nuevo") else (state.get("plazo") or {}).get("texto", ""),
                 "decisiones": decisions.panel(state.get("decisiones", [])),
                 "diario": self._diary_view(story, state),
                 "amenaza": (f"{offscreen.THREAT_WORDS[state['amenaza']]} ({state['amenaza']}/{offscreen.THREAT_SLOTS})"
@@ -573,13 +575,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     @staticmethod
     def _diary_view(story: Story, state: dict) -> dict:
-        """Cada sección con sus entradas ({"i": índice para diary_action, "texto"})."""
+        """Cada sección con sus entradas ({"i": índice para diary_action, "texto"}). Los rumores no salen entre los
+        hilos: tienen su apartado (sheets "rumores"), y los que aún no has oído son un secreto (Miguel)."""
         rows = lambda items: [{"i": i, "texto": t} for i, t in enumerate(items)]
         diary, hilos = memory.load(story.diary_path), threads.load(story.threads_path)
         archived = {memory.without_turn(t).lower() for t in diary[memory.ARCHIVE]}
         moments = [{"i": i, "texto": memory.without_turn(t)} for i, t in enumerate(story.load_chronicle())
                    if memory.without_turn(t).lower() not in archived]
-        return {"siempre": rows(diary[memory.ALWAYS]), "hilos": rows([threads.text_of(t) for t in hilos[threads.OPEN]]),
+        return {"siempre": rows(diary[memory.ALWAYS]), "hilos": [r for r in rows([threads.text_of(t) for t in hilos[threads.OPEN]])
+                          if not r["texto"].startswith(rumors.TAG)],
                 "cierto": rows(state.get("cierto", [])),  # modo libre: lo que ya no puede contradecirse
                 "decisiones": rows([d["texto"] for d in state.get("decisiones", [])]), "momentos": moments[::-1],
                 "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
