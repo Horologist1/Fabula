@@ -17,12 +17,14 @@ SCHEMA = {
     "required": ["arreglos"],
 }
 PROMPT = """\
-Eres corrector de estilo de una novela interactiva escrita en segunda persona («tú» es el protagonista). Lee el \
-turno y busca solo errores claros: frases sin sentido o que no se entienden, palabras inventadas o mal escritas, \
-concordancias rotas, la persona o el tiempo verbal equivocados, palabras que no son de España. No toques el estilo, \
-el contenido, los nombres ni lo que dicen los personajes si se entiende.
+Eres corrector de una novela interactiva escrita en segunda persona («tú» es el protagonista). Lee el turno frase \
+a frase y busca errores claros:
+- frases que no se entienden o no tienen sentido (también en boca de un personaje), y comparaciones absurdas;
+- la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
+- palabras inventadas, mal escritas o que no son de España; concordancias rotas; el tiempo verbal equivocado.
+No toques el estilo, el contenido ni los nombres: solo lo que está mal.
 Devuelve JSON: arreglos, cada uno con «mal» (el trozo exacto del texto, copiado letra a letra, lo más corto posible) \
-y «bien» (cómo debe quedar). Casi siempre no hay ninguno: [].
+y «bien» (cómo debe quedar). Si todo está bien: [].
 {language}"""
 
 

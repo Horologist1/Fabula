@@ -868,6 +868,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         fixed = revise.apply(narration, fixes)
         if fixed != narration:
             self.store.replace_last(conversation_id, "assistant", fixed)
+            # el antes y el después, para ver qué arregla (revisiones.md en la carpeta de la partida)
+            turn = story.load_state().get("turno", 0) + 1
+            story.folder.mkdir(parents=True, exist_ok=True)
+            with (story.folder / "revisiones.md").open("a", encoding="utf-8") as log:
+                log.writelines(f"- Turno {turn}: «{bad}» → «{good}»\n" for bad, good in fixes)
         return fixed
 
     def _summarize_old_turns(self, story: Story, turns: list[Message]) -> None:

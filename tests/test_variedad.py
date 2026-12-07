@@ -491,3 +491,4 @@ def test_la_revision_cambia_el_turno_guardado(tmp_path):
     controller.store.add_message(conv.id, "assistant", "Ahora nada de tontas.")
     fixed = controller._revise(conv.id, controller.story(conv.id), "Ahora nada de tontas.")
     assert fixed == "Ahora nada de tonterías." and controller.store.get(conv.id).turns()[-1].content == fixed
+    assert "«nada de tontas» → «nada de tonterías»" in (controller.story(conv.id).folder / "revisiones.md").read_text(encoding="utf-8")
