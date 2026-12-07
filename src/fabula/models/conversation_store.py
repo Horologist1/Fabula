@@ -85,11 +85,16 @@ class ConversationStore:
             return db.execute("UPDATE conversations SET title = ? WHERE id = ?",
                               (title[:60], conversation_id)).rowcount > 0
 
-    def clear_messages(self, conversation_id: int) -> bool:
-        """Vacía la conversación (el narrador lo olvida todo) pero la conserva en la lista."""
+    def clear_messages(self, conversation_id: int, keep_title: bool = False) -> bool:
+        """Vacía la conversación (el narrador lo olvida todo) pero la conserva en la lista.
+        keep_title: el título se queda (reiniciar una partida que ya tiene protagonista y mundo)."""
         with self._db() as db:
-            found = db.execute("UPDATE conversations SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-                               (DEFAULT_TITLE, conversation_id)).rowcount > 0
+            if keep_title:
+                found = db.execute("UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                                   (conversation_id,)).rowcount > 0
+            else:
+                found = db.execute("UPDATE conversations SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                                   (DEFAULT_TITLE, conversation_id)).rowcount > 0
             db.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
         return found
 

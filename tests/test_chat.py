@@ -205,7 +205,50 @@ def test_reiniciar_y_borrar_eliminan_las_fichas(tmp_path):
     folder = controller.story(conv.id).folder
     assert folder.exists()
     controller.clear(conv.id)
-    assert not folder.exists()
+    assert not folder.exists()  # sin mundo (partida sin creador): vacía, como antes
+
+
+def _restart_game(tmp_path):
+    client = WorldClient([analysis(presentes=[MIRA]), analysis(presentes=[MIRA]), analysis(presentes=[MIRA])])
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    before = {"setup": story.load_setup(), "state": story.load_state(),
+              "fichas": {c.name: c.render() for c in story.characters.all()}, "titulo": store.get(conv.id).title}
+    for text in ("Empieza la historia.", "Entro en la posada", "Hablo con Mira"):
+        play(controller, conv.id, text)
+    return controller, store, conv, story, before
+
+
+def test_reiniciar_vuelve_al_prologo_con_el_mismo_mundo_y_personaje(tmp_path):
+    controller, store, conv, story, before = _restart_game(tmp_path)
+    assert story.load_state() != before["state"] and "Mira" in {c.name for c in story.characters.all()}
+    assert controller.clear(conv.id)
+    assert store.get(conv.id).messages == [] and store.get(conv.id).title == before["titulo"]
+    assert controller.has_world(conv.id)
+    assert story.load_setup() == before["setup"]  # configuración, mundo y personaje, intactos
+    assert story.load_state() == before["state"]  # el estado de partida, como antes del prólogo
+    assert {c.name: c.render() for c in story.characters.all()} == before["fichas"]  # sin Mira ni lo vivido
+    assert not story.diary_path.exists() and not story.chronicle_path.exists()
+    # y se puede volver a jugar (y a reiniciar) desde el prólogo
+    controller.client.analyses = [analysis()]
+    play(controller, conv.id, "Empieza la historia.")
+    assert controller.clear(conv.id) and story.load_state() == before["state"]
+
+
+def test_reiniciar_una_partida_vieja_sin_copia_del_inicio(tmp_path):
+    controller, store, conv, story, before = _restart_game(tmp_path)
+    import shutil
+    shutil.rmtree(story.folder / controller.START_DIR)
+    assert controller.clear(conv.id)
+    assert story.load_setup() == before["setup"]
+    assert {c.name for c in story.characters.all()} == set(before["fichas"])  # los rostros sí; los secundarios, no
+    assert all(not c.thoughts and not c.memories for c in story.characters.all())
+    state = story.load_state()
+    assert state["cartas_pasos"] == before["state"]["cartas_pasos"] and "paso" not in state and "turno" not in state
+    assert store.get(conv.id).messages == []
 
 
 ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",

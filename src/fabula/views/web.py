@@ -604,7 +604,8 @@ def delete_all_conversations():
 def clear_conversation(conversation_id: int):
     if not controller.clear(conversation_id):
         raise HTTPException(404, "Partida no encontrada")
-    return {"ok": True}
+    # con mundo, la partida vuelve al prólogo y la página la empieza otra vez; sin él, vuelve al creador
+    return {"ok": True, "mundo": controller.has_world(conversation_id)}
 
 
 @app.post("/conversations/{conversation_id}/chat")

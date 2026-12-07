@@ -474,10 +474,91 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.story(conversation_id).delete()
         return self.store.delete(conversation_id)
 
+    # «Reiniciar partida» (Miguel): vuelve al prólogo con la misma configuración, el mismo mundo y el mismo personaje.
+    # Justo antes del primer turno se guarda una copia de la partida en START_DIR; reiniciar la pone otra vez.
+    START_DIR = "inicio"
+    RESTART_KEEP = {START_DIR, "imagenes", "consumo.json"}  # los retratos y el consumo no son parte de la historia
+
+    def _save_start(self, story: Story) -> None:
+        """La partida tal como está antes del primer turno (mundo, personajes, estado), para «Reiniciar partida»."""
+        if not story.folder.is_dir():
+            return
+        start = story.folder / self.START_DIR
+        shutil.rmtree(start, ignore_errors=True)
+        start.mkdir()
+        for path in story.folder.iterdir():
+            if path.name in self.RESTART_KEEP:
+                continue
+            if path.is_dir():
+                shutil.copytree(path, start / path.name)
+            else:
+                shutil.copy2(path, start / path.name)
+
+    def _restart_old(self, story: Story) -> None:
+        """Partidas de antes de la copia del inicio: se conserva lo creado (mundo, rostros, tirada) y se olvida
+        lo jugado (turnos, hilos, diario, consecuencias, secundarios, lo que sienten y recuerdan los rostros)."""
+        setup = story.load_setup() or {}
+        state = story.load_state()
+        keep = ("mazos", "tirada", "cartas_pasos", "elementos", "obsesivos", "pretendientes", "tirada_personaje",
+                "cartas_rumor")
+        fresh = {k: state[k] for k in keep if k in state} | {"influencia": [], "consecuencias": conseq.empty()}
+        faces = []
+        for c in story.characters.all():
+            role = c.sections.get(ROLE, "")
+            if not role:  # secundario: nació jugando
+                continue
+            loved = role.endswith(ROMANCE_ROLE[1])
+            start = dict(feel.ROMANCE_START if loved else feel.START)
+            if loved and romance.is_main(setup):
+                start["atracción"] = romance.MAIN_START
+            if c.name in fresh.get("pretendientes", []):
+                start["atracción"] = suitors.START
+            if c.name in fresh.get("obsesivos", []):
+                start["obsesión"] = 1.0
+            custom = custom_feelings(setup.get("mundo") or {})
+            sections = {k: v for k, v in c.sections.items() if k not in (THOUGHTS, MEMORIES)}
+            fresh_c = Character(c.name, c.description, sections | {THOUGHTS: "", MEMORIES: ""})
+            fresh_c.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
+            faces.append(fresh_c)
+        plots_saved = story.plots_path.read_text(encoding="utf-8") if story.plots_path.exists() else None
+        for path in story.folder.iterdir():
+            if path.name in self.RESTART_KEEP or path == story.setup_path or path == story.plots_path:
+                continue
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        for c in faces:
+            story.characters.save(c)
+        if plots_saved is not None:
+            story.plots_path.write_text(plots_saved, encoding="utf-8")
+        threads.save(story.threads_path, {threads.OPEN: [], threads.CLOSED: []})
+        story.save_state(fresh)
+
+    def has_world(self, conversation_id: int) -> bool:
+        return bool((self.story(conversation_id).load_setup() or {}).get("mundo"))
+
     def clear(self, conversation_id: int) -> bool:
-        """Reinicia la partida: la historia empieza de cero y sus personajes desaparecen."""
-        self.story(conversation_id).delete()
-        return self.store.clear_messages(conversation_id)
+        """«Reiniciar partida»: la historia vuelve al prólogo. Se olvida lo jugado (turnos, estado, consecuencias,
+        progreso, la memoria del narrador) y se conservan la configuración, el mundo y tu personaje.
+        Sin mundo todavía, la partida queda vacía, como antes."""
+        if self.store.get(conversation_id) is None:
+            return False
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if not setup or not setup.get("mundo"):
+            story.delete()
+            return self.store.clear_messages(conversation_id)
+        start = story.folder / self.START_DIR
+        if start.is_dir():
+            for path in story.folder.iterdir():
+                if path.name not in self.RESTART_KEEP:
+                    shutil.rmtree(path) if path.is_dir() else path.unlink()
+            for path in start.iterdir():
+                if path.is_dir():
+                    shutil.copytree(path, story.folder / path.name)
+                else:
+                    shutil.copy2(path, story.folder / path.name)
+        else:
+            self._restart_old(story)
+        return self.store.clear_messages(conversation_id, keep_title=True)
 
     def delete_all(self) -> None:
         for conversation in self.store.list():
@@ -756,6 +837,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             yield "*Primero elige un modelo de IA.*"
             return
         story = self.story(conversation.id)
+        if not conversation.turns():  # el primer turno: la partida tal como empieza, para «Reiniciar partida»
+            self._save_start(story)
         state = story.load_state()
         if state.get("terminada"):
             yield "*La historia ha terminado.*"

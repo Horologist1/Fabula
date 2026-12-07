@@ -1432,7 +1432,7 @@ function newConversation() {
   document.body.classList.remove("menu");
 }
 
-async function openConversation(id) {
+async function openConversation(id, restarted = false) {  // restarted: reiniciada, vuelve a empezar sin el creador
   const conv = await (await api("GET", "/conversations/" + id)).json();
   currentId = id;
   $("sheets").hidden = true;  // las fichas, cerradas al entrar: se abren con «Información», arriba (Miguel)
@@ -1440,7 +1440,7 @@ async function openConversation(id) {
   hideTrial();
   document.body.classList.remove("creating");
   resetCreator();
-  if (conv.messages.length) form.hidden = false; else showStorySetup();  // partida sin empezar o reiniciada
+  if (conv.messages.length || restarted) form.hidden = false; else showStorySetup();  // partida sin empezar
   setMechanics(conv.mecanicas);
   goal = conv.objetivo || "";
   freeGame = !!conv.libre;
@@ -1489,10 +1489,12 @@ async function removeConversation(id, title) {
   if (id === currentId) newConversation(); else refreshList();
 }
 
-async function clearConversation() {
-  if (!confirm("¿Reiniciar esta partida? La historia empezará de cero y se borrarán sus personajes.")) return;
-  await api("DELETE", "/conversations/" + currentId + "/messages");
-  openConversation(currentId);
+async function clearConversation() {  // vuelve al prólogo con el mismo mundo, personaje y configuración (Miguel)
+  if (!confirm("¿Reiniciar esta partida? La historia volverá a empezar desde el prólogo, con el mismo mundo y el mismo personaje.")) return;
+  const id = currentId;
+  const r = await (await api("DELETE", "/conversations/" + id + "/messages")).json();
+  await openConversation(id, r.mundo);
+  if (r.mundo && currentId === id) await playTurn("Empieza la historia.");
 }
 
 async function deleteAll() {
