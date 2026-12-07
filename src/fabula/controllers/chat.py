@@ -27,7 +27,7 @@ from fabula.models import plot_types, relics, romance, spine, starts, usage, tid
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
-from fabula.controllers.trials import INFLUENCE_MAX, Trials
+from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
@@ -358,7 +358,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # una carta boca abajo por cada paso de la aventura (menos «Después», que es juego libre); se revelan al llegar
         steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
         # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
-        influence = [draw(decks, "numeros", self.rng, keep=True) for _ in range(INFLUENCE_MAX)]
+        influence = []  # se empieza sin Influencia: se gana con éxitos totales y misiones cumplidas (Miguel, 7 dic)
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
                  "influencia": influence, "consecuencias": conseq.empty(),
                  # los elementos de la historia (mentor, traición…), cada uno en un paso y con su carta (elements.py)
@@ -1136,6 +1136,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 self._log_step(story, state, setup, steps, kinds, step, turn)
                 if kind == "mision" and achieved and (offer := self._offer_improvement(setup, state)):
                     messages.append(("tarot", offer))  # cumplida (no pasada por tiempo): un punto de ficha
+                if kind == "mision" and achieved and setup.get("mecanicas") != "no" \
+                        and (gained := self._gain_influence(state)):  # y una carta de Influencia
+                    messages.append(("tarot", gained))
                 if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca (en el terror, el doble)
                     state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
                                                          2 if plots.main(setup).get("amenaza_rapida") else 1)
@@ -1213,6 +1216,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             self.store.add_message(conversation_id, role, content)
         return {"messages": [{"role": role, "content": content} for role, content in messages],
                 "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
+                "influencia": state.get("influencia", []),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
                 "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state),

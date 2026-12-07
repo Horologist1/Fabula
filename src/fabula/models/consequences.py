@@ -26,6 +26,19 @@ def severity(difficulty: str, intensity: str = "media") -> str:
     return SEVERITY.get(intensity, SEVERITY["media"]).get(difficulty, "leve")
 
 
+LASTS = {"leve": "se cura en 5 turnos o al siguiente paso", "moderada": "hasta acabar la aventura",
+         "grave": "para siempre"}  # lo que dura cada una, dicho al jugador
+
+
+def lasts(entry: dict, turn: int) -> str:
+    """Cuánto le queda, para la página: una leve recibida en el turno t se cura al narrar el turno t+LIGHT_TURNS-1
+    (ver chat.analyze_last); `turn` es el último turno narrado."""
+    if entry.get("gravedad") != "leve":
+        return LASTS.get(entry.get("gravedad"), "")
+    left = max(1, entry.get("turno", turn) + LIGHT_TURNS - 1 - turn)
+    return f"{left} turno{'s' if left > 1 else ''} o al siguiente paso"
+
+
 def empty() -> list:
     return [None] * SLOTS
 

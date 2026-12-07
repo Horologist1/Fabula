@@ -8,12 +8,13 @@ from fabula.models.tarot import discard, draw, new_decks
 from fabula.models import trial
 from fabula.models import facts
 from fabula.models import consequences as conseq
+from fabula.models.consequences import LASTS
 from fabula.models import offscreen
 from fabula.models import relics
 from fabula.controllers.turn_prompt import just_talk, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
 from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, can_die, raise_aptitude
 
-INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
+INFLUENCE_MAX = 3        # cartas de Influencia: se empieza sin ninguna y se ganan jugando bien, sin pasar de aquí
 
 
 class Trials:
@@ -152,6 +153,9 @@ class Trials:
         elif t["resultado"] == "total":
             messages += self._advance_clock(conversation_id, state, t, 2)
             messages += self._beat_challenge(conversation_id, state, t)
+        if t["resultado"] == "total" and not t.get("percepcion") and (gained := self._gain_influence(state)):
+            self.store.add_message(conversation_id, "tarot", gained)  # un éxito total te da Influencia (Miguel)
+            messages.append(gained)
         story.save_state(state)
         return self._trial_update(t, messages, state)
 
@@ -228,7 +232,7 @@ class Trials:
 
     def _add_consequence(self, conversation_id: int, state: dict, t: dict, gravity: str) -> list[str]:
         """Apunta la consecuencia de la prueba (su tipo sale de la aptitud) y devuelve los avisos del chat.
-        Recibir una consecuencia devuelve una carta de Influencia. Con la muerte activada, puede ser el final."""
+        Con la muerte activada, puede ser el final."""
         setup = self.story(conversation_id).load_setup() or {}
         slots = state.setdefault("consecuencias", conseq.empty())
         slot, dead = conseq.add(slots, gravity, conseq.KIND[t["palo"]], can_die(setup),
@@ -242,10 +246,10 @@ class Trials:
             entry = slots[slot]
             t["consecuencia"] = {"gravedad": entry["gravedad"], "tipo": entry["tipo"], "final": dead}
             state["consecuencia_pendiente"] = slot  # el analista le pondrá nombre al leer la narración
-            message = f"**Consecuencia {entry['gravedad']}** ({entry['tipo']})" + (
+            message = f"**Consecuencia {entry['gravedad']}** ({entry['tipo']}) · {LASTS[entry['gravedad']]}" + (
                 " · **es la última: la historia llega a su final**" if dead else "")
         self.store.add_message(conversation_id, "tarot", message)
-        return [message, self._recover_influence(conversation_id, state)]
+        return [message]
 
     def _advance_clock(self, conversation_id: int, state: dict, t: dict, amount: int) -> list[str]:
         """En el clímax, un éxito llena casillas del reloj; al llenarse, el clímax se resuelve."""
@@ -263,15 +267,15 @@ class Trials:
 
     @staticmethod
     def _consequences_view(state: dict) -> list[dict | None]:
-        return [dict(e, etiqueta=conseq.label(e)) if e else None
+        """Las seis casillas para la página; cada consecuencia con su etiqueta y cuánto le queda ("dura")."""
+        return [dict(e, etiqueta=conseq.label(e), dura=conseq.lasts(e, state.get("turno", 0))) if e else None
                 for e in state.get("consecuencias") or conseq.empty()]
 
-    def _recover_influence(self, conversation_id: int, state: dict) -> str:
-        """Roba una carta de Influencia, sin pasar de INFLUENCE_MAX, y lo avisa en el chat. Devuelve el aviso."""
+    def _gain_influence(self, state: dict) -> str:
+        """Ganas una carta de Influencia (con un éxito total o al cumplir una misión), sin pasar de INFLUENCE_MAX.
+        Devuelve el aviso del chat (quien llama lo guarda), o "" si ya tienes todas."""
         influence = state.setdefault("influencia", [])
         if len(influence) >= INFLUENCE_MAX or "mazos" not in state:
             return ""
         influence.append(draw(state["mazos"], "numeros", self.rng, keep=True))
-        message = f"Recuperas una carta de Influencia: *{influence[-1]}*"
-        self.store.add_message(conversation_id, "tarot", message)
-        return message
+        return f"Ganas una carta de Influencia: *{influence[-1]}*"

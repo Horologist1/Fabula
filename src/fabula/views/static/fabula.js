@@ -1695,18 +1695,15 @@ function showInfluence(cards) {
     chip.querySelectorAll("[title]").forEach((n) => n.removeAttribute("title"));
     return chip;
   })] : [];
-  // las consecuencias: seis círculos (amarillo leve, naranja moderada, rojo grave); el texto, al pasar por encima
+  // las consecuencias: seis círculos (amarillo leve, naranja moderada, rojo grave); al pasar por encima, el globo
+  // «Tu estado» con todas (Miguel: minimalista, el detalle solo al pasar el ratón; fillHurtTip)
   let marks = [];
   if (hurts.length && (mechanics || hurts.some(Boolean))) {
-    const dots = el("span", "dots");
-    const free = ["leve", "leve", "moderada", "moderada", "grave", "grave"];
-    hurts.forEach((h, i) => {
-      const dot = el("span", "dot" + (h ? " " + h.gravedad : ""));
-      dot.title = h ? h.etiqueta + (h.gravedad === "grave" ? " · para siempre" : h.gravedad === "moderada"
-        ? " · hasta acabar la aventura" : " · hasta 5 turnos o el siguiente paso de la aventura") : "Casilla " + free[i] + " libre";
-      dots.append(dot);
-    });
-    marks = [el("span", null, "Consecuencias:"), dots];
+    const wrap = el("span", "hurts"), dots = el("span", "dots");
+    wrap.tabIndex = 0;
+    hurts.forEach((h) => dots.append(el("span", "dot" + (h ? " " + h.gravedad : ""))));
+    wrap.append(el("span", null, "Consecuencias:"), dots);
+    marks = [wrap];
   }
   let stage = null;  // por dónde va la aventura; en el clímax, su reloj
   if (clock) {
@@ -1754,13 +1751,13 @@ async function closeStory() {  // modo libre: «Cerrar la historia»
     bubble("note", "No se pudo cerrar la historia (" + err.message + ").");
   }
 }
-async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta recuperada
+async function refreshInfluence(announce = false) {  // announce: avisar en el chat de la carta ganada
   if (currentId === null) return;
   try {
     const data = await (await api("GET", "/conversations/" + currentId + "/sheets")).json();
     const cards = data.protagonista?.influencia || [];
     const gained = cards.filter((c) => !influence.includes(c));
-    if (announce && gained.length) bubble("tarot", "Recuperas una carta de Influencia: *" + gained[0] + "*");
+    if (announce && gained.length) bubble("tarot", "Ganas una carta de Influencia: *" + gained[0] + "*");
     showInfluence(cards);
   } catch { /* la fila se queda como estaba */ }
 }
@@ -1887,7 +1884,7 @@ async function startTrial(question, verdict) {
   });
   const row = el("div", "hand");
   row.append(handGroup("El mundo juega", [world]), handGroup("Tu mano", mine));
-  if (spare.length) row.append(handGroup("Influencia (se gasta)", spare));
+  if (spare.length) row.append(handGroup("Tu Influencia ganada (se gasta)", spare));
   const header = el("p", null, (t.percepcion ? "Tirada de percepción · " + (verdict.motivo || t.aptitud)
                                             : "Prueba de " + t.aptitud) + " (" + t.dificultad + "). Triunfo: ");
   header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
@@ -2233,6 +2230,7 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     else if (result.fin_aventura) showAdventureEnd();
     hintReady = !!result.pista;
     if (result.mision !== undefined) mission = result.mision;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
+    if (result.influencia) influence = result.influencia;  // una misión cumplida da Influencia
     if (result.objetivo !== undefined) showGoal(result.objetivo);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
@@ -2885,13 +2883,30 @@ function fillCardTip(host) {
     }
     lines.push(game);
   } else if (host.classList.contains("influence")) {
-    lines.push(el("span", "game", "Influencia: en una prueba puedes jugarla en lugar de las de tu mano (y se gasta)."));
+    lines.push(el("span", "game", "Influencia ganada (con un éxito total o una misión cumplida): en una prueba puedes jugarla en lugar de las de tu mano, y se gasta."));
   }
   cardTip.replaceChildren(...lines);
   return true;
 }
 function hideCardTip() { cardTip.classList.remove("on"); }
-function tipFor(target) {  // una carta o un nombre resaltado del relato
+function fillHurtTip() {  // «Tu estado»: las consecuencias, con su nombre, gravedad y cuánto les queda
+  const taken = hurts.filter(Boolean), free = hurts.length - taken.length;
+  const lines = [el("b", null, "Tu estado")];
+  if (!taken.length) lines.push(el("span", null, "Sin consecuencias."));
+  for (const h of taken) {
+    const line = el("span", "hurt-line");
+    line.append(el("span", "dot " + h.gravedad), " " + (h.texto || "Aún sin nombre") + " · " + h.tipo + ", " + h.gravedad
+                + (h.dura ? " · " + h.dura : ""));
+    lines.push(line);
+  }
+  lines.push(el("span", "game", free + " de " + hurts.length + " casillas libres. Fallar una prueba deja una consecuencia; "
+                + "si te estorba en lo que intentas, robas una carta menos."));
+  cardTip.replaceChildren(...lines);
+  return true;
+}
+function tipFor(target) {  // una carta, un nombre resaltado del relato o tus consecuencias
+  const hurt = target?.closest?.(".hurts");
+  if (hurt && fillHurtTip()) return hurt;
   const name = target?.closest?.(".kw");
   if (name && fillNameTip(name)) return name;
   const host = cardTipFor(target);

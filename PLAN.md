@@ -126,7 +126,8 @@ Dos tipos:
   2. **Ventaja con un Definidor:** la gastas para robar una carta más en una prueba en la que encaja un Definidor.
   3. **Añadir un hecho a la historia:** la gastas y escribes algo que el narrador debe aceptar como cierto («Ese guardia es mi antiguo amante»).
 - **Recuperarla:** aceptando una complicación que venga de un Definidor (normalmente «Lo que te pesa»), o al sufrir una consecuencia. Robas una carta nueva, sin pasar de 3.
-- ✅ **Adelantado en la B2/B3:** las 3 cartas, visibles encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba). Se recupera una al recibir una consecuencia.
+- ✅ **Adelantado en la B2/B3:** las cartas, visibles encima de la caja de escribir y en el panel, y el uso 1 (salvar una prueba).
+- ✅ **Cambio (Miguel, 7 dic):** se empieza **sin Influencia** y se **gana jugando bien**: una carta por cada éxito total (no en percepción) y otra por cada misión cumplida, sin pasar de 3. Ya no se recupera al recibir una consecuencia. En la prueba se ve como «Tu Influencia ganada».
 - ✅ **Decidido para la fase C** (pendiente de hacer):
   - **Qué carta se gasta** para la ventaja o para un hecho: **la eliges tú**, pinchándola (las altas valen más para salvar pruebas).
   - **Ventaja con un Definidor:** si el árbitro ve que encaja, en la mano aparece «Robar una más (gastas 1 Influencia)».

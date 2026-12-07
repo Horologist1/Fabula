@@ -263,9 +263,12 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 #influence .stage.climax { color: var(--accent); }
 #influence .dots { display: inline-flex; gap: 3px; align-items: center; }
 #influence .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1.5px solid var(--muted); cursor: help; }
-#influence .dot.leve { background: #e8c547; border-color: #b8961c; }
-#influence .dot.moderada { background: #e8873a; border-color: #b05a14; }
-#influence .dot.grave { background: #d0423b; border-color: #8f1f1a; }
+#influence .hurts { display: inline-flex; gap: 6px; align-items: center; cursor: help; }
+.card-tip .hurt-line { display: flex; gap: 6px; align-items: center; }
+.card-tip .dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1.5px solid var(--muted); }
+#influence .dot.leve, .card-tip .dot.leve { background: #e8c547; border-color: #b8961c; }
+#influence .dot.moderada, .card-tip .dot.moderada { background: #e8873a; border-color: #b05a14; }
+#influence .dot.grave, .card-tip .dot.grave { background: #d0423b; border-color: #8f1f1a; }
 .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; font-size: 0.8rem; }
 .slots span { padding: 3px 6px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
 .slots span.on { border-style: solid; border-color: var(--accent); color: var(--fg); }

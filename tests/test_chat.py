@@ -800,7 +800,7 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
         assert "«lo abrazo»" in sent
     assert "prueba" not in controller.story(conv.id).load_state()  # narrada: se olvida
     roles = [m.role for m in store.get(conv.id).messages]
-    # el resultado (y, si fallas, la Influencia recuperada) se ve en el chat antes de la narración
+    # el resultado (y la consecuencia o la Influencia ganada) se ve en el chat antes de la narración
     assert roles == ["tarot"] * len(played["mensajes"]) + ["user", "assistant"]
 
 
@@ -821,7 +821,7 @@ def test_percibir_pide_tirada_sin_consecuencias(tmp_path):
     assert dealt["percepcion"]
     played = controller.play_card(conv.id, dealt["mano"][0])
     assert played["percepcion"] and "Prueba de percepción" in played["mensajes"][0]
-    assert len(played["mensajes"]) == 1  # ni consecuencia ni Influencia recuperada, aunque falle
+    assert len(played["mensajes"]) == 1  # ni consecuencia ni Influencia, salga lo que salga
     state = controller.story(conv.id).load_state()
     assert not any(state.get("consecuencias") or []) and state.get("amenaza", 0) == 0
     "".join(controller.send(conv.id, "Me paro a escuchar… ¿qué escucho?"))
@@ -838,15 +838,21 @@ def test_sin_mecanicas_nunca_hay_riesgo(tmp_path):
     assert controller.judge(conv.id, "Le ataco") == {"riesgo": False} and client.analyst_calls == []
 
 
-def test_influencia_se_juega_se_gasta_y_se_recupera(tmp_path):
+def test_influencia_se_gana_se_juega_y_se_gasta(tmp_path):
     client = WorldClient([])
     controller, store = make(tmp_path, client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     story = controller.story(conv.id)
-    influence = story.load_state()["influencia"]
-    assert len(influence) == 3 and controller.sheets(conv.id)["protagonista"]["influencia"] == influence
+    assert story.load_state()["influencia"] == []  # se empieza sin Influencia (Miguel, 7 dic)
+    state = story.load_state()
+    assert controller._gain_influence(state).startswith("Ganas una carta de Influencia")
+    controller._gain_influence(state), controller._gain_influence(state)
+    assert len(state["influencia"]) == 3 and controller._gain_influence(state) == ""  # como mucho, 3
+    story.save_state(state)
+    influence = state["influencia"]
+    assert controller.sheets(conv.id)["protagonista"]["influencia"] == influence
 
     dealt = controller.start_trial(conv.id, "Copas", "fácil")
     assert dealt["influencia"] == influence  # en la prueba también puedes jugarlas
@@ -856,10 +862,10 @@ def test_influencia_se_juega_se_gasta_y_se_recupera(tmp_path):
     left = state["influencia"]
     assert influence[0] not in left  # se gasta
     assert influence[0] in state["mazos"]["descarte_numeros"]
-    if played["resultado"] == "fallo":  # un fallo devuelve una carta
-        assert len(left) == 3 and "Consecuencia" in played["mensajes"][1] and "Recuperas" in played["mensajes"][2]
+    if played["resultado"] == "total":  # un éxito total te da otra
+        assert len(left) == 3 and "Ganas" in played["mensajes"][-1]
     else:
-        assert len(left) == 2
+        assert len(left) == 2 and not any("Ganas" in m for m in played["mensajes"])
     held = left + state["mazos"]["numeros"] + state["mazos"]["descarte_numeros"]
     assert sorted(held) == sorted(set(held)) and len(held) == 40  # ninguna carta duplicada ni perdida
 
