@@ -1457,14 +1457,14 @@ form.addEventListener("submit", (e) => {
 // «Nota al narrador»: lo escrito en el cuadro no es una acción, sino una corrección (models/revise.py, ChatController.note)
 $("noteBtn").onclick = async () => {
   const note = text.value.trim(), id = currentId;
-  if (!note) { text.placeholder = "Escribe aquí la corrección (por ejemplo: «Iván sigue en la sala») y pulsa «Nota al narrador»"; text.focus(); return; }
+  if (!note) { text.placeholder = "Escribe aquí la corrección (por ejemplo: «Iván sigue en la sala») y pulsa «Corregir»"; text.focus(); return; }
   if (id === null) return;
   $("noteBtn").disabled = send.disabled = true;
-  const wait = bubble("note", "Nota al narrador: " + note + " (corrigiendo…)");
+  const wait = bubble("note", "Corrección: " + note + " (corrigiendo…)");
   try {
     const result = await (await api("POST", "/conversations/" + id + "/nota", { texto: note })).json();
     text.value = "";
-    wait.innerHTML = render("**Nota al narrador:** " + result.nota + (result.corregido ? " · último turno corregido" : "") + " · fijada en el Diario");
+    wait.innerHTML = render("**Corrección:** " + result.nota + (result.corregido ? " · último turno corregido" : "") + " · fijada en el Diario");
     const turns = log.querySelectorAll(".msg.assistant");
     if (result.corregido && turns.length && currentId === id) {
       turns[turns.length - 1].innerHTML = render(result.corregido);
