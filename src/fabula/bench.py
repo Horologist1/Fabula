@@ -275,6 +275,7 @@ def main(argv=None) -> int:
     p.add_argument("--sin-local", action="store_true", help="solo las configuraciones con la API")
     p.add_argument("--juzgar", default="", help="carpeta de una tanda ya jugada: solo juzgar y escribir el informe")
     args = p.parse_args(argv)
+    playtest.live_output()
 
     if args.juzgar:
         folder = Path(args.juzgar)

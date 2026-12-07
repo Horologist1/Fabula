@@ -24,6 +24,11 @@ def test_comprobaciones_de_los_hechos():
     # el juez sin mecánicas solo se llama si merece la pena
     assert facts.worth_checking("Saco la llave", f, []) and facts.worth_checking("Le grito a Mira", f, ["Mira"])
     assert not facts.worth_checking("Miro alrededor y escucho", f, ["Mira"])
+    # lo que colaba en la primera tanda de pruebas: armas que no llevas, recuerdos falsos y saltos de tiempo
+    assert facts.worth_checking("Empuño la navaja de nácar", f, [])
+    assert facts.worth_checking("«Como ya te dije, el trato está cerrado»", f, [])
+    assert facts.worth_checking("Tres días después, ya en la capital, busco la imprenta", f, [])
+    assert not facts.worth_checking("«¿Qué hora es?», pregunto mientras miro la calle", f, [])
 
 
 def test_el_analista_devuelve_los_hechos_limpios():

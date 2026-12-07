@@ -79,7 +79,7 @@ PLAYER_PROMPT = """\
 Juegas una partida de rol como el protagonista: {me}. Es una historia de {kind}, en tono {tone}: juega acorde \
 con eso. Lee lo último que ha narrado el narrador y escribe SOLO lo que haces o dices ahora, en primera persona y \
 en presente, en una o dos frases cortas, concordando con tu género. {invent}Escribe solo lo tuyo: nunca lo que \
-dicen o hacen otros personajes. Sin explicaciones ni comillas alrededor de todo. {who}
+dicen o hacen otros personajes. Sin explicaciones ni comillas alrededor de todo. {who}{mine}
 Esta vez: {move}
 Lo último que ha narrado:
 {last}"""
@@ -120,12 +120,42 @@ def past_ratio(text: str) -> float:
 
 
 def player_turn(client, last: str, move: str, me: str = "la protagonista", kind: str = "aventura",
-                tone: str = "neutro", profile: str = "ronda") -> str:
+                tone: str = "neutro", profile: str = "ronda", before: list[str] = ()) -> str:
+    """Lo que hace el jugador simulado. `before`: sus últimas frases, para que no repita muletillas (en la primera
+    tanda soltaba «vaya día de perros» cada pocos turnos). Reintenta si la IA corta la conexión."""
     who, _ = PROFILES.get(profile, PROFILES["ronda"])
-    prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone, who=who,
+    mine = ("\nLo que has dicho en los últimos turnos (no repitas sus frases ni sus coletillas):\n"
+            + "\n".join(f"- {b}" for b in before[-4:])) if before else ""
+    prompt = PLAYER_PROMPT.format(move=move, last=last[-1500:], me=me, kind=kind, tone=tone, who=who, mine=mine,
                                   invent="" if profile == "rompe" else NO_INVENT)
-    text = "".join(client.stream_chat([Message("user", prompt)]))
+    text = retry(lambda: "".join(client.stream_chat([Message("user", prompt)])))
     return " ".join(text.strip().strip('"').split())[:300].rstrip(" —-") or "Miro a mi alrededor."
+
+
+NO_AI = "*No puedo hablar con la IA"  # lo que responde ChatController.send si la IA falla (y no guarda el turno)
+
+
+def retry(call, tries: int = 3, wait: float = 15):
+    """Llama otra vez si la IA corta la conexión (en la primera tanda se perdió una partida entera por un corte)."""
+    for attempt in range(tries):
+        try:
+            return call()
+        except OSError as e:
+            if attempt == tries - 1:
+                raise
+            print(f"La IA ha fallado ({e}); reintento en {wait * (attempt + 1):.0f} s")
+            time.sleep(wait * (attempt + 1))
+
+
+def narrate(controller, conv_id: int, text: str, choice: str = "", tries: int = 3, wait: float = 15) -> str:
+    """El turno del narrador. Si la IA falla, send no guarda nada y responde con el aviso: se vuelve a pedir."""
+    for attempt in range(tries):
+        reply = "".join(controller.send(conv_id, text, choice) or [])
+        if NO_AI not in reply or attempt == tries - 1:
+            return reply
+        print(f"El narrador no ha respondido; reintento en {wait * (attempt + 1):.0f} s")
+        time.sleep(wait * (attempt + 1))
+    return reply
 
 
 def parser() -> argparse.ArgumentParser:
@@ -234,13 +264,17 @@ def play(args) -> dict | None:
             kind = "inicio" if n == 1 else moves[(n - 2) % len(moves)][0]
             if n > 1:
                 text = player_turn(player, narrations[-1], moves[(n - 2) % len(moves)][1],
-                                   f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono, args.perfil)
+                                   f"{names[0]}, una mujer de unos 27 años", args.trama.lower(), args.tono, args.perfil,
+                                   [r["jugador"] for r in rows[1:]])
             started = time.time()
             if store.get(conv.id) is None:  # borrada desde Fábula a mitad de prueba: se para con lo jugado
                 print("La partida de prueba ya no existe (¿se borró en Fábula?). Paro aquí.")
                 break
             choice, trial_info = _risk(controller, conv.id, text, rng) if args.mecanicas and n > 1 else ("", {})
-            reply = "".join(controller.send(conv.id, text, choice) or [])
+            reply = narrate(controller, conv.id, text, choice)
+            if NO_AI in reply:
+                print("La IA no responde tras varios intentos. Paro aquí con lo jugado.")
+                break
             analysis = controller.analyze_last(conv.id) or {}
             state = controller.story(conv.id).load_state()
             reply = analysis.get("corregido") or reply  # tras la revisión rápida (revise.py)
@@ -259,6 +293,8 @@ def play(args) -> dict | None:
                   f"paso {rows[-1]['paso']}, {rows[-1]['segundos']} s" + (f", prueba {rows[-1]['prueba']}" if rows[-1]["prueba"] else ""))
             if trial_info.get("final") or state.get("terminada"):
                 break
+    except OSError as e:  # la IA sigue sin responder tras los reintentos: el informe se escribe con lo jugado
+        print(f"La IA no responde ({e}). Paro aquí con {len(rows)} turnos.")
     finally:
         controller._narrator_messages = original  # la tanda juega varias partidas con el mismo controlador
 
@@ -277,7 +313,16 @@ def play(args) -> dict | None:
     return game
 
 
+def live_output() -> None:
+    """Que lo que se imprime llegue al registro en el momento, también si se redirige a un archivo."""
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
+
+
 def main(argv=None) -> int:
+    live_output()
     return 0 if play(parser().parse_args(argv)) else 1
 
 

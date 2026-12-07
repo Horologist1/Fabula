@@ -145,10 +145,12 @@ def summary(facts: dict, present: list[str]) -> str:
 
 CHECK_FIELD = ("no_cuadra", {"type": "string"})
 CHECK_RULE = ("no_cuadra: si lo que intenta el protagonista da por hecho algo que contradice los hechos (usar un "
-              "objeto importante que no lleva, hablar o tocar a alguien que no está en escena o que murió, estar donde "
-              "no está), dilo en menos de 20 palabras («no lleva ninguna llave»). Intentar conseguir algo, buscarlo, "
-              "preguntar por alguien, recordarlo o ir a donde está sí cuadra. Lo normal de su oficio y su ropa, "
-              'también. Casi siempre "".')
+              "objeto concreto que no lleva ni está en la escena, aunque sea pequeño: un arma, una llave, un sobre, dinero; "
+              "hablar o tocar a alguien que no está en escena o que murió; estar donde no está; dar por pasado algo que no "
+              "ha pasado, como «ya te lo dije» o «tú me diste esto»; saltar días o viajar lejos de golpe), dilo en menos "
+              "de 20 palabras («no lleva ninguna navaja»). Intentar conseguir algo, buscarlo, preguntar por alguien, "
+              "recordarlo o ir a donde está sí cuadra. La ropa y lo normal de su oficio, también (pero no armas, llaves "
+              'ni documentos que no consten). Casi siempre "".')
 CHECK_SCHEMA = {"type": "object", "properties": {CHECK_FIELD[0]: CHECK_FIELD[1]}, "required": [CHECK_FIELD[0]]}
 CHECK_PROMPT = """\
 Comprueba la coherencia de una historia interactiva. Lee los hechos y lo que intenta el protagonista y devuelve:
@@ -181,15 +183,22 @@ def check(client, text: str, facts_text: str, scene: str = "") -> str:
 # Sin mecánicas no hay árbitro que haga la comprobación de paso: para no hacer esperar en cada turno, el juez solo se
 # llama si la acción nombra a alguien que no está en escena o usa algo que se lleva («saco», «le doy», «mi»…)
 USE_WORDS = ("saco", "uso", "utilizo", "doy", "entrego", "enseño", "muestro", "tengo", "llevo", "abro", "enciendo",
-             "disparo", "pago", "bebo", "leo", "lanzo", "ofrezco", "blando", "desenvaino", "mi", "mis")
+             "disparo", "pago", "bebo", "leo", "lanzo", "ofrezco", "blando", "desenvaino", "mi", "mis", "cojo", "agarro",
+             "empuño", "clavo", "pongo", "dejo", "tiro", "rompo", "corto")
+# lo que da por pasado algo que quizá no pasó o salta el tiempo: también se mira (en las pruebas colaba «como ya te
+# dije…» y «tres días después, en la capital…»)
+CLAIMS = re.compile(r"\b(?:ya te (?:lo )?dije|como (?:ya )?(?:te )?dije|me (?:diste|dio|dieron|prometiste)|acordamos|ya lo "
+                    r"(?:hemos|habíamos)|(?:días|semanas|meses|horas) (?:después|más tarde)|al día siguiente)\b", re.IGNORECASE)
 
 
 def worth_checking(text: str, facts: dict, absent_names: list[str]) -> bool:
-    """Si merece la pena llamar al juez: la acción nombra a alguien fuera de escena (o muerto) o usa algo propio."""
+    """Si merece la pena llamar al juez: la acción nombra a alguien fuera de escena (o muerto), usa algo propio, da
+    algo por pasado o salta el tiempo."""
     words = set(re.findall(r"\w+", text.lower()))
     if any(_words(name) & _words(text) for name in absent_names):
         return True
-    return bool(words & set(USE_WORDS)) or any(same_item(i, text) for i in facts["llevas"])
+    return (bool(words & set(USE_WORDS)) or bool(CLAIMS.search(text))
+            or any(same_item(i, text) for i in facts["llevas"]))
 
 
 def narrator_line(mismatch: str) -> str:

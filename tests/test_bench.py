@@ -122,3 +122,29 @@ def test_valorar_un_turno_desde_la_pagina(tmp_path, monkeypatch):
     got = web.ratings(conv.id)
     assert got["turnos"] == {1: {"voto": "-", "nota": "lento"}} and got["final"]["estrellas"] == 3
     assert "La puerta cruje." in (tmp_path / "v.jsonl").read_text(encoding="utf-8")
+
+def test_si_la_ia_se_corta_el_turno_se_vuelve_a_pedir(monkeypatch):
+    monkeypatch.setattr(playtest.time, "sleep", lambda s: None)
+
+    class Flaky:
+        calls = 0
+
+        def send(self, conv_id, text, choice=""):
+            self.calls += 1
+            return iter([playtest.NO_AI + ": se cerró*"] if self.calls < 3 else ["La puerta cruje."])
+
+    assert playtest.narrate(Flaky(), 1, "Entro") == "La puerta cruje."
+
+    class Player:
+        calls, prompts = 0, []
+
+        def stream_chat(self, messages):
+            self.calls += 1
+            self.prompts.append(messages[0].content)
+            if self.calls == 1:
+                raise ConnectionError("Remote end closed connection without response")
+            yield "Entro en la tienda."
+
+    p = Player()
+    assert playtest.player_turn(p, "x", "y", before=["«Vaya día de perros»"]) == "Entro en la tienda."
+    assert "«Vaya día de perros»" in p.prompts[-1]
