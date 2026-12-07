@@ -162,7 +162,10 @@ def place_names_rule(rng=random) -> str:
 
 def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
-    goals = f"objetivo (qué hay que conseguir allí: {objectives(plots.main(setup)['objetivos'])})"
+    # «descubrir» a secas salía como objetivo (Miguel, partida de Sael: «no tiene sentido»): frase entera, no un verbo
+    goals = (f"objetivo (qué hay que conseguir allí, en una frase que se entienda sola: verbo + qué + con quién o dónde, "
+             f"de 5 a 14 palabras, «Convencer a Nia de que te preste su mapa», nunca un verbo suelto; verbos posibles: "
+             f"{objectives(plots.main(setup)['objetivos'])})")
     text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion (lo que se ve, menos de 15 palabras) "
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
             "aparta un obstáculo): nada de encargos sueltos. En porque, por qué ese objetivo acerca a la misión, en "
@@ -340,7 +343,122 @@ def seeds(setup: dict, rng=random) -> str:
                 else MISSION_SEEDS["suave" if key in ("cozy", "melancolico") else "tensa"])
     return ("Ideas solo como inspiración (no tienen por qué salir; inventa lo tuyo): "
             + ", ".join(rng.sample(SEEDS[key], 3)) + ". Para la misión, por ejemplo: " + _sample(missions, 2, rng)
-            + ". Para lo que se avecina: " + _sample(THREAT_SEEDS, 2, rng) + "." + setting_seeds(setup, rng))
+            + ". Para lo que se avecina: " + _sample(THREAT_SEEDS, 2, rng) + "." + setting_seeds(setup, rng)
+            + mix_rule(setup))
+
+
+# Dos ambientaciones (Miguel, 7 dic: «elegí fantasía y cyberpunk y no hay cyberpunk»): la que el modelo siente más
+# cómoda se comía a la otra. Se pide que pesen igual y luego se mira en Python que se vea cada una (SETTING_MARKS)
+SETTING_MARKS = {
+    "fantas": ("magia", "magic", "hechi", "brujo", "bruja", "dragon", "elfo", "encant", "runa", "maldic", "criatura",
+               "espiritu", "pacto", "conjur", "hada", "reino"),
+    "ciencia ficci": ("nave", "estacion", "planeta", "robot", "androide", "laser", "orbita", "colonia", "espacial",
+                      "galax", "clon", "sintetic", "cientific", "laboratorio", "sonda"),
+    "cyberpunk": ("implante", "corporac", "neon", "hacker", "dron", "androide", "ciber", "megaciudad", "holo", "chip",
+                  "datos", "red ", "pirata informat", "pantalla", "sintetic", "augment", "biomec"),
+    "postapocal": ("ruina", "radiac", "yermo", "refugio", "mutant", "chatarra", "colapso", "antes del fin", "superviv"),
+    "steampunk": ("vapor", "engranaje", "dirigible", "automata", "caldera", "mecanismo", "valvula"),
+}
+
+
+def mixed_settings(setup: dict) -> list[str]:
+    """Las ambientaciones elegidas si son dos o más; [] si una o ninguna."""
+    picked = [a for a in (setup.get("ambientacion") or []) if str(a).strip()]
+    return picked if len(picked) > 1 else []
+
+
+def mix_rule(setup: dict) -> str:
+    picked = mixed_settings(setup)
+    if not picked:
+        return ""
+    return (f" AMBIENTACIÓN MEZCLADA: {' y '.join(picked)} pesan lo mismo y conviven en un solo mundo, sin que una se "
+            "coma a la otra: las dos se ven en la situación, en las amenazas, en los lugares y en los oficios de los rostros.")
+
+
+def missing_settings(data: dict, setup: dict) -> list[str]:
+    """Las ambientaciones mezcladas que no se ven en el mundo (solo las que tienen palabras propias en SETTING_MARKS)."""
+    text = _fold(json.dumps({k: data.get(k) for k in ("situacion", "amenaza_vigente", "amenaza_acecho", "localizaciones",
+                                                      "mision", "objetivo_final", *ROLES)}, ensure_ascii=False))
+    out = []
+    for name in mixed_settings(setup):
+        marks = next((m for key, m in SETTING_MARKS.items() if key in _fold(name)), None)
+        if marks and not any(m in text for m in marks):
+            out.append(name)
+    return out
+
+
+MIX_PROMPT = """En este mundo de una historia interactiva, el jugador eligió mezclar {all} a partes iguales, pero no se ve {missing}. Reescribe situacion (2 frases), amenaza_vigente (1 frase), amenaza_acecho (1 frase), las descripciones de las localizaciones (mismos nombres y mismo número) y el oficio de cada rostro (mismo nombre) para que {missing} se vea tanto como lo demás. Conserva los hechos, la misión, los nombres y lo que ya está bien.
+El mundo ahora:
+{world}
+Devuelve solo JSON con esos campos; oficios: [{{"nombre", "oficio"}}].
+{language}"""
+
+
+def respect_mix(client, data: dict, setup: dict) -> dict:
+    """Si una de las ambientaciones mezcladas no se ve, una llamada corta la mete en situación, amenazas, lugares y
+    oficios. Si falla, el mundo se queda como estaba."""
+    missing = missing_settings(data, setup)
+    if client is None or not missing:
+        return data
+    props = schema(False)["properties"]
+    keys = ("situacion", "amenaza_vigente", "amenaza_acecho", "localizaciones")
+    world = {k: data.get(k) for k in keys} | {"oficios": [{"nombre": p.get("nombre", ""), "oficio": p.get("oficio", "")}
+                                                         for k in ROLES if isinstance(p := data.get(k), dict)]}
+    jobs = {"type": "array", "items": {"type": "object", "properties": {"nombre": _TEXT, "oficio": _TEXT},
+                                       "required": ["nombre", "oficio"]}}
+    prompt = MIX_PROMPT.format(all=" y ".join(mixed_settings(setup)), missing=" ni ".join(missing),
+                               world=json.dumps(world, ensure_ascii=False), language=LANGUAGE)
+    try:
+        new = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {
+            **{k: props[k] for k in keys}, "oficios": jobs}, "required": [*keys, "oficios"]}, temperature=0.7, max_tokens=1000)
+    except (OSError, ValueError):
+        return data
+    if not isinstance(new, dict):
+        return data
+    out = data | {k: new[k] for k in keys[:3] if isinstance(new.get(k), str) and new[k].strip()}
+    old, places = data.get("localizaciones") or [], new.get("localizaciones")
+    if isinstance(places, list) and len(places) == len(old):  # solo la descripción: el objetivo y el nombre, igual
+        out["localizaciones"] = [o | ({"descripcion": p["descripcion"]} if isinstance(p, dict) and isinstance(
+            p.get("descripcion"), str) and p["descripcion"].strip() and isinstance(o, dict) else {})
+            for o, p in zip(old, places)]
+    jobs_by_name = {str(j.get("nombre", "")).strip(): j.get("oficio") for j in new.get("oficios") or []
+                    if isinstance(j, dict)}
+    for key in ROLES:
+        face = out.get(key)
+        if isinstance(face, dict) and isinstance(job := jobs_by_name.get(face.get("nombre", "")), str) and job.strip():
+            out[key] = face | {"oficio": job}
+    return out
+
+
+# Objetivos de lugar que eran un verbo suelto («descubrir, porque sin la marca del mojón…»): se reescriben
+OBJECTIVE_MIN_WORDS = 2  # «recoger aceite» vale; «descubrir», no
+
+
+def _half_goal(place) -> bool:
+    """Un objetivo escrito pero a medias: un verbo suelto."""
+    return isinstance(place, dict) and 0 < len(str(place.get("objetivo") or "").split()) < OBJECTIVE_MIN_WORDS
+OBJECTIVES_PROMPT = """En una historia interactiva, estos objetivos de lugar están a medias (un verbo suelto o casi). Escribe cada uno entero, en una frase que se entienda sola: verbo + qué + con quién o dónde, de 5 a 14 palabras («Convencer a Nia de que te preste su mapa»). Que encaje con su lugar, con su porque y con la misión. Usa solo nombres que ya salen aquí.
+Misión: {mission}
+Lugares: {places}
+Devuelve solo JSON: objetivos, uno por lugar y en el mismo orden.
+{language}"""
+
+
+def fix_objectives(client, places, mission: str = ""):
+    """Si algún objetivo de lugar es un verbo suelto, una llamada corta los reescribe; si falla, se quedan."""
+    if client is None or not isinstance(places, list) or not any(map(_half_goal, places)):
+        return places
+    prompt = OBJECTIVES_PROMPT.format(mission=mission, places=json.dumps(places, ensure_ascii=False), language=LANGUAGE)
+    try:
+        new = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {
+            "objetivos": {"type": "array", "items": _TEXT}}, "required": ["objetivos"]}, temperature=0.5, max_tokens=500)
+    except (OSError, ValueError):
+        return places
+    goals = new.get("objetivos") if isinstance(new, dict) else None
+    if not isinstance(goals, list) or len(goals) != len(places):
+        return places
+    return [p | {"objetivo": g} if isinstance(p, dict) and isinstance(g, str) and len(g.split()) >= OBJECTIVE_MIN_WORDS
+            and _half_goal(p) else p for p, g in zip(places, goals)]
 
 
 def setting_seeds(setup: dict, rng=random) -> str:
@@ -763,7 +881,8 @@ def _places(items, limit: int = 3) -> list[str]:
             line += f" | Objetivo: {_text(item['objetivo'], 15).rstrip('. ')}"
             if why := _text(item.get("porque", ""), 14).rstrip(". ").replace(".", ","):
                 # el porqué va con el objetivo (Miguel: «no veo la relación entre cada cosa»): se lee junto en la barra
-                line += ", porque " + re.sub(r"^porque\s+", "", why, flags=re.IGNORECASE)
+                why = re.sub(r"^porque\s+", "", why, flags=re.IGNORECASE)
+                line += ", porque " + (why[:1].lower() + why[1:] if not why[1:2].isupper() else why)  # «porque Sin…»
         out.append(line)
         if len(out) == limit:
             break
@@ -1148,6 +1267,9 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         data = respect_romance_wish(client, data, setup, plots.main(setup)["roles"])
         data = respect_romance_age(data, setup)  # después de lo pedido: si cambia, a uno que también encaje
     data = respect_idea(client, data, setup)
+    data = respect_mix(client, data, setup)
+    mission = data.get("mision") if isinstance(data.get("mision"), dict) else {}
+    data = data | {"localizaciones": fix_objectives(client, data.get("localizaciones"), str(mission.get("descripcion", "")))}
     world, faces = parse(data, plots.main(setup)["roles"])
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}

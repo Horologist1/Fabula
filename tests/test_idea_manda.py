@@ -60,3 +60,39 @@ def test_el_arranque_en_publico_no_prohibe_la_fiesta_si_la_pides():
     assert "nada de fiestas" in starts.world_line("publico")
     assert "nada de fiestas" not in starts.world_line("publico", festive=True)
     assert "un mercado o una asamblea)" in starts.world_line("publico", festive=True)
+
+
+def test_ambientaciones_mezcladas_pesan_igual():
+    """Miguel (partida de Sael): eligió fantasía y cyberpunk y no salía nada de cyberpunk."""
+    setup = {"ambientacion": ["Fantasía", "Cyberpunk"]}
+    assert "pesan lo mismo" in W.mix_rule(setup) and W.mix_rule({"ambientacion": ["Fantasía"]}) == ""
+    world = {"situacion": "La niebla baja del páramo y la magia de los guías borra los caminos.",
+             "amenaza_vigente": "Arlo no ha vuelto.", "localizaciones": [{"nombre": "El mojón", "descripcion": "piedra"}],
+             "rostro_aprovecha": {"nombre": "Lir", "oficio": "guía del páramo"}}
+    assert W.missing_settings(world, setup) == ["Cyberpunk"]
+
+    class C:
+        def chat_json(self, *a, **k):
+            return {"situacion": "Bajo el neón de Cendal, la magia corre por implantes robados.",
+                    "localizaciones": [{"nombre": "Otro", "descripcion": "un mojón con un holograma roto"}],
+                    "oficios": [{"nombre": "Lir", "oficio": "guía y hacker del páramo"}]}
+    out = W.respect_mix(C(), world, setup)
+    assert W.missing_settings(out, setup) == []
+    assert out["localizaciones"] == [{"nombre": "El mojón", "descripcion": "un mojón con un holograma roto"}]
+    assert out["rostro_aprovecha"]["oficio"] == "guía y hacker del páramo" and out["amenaza_vigente"] == "Arlo no ha vuelto."
+
+
+def test_un_objetivo_de_un_verbo_suelto_se_reescribe():
+    """Miguel: «Objetivo: descubrir, porque sin la marca del mojón…» no tenía sentido."""
+    places = [{"nombre": "El mojón", "objetivo": "descubrir", "porque": "sin la marca no empieza la ruta"},
+              {"nombre": "El muelle", "objetivo": "recoger aceite"}]
+
+    class C:
+        def chat_json(self, *a, **k):
+            return {"objetivos": ["Encontrar la marca del mojón que abre la ruta de Nia", "otra cosa distinta"]}
+    out = W.fix_objectives(C(), places, "Seguir la ruta de Nia")
+    assert out[0]["objetivo"].startswith("Encontrar la marca") and out[1]["objetivo"] == "recoger aceite"
+    assert W.fix_objectives(C(), places[1:]) == places[1:]  # nada a medias: ni se llama
+    assert "nunca un verbo suelto" in W.places_rule({}, 3, {})
+    line = W._places([{"nombre": "A", "descripcion": "d", "objetivo": "subir a la torre", "porque": "Sin luz no se ve"}])[0]
+    assert line.endswith("porque sin luz no se ve")

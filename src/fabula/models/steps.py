@@ -5,7 +5,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models import plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
+from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
 
 # Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
@@ -312,6 +312,7 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
                             temperature=0.8, max_tokens=EVENT_TOKENS)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
+    data["localizaciones"] = fix_objectives(client, data.get("localizaciones"), world.get("mision", ""))
     known = {n.lower() for n in _place_names(world)}
     happens = _text(data.get("momento"), 60) if event else ""
     if event and part is not None:

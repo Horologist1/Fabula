@@ -69,7 +69,7 @@ def test_al_llegar_al_enlace_se_preparan_las_misiones_del_acto_siguiente(tmp_pat
     class MissionsClient(StoryClient):
         def chat_json(self, messages, schema, temperature=0, max_tokens=500):
             self.prompt = messages[0].content
-            return {"localizaciones": [{"nombre": "Faro Roto", "descripcion": "sal y viento", "objetivo": "encender"}]}
+            return {"localizaciones": [{"nombre": "Faro Roto", "descripcion": "sal y viento", "objetivo": "encender el faro"}]}
 
     client = MissionsClient([])
     controller, _ = make(tmp_path, client)
