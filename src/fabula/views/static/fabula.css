@@ -692,7 +692,7 @@ body.creating #rateGame, body.creating #clear { display: none; }
 /* Tu tirada: la mesa y su lectura, enlazadas por el número */
 /* la mesa arriba y la lectura debajo (Miguel, 7 dic), en dos columnas si caben */
 .draw-layout { display: grid; gap: 12px; }
-#storyReading { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: stretch; }
+#storyReading, .spread-reading { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: stretch; }
 #storyReading { gap: 6px; }
 .reading-row { align-content: start; padding: 6px 10px; cursor: default; transition: background .12s, border-color .12s; }
 .reading-head { gap: 2px 8px; }
@@ -706,3 +706,11 @@ form.free #drawFold > h3.step::before { background: #3b4fa0; }
 form.free .story-spread { background: radial-gradient(ellipse at 40% 45%, #2f3f86, #141a3a 75%); }
 form.free .reading-row { border-left-color: #3b4fa0; }
 form.free .reading-num { background: #8fa6ff; }
+/* la carta de personalidad (carrusel), con el mismo texto que la lectura de las tiradas */
+.persona-now b { color: var(--accent); font-weight: 600; }
+.persona-now p { color: var(--fg); }
+/* en el resumen, tu personalidad arriba y la tirada con su lectura debajo, a todo lo ancho */
+.recap-table { grid-template-columns: 1fr; }
+.persona-line { display: flex; gap: 12px; align-items: center; }
+.persona-line .reading-row { flex: 1; }
+.reading-row p { margin: 0 !important; }

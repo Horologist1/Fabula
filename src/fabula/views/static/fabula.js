@@ -278,6 +278,15 @@ function showStorySpread(name) {
   $("storyReading").replaceChildren(...spreadReading(formSpread));
   linkReading($("storyCards"), $("storyReading"));
 }
+// Una tirada como en el formulario, en cualquier paso (Miguel, 7 dic: «unificar tiradas»): la mesa y, debajo, su lectura
+function spreadWithReading(cards, slots, duration) {
+  const table = el("div"), list = el("div", "spread-reading"), box = el("div", "draw-layout");
+  table.append(...spreadTable(cards, slots, duration));
+  list.append(...spreadReading(cards));
+  linkReading(table, list);
+  box.append(table, list);
+  return box;
+}
 // Al pasar el ratón por una carta se ilumina su lectura, y al revés: así se lee de un vistazo qué es cada una
 function linkReading(table, list) {
   const pair = (n) => [table.querySelector(".story-slot.s" + n), list.querySelector('[data-n="' + n + '"]')].filter(Boolean);
@@ -1042,9 +1051,9 @@ function worldView(m, acts = [], story = null) {
   // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
   if (story?.tirada?.length || acts.length) {
     const table = story?.tirada?.length
-      ? spreadTable(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media") : [];
+      ? [spreadWithReading(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media")] : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión. La que abre cada acto trae además un elemento de la historia (lo llevan debajo):", ...table,
+                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión; la que abre cada acto trae además un elemento de la historia.", ...table,
                        acts.length && actsView(acts)));
   }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
@@ -1206,10 +1215,22 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const table = el("div", "recap-table");
   const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
   const column = (title, ...parts) => { const col = el("div", "recap-col"); col.append(el("small", null, title), ...parts); return col; };
-  if (mine.length) table.append(column("Tu personalidad", cardRow(mine)));
+  if (mine.length) {  // tu carta con su lectura al lado, en el mismo estilo que la tirada
+    const line = el("div", "persona-line");
+    line.append(cardRow(mine));
+    if (pcPersona) {
+      const row = el("div", "reading-row"), head = el("div", "reading-head");
+      head.append(el("b", null, "Tu forma de ser"), el("span", "reading-card", pcPersona));
+      const meaning = personaMeaning(pcPersona);
+      row.append(head, el("p", "reading-meaning", meaning.charAt(0).toUpperCase() + meaning.slice(1) + "."),
+                 el("p", "reading-effect", "Así eres al empezar; irá cambiando con lo que hagas."));
+      line.append(row);
+    }
+    table.append(column("Tu personalidad", line));
+  }
   if (lastStory?.tirada?.length) table.append(column("Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : ""),
-                                                     ...spreadTable(lastStory.tirada.map(spreadCard), lastStory.huecos,
-                                                                    lastSetup.duracion || "media")));
+                                                     spreadWithReading(lastStory.tirada.map(spreadCard), lastStory.huecos,
+                                                                       lastSetup.duracion || "media")));
   if (table.children.length) { cards.append(el("h4", null, "Tus cartas"), table); grid.append(cards); }
   if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
