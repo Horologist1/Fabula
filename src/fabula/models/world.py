@@ -984,14 +984,35 @@ def spread_lines(spread: list[dict], names: dict[str, str] = POSITIONS) -> list[
             f"{c.get('lectura') or label(c['carta'], c['invertida']).partition(' — ')[2]}" for c in spread]
 
 
+# Palabras que no pueden cerrar un texto recortado («antes de que despejen la…», «Marca del acuerdo en las»)
+DANGLING = {"a", "al", "con", "de", "del", "el", "en", "la", "las", "lo", "los", "le", "les", "mi", "ni", "o", "para",
+            "por", "que", "se", "sin", "su", "sus", "tu", "un", "una", "unos", "unas", "y", "e", "u", "como", "cuando",
+            "donde", "hasta", "desde", "entre", "sobre", "tras", "antes", "después", "porque", "si", "no", "muy"}
+
+
+def whole(parts: list[str]) -> str:
+    """Las palabras dadas sin las que dejarían la frase colgando al final (Miguel, partida de Sirea: objetivos y
+    objetos cortados a media frase)."""
+    parts = list(parts)
+    while len(parts) > 1 and parts[-1].lower().strip(",;:") in DANGLING:
+        parts.pop()
+    return " ".join(parts).rstrip(",;:")
+
+
 def _text(value, words: int) -> str:
-    """Recorta a `words` palabras, terminando en el último punto si lo hay (sin frases a medias)."""
+    """Recorta a `words` palabras sin dejar frases a medias: termina en el último punto, punto y coma o coma de la
+    segunda mitad, o, si no hay, quita las palabras que dejarían la frase colgando. Sin «…»: se veía en el panel."""
     parts = str(value).split()
     if len(parts) <= words:
         return " ".join(parts)
     cut = " ".join(parts[:words])
     end = max(cut.rfind(". "), cut.rfind("; "))
-    return cut[:end + 1].rstrip(";") if end > len(cut) // 2 else cut + "…"
+    if end > len(cut) // 2:
+        return cut[:end + 1].rstrip(";")
+    comma = cut.rfind(", ")
+    if comma > len(cut) * 2 // 3:
+        return cut[:comma]
+    return whole(parts[:words])
 
 
 def _person(data, role: str) -> dict | None:

@@ -339,7 +339,7 @@ class TurnPrompt:
                             self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
         # lo que cambia la escena, cerca de la acción: si va en medio de la escena, Gemma no lo sigue (tanda 2)
         stuck = stuck_line(state, threads.load(story.threads_path)[threads.OPEN]) if order == "atasco" else ""
-        if move := " ".join(filter(None, [travel_line(text), stuck])):
+        if move := " ".join(filter(None, [travel_line(text), stuck, self._new_goal_line(setup, state)])):
             tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
@@ -612,6 +612,16 @@ class TurnPrompt:
     def _kinds(setup: dict) -> list[str]:
         """El tipo de cada paso (ver steps.adventure_kinds); vacío si no hay mundo."""
         return adventure_kinds(setup["mundo"], step_duration(setup)) if setup.get("mundo") else []
+
+    def _new_goal_line(self, setup: dict, state: dict) -> str:
+        """El primer turno de una mini-misión nueva: que el objetivo salga en la historia (partida de Sirea: «Convencer a
+        Noa de que firme el acta» solo estaba en el panel; nadie lo había dicho)."""
+        i, kinds, goal = state.get("paso", 0), self._kinds(setup), (state.get("objetivo") or "").rstrip(". ")
+        if not goal or i == 0 or i >= len(kinds) or kinds[i] != "mision" or self._step_age(state) > 0:
+            return ""
+        return (f"Empieza una parte nueva y el jugador aún no sabe qué toca: que alguien de la escena o algo que pase "
+                f"le plantee con claridad, con palabras de la historia, lo que hay que hacer ahora y por qué ({goal}). "
+                "Que se entienda sin mirar el panel.")
 
     def _step_line(self, setup: dict, state: dict, pulse: str = "", sp: dict | None = None) -> str:
         steps = self._steps(setup, state)

@@ -199,6 +199,12 @@ def _cut(text, words: int) -> str:
     return " ".join(parts[:words]).strip(" «»\"") + ("…" if len(parts) > words else "")
 
 
+def _whole_cut(text, words: int) -> str:
+    """Como _cut, pero sin frases colgando ni «…» (el objetivo se ve en el panel: partida de Sirea)."""
+    from fabula.models.world import _text
+    return _text(str(text).strip(" «»\""), words)
+
+
 def parse(data: dict, thinker: str | None) -> Analysis:
     """Convierte la respuesta en datos fiables: el modelo puede devolver campos vacíos, raros o de más."""
     present = []
@@ -216,7 +222,7 @@ def parse(data: dict, thinker: str | None) -> Analysis:
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
     return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
-                    data.get("paso_cumplido") is True, _cut(data.get("objetivo") or "", GOAL_WORDS).rstrip("."),
+                    data.get("paso_cumplido") is True, _whole_cut(data.get("objetivo") or "", GOAL_WORDS).rstrip("."),
                     _cut(data.get("consecuencia") or "", 6).rstrip("."),
                     _cut(data.get("tema") or "", THEME_WORDS).rstrip("."),
                     [str(t) for t in (data.get("hilos_nuevos") or []) if isinstance(t, str) and t.strip()][:5]

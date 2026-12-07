@@ -71,7 +71,8 @@ SCHEMA = {"type": "object", "properties": {
 
 def _short(value, words: int) -> str:
     """Una frase recortada a `words` palabras, sin punto final ni comillas."""
-    return " ".join(" ".join(str(value or "").split()).split()[:words]).strip(" «»\"'").rstrip(".")
+    from fabula.models.world import whole  # sin palabras colgando al final («Marca del acuerdo en las»)
+    return whole(str(value or "").split()[:words]).strip(" «»\"'").rstrip(".")
 
 
 def signature(setup: dict) -> str:
@@ -126,7 +127,7 @@ def generate(client, setup: dict, faces: list[str], parts: list[str]) -> dict:
 def parse(data: dict, n: int, firma: str = "") -> dict:
     """Lo que devuelve la IA, limpio y con el número de hitos justo (si faltan, los que haya; si sobran, fuera)."""
     hitos = [h for h in (_short(x, HITO_WORDS) for x in (data.get("hitos") or []) if isinstance(x, str)) if h][:n]
-    objects = [{"nombre": _short(o.get("nombre"), 5), "para": _short(o.get("para"), OBJECT_WORDS)}
+    objects = [{"nombre": _short(o.get("nombre"), 7), "para": _short(o.get("para"), OBJECT_WORDS)}
                for o in (data.get("objetos") or []) if isinstance(o, dict)]
     links = [{"de": _short(l.get("de"), 3), "con": _short(l.get("con"), 3), "lazo": _short(l.get("lazo"), LINK_WORDS)}
              for l in (data.get("lazos") or []) if isinstance(l, dict)]

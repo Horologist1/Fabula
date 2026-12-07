@@ -92,7 +92,8 @@ def test_el_mundo_se_recorta_sin_frases_a_medias():
     from fabula.models.world import _text
     assert _text("uno dos tres", 5) == "uno dos tres"
     assert _text("La niebla avanza cada noche. Nadie sabe por qué ni quién la llama", 9) == "La niebla avanza cada noche."
-    assert _text("una dos tres cuatro cinco", 3) == "una dos tres…"
+    assert _text("una dos tres cuatro cinco", 3) == "una dos tres"  # sin «…»: se veía en el panel (Sirea)
+    assert _text("Recuperar los apuntes antes de que despejen la sala del ala", 8) == "Recuperar los apuntes antes de que despejen"
 
 
 def test_el_tono_oscuro_manda_sobre_el_cuento():

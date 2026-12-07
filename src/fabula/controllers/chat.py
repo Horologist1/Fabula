@@ -1230,6 +1230,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if analysis.place and analysis.place.lower() not in map(str.lower, visited):
             visited.append(analysis.place)
             del visited[:-30]  # ponytail: los 30 últimos bastan para el panel
+        won, change_at = False, len(messages)  # ¿logrado o pasado por tiempo?; dónde van los avisos del cambio de paso
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
             in_step = state.get("turnos_en_paso", 0) + (0 if state.get("turno_rol") else 1)  # charlar no gasta
             kinds = self._kinds(setup)
@@ -1238,7 +1239,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                            else step_turns(setup))
             achieved = False
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
-                done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
+                won = bool(state.pop("climax_resuelto", False))
+                done = won or in_step >= CLIMAX_TURN_LIMIT
             else:
                 # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
@@ -1246,6 +1248,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 achieved = (analysis.step_done or beaten) and in_step >= least
                 closed = state.pop("desenlace", None) == step  # el desenlace escrito por el juego ya se narró
                 done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
+                won = bool(achieved or closed)
                 if kind == "mision" and asks_done(player_text):  # «¿qué falta?, ¿ya está?»: a la segunda, hecho
                     asked = state.get("pide_cierre") or {}
                     times = (asked.get("veces", 0) if asked.get("paso") == step else 0) + 1
@@ -1332,8 +1335,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["tejer"] = len(self._steps(setup, state)) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
             # al cambiar de paso, qué has conseguido y qué toca ahora (y por qué), para que se vea la cadena
-            done_line = f"Conseguido: {before.split(', porque')[0].rstrip('. ')}. " if step < len(kinds_now) and kinds_now[step] == "mision" else ""
-            messages.append(("note", f"{done_line}Ahora: {state['objetivo'].rstrip('. ')}."))
+            # «Conseguido» solo si se logró (partida de Sirea: salía también al pasar el paso por tiempo). El objetivo
+            # va antes que los demás avisos del cambio de paso (lugar, elemento, «Mientras tanto»…), que lo tapaban
+            left = before.split(', porque')[0].rstrip('. ')
+            done_line = (f"{'Conseguido' if won else 'Se queda sin hacer'}: {left}. "
+                         if step < len(kinds_now) and kinds_now[step] == "mision" and left else "")
+            messages.insert(change_at, ("note", f"{done_line}Ahora: {state['objetivo'].rstrip('. ')}."))
         # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
         # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
         for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):
@@ -1370,7 +1377,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                          state.get("momentos", {}).get(str(i), ""))
         key = (state.get("claves_paso") or {}).get(str(i), {}).get("clave", "")
         if goal and key and i < len(kinds) and kinds[i] == "mision":  # cumplida en cuanto se sepa o se consiga
-            goal += f"; o, en cuanto el protagonista descubra o consiga esto: {key}"
+            # saber dónde está algo no es conseguirlo (partida de Sirea: «los apuntes están en el archivo bajo»
+            # cerró «Recuperar los apuntes» en cuanto Íñigo lo dijo)
+            goal += (f"; o, si lo que pide es averiguar algo, en cuanto el protagonista descubra esto: {key}. Si pide "
+                     "conseguir, recuperar, convencer o hacer algo, saber dónde está o cómo se hace no basta")
         return goal
 
     def _names(self, story: Story, setup: dict) -> list[str]:

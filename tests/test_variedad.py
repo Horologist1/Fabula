@@ -610,3 +610,43 @@ def test_los_elementos_son_recursos_y_se_combinan_en_los_rostros():
     cast = elements.cast_roles(["mentor", "traicion", "aliado"])
     assert len(cast) == 2 and any("+" in held for held, _ in cast.values())
     assert set(elements.cast_keys(["mentor", "traicion", "aliado"])) == {"mentor", "traicion", "aliado"}
+
+
+def test_mision_de_sirea_conseguido_solo_si_se_logra_y_el_objetivo_nuevo_sale_en_escena(tmp_path):
+    """Partida de Sirea: «Conseguido» salía al pasar el paso por tiempo, el objetivo quedaba detrás de otros avisos y
+    el nuevo solo estaba en el panel; saber dónde están los apuntes cerraba «Recuperar los apuntes»."""
+    from tests.test_chat import WorldClient
+
+    def mission(done):
+        client = WorldClient([analysis()] + [analysis() | {"paso_cumplido": done}] * 12)
+        controller, _ = make(tmp_path / str(done), client)
+        conv = controller.create()
+        controller.start_story(conv.id, ARIA)
+        controller.create_world(conv.id)
+        play(controller, conv.id, "Empieza")  # ya en la primera mini-misión
+        return controller, conv, client
+
+    controller, conv, client = mission(True)
+    story = controller.story(conv.id)
+    state = story.load_state()
+    state["claves_paso"] = {"1": {"clave": "la campana está en la torre norte", "pistas": []}}
+    story.save_state(state)
+    check = controller._step_goal(story.load_setup(), story.load_state(), controller._steps(story.load_setup(), state), 1)
+    assert "si lo que pide es averiguar algo" in check and "saber dónde está o cómo se hace no basta" in check
+    for _ in range(4):
+        result = play(controller, conv.id, "Subo a la torre y toco la campana")
+        notes = [m for m in result["messages"] if m["role"] in ("note", "tarot")]
+        if any(m["content"].startswith("Conseguido") for m in notes):
+            break
+    assert notes[0]["role"] == "note" and notes[0]["content"].startswith("Conseguido: ")  # el objetivo, lo primero
+    play(controller, conv.id, "Miro alrededor")
+    told = [m.content for m in client.received if m.role == "system"]
+    assert any("Empieza una parte nueva" in t and "Que se entienda sin mirar el panel" in t for t in told)
+    "".join(controller.send(conv.id, "Sigo"))  # solo el primer turno de la parte
+    assert not any("Empieza una parte nueva" in m.content for m in client.received)
+
+    controller, conv, _ = mission(False)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "¿Ya está? ¿Qué falta?")  # a la segunda, el paso se da por pasado sin lograrlo
+    notes = [m["content"] for m in play(controller, conv.id, "¿Ya está?")["messages"] if m["role"] == "note"]
+    assert any(n.startswith("Se queda sin hacer: ") for n in notes) and not any("Conseguido" in n for n in notes)

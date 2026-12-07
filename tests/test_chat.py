@@ -133,6 +133,11 @@ def analysis(presentes=(), pensamiento=("=", ""), cronica=""):
 MIRA = {"nombre": "Mira", "quien": "posadera de El Cuervo", "quiere": "marcharse al sur"}
 
 
+def scene_of(client) -> str:
+    """La escena del último turno, aunque detrás vaya una pauta del turno (viaje, objetivo nuevo) antes de la voz."""
+    return next(m.content for m in reversed(client.received) if m.role == "system" and "Paso de la aventura" in m.content)
+
+
 def play(controller, conv_id, text):
     "".join(controller.send(conv_id, text))
     return controller.analyze_last(conv_id)
@@ -428,7 +433,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     play(controller, conv.id, "Sigo")
     second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
-    scene = client.received[-3].content
+    scene = scene_of(client)
     assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual: El Muelle Mudo: tablones húmedos" in scene
     kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
@@ -980,7 +985,7 @@ def test_consecuencias_al_fallar_y_al_aceptar_un_precio(tmp_path):
     marked = [s for s in story.load_state()["consecuencias"] if s]
     assert marked[0]["texto"] == "Un tobillo torcido"  # el analista le pone nombre
     "".join(controller.send(conv.id, "Sigo"))
-    assert "Consecuencias del protagonista" in client.received[-3].content and "tobillo" in client.received[-3].content
+    assert "Consecuencias del protagonista" in scene_of(client) and "tobillo" in scene_of(client)
 
     _trial_until(controller, conv.id, "complicacion")
     before = sum(1 for s in story.load_state()["consecuencias"] if s)
@@ -1306,7 +1311,7 @@ def test_el_narrador_recibe_nombres_libres_sin_los_que_ya_tienen_dueño(tmp_path
     assert world["nombres_libres"] == ["Ramiro", "Mira", "Lucía"]  # sin rostros, prohibidos ni repetidos
     play(controller, conv.id, "Empieza")  # aparece Mira: queda pendiente de ficha, así que ya tiene dueña
     "".join(controller.send(conv.id, "Sigo"))
-    scene = client.received[-3].content
+    scene = scene_of(client)
     assert "Nombres libres: si aparece alguien nuevo, dale el primero de su género que encaje: Ramiro, Lucía." in scene
 
 

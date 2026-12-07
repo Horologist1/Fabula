@@ -444,7 +444,7 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
         return {}
     if not isinstance(data, dict):
         return {}
-    goal = tidy_goal(_text(data.get("objetivo", ""), 16).replace(".", ","), names)
+    goal = tidy_goal(_text(data.get("objetivo", ""), 24).replace(".", ","), names)
     why = re.sub(r"^porque\s+", "", _text(data.get("porque", ""), 14).strip(" ."), flags=re.IGNORECASE).replace(".", ",")
     clues = data.get("pistas") if isinstance(data.get("pistas"), list) else []
     return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",
@@ -478,7 +478,10 @@ def clue_line(key: dict, turns: int, most: int, goal: str = "") -> str:
 
 def outcome_line(key: dict, goal: str, helper: str, rival: str, reversed_card: bool) -> str:
     """El último turno de una misión que no se ha cumplido: lo que pasa sí o sí, escrito por el juego."""
-    what = (key or {}).get("clave") or goal.split(", porque")[0] or "lo que buscaba el protagonista"
+    clue, aim = (key or {}).get("clave", ""), goal.split(", porque")[0].rstrip(". ")
+    # el objetivo es lo que se consigue; la clave, cómo (partida de Sirea: la clave era dónde estaban los apuntes y
+    # el cierre solo contaba eso, mientras el panel decía «Conseguido: Recuperar los apuntes»)
+    what = (f"{aim} (lo que faltaba: {clue})" if aim and clue else aim or clue or "lo que buscaba el protagonista")
     if reversed_card:
         who = rival or "quien se opone al protagonista"
         return (f"ESTE TURNO, sin falta, se cierra esta misión: {who} se adelanta. Que el protagonista se entere de "
