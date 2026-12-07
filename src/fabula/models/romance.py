@@ -54,7 +54,8 @@ TYPES = {
     "amigos": {
         "nombre": "De amigos a algo más",
         "palabras": ("amig", "de toda la vida", "confidente", "a fuego lento", "slow burn", "compañero de piso"),
-        "vigente": "una amistad que funciona y que nadie quiere estropear",
+        "vigente": "sois amigos y nadie quiere estropearlo, pero algo concreto lo pone a prueba (otra persona, un "
+                   "compromiso, una marcha)",
         "acecho": "algo que hará imposible seguir fingiendo que solo sois amigos",
         "giro": "Ya no se puede callar: {acecho} Algo os obliga a miraros de otra forma.",
         "revelacion": ("Lo que sentía", "Sale a la luz que {romance} también lo sentía (o que alguien más lo sabía)."),
@@ -153,6 +154,12 @@ def phase(i: int, total: int) -> str:
 # --- Romance como trama principal (Miguel, 7 dic: «¿se sube la intensidad o la importancia?»). No se sube la
 # intensidad (la elige el jugador); sube el peso: las escenas románticas hacen avanzar la historia, llegan a la
 # intensidad elegida (sin quedarse un escalón por debajo, como un respiro) y tienen sitio; el vínculo se ve en la ficha
+# Al crear el mundo (Miguel, 7 dic: «Lo que os separa» salió como «la amistad entre tú y quien te conoce sin
+# armadura funciona… con un conjuro de distancia mal lanzado»: copió la guía y la mezcló con una situación ajena)
+WORLD_NOTE = (" Es una historia de amor: la situación del mundo es el escenario del vínculo (lo que pasa en el mundo es "
+              "lo que junta o separa a la pareja), sin magia ni peligros que no tengan que ver con ellos.")
+VIGENTE_NOTE = (". Escríbelo como algo concreto de este mundo, con palabras sencillas y el nombre del interés "
+                "romántico; no copies esta guía")
 MAIN_START = 5.0  # atracción inicial del interés romántico cuando el romance es la trama principal (si no, 4)
 MAIN_SCENE = ("Es una historia de amor: este momento con {name} es la trama principal, no un paréntesis. Si encaja, "
               "puede cumplir el objetivo del paso, y que deje huella en el vínculo.")

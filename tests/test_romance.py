@@ -178,3 +178,12 @@ def test_lo_amable_va_sin_plazos_y_con_charlas_con_sitio(tmp_path):
     play(controller, conv.id, "Saludo a Tieva")
     if story.load_setup()["trama"][0] == "cozy":
         assert "plazo" not in story.load_state()
+
+
+def test_en_una_historia_de_amor_el_mundo_gira_alrededor_del_vinculo():
+    from fabula.models.world import plot_fields
+    love = plot_fields({"trama": ["romance"], "romance_tipo": "amigos"})
+    assert romance.WORLD_NOTE.strip() in love["plot"] and "no copies esta guía" in love["vigente"]
+    assert "lo pone a prueba" in love["vigente"]  # «amigos» ya es un obstáculo, no «una amistad que funciona»
+    other = plot_fields({"trama": ["misterio", "romance"]})
+    assert romance.WORLD_NOTE.strip() not in other["plot"] and "no copies" not in other["vigente"]

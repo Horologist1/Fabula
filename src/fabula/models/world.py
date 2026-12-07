@@ -18,7 +18,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import elements, persona, omens, plots, rumors, starts
+from fabula.models import elements, persona, omens, plots, romance, rumors, starts
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
@@ -883,7 +883,11 @@ def plot_fields(setup: dict) -> dict[str, str]:
     goal = (main.get("meta") or "").replace("{romance}", "el interés romántico")
     final = FINAL_GOAL + (f" En esta historia, con esta forma: {goal} (los corchetes, con nombres de este mundo)."
                           if goal else "")
-    return {"plot": line.strip(), "final": final, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos")},
+    fields = {k: main[k] for k in ("vigente", "acecho", "mision", "objetivos")}
+    if keys[0] == "romance":  # en una historia de amor, el mundo gira alrededor del vínculo (romance.WORLD_NOTE)
+        line += romance.WORLD_NOTE
+        fields["vigente"] = fields["vigente"].rstrip(". ") + romance.VIGENTE_NOTE
+    return {"plot": line.strip(), "final": final, **fields,
             "resumen": plots.summary(setup),
             **main["roles"]}
 
