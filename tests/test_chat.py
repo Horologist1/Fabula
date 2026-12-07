@@ -1974,7 +1974,7 @@ def test_cada_trama_tiene_tipos_que_cambian_su_arco():
     assert plot_types.detect("misterio", "una niña desapareció en el bosque") == "desaparicion"
     assert plot_types.detect("cozy", "salvar la librería del pueblo") == "salvar"
     for key, kinds in plot_types.TYPES.items():
-        assert key in plots.PLOTS and len(kinds) >= 5
+        assert key in plots.PLOTS and len(kinds) >= 4
         for t in kinds.values():
             assert all(t[f] for f in plot_types.FIELDS)
             assert "{acecho}" in t["giro"] and "{adversario}" in t["revelacion"][1]
@@ -1985,7 +1985,38 @@ def test_cada_trama_tiene_tipos_que_cambian_su_arco():
     assert plots.main({"trama": ["terror"]}).get("tipo") is None
     rng = random.Random(3)
     assert {plot_types.choose("thriller", {}, rng, avoid="topo") for _ in range(30)} <= set(plot_types.TYPES["thriller"]) - {"topo"}
-    assert plot_types.choose("venganza", {}, rng) == ""
+    assert plot_types.choose("un exilio", {}, rng) == ""
+    # todas las tramas del formulario tienen tipos (las seis de plots_more también, Miguel 7 dic)
+    assert set(plot_types.TYPES) == set(plots.PLOTS) - {"romance"}  # el romance, en romance.py
+
+
+def test_los_tipos_dan_una_meta_clara_y_se_detectan_bien():
+    import random
+    from fabula.models import plot_types, plots, romance
+    from fabula.models.world import plot_fields
+    # cada trama y cada tipo traen su meta, que da forma al objetivo final
+    assert all(p["meta"] for p in plots.PLOTS.values())
+    assert all(t["meta"] for t in romance.TYPES.values())
+    fields = plot_fields({"trama": ["aventura"], "trama_tipo": "rescate"})
+    assert "sacar a [la persona]" in fields["final"] and "(El rescate)" in fields["plot"]
+    assert "interés romántico" in plot_fields({"trama": ["romance"], "romance_tipo": "amigos"})["final"]
+    assert "{romance}" not in plot_fields({"trama": ["romance"]})["final"]
+    # palabras corrientes ya no eligen tipo; la que más coincide gana
+    assert plot_types.detect("aventura", "Una chica que busca venganza en su pueblo") == ""
+    assert plot_types.detect("terror", "algo raro pasa en el pueblo") == ""
+    assert plot_types.detect("terror", "una secta hace un ritual en el pueblo") == "comunidad"
+    assert plot_types.detect("venganza", "vuelvo años después a vengar a mi hermana") in {"deuda", "regreso"}
+    assert plot_types.detect("golpe", "un último trabajo antes de retirarme: el casino") in {"ultimo", "imposible"}
+    assert romance.detect("mi ex de hace años") == "segunda" and romance.detect("le gusta explorar") == ""
+    # al azar, no sale un tipo que repita un elemento de la tirada
+    rng = random.Random(1)
+    got = {plot_types.choose("thriller", {}, rng, chosen_elements=["cuenta_atras", "traicion"]) for _ in range(40)}
+    assert got and not got & {"cuenta_atras", "topo"}
+    # pero si el jugador lo pide, manda lo suyo
+    assert plot_types.choose("thriller", {"concepto": "una bomba y una cuenta atrás"}, rng,
+                             chosen_elements=["cuenta_atras"]) == "cuenta_atras"
+    assert plot_types.label("misterio", "desaparicion") == "Misterio · La desaparición"
+    assert plot_types.label("un exilio") == "Un exilio"
 
 
 def test_el_analista_no_reescribe_a_quien_ya_tiene_ficha():

@@ -846,20 +846,26 @@ def wants_romance(setup: dict) -> bool:
 # el objetivo final de la aventura: se fija al crear el mundo y no cambia; el camino hacia él sí (prepare_event)
 FINAL_GOAL = ("lo que el protagonista tiene que conseguir al final de la aventura para que acabe bien: una meta "
               "concreta y alcanzable, ligada a lo que acecha y a quien se aprovecha, a la escala de la historia "
-              "(1 frase). Es la meta del clímax: el camino puede cambiar, ella no.")
+              "(1 frase). Es la meta del clímax: el camino puede cambiar, ella no. Dila claro, para que el jugador la "
+              "entienda a la primera: qué hay que hacer, con quién o con qué, y dónde si hace falta.")
 
 
 def plot_fields(setup: dict) -> dict[str, str]:
     """Los huecos del prompt del mundo que rellena la trama (ver plots.py): la línea de la trama y sus hilos,
     qué son las dos tensiones, los papeles de los rostros, la misión, los objetivos de los lugares y el resumen."""
     keys, (main, *threads) = plots.of(setup), plots.resolve(setup)
-    line = (f"TRAMA: {keys[0]}, {main['motor']}. La trama decide de qué tratan las tensiones, los rostros y la "
+    kind = f" ({main['tipo']})" if main.get("tipo") else ""
+    line = (f"TRAMA: {keys[0]}{kind}, {main['motor']}. La trama decide de qué tratan las tensiones, los rostros y la "
             f"misión. {main['regla']}")
     if len(keys) > 1:
         line += " Con un hilo de " + " y otro de ".join(f"{k} ({p['motor']})" for k, p in zip(keys[1:], threads)) + "."
         line += (f" La misión es de {keys[0]}: los hilos solo dan ambientación y algún obstáculo, no la convierten en "
                  "otra cosa.")
-    return {"plot": line.strip(), "final": FINAL_GOAL, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
+    # la meta de la trama (o de su tipo) da forma al objetivo final: los corchetes, con lo de este mundo
+    goal = (main.get("meta") or "").replace("{romance}", "el interés romántico")
+    final = FINAL_GOAL + (f" En esta historia, con esta forma: {goal} (los corchetes, con nombres de este mundo)."
+                          if goal else "")
+    return {"plot": line.strip(), "final": final, **{k: main[k] for k in ("vigente", "acecho", "mision", "objetivos", "resumen")},
             **main["roles"]}
 
 

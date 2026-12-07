@@ -24,7 +24,7 @@ from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
 DEFAULT = "aventura"
-MAX_PLOTS = 3
+MAX_PLOTS = 2  # Miguel, 7 dic: la principal y, como mucho, un hilo que la tiñe
 
 # camino: palo → (del derecho, invertida). fallo: palo de la aptitud → cómo sale mal
 PLOTS = {
@@ -58,6 +58,7 @@ PLOTS = {
         "extraño": "algo extraño que no parece tener que ver con la misión: una desaparición, una señal, alguien que no debería estar ahí",
         "enlace": ("Todo está conectado", "Lo extraño de antes resulta estar ligado a la amenaza vigente, y asoma la que acecha: {acecho} Aún no estalla, pero se adivina."),
         "revelacion": ("La verdadera cara", "Lo que el protagonista ha ganado se tambalea: se descubre la verdadera cara o el verdadero plan de {adversario} (una traición o una revelación)."),
+        "meta": "conseguir o impedir algo concreto antes de que estalle lo que acecha: [recuperar, detener, llevar o destruir algo]",
         "tension": "una complicación o un conflicto (alguien se opone, algo se tuerce, un peligro asoma)",
     },
     "romance": {
@@ -100,6 +101,7 @@ PLOTS = {
         "extraño": "algo de {romance} que no cuadra: una ausencia, una carta, alguien de su pasado",
         "enlace": ("Lo que no sabías", "Lo que no cuadraba y lo que os separa resultan estar unidos; asoma lo que os obligará a elegir: {acecho} Aún no estalla."),
         "revelacion": ("La verdad", "Sale a la luz lo que {romance} ocultaba, o el verdadero juego de {adversario}; lo que habíais ganado juntos se tambalea."),
+        "meta": "superar con {romance} lo que os separa y decidir si estáis juntos",
         "tension": "tensión en el vínculo: celos, un malentendido, el rival, una verdad a medias o algo que os separa un momento; nada de peligro físico",
     },
     "misterio": {
@@ -135,6 +137,7 @@ PLOTS = {
         "extraño": "un hecho raro que no parece tener que ver con el caso: un objeto fuera de sitio, un testigo que desaparece, un rumor",
         "enlace": ("Las piezas encajan", "Lo raro de antes resulta ser parte del caso; asoma lo que pasará si no se resuelve: {acecho}"),
         "revelacion": ("Nada es lo que parecía", "Una pista clave resulta falsa o alguien de confianza mentía: se intuye la verdadera cara de {adversario}, y lo averiguado se tambalea."),
+        "meta": "descubrir quién está detrás de [el enigma], cómo lo hizo y por qué, y demostrarlo",
         "tension": "una complicación en la investigación: alguien miente, una pista se tuerce, alguien te vigila",
     },
     "terror": {
@@ -169,6 +172,7 @@ PLOTS = {
         "extraño": "algo inquietante sin explicación: una ausencia, una regla que se rompe, un objeto donde no debería estar",
         "enlace": ("Hay un patrón", "Lo inquietante de antes y lo que va mal son la misma cosa; lo que acecha se deja intuir: {acecho}"),
         "revelacion": ("Lo que de verdad es", "Se descubre qué es de verdad lo que pasa, o qué esconde {adversario}; lo que parecía un refugio deja de serlo."),
+        "meta": "acabar con [lo que acecha], encerrarlo de nuevo o escapar de ello, salvando a quien se pueda",
         "tension": "algo inquietante: alguien que actúa raro, una regla que se rompe, un rastro, algo que ya no está donde estaba",
     },
     "thriller": {
@@ -202,6 +206,7 @@ PLOTS = {
         "extraño": "un suceso raro que no encaja: un mensaje anónimo, una muerte, un archivo que desaparece",
         "enlace": ("Los hilos se cruzan", "Lo raro de antes forma parte de la conspiración; se intuye el golpe que se prepara: {acecho}"),
         "revelacion": ("Doble juego", "Lo conseguido se vuelve en contra: se descubre el verdadero plan de {adversario} o una traición."),
+        "meta": "detener [el golpe que se prepara] antes de que estalle y sacar la verdad a la luz",
         "tension": "presión: alguien vigila, un plan se complica, el tiempo aprieta",
     },
     "cozy": {
@@ -235,6 +240,7 @@ PLOTS = {
         "extraño": "algo curioso que no parece tener que ver: un paquete sin remitente, un vecino que actúa raro, una llave que nadie reconoce",
         "enlace": ("Ah, era eso", "Lo curioso de antes tiene que ver con el problema, y el día señalado se complica: {acecho}"),
         "revelacion": ("Cambio de planes", "Lo que se había conseguido se tuerce: {adversario} tenía sus razones, o un plan distinto del que parecía."),
+        "meta": "sacar adelante [lo que preocupa a la comunidad] antes del día señalado",
         "tension": "un contratiempo pequeño y con gracia, o un roce entre vecinos",
     },
 }
@@ -271,7 +277,7 @@ def detect(genres: list[str], romance: bool = False) -> list[str]:
         if key and key not in found:
             found.append(key)
     if romance and "romance" not in found:
-        found = (found or [DEFAULT]) + ["romance"]
+        found = (found[:MAX_PLOTS - 1] or [DEFAULT]) + ["romance"]  # el interés romántico que pidió ocupa el hilo
     return found[:MAX_PLOTS] or [DEFAULT]
 
 
@@ -339,6 +345,17 @@ def deal_roles(setup: dict, chosen_elements: list[str], rng) -> dict[str, str]:
 
 def main(setup: dict) -> dict:
     return resolve(setup)[0]
+
+
+def story_label(setup: dict) -> str:
+    """De qué va la historia, para el jugador: «Misterio · La desaparición», «Romance · Segunda oportunidad»
+    (Miguel, 7 dic: que la historia esté clara). La segunda trama, si la hay, detrás: «… · con romance»."""
+    keys = of(setup)
+    if keys[0] == "romance":
+        text = " · ".join(x for x in ("Romance", romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre")) if x)
+    else:
+        text = plot_types.label(keys[0], setup.get("trama_tipo", ""))
+    return text + (f", con {plot_types.label(keys[1]).lower()}" if len(keys) > 1 else "")
 
 
 # --- tramas libres: las inventa la IA con la forma de las plantillas ---
@@ -441,7 +458,8 @@ def road(plot: dict, card: dict | None) -> str:
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.plots
     assert detect(["Fantasía oscura", "Dark romance"]) == ["romance"]
     assert detect(["Misterio", "Fantasía", "Romance"]) == ["misterio", "romance"]
-    assert detect(["Romance", "Dark romance", "Misterio", "Terror", "Thriller"]) == ["romance", "misterio", "terror"]
+    assert detect(["Romance", "Dark romance", "Misterio", "Terror", "Thriller"]) == ["romance", "misterio"]
+    assert detect(["Misterio", "Terror"], romance=True) == ["misterio", "romance"]
     assert detect(["Fantasía", "Histórica"]) == ["aventura"] and detect([]) == ["aventura"]
     assert detect(["Fantasía"], romance=True) == ["aventura", "romance"]
     assert detect(["Misterio"], romance=True) == ["misterio", "romance"]

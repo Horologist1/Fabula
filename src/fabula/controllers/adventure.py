@@ -299,7 +299,8 @@ class Adventure:
         # como en el primer mundo: elementos de esta aventura, papeles nuevos (los de personaje mandan) y giros sembrados
         chosen = elements.choose(setup, self.rng)
         main_key = plots.of(setup)[0]  # aventura nueva, tipo de trama nuevo (sin repetir el anterior al azar)
-        setup["trama_tipo"] = plot_types.choose(main_key, setup, self.rng, avoid=setup.get("trama_tipo", ""))
+        setup["trama_tipo"] = plot_types.choose(main_key, setup, self.rng, avoid=setup.get("trama_tipo", ""),
+                                                chosen_elements=chosen)
         if wants_romance(setup) and not setup.get("romance_tipo"):  # el romance sigue siendo del mismo tipo
             setup["romance_tipo"] = romance.choose(setup, self.rng)
         setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)

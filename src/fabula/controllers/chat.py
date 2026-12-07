@@ -294,7 +294,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 self.inventing[conversation_id] = setup["trama"][0]
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
             self.inventing.pop(conversation_id, None)
-            setup["trama_tipo"] = plot_types.choose(setup["trama"][0], setup, self.rng)  # mundo nuevo: tipo de trama nuevo
+            setup["trama_tipo"] = plot_types.choose(setup["trama"][0], setup, self.rng, chosen_elements=chosen)  # mundo nuevo: tipo nuevo
             setup.pop("romance_tipo", None)  # mundo nuevo: tipo de romance nuevo (o el que delate «interés romántico»)
             if wants_romance(setup):
                 setup["romance_tipo"] = romance.choose(setup, self.rng)
@@ -375,7 +375,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.used_names.add(world["nombre"], *(f["nombre"] for f in faces),
                             *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces, titles(setup)),
-                "mundo": world_card(world, faces, titles(setup)) | ({"rumores": rumors.view(state)} if free else {}),
+                "mundo": world_card(world, faces, titles(setup)) | {"tipo": plots.story_label(setup)}
+                         | ({"rumores": rumors.view(state)} if free else {}),
                 "tirada": self._spread_view(spread, setup),
                 "historia": self.draw_story(setup, draw=False),  # tu tirada, con el elemento de cada carta
                 "ficha": self._player_sheet(setup | {"mundo": world}),

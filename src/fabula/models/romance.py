@@ -21,12 +21,13 @@ TYPES = {
         "revelacion": ("Lo que de verdad pasó", "El agravio que os enfrentaba no fue como creías: {romance} tenía sus "
                                                  "razones, o alguien os enfrentó a propósito."),
         "climax": "Elegir: rendirte a lo que sientes por {romance} o volver a tu bando, con un precio.",
+        "meta": "dejar de ser enemigos con {romance} y decidir si estáis juntos",
         "tension": "pullas, orgullo, competir por lo mismo, una tregua que se rompe; nada de peligro físico",
         "actitud": "toman partido: unos te llaman traidor, otros apuestan por vosotros",
     },
     "segunda": {
         "nombre": "Segunda oportunidad",
-        "palabras": ("mi ex", " ex ", "antigu", "segunda oportunidad", "volver con", "reencuentro", "nos dejamos",
+        "palabras": ("mi ex", "ex ", "antigu", "segunda oportunidad", "volver con", "reencuentro", "nos dejamos",
                      "hace años"),
         "vigente": "ya hubo algo entre vosotros y acabó mal; lo que lo rompió sigue ahí",
         "acecho": "algo del pasado que vuelve y os obligará a decidir si lo intentáis otra vez",
@@ -34,6 +35,7 @@ TYPES = {
         "revelacion": ("Por qué se rompió", "Sale a la luz por qué se rompió de verdad: algo que {romance} calló, o "
                                             "algo que tú no viste."),
         "climax": "Intentarlo otra vez con {romance}, sabiendo lo que costó la primera, o dejarlo ir del todo.",
+        "meta": "cerrar lo que os separó y decidir si lo intentáis otra vez con {romance}",
         "tension": "recuerdos que duelen, reproches a medias, lo que pudo ser; nada de peligro físico",
         "actitud": "os conocen de antes: opinan, recuerdan, avisan o empujan a que lo arregléis",
     },
@@ -45,6 +47,7 @@ TYPES = {
         "giro": "Os descubren: {acecho} Lo vuestro deja de ser secreto y tiene consecuencias.",
         "revelacion": ("El precio", "Se ve lo que de verdad costaría estar juntos: a quién dañaría y qué perderíais."),
         "climax": "Elegir entre {romance} y el deber, la familia o el bando, con un precio que no se puede evitar.",
+        "meta": "encontrar la manera de estar con {romance} pese a lo que lo prohíbe, o elegir otra cosa",
         "tension": "encuentros a escondidas, casi os pillan, alguien sospecha; el peligro es social, no físico",
         "actitud": "vigilan y juzgan: el deber y el qué dirán pesan; algún cómplice os cubre",
     },
@@ -56,6 +59,7 @@ TYPES = {
         "giro": "Ya no se puede callar: {acecho} Algo os obliga a miraros de otra forma.",
         "revelacion": ("Lo que sentía", "Sale a la luz que {romance} también lo sentía (o que alguien más lo sabía)."),
         "climax": "Arriesgar la amistad con {romance} por algo más, o protegerla y quedarte con la duda.",
+        "meta": "decirle a {romance} lo que sientes sin perder lo que ya teníais",
         "tension": "lo que no se dice, celos que no tocan, un casi beso, alguien más que se interesa; nada de peligro",
         "actitud": "todos lo ven menos vosotros: bromean, empujan o se interponen sin saberlo",
     },
@@ -68,6 +72,7 @@ TYPES = {
         "revelacion": ("Lo que no era fingido", "Algo de lo que fingíais era verdad; o {romance} aceptó el trato por "
                                                 "una razón que no te dijo."),
         "climax": "Seguir con {romance} sin trato de por medio, o cumplir lo pactado y separaros.",
+        "meta": "acabar el trato con {romance} y decidir si lo vuestro era fingido",
         "tension": "mantener la mentira delante de los demás, gestos que se escapan, reglas del trato que se rompen",
         "actitud": "se lo creen (o casi): felicitan, sospechan; alguien quiere desenmascararos",
     },
@@ -79,6 +84,7 @@ TYPES = {
         "giro": "Las dos vidas chocan: {acecho} Ya no puedes estar con un pie en cada una.",
         "revelacion": ("Lo que ocultaban", "Una de las dos personas oculta algo que cambia la elección."),
         "climax": "Elegir entre {romance} y la otra vida (o ninguna), sabiendo que alguien sale herido.",
+        "meta": "elegir con quién estar, sabiendo lo que pierdes",
         "tension": "celos, comparaciones, citas que se cruzan; el rival no es malo, solo es otra opción",
         "actitud": "cada cual tiene su favorito: aconsejan, presionan o guardan secretos de uno a otro",
     },
@@ -90,6 +96,7 @@ TYPES = {
         "giro": "El camino se tuerce: {acecho} Os separan, u os quedáis solos y sin plan.",
         "revelacion": ("Por qué está aquí", "Sale a la luz por qué {romance} aceptó este viaje o encargo de verdad."),
         "climax": "Al llegar el final: seguir con {romance} o volver cada uno a su vida.",
+        "meta": "terminar juntos lo que os obligó a ir juntos y decidir qué sois",
         "tension": "convivir a la fuerza: manías, roces, noches en vela, un contratiempo que os obliga a estar cerca",
         "actitud": "os ven como pareja aunque no lo seáis: lo dan por hecho y comentan",
     },
@@ -101,6 +108,7 @@ TYPES = {
         "giro": "La máscara cae: {acecho} Se descubre quién es en realidad, y todo lo vivido se pone en duda.",
         "revelacion": ("Quién eres", "Asoma la verdadera identidad de {romance} (o la tuya), aún sin estallar."),
         "climax": "Querer a {romance} tal como es de verdad, o no poder perdonar la mentira.",
+        "meta": "que la verdad salga y decidir si se puede querer a quien {romance} es de verdad",
         "tension": "casi descubrir el secreto, mentiras que crecen, alguien que reconoce a quien no debería",
         "actitud": "cada uno conoce una cara distinta: unos creen la mentira, otros la sospechan",
     },
@@ -117,8 +125,8 @@ ENDINGS = ("juntos, con lo que haya costado", "separados, por lo que eligió cad
 
 def detect(text: str) -> str:
     """El tipo que delata lo que escribió el jugador («mi ex» → segunda); "" si no se ve ninguno."""
-    low = f" {text.lower()} "
-    return next((k for k, t in TYPES.items() if any(w in low for w in t["palabras"])), "")
+    from fabula.models.plot_types import best
+    return best(TYPES, text)
 
 
 def choose(setup: dict, rng=random) -> str:
@@ -132,7 +140,7 @@ def overlay(plot: dict, kind: str) -> dict:
     if not t:
         return plot
     # lo que va al prompt del mundo y a la escena sin rellenar ({romance} solo se rellena en los pasos)
-    plain = {k: t[k].replace("{romance}", "el interés romántico") for k in ("vigente", "acecho", "actitud")}
+    plain = {k: t[k].replace("{romance}", "el interés romántico") for k in ("vigente", "acecho", "actitud", "meta")}
     return dict(plot, **plain, **{k: t[k] for k in ("giro", "revelacion", "climax", "tension")},
                 tipo=t["nombre"], fases=PHASES, finales=ENDINGS)
 

@@ -54,7 +54,7 @@ async function refreshList() {
 // tramas: las seis primeras tienen plantilla (plots.py); las demás, y la que se escriba, las inventa la IA
 const GENRES = ["Aventura", "Romance", "Misterio", "Terror", "Thriller", "Cozy / slice of life",
                 "Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"];
-const MAX_GENRES = 3;
+const MAX_GENRES = 2;  // la principal y, como mucho, un hilo (Miguel, 7 dic)
 const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapocalíptica", "Cyberpunk", "Histórica",
                   "Contemporánea urbana", "Pueblo o vida rural", "Instituto o universidad", "Guerra"];
 const MAX_SETTINGS = 2;
@@ -813,7 +813,7 @@ function worldView(m, acts = [], story = null) {
   const [where, ...firstGoal] = (m.inicio || "").split(": ");
   const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
+  for (const [k, v] of [["Tu historia", m.tipo], ["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
                         ["Por qué", up(m.motivo)],
                         ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")]])
     if (v) list.append(el("dt", null, k), el("dd", null, v));  // la meta final, a la vista y la primera: todo va hacia ella (Miguel)

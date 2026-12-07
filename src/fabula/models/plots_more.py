@@ -36,6 +36,7 @@ MORE = {
         "extraño": "algo que no encaja con lo que crees que pasó: una carta, un testigo, una cicatriz en otra persona",
         "enlace": ("No fue así", "Lo que no encajaba resulta ser parte del daño que te hicieron; asoma lo que te costará: {acecho}"),
         "revelacion": ("La otra cara", "Lo que creías del daño se tambalea: {adversario} tenía sus razones, o no actuó solo."),
+        "meta": "que [quien te hizo daño] responda por ello, o decidir perdonarle",
         "tension": "una tentación de pasarte, alguien que te reconoce, el enemigo que mueve ficha",
     },
     "golpe": {
@@ -69,6 +70,7 @@ MORE = {
         "extraño": "algo que no estaba en el plan: un guardia nuevo, un objeto que nadie mencionó, alguien más que va a por lo mismo",
         "enlace": ("Había otro plan", "Lo que no estaba en el plan resulta importar; asoma lo que puede salir mal: {acecho}"),
         "revelacion": ("El doble juego", "El botín no es lo que creíais, o {adversario} os esperaba: alguien habló."),
+        "meta": "llevaros [el botín] y salir sin que os atrapen",
         "tension": "un fallo en el plan, alguien del equipo que duda, un guardia que mira dos veces",
     },
     "secretos": {
@@ -102,6 +104,7 @@ MORE = {
         "extraño": "algo del pasado que no encaja: un nombre en una carta, una tumba, una foto que nadie explica",
         "enlace": ("Todo está ligado", "Lo que no encajaba es parte del secreto; asoma lo que saldrá a la luz: {acecho}"),
         "revelacion": ("No era eso", "El secreto no era el que creías: {adversario} protegía a alguien, o el culpable es otro."),
+        "meta": "descubrir el secreto entero y decidir qué hacer con él delante de la familia",
         "tension": "un reproche, una versión que no cuadra, un familiar que se cierra",
     },
     "intriga": {
@@ -135,6 +138,7 @@ MORE = {
         "extraño": "un movimiento que no se entiende: una dimisión, un regalo caro, alguien que cambia de sitio en la mesa",
         "enlace": ("Las piezas se mueven", "Lo que no se entendía es una jugada más; asoma la lucha que se avecina: {acecho}"),
         "revelacion": ("Quién mueve los hilos", "Detrás de todo hay otra mano: {adversario} no era el rival que parecía."),
+        "meta": "que el poder quede en las manos que tú quieres cuando cambie: [las tuyas o las de alguien]",
         "tension": "un rumor, una lealtad que se compra, una reunión a la que no te invitan",
     },
     "supervivencia": {
@@ -168,6 +172,7 @@ MORE = {
         "extraño": "una señal de que no estáis solos: huellas, un campamento abandonado, una luz a lo lejos",
         "enlace": ("No estáis solos", "Lo extraño de antes cambia vuestra situación; se ve venir: {acecho}"),
         "revelacion": ("Lo que escondían", "Alguien del grupo escondía algo, o {adversario} sabía más de lo que decía."),
+        "meta": "llegar a [un lugar seguro] o aguantar hasta que pase lo peor, con el grupo",
         "tension": "algo se acaba, el entorno aprieta, una discusión por lo que queda",
     },
     "competicion": {
@@ -201,6 +206,7 @@ MORE = {
         "extraño": "algo raro en la competición: un juez nervioso, un participante que desaparece, una regla nueva",
         "enlace": ("Algo huele mal", "Lo raro de antes tiene que ver con la competición; asoma la final: {acecho}"),
         "revelacion": ("El rival", "Tu rival no es quien creías: {adversario} compite por algo que no esperabas, o lo amañó."),
+        "meta": "llegar a la final y ganarla, o perderla habiendo salvado lo que importa",
         "tension": "un rival que presume, una prueba que se complica, alguien que juega sucio",
     },
 }
