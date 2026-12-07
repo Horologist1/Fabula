@@ -109,3 +109,72 @@ def test_el_vinculo_se_ve_en_la_ficha_del_interes_romantico(tmp_path):
     assert romance.stage(steps, kinds, 2, "La crisis").startswith("acercamiento")
     assert romance.stage(steps, kinds, 3, "La crisis") == romance.STAGES["crisis"]
     assert romance.stage(steps, kinds, 4, "La crisis") == romance.STAGES["eleccion"]
+
+
+# --- cada trama con su peso (Miguel, 7 dic): la charla que es el corazón de la trama principal no es una pausa ---
+
+from fabula.controllers.turn_prompt import TERROR_CALM, is_inquiry  # noqa: E402
+
+
+def test_en_un_misterio_interrogar_es_investigar():
+    mystery = {"trama": ["misterio"]}
+    assert is_inquiry("¿Dónde estabas anoche?") and is_inquiry("Le pregunto por la llave")
+    assert not is_inquiry("Le sonrío y me siento")
+    assert TurnPrompt._core_scene(mystery, "rol", "Le pregunto por la llave")
+    assert not TurnPrompt._core_scene(mystery, "rol", "Le sonrío y me siento")
+    assert not TurnPrompt._core_scene({"trama": ["aventura"]}, "rol", "Le pregunto por la llave")
+    assert not TurnPrompt._core_scene(mystery, "tension", "Le pregunto por la llave")
+
+
+def test_en_la_intriga_y_los_secretos_hablar_es_la_accion():
+    for plot in ("intriga", "secretos"):
+        assert TurnPrompt._core_scene({"trama": [plot]}, "rol", "Le digo que el duque ya lo sabe")
+    assert not TurnPrompt._core_scene({"trama": ["venganza", "intriga"]}, "rol", "Le digo que el duque ya lo sabe")
+
+
+def _turn(tmp_path, setup_extra, texts, analyses=8):
+    tieva = {"nombre": "Tieva", "quien": "", "quiere": "", "aspecto": "", "pronombres": "ella"}
+    client = WorldClient([analysis(presentes=[tieva])] * analyses)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | setup_extra)
+    controller.create_world(conv.id)
+    for text in texts:
+        play(controller, conv.id, text)
+    return controller, conv, client
+
+
+def test_interrogar_en_un_misterio_cuenta_para_el_paso_y_se_ven_las_pistas(tmp_path):
+    controller, conv, client = _turn(tmp_path, {"generos": ["Misterio"], "interes": ""},
+                                     ["prólogo", "Saludo a Tieva", "Le pregunto a Tieva dónde estaba anoche"])
+    story = controller.story(conv.id)
+    assert story.load_setup()["trama"][0] == "misterio"
+    assert story.load_state()["turno_rol"] is False
+    assert "interrogar es investigar" in "\n".join(m.content for m in client.received)
+    state = story.load_state()
+    story.save_state(state | {"halladas": ["La puerta estaba abierta"]})
+    assert controller.sheets(conv.id)["protagonista"]["pistas"] == ["La puerta estaba abierta"]
+
+
+def test_en_el_terror_la_calma_no_quita_el_miedo_y_lo_amable_va_sin_plazos(tmp_path):
+    controller, conv, client = _turn(tmp_path, {"generos": ["Terror"], "interes": ""},
+                                     ["prólogo", "Saludo a Tieva", "Le sonrío a Tieva"])
+    assert TERROR_CALM.strip() in "\n".join(m.content for m in client.received[-8:])
+    assert TurnPrompt()._beat({"trama": ["terror"]}, {}, "respiro") == ""
+    assert TurnPrompt()._beat({"trama": ["aventura"]}, {}, "respiro") == "calma"
+
+
+def test_lo_amable_va_sin_plazos_y_con_charlas_con_sitio(tmp_path):
+    assert TurnPrompt()._length({"trama": ["cozy"]}, {}, "rol", "Hola, ¿qué tal?") == "media"
+    assert TurnPrompt()._length({"trama": ["aventura"]}, {}, "rol", "Hola, ¿qué tal?") == "corta"
+    tieva = {"nombre": "Tieva", "quien": "", "quiere": "", "aspecto": "", "pronombres": "ella"}
+    client = WorldClient([analysis(presentes=[tieva]) | {"plazo": "antes del anochecer"}] * 4)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"generos": ["Cozy"], "interes": "", "registro": "amable"})
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "prólogo")
+    play(controller, conv.id, "Saludo a Tieva")
+    if story.load_setup()["trama"][0] == "cozy":
+        assert "plazo" not in story.load_state()

@@ -28,7 +28,7 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
+from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, tidy_goal, goal_ok
@@ -531,6 +531,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                 "especiales": [s | {"aptitud": APTITUDES.get(s["palo"], "")}
                                                                for s in state.get("especiales", [])],
                                                 "consecuencias": self._consequences_view(state),
+                                                # en un misterio, las pistas halladas se ven: «Lo que sabes»
+                                                "pistas": state.get("halladas", []) if main_plot(setup) == "misterio" else [],
                                                 "retrato": self._portrait_url(conversation_id, story, None,
                                                                               self._portraits_dir(story) / PROTAGONIST_FILE),
                                                 # pintar o poner tu imagen, solo si se eligió al crear la partida
@@ -785,7 +787,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
         # un turno de charla no cuenta para el tope del paso; en una historia de amor, la escena romántica sí
-        state["turno_rol"] = pulse == "rol" and not self._love_scene(setup_now, pulse, text)
+        state["turno_rol"] = pulse == "rol" and not self._core_scene(setup_now, pulse, text)
         if pulse == "desenlace":  # el juego ya ha escrito cómo se cierra la misión: tras este turno, se pasa
             state["desenlace"] = state.get("paso", 0)
         last, streak = state.get("pulso") or ["", 0]
@@ -1108,7 +1110,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["nombrados"] = dict(list(said.items())[-MENTIONED_MAX:])
         if analysis.clues:
             state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
-        if analysis.deadline and not state.get("plazo"):  # el plazo del arranque, que antes se evaporaba
+        if analysis.deadline and not state.get("plazo") and main_plot(setup) != "cozy":  # el plazo del arranque, que antes se evaporaba (en lo amable, sin prisas)
             state["plazo"] = {"texto": analysis.deadline, "turno": turn}
         if analysis.moment and analysis.moment.lower() not in ("sin datos", "-"):  # el día y la hora: el narrador los recibe y solo avanzan (facts.later_moment)
             state["momento"] = facts.later_moment(state.get("momento", ""), analysis.moment)
@@ -1174,7 +1176,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                         del state["movimientos"][:-offscreen.KEPT_MOVES]
                         messages.append(("tarot", offscreen.reveal_line(entry)))
                 state["paso"], in_step = step + 1, 0
-                if step + 1 < len(kinds) and kinds[step + 1] == "mision" and not state.get("plazo"):
+                if (step + 1 < len(kinds) and kinds[step + 1] == "mision" and not state.get("plazo")
+                        and main_plot(setup) != "cozy"):  # una historia amable va sin plazos (Miguel, 7 dic)
                     state["plazo"] = {"texto": DEADLINE_SEEDS[self.rng.randrange(len(DEADLINE_SEEDS))],
                                       "turno": turn + 1, "nuevo": True}
                 state["inicio_paso"] = turn + 1

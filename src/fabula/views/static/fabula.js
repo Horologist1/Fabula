@@ -2521,6 +2521,12 @@ function worldCards(data) {
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
     if (mine) cards.push(card(el("h3", null, "Tu forma de ser"), mine));
+    // en un misterio, las pistas que has encontrado (Miguel, 7 dic: «cada trama con su peso»)
+    if ((p.pistas || []).length) {
+      const clues = el("ul");
+      clues.append(...p.pistas.map((t) => el("li", null, t)));
+      cards.push(card(el("h3", null, "Lo que sabes"), clues));
+    }
   }
   if (!w) {
     cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));

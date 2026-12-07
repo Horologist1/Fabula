@@ -213,6 +213,30 @@ ROMANCE_FREE = 6.0       # atracción desde la que el personaje se deja llevar y
 ROMANCE_SHY = 4.0        # desde aquí corresponde a medias; por debajo, reacciona según lo que siente (puede negarse)
 
 
+# Cada trama con su peso (Miguel, 7 dic): la charla que es el corazón de la trama principal no es una pausa
+TALK_PLOTS = ("intriga", "secretos")  # hablar es la acción: convencer, mentir, negociar
+INQUIRY_WORDS = re.compile(r"\?|\b(pregunt\w*|interrog\w*|investig\w*|averigu\w*|sonsac\w*|indag\w*|"
+                           r"le (pido|exijo) que me (cuente|diga|explique)|qué sabes|dónde estabas|quién)\b", re.IGNORECASE)
+CORE_LINES = {
+    "misterio": "Es un misterio: interrogar es investigar. Responde según lo que sabe y oculta este personaje (puede "
+                "mentir o callar), y que lo dicho pueda dar una pista o cumplir el objetivo del paso.",
+    "intriga": "En esta trama hablar es la acción: lo que el protagonista dice (convencer, mentir, negociar, "
+               "presionar) tiene efecto y puede cumplir el objetivo del paso.",
+    "secretos": "En esta trama hablar es la acción: lo que se dice, se calla o se descubre en esta conversación "
+                "tiene efecto y puede cumplir el objetivo del paso.",
+}
+TERROR_CALM = " Es una historia de terror: aunque nada ataque, la inquietud no se va del todo (un ruido, algo fuera de sitio)."
+
+
+def main_plot(setup: dict) -> str:
+    """La trama principal de la partida (la primera); "" sin ninguna."""
+    return (setup.get("trama") or [""])[0]
+
+
+def is_inquiry(text: str) -> bool:
+    return bool(INQUIRY_WORDS.search(text))
+
+
 def is_romantic(text: str) -> bool:
     return bool(ROMANCE_WORDS.search(text))
 
@@ -324,6 +348,8 @@ class TurnPrompt:
             return "larga"
         if self._love_scene(setup, pulse, text):  # en una historia de amor, la escena romántica es trama: con sitio
             return "larga"
+        if self._core_scene(setup, pulse, text) or (pulse == "rol" and main_plot(setup) == "cozy"):
+            return "media"  # la charla que es el corazón de la trama (o de una historia amable) no se despacha en corto
         if is_romantic(text) and pulse == "rol":  # una escena romántica necesita algo de sitio para desarrollarse
             return "media"
         if pulse == "rol" or (is_roleplay(text) and len(text.split()) <= 12):
@@ -337,8 +363,10 @@ class TurnPrompt:
         i = state.get("paso", 0)
         if kinds and i < len(kinds) and kinds[i] in ("suceso", "climax"):
             return "pico"
-        if self._love_scene(setup, pulse, text):
+        if self._core_scene(setup, pulse, text):
             return ""
+        if main_plot(setup) == "terror" and pulse in ("respiro", "retomar", "rol"):
+            return ""  # en el terror, la calma no quita el miedo: la intensidad elegida sigue (TERROR_CALM)
         return "calma" if pulse in ("respiro", "retomar", "prueba_suave", "rol") else ""
 
     @staticmethod
@@ -347,6 +375,23 @@ class TurnPrompt:
         llega a la intensidad elegida, tiene sitio y hace avanzar el paso (Miguel, 7 dic)."""
         return pulse == "rol" and is_romantic(text) and romance.is_main(setup) and setup.get("romance") != "no" \
             and not is_minor(setup)
+
+    @classmethod
+    def _core_scene(cls, setup: dict, pulse: str, text: str) -> bool:
+        """¿Un turno de charla que es el corazón de la trama principal (Miguel, 7 dic: «cada trama con su peso»)?
+        Entonces no es un paréntesis: cuenta para el paso y llega a la intensidad elegida. En un romance, el gesto
+        romántico; en un misterio, preguntar o interrogar; en la intriga y los secretos, cualquier conversación."""
+        if pulse != "rol":
+            return False
+        main = main_plot(setup)
+        return (cls._love_scene(setup, pulse, text) or (main == "misterio" and is_inquiry(text))
+                or main in TALK_PLOTS)
+
+    def _core_line(self, setup: dict, pulse: str, text: str) -> str:
+        """La línea para el narrador cuando la charla es trama (el romance lleva la suya en _love_line)."""
+        if not self._core_scene(setup, pulse, text) or self._love_scene(setup, pulse, text):
+            return ""
+        return CORE_LINES.get(main_plot(setup), "")
 
     def _bond_stage(self, setup: dict, state: dict) -> str:
         """En qué punto está el vínculo con el interés romántico (romance.stage), para su ficha."""
@@ -912,6 +957,8 @@ class TurnPrompt:
         if order is None:  # sin pasar por one_order (tests, llamadas sueltas): lo que habría decidido
             order = one_order(pulse, "x" if event else "", event, state.get("tema_turnos", 0) >= STUCK_TURNS)[2]
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
+        if pulse in ("respiro", "rol") and pulse_line and main_plot(setup) == "terror":
+            pulse_line += TERROR_CALM
         if order in ("suceso", "atasco"):  # el suceso o el atasco son la orden del turno: el pulso no se envía
             pulse_line = ""
         if pulse == "retomar":
@@ -925,6 +972,7 @@ class TurnPrompt:
                                    self._step_line(setup, state, pulse, sp), self._part_line(setup, state, sp), pulse_line,
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",
                                    self._love_line(story, setup, state, who),
+                                   self._core_line(setup, pulse, text),
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
                                    facts.carried_line(facts.load(state)), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
@@ -948,7 +996,7 @@ class TurnPrompt:
                          "o actúe; nadie repite lo dicho.")
         elif state.get("tema") and not stuck:  # que no salte de un tema a otro (la pauta completa está en NARRATOR_PROMPT)
             parts.append(f"Tema de la escena (sigue con él): {state['tema']}.")
-        if pulse == "empuje" and not state.get("plazo"):
+        if pulse == "empuje" and not state.get("plazo") and main_plot(setup) != "cozy":  # lo amable va sin prisas
             parts.append("Si aún no hay plazo, que alguien ponga uno concreto (una hora, antes de que pase algo).")
         parts += self._arc_lines(setup, state, present)
         if links := arcs.links_between(present):
