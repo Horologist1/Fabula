@@ -4,6 +4,8 @@ Tres piezas: los rostros nacen con «Habla» y una frase suya; los secundarios t
 primera frase que dijeron; y la voz del narrador es para la narración, no para los diálogos."""
 import random
 
+import pytest
+
 from fabula.models import cast
 from fabula.models.characters import PROFILE, SAMPLE, VOICE, Character
 from fabula.models.narrator_prompt import DIALOGUE_VOICES, voice_block
@@ -53,3 +55,22 @@ def test_un_secundario_nuevo_guarda_su_voz_y_lo_primero_que_dijo(tmp_path):
     ilse = next(c for c in controller.story(conv.id).characters.all() if c.name == "Ilse")
     assert ilse.sections[VOICE] == cast.voice(ilse.sections[PROFILE])
     assert ilse.sections[SAMPLE] == "¡Sube, que se va la marea!"
+
+
+@pytest.mark.revision
+def test_el_corrector_sabe_a_que_contesta_el_turno_y_el_genero_del_protagonista():
+    """Partida de Ilya (7 dic): «No eres el único» a una protagonista, y réplicas ingeniosas que no decían nada."""
+    from fabula.models import revise
+    sent = []
+
+    class Fake:
+        def chat_json(self, messages, schema, **kw):
+            sent.append(messages[0].content)
+            return {"arreglos": [{"mal": "No eres el único", "bien": "No eres la única"}]}
+
+    text = "—No eres el único, ¿eh? Aquí las apuestas se cruzan antes que las palabras."
+    fixes = revise.review(Fake(), text, "Le digo que no es la única que espera", "ella")
+    assert revise.apply(text, fixes).startswith("—No eres la única")
+    assert "no es la única que espera" in sent[0] and "femenino (ella)" in sent[0]
+    assert "suenan ingeniosas pero no dicen nada" in sent[0]
+    assert "{context}" not in revise.PROMPT.format(language="", context="")

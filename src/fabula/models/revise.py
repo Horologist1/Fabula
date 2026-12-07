@@ -20,18 +20,35 @@ PROMPT = """\
 Eres corrector de una novela interactiva escrita en segunda persona («tú» es el protagonista). Lee el turno frase \
 a frase y busca errores claros:
 - frases que no se entienden o no tienen sentido (también en boca de un personaje), y comparaciones absurdas;
+- réplicas de un personaje que suenan ingeniosas pero no dicen nada claro, o que nadie diría hablando («aquí las \
+apuestas se cruzan antes que las palabras»): cámbialas por lo que de verdad quiere decir, dicho llano y con su tono;
 - la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
 - palabras inventadas, mal escritas o que no son de España; concordancias rotas; el tiempo verbal equivocado.
-No toques el estilo, el contenido ni los nombres: solo lo que está mal.
+{context}No toques el estilo, el contenido ni los nombres: solo lo que está mal.
 Devuelve JSON: arreglos, cada uno con «mal» (el trozo exacto del texto, copiado letra a letra, lo más corto posible) \
 y «bien» (cómo debe quedar). Si todo está bien: [].
 {language}"""
 
 
-def review(client, narration: str) -> list[tuple[str, str]]:
+# lo que el corrector necesita para ver que una réplica no cuadra (Miguel, 7 dic: «a veces lo que dicen no tiene mucho
+# sentido»): a qué contesta el turno y el género del protagonista («No eres el único» a una protagonista)
+GENDER = {"ella": "femenino (ella)", "él": "masculino (él)", "elle": "neutro (elle)"}
+
+
+def context(player: str = "", pronouns: str = "") -> str:
+    lines = []
+    if player.strip():
+        lines.append(f"El jugador acaba de escribir: «{player.strip()[:400]}». Una réplica que no cuadra con eso, "
+                     "también es un error.")
+    if pronouns in GENDER:
+        lines.append(f"El protagonista es {GENDER[pronouns]}: lo que se le dice concuerda con eso.")
+    return "".join(line + "\n" for line in lines)
+
+
+def review(client, narration: str, player: str = "", pronouns: str = "") -> list[tuple[str, str]]:
     """[(mal, bien)] que de verdad están en el texto. Lanza OSError o ValueError si la IA falla."""
-    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE)), Message("user", narration)],
-                            SCHEMA, max_tokens=300)
+    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE, context=context(player, pronouns))),
+                             Message("user", narration)], SCHEMA, max_tokens=400)
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
             if good and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20]

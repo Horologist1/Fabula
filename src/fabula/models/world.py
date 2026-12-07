@@ -319,7 +319,7 @@ def cliches(setup: dict, seeded: list[str] = ()) -> str:
 # recibe mientras está en escena (Character.card). Sin refranes: el narrador los tiene prohibidos
 def voice_rule() -> str:
     return ("habla (cómo habla, según su carácter, oficio y edad: 2 o 3 rasgos, como registro formal, llano o de "
-            f"calle, frases cortas o largas y una expresión suya; menos de 15 palabras; ideas: {_sample(SPEECH_SEEDS, 3)}; "
+            f"calle, frases cortas o largas y una expresión corriente suya; menos de 15 palabras; ideas: {_sample(SPEECH_SEEDS, 3)}; "
             "distinta en cada rostro); frase (algo que diría, con esa voz, de menos de 20 palabras; sin refranes)")
 
 

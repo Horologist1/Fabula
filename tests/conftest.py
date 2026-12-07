@@ -9,7 +9,7 @@ def sin_revision(monkeypatch, request):
     (@pytest.mark.revision)."""
     if "revision" not in request.keywords:
         from fabula.models import revise
-        monkeypatch.setattr(revise, "review", lambda client, narration: [])
+        monkeypatch.setattr(revise, "review", lambda *args, **kwargs: [])
     if "objetivo_al_dia" not in request.keywords:  # lo mismo con el objetivo de cada mini-misión al llegar a ella
         from fabula.controllers import chat
         monkeypatch.setattr(chat, "refresh_goal", lambda *args, **kwargs: "")

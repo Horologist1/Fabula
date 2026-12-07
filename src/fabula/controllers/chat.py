@@ -909,11 +909,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # con una IA de internet, la revisión y el analista van a la vez (Miguel, 7 dic): el turno queda listo
                 # unos segundos antes. El analista lee el turno sin los arreglos (cambian palabras sueltas)
                 with ThreadPoolExecutor(1) as pool:
-                    revised = pool.submit(self._revise, conversation_id, story, narration, label)
+                    revised = pool.submit(self._revise, conversation_id, story, narration, label, turns[-2].content)
                     result = self._update_story(conversation_id, story, turns[-2].content, narration, len(turns))
                     fixed = revised.result()
             else:  # con Ollama, la tarjeta hace una cosa cada vez: primero se arregla y el analista lee lo arreglado
-                fixed = self._revise(conversation_id, story, narration, label)
+                fixed = self._revise(conversation_id, story, narration, label, turns[-2].content)
                 result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
             if fixed != narration:  # la página cambia el turno por el corregido
                 result["corregido"] = fixed
@@ -947,12 +947,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             fixed = self._apply_fixes(conversation_id, story, last, fixes, f"Nota «{text}»")
         return {"corregido": fixed if fixed != last else None, "nota": text}
 
-    def _revise(self, conversation_id: int, story: Story, narration: str, label: str) -> str:
+    def _revise(self, conversation_id: int, story: Story, narration: str, label: str, player: str = "") -> str:
         """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto
         corregido. Si falla, el turno se queda como estaba."""
         try:
             with self._measure(story, "revision"):
-                fixes = revise.review(self.client, narration)
+                fixes = revise.review(self.client, narration, player, (story.load_setup() or {}).get("pronombres", ""))
         except (OSError, ValueError):
             return narration
         return self._apply_fixes(conversation_id, story, narration, fixes, label)
