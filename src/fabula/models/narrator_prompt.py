@@ -14,7 +14,7 @@ protagonista («tú») y decide qué hace.
 - Sigue el paso de la aventura que recibas. Si no hay, abre en un lugar concreto con alguien con nombre.
 - Cuenta primero lo que hace el protagonista, como lo escribió el jugador (sin copiar sus frases) y con peso: el \
 gesto, el esfuerzo. Luego cuenta lo que provoca, con el diálogo dentro.
-- No le añadas ni le cambies actos, palabras, pensamientos ni sentimientos.
+- No hables por él ni le añadas o cambies actos, palabras, pensamientos ni sentimientos.
 - Describe una sola cosa, de lo que se ve o se oye, salvo que la prosa pida más. El resto es de los personajes.
 - Claridad ante todo: que se entienda a la primera quién habla, qué pasa y dónde estás. Usa palabras corrientes, \
 frases sin enredos, hechos y diálogo. Nada de relleno ni moralejas.
@@ -179,7 +179,8 @@ def beat_intensity(chosen: str, beat: str, descriptions: dict) -> str:
 
 # La voz del narrador es para la narración; los diálogos, con la de cada personaje (Miguel, 7 dic: con el noir, todos
 # hablaban como detectives). Cada ficha en escena trae su «Habla» y una frase suya (Character.card)
-DIALOGUE_VOICES = "Esa voz es solo la de la narración: en los diálogos, cada personaje habla con la suya (su «Habla»)."
+DIALOGUE_VOICES = ("Esa voz es solo la de la narración: en los diálogos, cada personaje habla con la suya (su «Habla»). "
+                   "Sus manías y gestos, de vez en cuando, no en cada turno.")  # Iria y su colgante, cuatro turnos
 
 
 # Los turnos no hilaban (Miguel): cada forma sorteada abría con algo nuevo (un diálogo, una costumbre, una leyenda) y
@@ -211,13 +212,10 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
         voice = f"narrador {style}: {rule}" if rule else ""
         if prose:
             voice += (" " if voice else "") + prose
-        if rule and prose:
-            voice += " (El estilo marca el largo de las frases; la prosa, cuánto describes.)"
         parts.append(f"Voz de este turno: {voice}")
         if style in STYLE_EXAMPLES:
             parts.append(f"Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»")
-        parts.append("Mantenla aunque tus turnos anteriores suenen distinto: en palabras, tono y tiempo verbal, "
-                     "no en fórmulas repetidas.")
+        parts.append("Mantenla aunque tus turnos anteriores suenen distinto.")
         if strong and style in STYLE_TOUCHES:
             parts.append(f"Como mucho, un recurso de esta voz, distinto del anterior: {STYLE_TOUCHES[style]}.")
     parts.append(DIALOGUE_VOICES)

@@ -253,13 +253,13 @@ def test_los_recursos_de_cada_voz_solo_con_intensidad_intensa():
     plain = voice_block("noir", "", "", "", random.Random(0))
     strong = voice_block("noir", "", "", "", random.Random(0), strong=True)
     assert "recurso de esta voz" not in plain and "una comparación dura" in strong
-    assert "no en fórmulas repetidas" in plain and not STYLE_SHAPES  # mismas formas para todas las voces
+    assert "Mantenla aunque" in plain and not STYLE_SHAPES  # mismas formas para todas las voces
 
 
 def test_el_narrador_cuenta_con_peso_lo_que_hace_el_protagonista():
     from fabula.models.narrator_prompt import NARRATOR_PROMPT
     assert "Cuenta primero lo que hace el protagonista, como lo escribió el jugador (sin copiar sus frases)" in NARRATOR_PROMPT
-    assert "No le añadas" in NARRATOR_PROMPT  # sin inventarle actos
+    assert "No hables por él" in NARRATOR_PROMPT  # sin inventarle actos
 
 
 def test_edades_en_franjas_de_cinco_y_rostros_con_edad():

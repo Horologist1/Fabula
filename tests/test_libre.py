@@ -60,9 +60,11 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     assert controller._progress_view(setup, story.load_state()) is None
     assert controller.sheets(conv.id)["libre"] and controller.sheets(conv.id)["rumores"][0]["estado"] == "encargo"
 
-    for i in range(rumors.CHAPTER_TURNS - 2):
+    for i in range(rumors.CHAPTER_TURNS - 2 + rumors.CHAPTER_WAIT):  # espera a que cambie lo que persigues
         out = play(controller, conv.id, f"Sigo {i}")
-    assert out["tejer"]
+        if out.get("tejer"):
+            break
+    assert out["tejer"] and i >= rumors.CHAPTER_TURNS - 3
     woven = controller.weave(conv.id)
     state = story.load_state()
     assert state["capitulo"] == 1 and "tejer" not in state and state["objetivo"] == "Averiguar de quién es el barco"
@@ -103,8 +105,9 @@ def test_lo_que_es_cierto_ideas_y_cerrar_la_historia(tmp_path):
     play(controller, conv.id, "Empiezo")
     assert controller.hint_ready(conv.id)  # «¿Qué podría hacer?», siempre en el modo libre
     assert controller.hint(conv.id)["ideas"][1] == "Toco la campana a medianoche"
-    for i in range(rumors.CHAPTER_TURNS - 1):
-        play(controller, conv.id, f"Sigo {i}")
+    for i in range(rumors.CHAPTER_TURNS - 1 + rumors.CHAPTER_WAIT):
+        if play(controller, conv.id, f"Sigo {i}").get("tejer"):
+            break
     controller.weave(conv.id)
     state = story.load_state()
     assert state["cierto"] == ["El barco se llama la Garza", "Orsk es primo de Tieva"]

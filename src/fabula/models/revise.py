@@ -22,6 +22,8 @@ a frase y busca errores claros:
 - frases que no se entienden o no tienen sentido (también en boca de un personaje), y comparaciones absurdas;
 - réplicas de un personaje que suenan ingeniosas pero no dicen nada claro, o que nadie diría hablando («aquí las \
 apuestas se cruzan antes que las palabras»): cámbialas por lo que de verdad quiere decir, dicho llano y con su tono;
+- frases o actos del protagonista que el jugador no escribió («—Venimos a matricularla —anuncias»): «bien» vacío \
+para quitarlos;
 - la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
 - palabras inventadas, mal escritas o que no son de España; concordancias rotas; el tiempo verbal equivocado.
 {context}No toques el estilo, el contenido ni los nombres: solo lo que está mal.
@@ -50,8 +52,9 @@ def review(client, narration: str, player: str = "", pronouns: str = "") -> list
     data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE, context=context(player, pronouns))),
                              Message("user", narration)], SCHEMA, max_tokens=400)
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
+    # «bien» vacío solo para quitar lo que el narrador puso en boca del protagonista (una réplica con «—»)
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
-            if good and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20]
+            if (good or bad.lstrip().startswith("—")) and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20]
 
 
 def _fixes(data, narration: str, most: int) -> list[tuple[str, str]]:

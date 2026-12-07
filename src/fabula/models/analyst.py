@@ -86,7 +86,7 @@ sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo
 «=» si no cambia. Juzga con los ojos de cada personaje: por cómo le ha tratado el jugador y por lo que ha pasado, \
 aunque lo disimule, y según su brújula si la tiene (el mismo acto puede agradar a uno y ofender a otro).{compasses} Cualquier personaje puede sentirse atraído por el jugador, no solo el interés romántico: atracción + con coqueteo, cercanía, admiración o deseo. Obsesión + cuando no puede apartar su atención del jugador: celos, necesidad de verle, de saber dónde está, de controlarle o de tenerle cerca.
 - pensamiento: {thought_rule}
-- cronica: si ha pasado algo importante para la historia (un hallazgo, una decisión, un giro, alguien que llega o \
+- cronica: solo lo que de verdad ha pasado en la narración (lo pedido o intentado no es lo hecho). Si ha pasado algo importante para la historia (un hallazgo, una decisión, un giro, alguien que llega o \
 se va) o que cambia la relación entre el jugador y algún personaje (una promesa, un regalo, una mentira, una pelea, \
 un secreto...), cuéntalo en una frase en segunda persona de menos de 15 palabras, nombrando a quien toque. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
@@ -260,11 +260,13 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
-            moment: str = "", hands: str = "") -> Analysis:
+            moment: str = "", hands: str = "", last_thought: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
     rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
+    if thinker and last_thought:  # en la partida de Ilya, Iria pensaba lo mismo cada turno («no se arredra…»)
+        rule += f" Lo último que pensó fue «{last_thought}»: ahora, algo distinto, sobre lo nuevo de este turno."
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
     step_rule = (f"true solo si, en lo narrado, el protagonista ya lo ha conseguido (o ha pasado) del todo: «{step}». "
                  "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí. "

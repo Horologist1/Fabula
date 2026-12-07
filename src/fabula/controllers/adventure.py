@@ -82,7 +82,7 @@ class Adventure:
                                   setup.get("nombre", ""))
                 out = rumors.chapter(self.client, text, n, [label(c["carta"], c["invertida"]) for c in cards],
                                      [r["texto"] for r in rumors.live(state)], setup.get("nombre", ""), count,
-                                     state.get("cierto", []))
+                                     state.get("cierto", []), setup.get("pronombres", ""))
         except (OSError, ValueError):
             pass
         state |= {"capitulo": n, "capitulo_turno": turn}

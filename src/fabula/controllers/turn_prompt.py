@@ -4,6 +4,7 @@ Todo lo que se le dice a la IA que narra se arma aquí, en un solo sitio, para q
 contradicha en otra parte (auditoría del 5 dic 2026). ChatController (chat.py) hereda de TurnPrompt; lo demás
 (guardar, analizar, retratos, pruebas) sigue en chat.py."""
 import re
+import unicodedata
 import zlib
 
 from fabula.models.characters import (PRONOUNS, PROFILE, ROLE, WANTS, Character, CharacterBook,
@@ -171,6 +172,34 @@ PERCEPTION_WORDS = re.compile(r"(\b(me paro a (escuchar|mirar|observar)|aguzo|ag
                               r"trato de (recordar|oír|ver|escuchar)|hago memoria|recuerdo (algo|si|haber|dónde|quién|"
                               r"qué)|qué (oigo|escucho|veo|noto|percibo|recuerdo|hay)|oigo algo|veo algo|noto algo)\b|"
                               r"^\s*(escucho|miro|oigo)\b)", re.IGNORECASE)
+
+
+# Objetivos que no se cumplen nunca (Miguel, 7 dic, partida de Ilya: «Me matriculo» y el conserje pedía avales que
+# nadie había mencionado; nueve turnos para matricularse). Si el jugador va directo a su objetivo, que salga o que
+# falle por algo ya dicho, sin trabas nuevas; en modo libre, además, si lleva GOAL_STALL turnos con el mismo
+GOAL_STALL = 6
+_GOAL_SKIP = {"conse", "consi", "hacer", "tiene", "quier", "puede", "antes", "donde", "cuand", "despu", "sobre",
+              "entre", "hasta", "desde", "contr", "porqu", "mient"}
+
+
+def _stems(text: str) -> set[str]:
+    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    return {w[:5] for w in re.findall(r"[a-z]{5,}", plain)} - _GOAL_SKIP
+
+
+def goes_for_goal(text: str, goal: str) -> bool:
+    """¿La acción del jugador va directa a su objetivo? («Me matriculo» → «Matricularse en la Cátedra»)."""
+    return bool(goal) and bool(_stems(text) & _stems(goal.split(", porque")[0]))
+
+
+def goal_line(text: str, goal: str, turns: int, free: bool) -> str:
+    goal = goal.split(", porque")[0].rstrip(". ")
+    if goes_for_goal(text, goal):
+        return (f"El jugador va directo a su objetivo ({goal}): si es razonable, que lo consiga ya o que falle por "
+                "algo ya dicho; no inventes requisitos nuevos.")
+    if free and goal and turns >= GOAL_STALL:
+        return f"El protagonista lleva {turns} turnos con «{goal}»: que se resuelva ya, sin trabas nuevas."
+    return ""
 
 
 def challenge_line(goal: str) -> str:
@@ -1009,6 +1038,11 @@ class TurnPrompt:
             parts.append(purpose)
         if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
             parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
+        reto = state.get("reto") or {}  # con un reto pendiente, lo decide la prueba (trials.py), no el narrador
+        if not (reto.get("paso") == state.get("paso", 0) and not reto.get("superado")) and \
+                (line := goal_line(text, state.get("objetivo", ""), state.get("objetivo_turnos", 0),
+                                   rumors.free(setup))):
+            parts.append(line)
         parts += [line for line in [self._addressee_line(present, text, pulse),
                                     self._ellipsis_line(state, pulse) if calm else "",
                                     self._memory_line(state, present)] if line]

@@ -1420,7 +1420,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     noir = voice_block("noir", "elaborada", "", "", r.Random(0))
     assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie espera tanto para dar buenas noticias" in noir
     assert "Frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
-    assert "El estilo marca el largo de las frases" in noir
+    assert "Mantenla aunque" in noir
     assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
     shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)

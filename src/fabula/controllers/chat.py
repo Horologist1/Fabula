@@ -1019,7 +1019,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    [(c.name, c.sections[COMPASS]) for c in characters if c.sections.get(COMPASS)],
                                    [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)],
                                    (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
-                                   hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()))
+                                   hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()),
+                                   last_thought=(thinker.thoughts[0].partition(" ")[2].strip("«»")
+                                                 if thinker and thinker.thoughts else ""))
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1217,9 +1219,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                              if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
-        if free and state.get("paso", 0) > 0 and "cierre" not in state and not state.get("final") \
-                and rumors.chapter_due(state):  # modo libre: cierre de capítulo
-            state["tejer"] = len(steps) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
         now = state.get("paso", 0)
         kinds_now = self._kinds(setup)
@@ -1241,6 +1240,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         else:
             new = tidy_goal(analysis.goal, self._names(story, setup))  # lo que no es una frase de objetivo no entra
             state["objetivo"] = new if goal_ok(new) else tidy_goal(self._goal(setup, state), self._names(story, setup))
+        # cuántos turnos lleva el mismo objetivo: para no inventar trabas sin fin (TurnPrompt._goal_line) y para que
+        # el capítulo del modo libre no corte a mitad (rumors.chapter_due)
+        same_goal = facts.same_item(state.get("objetivo", ""), before) if before else False
+        state["objetivo_turnos"] = state.get("objetivo_turnos", 0) + 1 if same_goal else 0
+        if free and state.get("paso", 0) > 0 and "cierre" not in state and not state.get("final") \
+                and rumors.chapter_due(state):  # modo libre: cierre de capítulo
+            state["tejer"] = len(self._steps(setup, state)) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
             # al cambiar de paso, qué has conseguido y qué toca ahora (y por qué), para que se vea la cadena
             done_line = f"Conseguido: {before.split(', porque')[0].rstrip('. ')}. " if step < len(kinds_now) and kinds_now[step] == "mision" else ""

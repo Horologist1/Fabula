@@ -218,16 +218,26 @@ def view(state: dict, spoilers: bool = True) -> list[dict]:
     return rows + [{"texto": r["texto"], "quien": r.get("quien", ""), "estado": r["estado"]} for r in done]
 
 
+# el capítulo espera a que lo que persigues cambie (lo consigues o pasas a otra cosa), hasta CHAPTER_WAIT turnos más:
+# en la partida de Ilya cortaba justo delante del conserje, a mitad de la matrícula
+CHAPTER_WAIT = 4
+GENDER = {"ella": "en femenino (ella)", "él": "en masculino (él)", "elle": "en neutro (elle)"}
+
+
 def chapter_due(state: dict) -> bool:
-    """¿Toca cerrar capítulo? Cada CHAPTER_TURNS turnos desde el anterior (o desde el principio)."""
-    return state.get("turno", 0) - state.get("capitulo_turno", 0) >= CHAPTER_TURNS
+    """¿Toca cerrar capítulo? Cada CHAPTER_TURNS turnos desde el anterior (o desde el principio), en cuanto la
+    objetivo cambia (state "objetivo_turnos" a 0); si no cambia, a los CHAPTER_TURNS + CHAPTER_WAIT."""
+    since = state.get("turno", 0) - state.get("capitulo_turno", 0)
+    return since >= CHAPTER_TURNS + CHAPTER_WAIT or (since >= CHAPTER_TURNS and not state.get("objetivo_turnos"))
 
 
 def chapter(client, text: str, n: int, cards: list[str], known: list[str], player: str = "",
-            count: int = PER_CHAPTER, canon: list[str] = ()) -> dict:
+            count: int = PER_CHAPTER, canon: list[str] = (), pronouns: str = "") -> dict:
     """El repaso del capítulo `n` sobre toda la memoria (`text`, ya ajustada con review.fit) y `count` rumores
     nuevos. {"repaso", "persigue", "rumores": [{"texto", "quien"}]}. Lanza OSError o ValueError si la IA falla."""
-    system = CHAPTER_PROMPT.format(player=f" (protagonista: {player})" if player else "", n=n, words=REVIEW_WORDS,
+    # con su género (partida de Ilya: «El nuevo que se matricula…» de una protagonista)
+    who = f"{player}, {GENDER[pronouns]}" if player and pronouns in GENDER else player
+    system = CHAPTER_PROMPT.format(player=f" (protagonista: {who})" if who else "", n=n, words=REVIEW_WORDS,
                                    count=count, cards="; ".join(cards) or "ninguna",
                                    known="; ".join(known) or "ninguno", language=LANGUAGE,
                                    canon=max(3, CANON_MAX - len(canon)), known_canon="; ".join(canon) or "ninguno")
