@@ -695,7 +695,9 @@ class TurnPrompt:
         pulse_line = PULSE.get(pulse, "").replace("{tension}", plots.main(setup)["tension"])
         if pulse == "retomar":
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
-        parts = [line for line in [self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
+        parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "
+                                    f"choca con ella, manda esto): {state['nota_ahora']}.") if state.get("nota_ahora") else "",
+                                   self._step_line(setup, state, pulse), self._part_line(setup, state), pulse_line,
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
                                    facts.carried_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),

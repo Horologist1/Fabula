@@ -757,6 +757,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if state["cierre"] >= len(rumors.CLOSE_LINES):
                 state.pop("cierre")
                 state["final"] = "epilogo"
+        state.pop("nota_ahora", None)  # la nota del jugador ya ha mandado en este turno (sigue fijada en el Diario)
         if event == "plazo":  # el plazo ya ha llegado y está narrado
             state.pop("plazo", None)
         elif state.get("plazo", {}).get("nuevo") and (facts.mentions("".join(reply), state["plazo"]["texto"])
@@ -862,6 +863,38 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 result["corregido"] = fixed
             self._summarize_old_turns(story, turns)
             return result
+
+    def note(self, conversation_id: int, text: str) -> dict | None:
+        """«Nota al narrador»: el jugador corrige algo que se le ha ido a la historia. La nota queda fijada en el
+        Diario («Siempre presente»), el siguiente turno la obedece antes que nada (state "nota_ahora") y el último
+        turno se arregla donde choca con ella. Devuelve {"corregido": texto nuevo o None, "nota": la nota}."""
+        conversation = self.store.get(conversation_id)
+        text = memory.clean(text)
+        if conversation is None or not text:
+            return None
+        story = self.story(conversation_id)
+        with self._analysis_lock:
+            diary = memory.load(story.diary_path)
+            if text not in diary[memory.ALWAYS]:
+                diary[memory.ALWAYS].insert(0, text)  # la primera: llega aunque haya muchas fijadas
+                memory.save(story.diary_path, diary)
+            story.save_state(story.load_state() | {"nota_ahora": text})
+        turns = conversation.turns()
+        last = turns[-1].content if turns and turns[-1].role == "assistant" else ""
+        fixed = last
+        if last:
+            try:
+                with self._text_turn(), self._measure(story, "nota"):
+                    fixes = revise.correct(self.client, last, text)
+            except (OSError, ValueError):
+                fixes = []
+            fixed = revise.apply(last, fixes)
+            if fixed != last:
+                self.store.replace_last(conversation_id, "assistant", fixed)
+                story.folder.mkdir(parents=True, exist_ok=True)
+                with (story.folder / "revisiones.md").open("a", encoding="utf-8") as log:
+                    log.writelines(f"- Nota «{text}»: «{bad}» → «{good}»\n" for bad, good in fixes)
+        return {"corregido": fixed if fixed != last else None, "nota": text}
 
     def _revise(self, conversation_id: int, story: Story, narration: str) -> str:
         """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto

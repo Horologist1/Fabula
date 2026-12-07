@@ -538,6 +538,19 @@ def edit_diary(conversation_id: int, edit: DiaryEdit):
     return result
 
 
+class NarratorNote(BaseModel):
+    texto: str = Field(..., min_length=1, max_length=400)
+
+
+@app.post("/conversations/{conversation_id}/nota")
+def narrator_note(conversation_id: int, note: NarratorNote):
+    """«Nota al narrador»: corrige algo que se le ha ido a la historia (queda fijado y arregla el último turno)."""
+    result = controller.note(conversation_id, note.texto)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return result
+
+
 @app.post("/conversations/{conversation_id}/ending")
 def end_story(conversation_id: int):
     """Tras el clímax, «Terminar aquí»: el siguiente turno es el epílogo."""

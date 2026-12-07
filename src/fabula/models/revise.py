@@ -47,3 +47,27 @@ def apply(narration: str, fixes: list[tuple[str, str]]) -> str:
     for bad, good in fixes:
         narration = narration.replace(bad, good, 1)
     return narration
+
+
+# La «Nota al narrador» (Miguel, 7 dic): el jugador corrige algo que se le ha ido a la historia («Iván sigue en la
+# sala», «la taberna está en el puerto, no en la plaza»). Se arregla el último turno solo donde choca con la nota
+NOTE_PROMPT = """\
+Eres corrector de una novela interactiva escrita en segunda persona («tú» es el protagonista). El jugador ha visto \
+un error en el último turno y lo corrige así: «{note}».
+Cambia solo los trozos del turno que chocan con esa corrección, lo mínimo para que cuadren; lo demás, igual.
+Devuelve JSON: arreglos, cada uno con «mal» (el trozo exacto del texto, copiado letra a letra) y «bien» (cómo debe \
+quedar). Si nada choca: [].
+{language}"""
+
+
+def correct(client, narration: str, note: str) -> list[tuple[str, str]]:
+    """[(mal, bien)] para que el turno cuadre con la nota del jugador. Lanza OSError o ValueError si la IA falla."""
+    data = client.chat_json([Message("system", NOTE_PROMPT.format(note=note, language=LANGUAGE)),
+                             Message("user", narration)], SCHEMA, max_tokens=500)
+    fixes = []
+    for item in (data.get("arreglos") or [])[:MAX_FIXES + 2] if isinstance(data, dict) else []:
+        if isinstance(item, dict):
+            bad, good = str(item.get("mal", "")), str(item.get("bien", "")).strip()
+            if bad.strip() and bad in narration and bad != good and len(bad) <= 400:
+                fixes.append((bad, good))
+    return fixes

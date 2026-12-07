@@ -1448,6 +1448,30 @@ form.addEventListener("submit", (e) => {
   text.value = "";
   if (mechanics && currentId !== null) judgeAndPlay(question, false); else playTurn(question);
 });
+// «Nota al narrador»: lo escrito en el cuadro no es una acción, sino una corrección (models/revise.py, ChatController.note)
+$("noteBtn").onclick = async () => {
+  const note = text.value.trim(), id = currentId;
+  if (!note) { text.placeholder = "Escribe aquí la corrección (por ejemplo: «Iván sigue en la sala») y pulsa «Nota al narrador»"; text.focus(); return; }
+  if (id === null) return;
+  $("noteBtn").disabled = send.disabled = true;
+  const wait = bubble("note", "Nota al narrador: " + note + " (corrigiendo…)");
+  try {
+    const result = await (await api("POST", "/conversations/" + id + "/nota", { texto: note })).json();
+    text.value = "";
+    wait.innerHTML = render("**Nota al narrador:** " + result.nota + (result.corregido ? " · último turno corregido" : "") + " · fijada en el Diario");
+    const turns = log.querySelectorAll(".msg.assistant");
+    if (result.corregido && turns.length && currentId === id) {
+      turns[turns.length - 1].innerHTML = render(result.corregido);
+      markNames(turns[turns.length - 1]);
+    }
+  } catch (err) {
+    wait.textContent = "No se pudo enviar la nota (" + err.message + ").";
+  } finally {
+    $("noteBtn").disabled = send.disabled = false;
+    text.focus();
+  }
+};
+
 $("risk").onclick = () => {
   const question = text.value.trim();
   if (!question) return text.focus();

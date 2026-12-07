@@ -492,3 +492,30 @@ def test_la_revision_cambia_el_turno_guardado(tmp_path):
     fixed = controller._revise(conv.id, controller.story(conv.id), "Ahora nada de tontas.")
     assert fixed == "Ahora nada de tonterías." and controller.store.get(conv.id).turns()[-1].content == fixed
     assert "«nada de tontas» → «nada de tonterías»" in (controller.story(conv.id).folder / "revisiones.md").read_text(encoding="utf-8")
+
+
+def test_nota_al_narrador_fija_corrige_y_manda_en_el_siguiente_turno(tmp_path):
+    from fabula.controllers.chat import ChatController
+    from fabula.models import memory
+    from fabula.models.conversation_store import ConversationStore
+    from fabula.models.narrator_prompt import NARRATOR_PROMPT
+
+    class Fake:
+        model = "x"
+        def chat_json(self, messages, schema, **kw):
+            assert "Iván sigue en la sala" in messages[0].content
+            return {"arreglos": [{"mal": "Iván cruza la calle de enfrente", "bien": "Iván sigue en la sala"},
+                                 {"mal": "no está en el turno", "bien": "x"}]}
+
+    controller = ChatController(Fake(), ConversationStore(tmp_path / "t.db", NARRATOR_PROMPT), 8192, tmp_path / "p")
+    conv = controller.create()
+    controller.store.add_message(conv.id, "user", "Salgo a la calle")
+    controller.store.add_message(conv.id, "assistant", "Llueve. Iván cruza la calle de enfrente.")
+    result = controller.note(conv.id, "Iván sigue en la sala")
+    assert result["corregido"] == "Llueve. Iván sigue en la sala."
+    story = controller.story(conv.id)
+    assert memory.load(story.diary_path)[memory.ALWAYS][0] == "Iván sigue en la sala"
+    assert story.load_state()["nota_ahora"] == "Iván sigue en la sala"
+    scene = controller._scene_message(story, story.load_state(), "Miro a Iván").content
+    assert scene.startswith("Corrección del jugador")
+    assert controller.note(conv.id, "   ") is None
