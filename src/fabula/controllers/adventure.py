@@ -114,7 +114,7 @@ class Adventure:
         for role, content in messages:
             self.store.add_message(conversation_id, role, content)
         return {"mensajes": [{"role": role, "content": content} for role, content in messages],
-                "objetivo": state.get("objetivo") or self._goal(setup, state)}
+                "objetivo": self._goal_view(setup, state), "objetivo_pendiente": bool(state.get("objetivo_oculto"))}
 
     def _memory_sections(self, story: Story, setup: dict, state: dict) -> list[tuple[str, list[str]]]:
         """Toda la memoria de la partida, por apartados, para el repaso entre partes. Lo archivado en el Diario no
@@ -421,7 +421,8 @@ class Adventure:
         if setup.get("intensidad") == "suave":  # en suave, ni las graves se quedan para siempre (Miguel)
             healed += conseq.heal(state.get("consecuencias") or [], "grave")
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
-                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace"):
+                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace",
+                    "objetivo_oculto"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": dealt,

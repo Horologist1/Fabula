@@ -1443,6 +1443,7 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   if (conv.messages.length || restarted) form.hidden = false; else showStorySetup();  // partida sin empezar
   setMechanics(conv.mecanicas);
   goal = conv.objetivo || "";
+  goalPending = !!conv.objetivo_pendiente;
   freeGame = !!conv.libre;
   hintReady = !!conv.pista;
   mission = conv.mision || "";
@@ -1768,7 +1769,9 @@ let hintReady = false;  // «Pedir pista»: tras varios turnos sin avanzar en la
 const FREE_HELP_AFTER = 5, FREE_CLOSE_AFTER = 20;  // modo libre: turnos narrados antes de «Más…» y de «Cerrar la historia»
 let moreOpen = false;  // «Más…» desplegado
 let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
-function showGoal(text) { goal = text || ""; showInfluence(influence); }
+// el objetivo nuevo aún no lo ha planteado la historia (partida de Sanae: la barra lo contaba antes que el relato)
+let goalPending = false;
+function showGoal(text, pending) { goal = text || ""; goalPending = !!pending && !goal; showInfluence(influence); }
 // encima de la caja de escribir: tu objetivo ahora y tus cartas de Influencia (con su nombre al pasar por encima)
 function showInfluence(cards) {
   influence = cards || [];
@@ -1776,17 +1779,19 @@ function showInfluence(cards) {
   // siempre a la vista mientras se juega (también durante una prueba); no al crear la historia ni al acabarla
   // (el formulario y la tarjeta del mundo están en la página desde el principio, ocultos: cuenta si se ven)
   const creating = [storyForm, worldCard].some((n) => n.isConnected && !n.hidden);
-  box.hidden = (!goal && !withCards && !hurts.some(Boolean) && !progress) || ended || creating;
+  const pending = goalPending && !goal && !freeGame;
+  box.hidden = (!goal && !pending && !withCards && !hurts.some(Boolean) && !progress) || ended || creating;
   let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
-  if (goal || (freeGame && hintReady)) {  // modo libre: aunque aún no persigas nada, sus botones
+  if (goal || pending || (freeGame && hintReady)) {  // modo libre: aunque aún no persigas nada, sus botones
     goalLine = el("span", "goal");
     if (goal) goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), goal);
+    else if (pending) goalLine.append(el("b", null, "Objetivo actual: "), el("em", null, "por descubrir"));
   }
-  if (goalLine) goalLine.title = "Lo que intentas conseguir ahora";
+  if (goalLine) goalLine.title = pending ? "La historia te planteará qué toca ahora" : "Lo que intentas conseguir ahora";
   if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
     goalLine.append(el("small", "goal-why", " · es un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1)));
   }
-  if (goalLine && hintReady && !ended) {
+  if (goalLine && hintReady && !ended && !pending) {  // la pista, de un objetivo que ya conoces
     const ask = el("button", "hint-btn", freeGame ? "¿Qué podría hacer?" : "Pedir pista");
     ask.type = "button";
     ask.title = freeGame ? "Tres ideas: seguir un rumor, una travesura o algo de tu pasado (eliges y la cambias si quieres)"
@@ -2114,6 +2119,7 @@ async function nextAdventure() {
   }
   r.mensajes.forEach((m) => bubble("tarot", m));
   goal = r.objetivo || "";
+  goalPending = !!r.objetivo_pendiente && !goal;
   hurts = (r.consecuencias || []);
   clock = null;
   progress = r.progreso || null;
@@ -2326,7 +2332,7 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     hintReady = !!result.pista;
     if (result.mision !== undefined) mission = result.mision;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
     if (result.influencia) influence = result.influencia;  // una misión cumplida da Influencia
-    if (result.objetivo !== undefined) showGoal(result.objetivo);
+    if (result.objetivo !== undefined) showGoal(result.objetivo, result.objetivo_pendiente);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
     showEmotions(result.emociones);
@@ -2345,7 +2351,7 @@ async function weaveStory(id) {
     wait.remove();
     if (currentId !== id) return;
     (result.mensajes || []).forEach((m) => bubble(m.role, m.content));
-    if (result.objetivo !== undefined) showGoal(result.objetivo);
+    if (result.objetivo !== undefined) showGoal(result.objetivo, result.objetivo_pendiente);
   } catch (err) {
     wait.remove();
     console.warn("La pausa entre partes falló; se hará antes del siguiente turno.", err);

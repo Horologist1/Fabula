@@ -691,7 +691,8 @@ def test_solo_piensan_los_que_han_presenciado_lo_ocurrido(tmp_path):
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     play(controller, conv.id, "Empieza la historia")
-    assert play(controller, conv.id, "Me despido de Nela y me voy")["messages"] == []  # se fue: no piensa
+    out = play(controller, conv.id, "Me despido de Nela y me voy")["messages"]
+    assert [m for m in out if not m["content"].startswith("Ahora: ")] == []  # se fue: no piensa (el objetivo, aparte)
     play(controller, conv.id, "Le pregunto a Bram por Nela")
     assert "lo que Nela piensa" not in client.analyst_calls[-1]  # nombrarla no basta para que piense
     nela_card = next(c for c in controller.story(conv.id).characters.all() if c.name == "Nela")
@@ -942,7 +943,9 @@ def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tm
     assert controller.sheets(conv.id)["progreso"] == {"aventura": 1, "paso": 1, "total": 6}  # sin contar «Después»
     # tras el prólogo, en el encuentro con quien la propone, el objetivo es la misión misma (Miguel, 6 dic: no
     # saltar de objetivo con cada cosa que haces; antes el analista lo reescribía cada turno)
-    assert play(controller, conv.id, "Empieza")["objetivo"] == "Encender la vieja campana del valle"
+    first = play(controller, conv.id, "Empieza")  # aún no te lo ha planteado la historia: «por descubrir»
+    assert first["objetivo"] == "" and first["objetivo_pendiente"]
+    assert controller.story(conv.id).load_state()["objetivo"] == "Encender la vieja campana del valle"
     assert "cópialo: «conseguir aceite para el farol de casa»" in client.analyst_calls[-1]
     assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encender la vieja campana del valle"
     play(controller, conv.id, "Sigo")

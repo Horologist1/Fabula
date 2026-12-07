@@ -510,6 +510,7 @@ def get_conversation(conversation_id: int):
     return {"id": conversation.id, "title": conversation.title, "mecanicas": controller.has_mechanics(conversation_id),
             "influencia": controller.story(conversation_id).load_state().get("influencia", []),
             "objetivo": (controller.sheets(conversation_id) or {}).get("objetivo", ""),
+            "objetivo_pendiente": bool((controller.sheets(conversation_id) or {}).get("objetivo_pendiente")),
             "consecuencias": ((controller.sheets(conversation_id) or {}).get("protagonista") or {}).get("consecuencias", []),
             "terminada": bool(controller.story(conversation_id).load_state().get("terminada")),
             "fin_aventura": bool((controller.sheets(conversation_id) or {}).get("fin_aventura")),

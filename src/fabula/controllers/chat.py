@@ -640,7 +640,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                 if c.sections.get(ROLE)}),
                 "lugares": self._places(world, state),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
-                "objetivo": self._goal(setup, state), "reloj": self._clock_view(setup, state),
+                "objetivo": self._goal_view(setup, state), "objetivo_pendiente": bool(state.get("objetivo_oculto")),
+                "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state),
                 "fin_aventura": bool(state.get("fin_aventura")),
                 "objetivo_parte": self._part(setup, state)[1] if spoilers else "",
@@ -1338,13 +1339,20 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 and rumors.chapter_due(state):  # modo libre: cierre de capítulo
             state["tejer"] = len(self._steps(setup, state)) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         if now != step and state.get("objetivo") and now < len(kinds_now) and kinds_now[now] == "mision":
-            # al cambiar de paso, qué has conseguido y qué toca ahora (y por qué), para que se vea la cadena
-            # «Conseguido» solo si se logró (partida de Sirea: salía también al pasar el paso por tiempo). El objetivo
-            # va antes que los demás avisos del cambio de paso (lugar, elemento, «Mientras tanto»…), que lo tapaban
+            # al cambiar de paso, qué has conseguido; lo que toca ahora, cuando la historia te lo haya planteado
+            # (partida de Sanae, 7 dic: «Ahora: …» y la barra lo contaban antes que el relato). El narrador lo plantea
+            # en el primer turno de la parte; hasta entonces, «Objetivo actual: por descubrir».
+            # «Conseguido» solo si se logró (partida de Sirea: salía también al pasar el paso por tiempo). El aviso
+            # va antes que los demás del cambio de paso (lugar, elemento, «Mientras tanto»…), que lo tapaban
             left = before.split(', porque')[0].rstrip('. ')
-            done_line = (f"{'Conseguido' if won else 'Se queda sin hacer'}: {left}. "
+            done_line = (f"{'Conseguido' if won else 'Se queda sin hacer'}: {left}."
                          if step < len(kinds_now) and kinds_now[step] == "mision" and left else "")
-            messages.insert(change_at, ("note", f"{done_line}Ahora: {state['objetivo'].rstrip('. ')}."))
+            if done_line:
+                messages.insert(change_at, ("note", done_line))
+            state["objetivo_oculto"] = True
+        elif state.pop("objetivo_oculto", None) and state.get("objetivo"):
+            # el turno que acaba de narrarse ya lo planteaba: ahora sí, a la vista (y por qué)
+            messages.insert(change_at, ("note", f"Ahora: {state['objetivo'].rstrip('. ')}."))
         # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
         # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
         for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):
@@ -1353,7 +1361,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         for role, content in messages:  # se guardan para verlos al volver a abrir la partida
             self.store.add_message(conversation_id, role, content)
         return {"messages": [{"role": role, "content": content} for role, content in messages],
-                "objetivo": state["objetivo"], "consecuencias": self._consequences_view(state),
+                "objetivo": self._goal_view(setup, state), "objetivo_pendiente": bool(state.get("objetivo_oculto")),
+                "consecuencias": self._consequences_view(state),
                 "influencia": state.get("influencia", []),
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
@@ -1499,6 +1508,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _goal(setup: dict, state: dict) -> str:
         """Lo que el jugador intenta conseguir ahora: lo que anotó el analista o, al empezar, el objetivo del arranque."""
         return state.get("objetivo") or (setup.get("mundo") or {}).get("objetivo", "").rstrip(".")
+
+    @classmethod
+    def _goal_view(cls, setup: dict, state: dict) -> str:
+        """El objetivo que ve el jugador: "" mientras la historia aún no se lo ha planteado (objetivo_oculto)."""
+        return "" if state.get("objetivo_oculto") else cls._goal(setup, state)
 
     def _move_feelings(self, analysis, present: list[Character], state: dict, setup: dict,
                        changed: set) -> dict[str, list[dict]]:

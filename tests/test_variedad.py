@@ -165,7 +165,15 @@ def test_cada_objetivo_lleva_su_porque_y_al_cambiar_de_paso_se_avisa(tmp_path):
     controller.create_world(conv.id)
     result = play(controller, conv.id, "Empieza")  # del prólogo a la primera mini-misión
     notes = [m["content"] for m in result["messages"] if m["role"] == "note"]
-    assert "Ahora: Encender la vieja campana del valle." in notes and not any("Conseguido" in n for n in notes)
+    # partida de Sanae (7 dic): el objetivo nuevo no se cuenta antes que la historia; en la barra, «por descubrir»
+    assert not any(n.startswith("Ahora") or "Conseguido" in n for n in notes)
+    assert result["objetivo"] == "" and result["objetivo_pendiente"]
+    assert controller.sheets(conv.id)["objetivo"] == "" and controller.sheets(conv.id)["objetivo_pendiente"]
+    result = play(controller, conv.id, "Miro a mi alrededor")  # el narrador ya lo ha planteado: ahora sí
+    notes = [m["content"] for m in result["messages"] if m["role"] == "note"]
+    assert "Ahora: Encender la vieja campana del valle." in notes
+    assert result["objetivo"] == "Encender la vieja campana del valle" and not result["objetivo_pendiente"]
+    assert "Ahora: " not in " ".join(m["content"] for m in play(controller, conv.id, "Sigo")["messages"])
 
 
 def test_cada_carta_de_la_tirada_trae_el_elemento_de_su_mision():
