@@ -25,18 +25,22 @@ ARBITER_SCHEMA = {"type": "object", "properties": {
     "riesgo": {"type": "boolean"},
     "aptitud": {"type": "string", "enum": list(SUIT_OF)},
     "dificultad": {"type": "string", "enum": list(DIFFICULTY)},
-    "motivo": {"type": "string"}, "estorba": {"type": "boolean"}},
-    "required": ["riesgo", "aptitud", "dificultad", "motivo", "estorba"]}
+    "motivo": {"type": "string"}, "estorba": {"type": "boolean"}, "percepcion": {"type": "boolean"}},
+    "required": ["riesgo", "aptitud", "dificultad", "motivo", "estorba", "percepcion"]}
 
 ARBITER_PROMPT = """\
 Eres el árbitro de un juego de rol narrativo. Lee lo que intenta el protagonista y decide:
 - riesgo: true solo si puede fallar y eso tendría consecuencias: pelear, huir, engañar o convencer a alguien que \
-se resiste, forzar algo con gente cerca, curar una herida grave… Hablar, mirar, moverse o preguntar sin oposición: false.
+se resiste, forzar algo con gente cerca, curar una herida grave… Hablar, moverse o preguntar sin oposición: false. \
+Percibir, buscar, examinar, rastrear o recordar: true si hay algo oculto, lejano, confuso o fácil de pasar por alto; \
+false si lo que hay a la vista es evidente.
 - aptitud: con cuál lo intenta, según CÓMO lo hace: ingenio (pensar, resolver, decidir rápido), vigor (fuerza, \
 agilidad, pelear, habilidad manual), empatía (convencer, seducir, consolar, mentir, entender a alguien) o saber \
 (conocimientos prácticos y oficio: medicina, mecánica, negociar, rastrear).
 - dificultad: fácil, media o difícil, según las circunstancias.
 - motivo: qué está en juego, en menos de 12 palabras.
+- percepcion: true si lo que intenta es solo percibir, buscar, examinar, rastrear o recordar algo (ingenio para \
+notar, saber para recordar o rastrear).
 - estorba: true si alguna de estas consecuencias del protagonista le estorba en lo que intenta: {burdens}.
 {player}{climax}Devuelve solo JSON.
 {language}
@@ -49,6 +53,13 @@ NARRATION = {
     "precio": "Lo consigue, pero con un precio: algo que pierde, alguien que se entera, una herida leve o una deuda.",
     "retirarse": "No lo consigue, pero se retira a tiempo y sin daño.",
 }  # el fallo depende de la trama: plots.PLOTS[…]["fallo"]
+# percibir, buscar o recordar: el resultado decide cuánto descubre; fallar nunca trae daño ni peligro por sí solo
+PERCEPTION = {
+    "total": "Lo capta con claridad, y además algo útil que no esperaba: un detalle, una pista o una intención.",
+    "complicacion": "Capta algo, pero a medias o con un pequeño precio: solo una parte, tarda, o alguien nota que "
+                    "está atento.",
+    "fallo": "No capta lo importante, o lo malinterpreta (un detalle que despista). Sin daño ni peligro por esto.",
+}
 
 
 def value(card: str) -> int:
@@ -99,6 +110,7 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
             "dificultad": data.get("dificultad") if data.get("dificultad") in DIFFICULTY else "media",
             "motivo": " ".join(str(data.get("motivo", "")).split()[:15]),
             "estorba": bool(burdens) and data.get("estorba") is True,
+            "percepcion": data.get("percepcion") is True,
             "no_cuadra": facts.clean_check(data.get(facts.CHECK_FIELD[0])) if facts_text else ""}
 
 

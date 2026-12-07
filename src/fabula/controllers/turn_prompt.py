@@ -99,10 +99,24 @@ def travel_line(text: str) -> str:
             "ya allí, salvo que por el camino pase algo que pida el paso o el pulso.")
 
 
+# Percibir, buscar o recordar (Miguel: «Me paro a escuchar… ¿qué escucho?» debe pedir tirada sin pedirla aparte):
+# no es charla, así que va al árbitro, que decide si hay algo que descubrir (tirada de percepción, sin preguntar)
+PERCEPTION_WORDS = re.compile(r"(\b(me paro a (escuchar|mirar|observar)|aguzo|agudizo|presto atención|observo|examino|"
+                              r"inspecciono|me fijo|rastreo|rebusco|husmeo|vigilo|espío|echo un vistazo|"
+                              r"miro (a mi |a nuestro |)alrededor|intento (recordar|oír|ver|escuchar)|"
+                              r"trato de (recordar|oír|ver|escuchar)|hago memoria|recuerdo (algo|si|haber|dónde|quién|"
+                              r"qué)|qué (oigo|escucho|veo|noto|percibo|recuerdo|hay)|oigo algo|veo algo|noto algo)\b|"
+                              r"^\s*(escucho|miro|oigo)\b)", re.IGNORECASE)
+
+
+def is_perception(text: str) -> bool:
+    return bool(PERCEPTION_WORDS.search(text.strip()))
+
+
 def is_roleplay(text: str) -> bool:
     """¿Es un turno de rol (charla, gestos con alguien) sin una acción que mueva la historia?"""
     text = text.strip()
-    if not text or ACTION_WORDS.search(text):
+    if not text or ACTION_WORDS.search(text) or is_perception(text):
         return False
     speech = text[0] in "«\"—-“" or bool(re.search(r"[«“\"].{3,}[»”\"]", text))
     return speech or bool(ROLEPLAY_WORDS.search(text))
@@ -210,6 +224,10 @@ class TurnPrompt:
         if not t or "resultado" not in t:
             return None
         result = t["resultado"]
+        if t.get("percepcion"):  # percibir, buscar o recordar: el resultado dice cuánto descubre, sin daño
+            return Message("system", f"Prueba de percepción ({APTITUDES[t['palo']]}): {trial.RESULTS[result]}. "
+                           f"{trial.PERCEPTION[result]} Lo que capte es real y encaja con la escena. "
+                           "Narra lo que percibe al intentar lo que dice el jugador en su último mensaje.")
         choice = t.get("eleccion") or choice
         key = (choice if choice in ("precio", "retirarse") else "precio") if result == "complicacion" else result
         # el fallo, según la trama y con qué lo intentaba (en un romance, fallar con Empatía trae celos, no peligros)

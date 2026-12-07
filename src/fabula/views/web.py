@@ -98,6 +98,7 @@ class TrialStart(BaseModel):
     palo: Literal["Espadas", "Bastos", "Copas", "Oros"]
     dificultad: Literal["fácil", "media", "difícil"]
     estorba: bool = False  # una consecuencia le estorba: una carta menos
+    percepcion: bool = False  # percibir, buscar o recordar: sin consecuencias, solo cuánto descubre
 
 
 class TrialChoice(BaseModel):
@@ -491,7 +492,7 @@ def judge(conversation_id: int, q: Question):
 
 @app.post("/conversations/{conversation_id}/trial")
 def start_trial(conversation_id: int, t: TrialStart):
-    result = controller.start_trial(conversation_id, t.palo, t.dificultad, t.estorba)
+    result = controller.start_trial(conversation_id, t.palo, t.dificultad, t.estorba, t.percepcion)
     if result is None:
         raise HTTPException(404, "Partida no encontrada")
     return result

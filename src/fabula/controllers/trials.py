@@ -74,7 +74,8 @@ class Trials:
         setup = self.story(conversation_id).load_setup() or {}
         return setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo")))
 
-    def start_trial(self, conversation_id: int, suit: str, difficulty: str, burdened: bool = False) -> dict | None:
+    def start_trial(self, conversation_id: int, suit: str, difficulty: str, burdened: bool = False,
+                    perception: bool = False) -> dict | None:
         """Reparte una prueba: tu mano (puntos en la aptitud + 2; una menos si te estorba una consecuencia)
         y la carta que juega el mundo."""
         story = self.story(conversation_id)
@@ -88,11 +89,14 @@ class Trials:
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
         state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
+        if perception:  # percibir, buscar o recordar: sin consecuencias ni elección, solo cuánto descubres
+            state["prueba"]["percepcion"] = True
         state["mazos"] = decks
         story.save_state(state)
         t = state["prueba"]
         return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
-                "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened}
+                "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened,
+                "percepcion": perception}
 
     def play_card(self, conversation_id: int, card: str) -> dict | None:
         """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
@@ -115,11 +119,14 @@ class Trials:
         else:
             return None
         t["jugada"] = card
-        message = (f"**Prueba de {APTITUDES[t['palo']]}** ({t['dificultad']}) · juegas *{card}*{spent} "
+        kind = f"percepción ({APTITUDES[t['palo']]})" if t.get("percepcion") else APTITUDES[t['palo']]
+        message = (f"**Prueba de {kind}** ({t['dificultad']}) · juegas *{card}*{spent} "
                    f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
         self.store.add_message(conversation_id, "tarot", message)
         messages = [message]
-        if t["resultado"] == "fallo":
+        if t.get("percepcion"):
+            pass  # fallar al percibir no deja consecuencias ni acerca la amenaza; acertar no llena el reloj
+        elif t["resultado"] == "fallo":
             state["amenaza"] = offscreen.advance(state.get("amenaza", 0))  # cada fallo acerca lo que acecha
             gravity = conseq.severity(trial.value(t["mundo"]), trial.value(card))
             messages += self._add_consequence(conversation_id, state, t, gravity)
@@ -142,7 +149,7 @@ class Trials:
         return self._trial_update(t, messages, state)
 
     def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
-        return {"resultado": t["resultado"], "mensajes": [m for m in messages if m],
+        return {"resultado": t["resultado"], "percepcion": bool(t.get("percepcion")), "mensajes": [m for m in messages if m],
                 "influencia": state.get("influencia", []), "consecuencias": self._consequences_view(state),
                 "final": bool(state.get("final"))}
 

@@ -1671,6 +1671,7 @@ async function judgeAndPlay(question, forced) {
     return;
   }
   if (!verdict.riesgo) return playTurn(question);
+  if (verdict.percepcion) return startTrial(question, verdict);  // escuchar, buscar, recordar: tirada directa
   showTrial(el("p", null, "Esto tiene riesgo: " + verdict.motivo + ". Sería una prueba de " + verdict.aptitud
                            + " (" + verdict.dificultad + "). ¿Te arriesgas?"),
     actions(actionButton("Cambiar lo que hago", () => { hideTrial(); text.value = question; }, true),
@@ -1682,7 +1683,8 @@ async function startTrial(question, verdict) {
   let t;
   try {
     t = await (await api("POST", "/conversations/" + currentId + "/trial",
-                         { palo: verdict.palo, dificultad: verdict.dificultad, estorba: !!verdict.estorba })).json();
+                         { palo: verdict.palo, dificultad: verdict.dificultad, estorba: !!verdict.estorba,
+                           percepcion: !!verdict.percepcion })).json();
   } catch (err) {
     bubble("note", "No se pudo repartir la prueba (" + err.message + ").");
     hideTrial();
@@ -1705,7 +1707,8 @@ async function startTrial(question, verdict) {
   const row = el("div", "hand");
   row.append(handGroup("El mundo juega", [world]), handGroup("Tu mano", mine));
   if (spare.length) row.append(handGroup("Influencia (se gasta)", spare));
-  const header = el("p", null, "Prueba de " + t.aptitud + " (" + t.dificultad + "). Triunfo: ");
+  const header = el("p", null, (t.percepcion ? "Tirada de percepción · " + (verdict.motivo || t.aptitud)
+                                            : "Prueba de " + t.aptitud) + " (" + t.dificultad + "). Triunfo: ");
   header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
   showTrial(header,
             t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null, row);
@@ -1837,7 +1840,10 @@ async function playCard(question, name, chosen) {
   r.mensajes.forEach((m) => bubble("tarot", m));
   influence = r.influencia;
   hurts = (r.consecuencias || []);
-  if (r.resultado === "complicacion") {
+  if (r.percepcion) {  // cuánto descubres lo cuenta el narrador: sin elegir precio ni contarlo tú
+    hideTrial();
+    playTurn(question);
+  } else if (r.resultado === "complicacion") {
     showTrial(el("p", null, "Lo consigues, pero tiene un precio. ¿Qué haces?"),
       actions(actionButton("Retirarme sin daño", () => chooseAndPlay(question, "retirarse"), true),
               actionButton("Conseguirlo a un precio", () => chooseAndPlay(question, "precio"))));

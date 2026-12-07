@@ -775,7 +775,7 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
 
     v = controller.judge(conv.id, "Convenzo al guardia de que soy su prima")
     assert v == {"riesgo": True, "aptitud": "Empatía", "palo": "Copas", "dificultad": "difícil",
-                 "motivo": "que el guardia te deje pasar", "estorba": False}
+                 "motivo": "que el guardia te deje pasar", "estorba": False, "percepcion": False}
     assert "Empatía: mentir con calma" in client.analyst_calls[-1]  # el árbitro conoce tus especialidades
 
     dealt = controller.start_trial(conv.id, "Copas", "difícil")
@@ -799,6 +799,31 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
     roles = [m.role for m in store.get(conv.id).messages]
     # el resultado (y, si fallas, la Influencia recuperada) se ve en el chat antes de la narración
     assert roles == ["tarot"] * len(played["mensajes"]) + ["user", "assistant"]
+
+
+def test_percibir_pide_tirada_sin_consecuencias(tmp_path):
+    from fabula.controllers.turn_prompt import just_talk
+    assert not just_talk("Me paro a escuchar… ¿qué escucho?") and not just_talk("¿Recuerdo algo de este escudo?")
+    assert just_talk("Le sonrío y le pregunto qué tal")  # la charla sigue sin árbitro
+    verdict = {"riesgo": True, "aptitud": "ingenio", "dificultad": "media", "motivo": "oír tras la puerta",
+               "estorba": False, "percepcion": True}
+    client = WorldClient([verdict, analysis(), analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    v = controller.judge(conv.id, "Me paro a escuchar… ¿qué escucho?")
+    assert v["riesgo"] and v["percepcion"]
+    dealt = controller.start_trial(conv.id, v["palo"], v["dificultad"], perception=True)
+    assert dealt["percepcion"]
+    played = controller.play_card(conv.id, dealt["mano"][0])
+    assert played["percepcion"] and "Prueba de percepción" in played["mensajes"][0]
+    assert len(played["mensajes"]) == 1  # ni consecuencia ni Influencia recuperada, aunque falle
+    state = controller.story(conv.id).load_state()
+    assert not any(state.get("consecuencias") or []) and state.get("amenaza", 0) == 0
+    "".join(controller.send(conv.id, "Me paro a escuchar… ¿qué escucho?"))
+    sent = next(m.content for m in client.received if m.content.startswith("Prueba de percepción"))
+    assert "Sin daño" in sent or "Lo capta" in sent or "Capta algo" in sent
 
 
 def test_sin_mecanicas_nunca_hay_riesgo(tmp_path):
