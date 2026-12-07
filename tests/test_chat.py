@@ -284,6 +284,8 @@ class WorldClient(StoryClient):
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
         if "ya están usados o prohibidos" in messages[0].content:
             return {"nombres": []}  # renombrado: sin propuestas, el mundo se queda como estaba
+        if "pero no se ve" in messages[0].content:  # respect_mix: sin cambios, el mundo se queda como estaba
+            return {}
         if "Diseñas el mundo" in messages[0].content:
             self.world_temperature = temperature
             self.world_prompt = messages[0].content

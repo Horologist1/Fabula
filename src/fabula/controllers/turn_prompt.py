@@ -18,7 +18,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (is_minor, age_rule, APTITUDES, INTENSITY, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps
 from fabula.models import rumors
 
@@ -374,6 +374,8 @@ class TurnPrompt:
         if not setup:
             return None
         lines = [f"Tipo de historia: {kinds(setup)}."]
+        if look := setting_turn(setup):  # la ambientación, que se note (antes solo era una palabra en la línea de arriba)
+            lines.append(look)
         if setup.get("concepto"):  # la idea del jugador, en una frase
             lines.append(f"Concepto de la historia: {setup['concepto']}")
         if setup.get("registro"):  # el tono elegido en el formulario (las partidas de antes no lo tienen)

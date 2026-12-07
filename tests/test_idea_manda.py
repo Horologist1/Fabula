@@ -65,7 +65,8 @@ def test_el_arranque_en_publico_no_prohibe_la_fiesta_si_la_pides():
 def test_ambientaciones_mezcladas_pesan_igual():
     """Miguel (partida de Sael): eligió fantasía y cyberpunk y no salía nada de cyberpunk."""
     setup = {"ambientacion": ["Fantasía", "Cyberpunk"]}
-    assert "pesan lo mismo" in W.mix_rule(setup) and W.mix_rule({"ambientacion": ["Fantasía"]}) == ""
+    assert "pesan lo mismo" in W.mix_rule(setup) and "MEZCLADA" not in W.mix_rule({"ambientacion": ["Fantasía"]})
+    assert W.mix_rule({}) == "" and W.setting_turn({}) == "" and "neón" in W.setting_turn(setup)
     world = {"situacion": "La niebla baja del páramo y la magia de los guías borra los caminos.",
              "amenaza_vigente": "Arlo no ha vuelto.", "localizaciones": [{"nombre": "El mojón", "descripcion": "piedra"}],
              "rostro_aprovecha": {"nombre": "Lir", "oficio": "guía del páramo"}}

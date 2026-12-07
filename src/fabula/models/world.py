@@ -351,7 +351,7 @@ def seeds(setup: dict, rng=random) -> str:
 # cómoda se comía a la otra. Se pide que pesen igual y luego se mira en Python que se vea cada una (SETTING_MARKS)
 SETTING_MARKS = {
     "fantas": ("magia", "magic", "hechi", "brujo", "bruja", "dragon", "elfo", "encant", "runa", "maldic", "criatura",
-               "espiritu", "pacto", "conjur", "hada", "reino"),
+               "espiritu", "pacto", "conjur", "hada", "reino", "fantasma", "sobrenatural", "espectr"),
     "ciencia ficci": ("nave", "estacion", "planeta", "robot", "androide", "laser", "orbita", "colonia", "espacial",
                       "galax", "clon", "sintetic", "cientific", "laboratorio", "sonda"),
     "cyberpunk": ("implante", "corporac", "neon", "hacker", "dron", "androide", "ciber", "megaciudad", "holo", "chip",
@@ -367,27 +367,66 @@ def mixed_settings(setup: dict) -> list[str]:
     return picked if len(picked) > 1 else []
 
 
+# Cómo se nota cada ambientación (revisión del 7 dic: en las partidas de prueba, mundos de «Fantasía» sin nada de
+# fantasía y postapocalípticos de «tensión silenciosa»; la ambientación solo era una palabra en «Tipo de historia»)
+SETTING_LOOK = {
+    "fantas": "magia, criaturas, oficios y objetos de otra época",
+    "ciencia ficci": "tecnología, máquinas, ciencia y lo que cambian en la vida",
+    "cyberpunk": "neón, implantes, corporaciones, redes y ciudad vertical",
+    "postapocal": "ruinas, chatarra y lo que quedó del mundo de antes",
+    "steampunk": "vapor, engranajes, autómatas y dirigibles",
+    "cuento": "lógica de cuento: pruebas, prohibiciones, animales que hablan",
+    "histór": "objetos, oficios y costumbres de su época, sin anacronismos",
+    "urban": "calles, móviles, trabajos y prisas de hoy",
+    "rural": "campo, oficios y vecinos de pueblo",
+    "instituto": "clases, pasillos, exámenes y grupos",
+    "guerra": "frente, uniformes, órdenes y escasez de la guerra",
+}
+
+
+def setting_looks(setup: dict) -> list[str]:
+    """«Fantasía (magia, criaturas…)» por cada ambientación elegida que tenga cómo se nota."""
+    out = []
+    for name in setup.get("ambientacion") or []:
+        look = next((v for k, v in SETTING_LOOK.items() if k in str(name).lower()), "")
+        out.append(f"{name} ({look})" if look else str(name))
+    return out
+
+
+def setting_turn(setup: dict) -> str:
+    """Para cada turno: la ambientación se nota en la escena. "" sin ambientación."""
+    looks = setting_looks(setup)
+    return (f"Ambientación, que se note en cada escena (lo que se ve, la gente, los objetos): {'; '.join(looks)}."
+            if looks else "")
+
+
 def mix_rule(setup: dict) -> str:
-    picked = mixed_settings(setup)
-    if not picked:
+    """Para el mundo: la ambientación (o la mezcla, a partes iguales) se ve en todo, no solo de fondo."""
+    looks = setting_looks(setup)
+    if not looks:
         return ""
-    return (f" AMBIENTACIÓN MEZCLADA: {' y '.join(picked)} pesan lo mismo y conviven en un solo mundo, sin que una se "
+    if len(looks) == 1:
+        return (f" AMBIENTACIÓN: {looks[0]}. Se ve en la situación, en las amenazas, en los lugares y en los oficios "
+                "de los rostros, no solo de fondo.")
+    return (f" AMBIENTACIÓN MEZCLADA: {' y '.join(looks)} pesan lo mismo y conviven en un solo mundo, sin que una se "
             "coma a la otra: las dos se ven en la situación, en las amenazas, en los lugares y en los oficios de los rostros.")
 
 
 def missing_settings(data: dict, setup: dict) -> list[str]:
-    """Las ambientaciones mezcladas que no se ven en el mundo (solo las que tienen palabras propias en SETTING_MARKS)."""
+    """Las ambientaciones elegidas que no se ven en el mundo (solo las que tienen palabras propias en SETTING_MARKS)."""
     text = _fold(json.dumps({k: data.get(k) for k in ("situacion", "amenaza_vigente", "amenaza_acecho", "localizaciones",
                                                       "mision", "objetivo_final", *ROLES)}, ensure_ascii=False))
     out = []
-    for name in mixed_settings(setup):
+    for name in setup.get("ambientacion") or []:  # también una sola (un mundo de «Fantasía» sin fantasía)
+        if "fantas" in _fold(name) and setup.get("fantasia") == "ninguna":
+            continue  # pidió fantasía «ninguna»: manda eso
         marks = next((m for key, m in SETTING_MARKS.items() if key in _fold(name)), None)
         if marks and not any(m in text for m in marks):
             out.append(name)
     return out
 
 
-MIX_PROMPT = """En este mundo de una historia interactiva, el jugador eligió mezclar {all} a partes iguales, pero no se ve {missing}. Reescribe situacion (2 frases), amenaza_vigente (1 frase), amenaza_acecho (1 frase), las descripciones de las localizaciones (mismos nombres y mismo número) y el oficio de cada rostro (mismo nombre) para que {missing} se vea tanto como lo demás. Conserva los hechos, la misión, los nombres y lo que ya está bien.
+MIX_PROMPT = """En este mundo de una historia interactiva, el jugador eligió de ambientación {all} (a partes iguales si son varias), pero no se ve {missing}. Reescribe situacion (2 frases), amenaza_vigente (1 frase), amenaza_acecho (1 frase), las descripciones de las localizaciones (mismos nombres y mismo número) y el oficio de cada rostro (mismo nombre) para que {missing} se vea tanto como lo demás. Conserva los hechos, la misión, los nombres y lo que ya está bien.
 El mundo ahora:
 {world}
 Devuelve solo JSON con esos campos; oficios: [{{"nombre", "oficio"}}].
@@ -406,7 +445,7 @@ def respect_mix(client, data: dict, setup: dict) -> dict:
                                                          for k in ROLES if isinstance(p := data.get(k), dict)]}
     jobs = {"type": "array", "items": {"type": "object", "properties": {"nombre": _TEXT, "oficio": _TEXT},
                                        "required": ["nombre", "oficio"]}}
-    prompt = MIX_PROMPT.format(all=" y ".join(mixed_settings(setup)), missing=" ni ".join(missing),
+    prompt = MIX_PROMPT.format(all=" y ".join(setting_looks(setup)), missing=" ni ".join(missing),
                                world=json.dumps(world, ensure_ascii=False), language=LANGUAGE)
     try:
         new = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {
@@ -513,7 +552,7 @@ FANTASY = {
     "contenida": "Fantasía contenida: si el tipo de historia es de fantasía, terror, ciencia ficción o cuento, hay "
                  "exactamente UN elemento fantástico o sobrenatural (una magia, una criatura, una maldición, una "
                  "tecnología…), con reglas claras y un precio, y está en el centro de las amenazas. Todo lo demás "
-                 "es cotidiano y creíble.",
+                 "es cotidiano y creíble. Se ve desde el principio: no es un secreto.",
     "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales, cada uno con reglas, límites "
                    "y un precio; la vida diaria sigue siendo creíble.",
     "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
