@@ -41,6 +41,8 @@ COMEBACK_GAP = 6         # turnos sin tocar un hilo o sin ver a un rostro para q
 COMEBACK_EVERY = 5       # turnos entre una vuelta y la siguiente
 RISE = 0.3               # cuánto sube la probabilidad de tensión del principio al final de la aventura
 DEADLINE_TURNS = 6       # turnos desde que se fija un plazo hasta que llega (en las pruebas, nunca llegaba)
+CHALLENGE_AFTER = 1      # turnos de una misión antes de que aparezca su reto (con mecánicas, una vez por misión)
+CHALLENGE_FRESH = 3      # turnos en que se le recuerda al narrador que el obstáculo solo cae si el jugador lo supera
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
@@ -109,6 +111,11 @@ PERCEPTION_WORDS = re.compile(r"(\b(me paro a (escuchar|mirar|observar)|aguzo|ag
                               r"^\s*(escucho|miro|oigo)\b)", re.IGNORECASE)
 
 
+def challenge_line(goal: str) -> str:
+    return (f"Suceso de este turno: algo o alguien de la escena se interpone en el objetivo ({goal}) y solo se supera "
+            "arriesgándose. Acaba con él delante.")
+
+
 def is_perception(text: str) -> bool:
     return bool(PERCEPTION_WORDS.search(text.strip()))
 
@@ -124,7 +131,8 @@ def is_roleplay(text: str) -> bool:
 
 # hablar también puede tener riesgo: mentir, convencer, amenazar… eso sí va al árbitro
 SOCIAL_RISK = re.compile(r"\b(miento|engaño|convenzo|persuado|soborno|intimido|chantajeo|seduzco|regateo|"
-                         r"negocio|amenazo|te arrepentirás|o te mato|finjo|me hago pasar)\b", re.IGNORECASE)
+                         r"negocio|amenazo|te arrepentirás|o te mato|finjo|me hago pasar|insisto|presiono|interrogo|sonsaco|le exijo|"
+                         r"le pido que|le ruego|le suplico|regateo)\b", re.IGNORECASE)
 
 
 def just_talk(text: str) -> bool:
@@ -236,6 +244,10 @@ class TurnPrompt:
         line = f"Prueba de {APTITUDES[t['palo']]} ({t['dificultad']}): {trial.RESULTS[result]}. {told}"
         if result == "total" and own_telling.strip():
             line += f" El jugador cuenta cómo lo consigue: «{' '.join(own_telling.split())}». Respétalo y sigue desde ahí."
+        if t.get("reto"):
+            line += (" Con esto supera el obstáculo de la misión y consigue lo que pedía este paso."
+                     if result == "total" or key == "precio" else
+                     " El obstáculo sigue en pie, o se cierra este camino y se abre otro más difícil o más caro.")
         c = t.get("consecuencia")
         if t.get("climax_resuelto") and not (c and c.get("final")):
             line += " Con esto se resuelve el clímax a favor del protagonista: narra el desenlace y lo que le cuesta."
@@ -360,6 +372,9 @@ class TurnPrompt:
             guide += f" En esta historia, ocurre así: {happens}"
         if odd := self._odd_event(setup, state, i):
             guide += " " + odd
+        if ((reto := state.get("reto")) and reto.get("paso") == i and not reto.get("superado")
+                and state.get("turno", 0) - reto.get("turno", 0) < CHALLENGE_FRESH):  # recién puesto, que no lo resuelva
+            guide += " Su obstáculo solo cae si el protagonista lo supera."
         head = (f"{title}:" if rumors.free(setup) and i else  # libre: sin «paso 2/2», que suena a final
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
@@ -507,6 +522,8 @@ class TurnPrompt:
         if (rumors.free(setup) and i >= 1 and pulse != "rol"  # modo libre: que los rumores lleguen a la historia
                 and (rumor := rumors.to_hear(state))):
             return "rumor", rumors.hear_line(rumor)
+        if self._challenge_due(setup, state, pulse):  # el reto de la misión: el paso clave se consigue tirando
+            return "reto", challenge_line(state.get("objetivo", ""))
         if pulse in ("retomar", "empuje"):
             return "", ""
         if pulse != "tension":
@@ -525,6 +542,13 @@ class TurnPrompt:
         if ahead := self._ahead_line(setup, state):
             return "avecina", ahead
         return "", ""
+
+    def _challenge_due(self, setup: dict, state: dict, pulse: str) -> bool:
+        """Con mecánicas, en cada misión llega un reto ligado a su objetivo (Miguel: más tiradas y más agencia)."""
+        i, kinds = state.get("paso", 0), self._kinds(setup)
+        return (pulse != "rol" and i < len(kinds) and kinds[i] == "mision" and bool(state.get("objetivo"))
+                and state.get("turnos_en_paso", 0) >= CHALLENGE_AFTER and (state.get("reto") or {}).get("paso") != i
+                and setup.get("mecanicas") != "no" and bool(aptitudes(setup.get("mundo"))))
 
     def _part_line(self, setup: dict, state: dict) -> str:
         """El rumbo, en una sola escalera: objetivo final → objetivo de esta parte (el del paso va en la línea del

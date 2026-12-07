@@ -2071,3 +2071,43 @@ def test_el_mundo_se_crea_con_su_tipo_de_arranque(tmp_path):
     controller.start_story(other.id, ARIA | {"duracion": "media"})
     controller.create_world(other.id)
     assert controller.story(other.id).load_setup()["mundo"]["comienzo"] not in ("forastero", "")
+
+
+def test_reto_de_mision_se_supera_con_una_prueba(tmp_path):
+    from fabula.controllers.turn_prompt import TurnPrompt
+    tp = TurnPrompt.__new__(TurnPrompt)
+    tp._kinds = lambda s: ["prologo", "mision", "climax"]
+    setup = {"mundo": {"aptitudes": [1]}}
+    import fabula.controllers.turn_prompt as m
+    real, m.aptitudes = m.aptitudes, lambda w: [1]
+    try:
+        state = {"paso": 1, "turnos_en_paso": 1, "objetivo": "entrar en el faro"}
+        assert tp._challenge_due(setup, state, "")
+        assert not tp._challenge_due(setup, state, "rol")  # charlando, no
+        assert not tp._challenge_due(setup | {"mecanicas": "no"}, state, "")  # sin mecánicas, no
+        assert not tp._challenge_due(setup, state | {"reto": {"paso": 1}}, "")  # uno por misión
+    finally:
+        m.aptitudes = real
+
+    verdict = {"riesgo": False, "aptitud": "vigor", "dificultad": "media", "motivo": "pasar al guardia",
+               "estorba": False, "percepcion": False, "reto": True}
+    client = WorldClient([verdict, analysis(), analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    state = story.load_state()
+    state["reto"] = {"paso": state.get("paso", 0), "texto": "entrar en el faro", "superado": False, "turno": 0}
+    story.save_state(state)
+    v = controller.judge(conv.id, "Me cuelo por la ventana del faro")
+    assert v["riesgo"] and "reto" not in v  # intentar superar el obstáculo siempre es prueba
+    assert "entrar en el faro" in client.analyst_calls[-1]
+    dealt = controller.start_trial(conv.id, v["palo"], v["dificultad"])
+    t = story.load_state()["prueba"]
+    assert t.get("reto")
+    played = controller.play_card(conv.id, dealt["mano"][0])
+    if played["resultado"] == "total":
+        assert story.load_state()["reto"]["superado"] and any("Superas el obstáculo" in m for m in played["mensajes"])
+    elif played["resultado"] == "fallo":
+        assert not story.load_state()["reto"]["superado"]

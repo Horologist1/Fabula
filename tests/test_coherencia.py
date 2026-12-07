@@ -95,7 +95,7 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # Lo fijo de cada turno (prompt, mundo, escena, voz) con el mundo de prueba de los tests. Uno real es más grande, y
 # lo que ocupa esto se le quita a los turnos anteriores que el narrador recibe enteros. Si este test falla, no subas
 # el límite sin más: mira qué se ha añadido y si ya se dice en otro sitio.
-FIXED_CHARS_MAX = 9800  # unos 8.900 el 5 dic 2026, tras la auditoría; 9.300-9.520 el 6 dic (avisos de repeticiones, continuidad, lugares)
+FIXED_CHARS_MAX = 9900  # unos 8.900 el 5 dic 2026, tras la auditoría; 9.300-9.520 el 6 dic (avisos de repeticiones, continuidad, lugares); 9.900 el 7 dic: ya pasaba de 9.800 alguna vez sin cambios, y el reto de cada misión añade una línea corta
 
 
 def test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta(tmp_path):

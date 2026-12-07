@@ -30,8 +30,11 @@ ARBITER_SCHEMA = {"type": "object", "properties": {
 
 ARBITER_PROMPT = """\
 Eres el árbitro de un juego de rol narrativo. Lee lo que intenta el protagonista y decide:
-- riesgo: true solo si puede fallar y eso tendría consecuencias: pelear, huir, engañar o convencer a alguien que \
-se resiste, forzar algo con gente cerca, curar una herida grave… Hablar, moverse o preguntar sin oposición: false. \
+- riesgo: true si el resultado es dudoso y algo de la escena está en juego: el objetivo, alguien que se resiste o \
+se opone, el tiempo, un secreto, la confianza de alguien, la seguridad de alguien. Por ejemplo: pelear, huir, \
+engañar, convencer o sonsacar a quien no quiere, colarse, forzar o arreglar algo difícil, curar una herida grave. \
+Fallar no tiene por qué ser un daño: puede hacer girar la historia. Hablar, moverse o preguntar sin oposición y \
+sin nada en juego: false. \
 Percibir, buscar, examinar, rastrear o recordar: true si hay algo oculto, lejano, confuso o fácil de pasar por alto; \
 false si lo que hay a la vista es evidente.
 - aptitud: con cuál lo intenta, según CÓMO lo hace: ingenio (pensar, resolver, decidir rápido), vigor (fuerza, \
@@ -42,7 +45,7 @@ agilidad, pelear, habilidad manual), empatía (convencer, seducir, consolar, men
 - percepcion: true si lo que intenta es solo percibir, buscar, examinar, rastrear o recordar algo (ingenio para \
 notar, saber para recordar o rastrear).
 - estorba: true si alguna de estas consecuencias del protagonista le estorba en lo que intenta: {burdens}.
-{player}{climax}Devuelve solo JSON.
+{player}{stakes}{climax}Devuelve solo JSON.
 {language}
 """
 
@@ -86,17 +89,24 @@ def resolve(mine: str, world: str, trump: str) -> str:
 
 
 def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burdens: list[str] = (),
-          climax: bool = False, facts_text: str = "") -> dict:
+          climax: bool = False, facts_text: str = "", goal: str = "", challenge: str = "") -> dict:
     """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo", "estorba"}.
     `burdens`: las consecuencias del protagonista; si una le estorba, robará una carta menos.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     notes = [f"{a['nombre']}: {a['descripcion']}" for a in aptitudes if a.get("descripcion")]
     player = f"Especialidades del protagonista: {'; '.join(notes)}.\n" if notes else ""
     user = (f"Escena:\n{scene}\n\n" if scene else "") + f"Lo que intenta el protagonista:\n{text}"
+    stakes = f"Objetivo del protagonista ahora: {goal}.\n" if goal else ""
     system = ARBITER_PROMPT.format(
-        player=player, language=LANGUAGE, burdens="; ".join(burdens) or "ninguna",
+        stakes=stakes, player=player, language=LANGUAGE, burdens="; ".join(burdens) or "ninguna",
         climax="Es el clímax de la aventura: casi todo lo que intente para resolverlo tiene riesgo.\n" if climax else "")
     schema = ARBITER_SCHEMA
+    if challenge:  # el reto de la misión está en escena: intentar superarlo es una prueba (y lo dice en "reto")
+        schema = schema | {"properties": schema["properties"] | {"reto": {"type": "boolean"}},
+                           "required": schema["required"] + ["reto"]}
+        system = system.replace("Devuelve solo JSON.", f"- reto: true si intenta superar o rodear el obstáculo que se "
+                                f"interpone en su objetivo ({challenge}); entonces riesgo también es true.\n"
+                                "Devuelve solo JSON.")
     if facts_text:  # el juez de coherencia va en la misma llamada (facts.py): sin espera de más
         name, field = facts.CHECK_FIELD
         schema = schema | {"properties": schema["properties"] | {name: field}, "required": schema["required"] + [name]}
@@ -106,11 +116,13 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     aptitude = data.get("aptitud") if data.get("aptitud") in SUIT_OF else "ingenio"
-    return {"riesgo": data.get("riesgo") is True, "aptitud": APTITUDES[SUIT_OF[aptitude]], "palo": SUIT_OF[aptitude],
+    challenged = bool(challenge) and data.get("reto") is True
+    return {"riesgo": data.get("riesgo") is True or challenged, "aptitud": APTITUDES[SUIT_OF[aptitude]], "palo": SUIT_OF[aptitude],
             "dificultad": data.get("dificultad") if data.get("dificultad") in DIFFICULTY else "media",
             "motivo": " ".join(str(data.get("motivo", "")).split()[:15]),
             "estorba": bool(burdens) and data.get("estorba") is True,
             "percepcion": data.get("percepcion") is True,
+            **({"reto": data.get("reto") is True} if challenge else {}),
             "no_cuadra": facts.clean_check(data.get(facts.CHECK_FIELD[0])) if facts_text else ""}
 
 

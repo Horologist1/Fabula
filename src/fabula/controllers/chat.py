@@ -733,6 +733,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
         state.pop("no_cuadra", None)  # el juez ya ha servido a este turno
+        state.pop("contra_reto", None)  # y lo que dijo el árbitro del reto, también
         # la racha del pulso; una prueba narrada cuenta como tensión, y el prólogo, el giro y el clímax la cortan
         kind = ("tension" if pulse == "prueba_suave" else "respiro" if pulse == "rol"
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
@@ -759,6 +760,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         elif state.get("plazo", {}).get("nuevo") and (facts.mentions("".join(reply), state["plazo"]["texto"])
                                                       or state.get("turno", 0) + 1 - state["plazo"]["turno"] >= 2):
             state["plazo"].pop("nuevo")  # el narrador ya lo ha presentado (si no, se le vuelve a pedir)
+        if event == "reto":  # el obstáculo de la misión ya está en escena: el árbitro lo sabe (trials.judge)
+            state["reto"] = {"paso": state.get("paso", 0), "texto": state.get("objetivo", ""), "superado": False,
+                            "turno": state.get("turno", 0) + 1}
         if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
             state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
@@ -1043,7 +1047,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             else:
                 # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
-                done = ((analysis.step_done and in_step >= least) or in_step >= most
+                beaten = (state.get("reto") or {}).get("paso") == step and state["reto"].get("superado")
+                done = (((analysis.step_done or beaten) and in_step >= least) or in_step >= most
                         or self._step_age(state) >= most + PUSH_TURNS)
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)

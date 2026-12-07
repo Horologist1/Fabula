@@ -33,15 +33,19 @@ class Trials:
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
         burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
         story = self.story(conversation_id)
+        now = story.load_state()
+        reto = now.get("reto") or {}
+        challenge = reto.get("texto", "") if reto.get("paso") == now.get("paso", 0) and not reto.get("superado") else ""
         try:
             with self._text_turn(), self._measure(story, "arbitro"):
                 verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
-                    setup, story.load_state()) is not None, self._facts_text(story, story.load_state()))
+                    setup, now) is not None, self._facts_text(story, now), now.get("objetivo", ""), challenge)
         except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Arriesgar»
             return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
         # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
         state = story.load_state()
         state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
+        state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
         story.save_state(state)
         return verdict
 
@@ -89,6 +93,8 @@ class Trials:
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
         state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0), difficulty)
+        if state.pop("contra_reto", False) and not perception:
+            state["prueba"]["reto"] = True
         if perception:  # percibir, buscar o recordar: sin consecuencias ni elección, solo cuánto descubres
             state["prueba"]["percepcion"] = True
         state["mazos"] = decks
@@ -132,6 +138,7 @@ class Trials:
             messages += self._add_consequence(conversation_id, state, t, gravity)
         elif t["resultado"] == "total":
             messages += self._advance_clock(conversation_id, state, t, 2)
+            messages += self._beat_challenge(conversation_id, state, t)
         story.save_state(state)
         return self._trial_update(t, messages, state)
 
@@ -144,9 +151,18 @@ class Trials:
             return None
         t["eleccion"] = choice
         messages = (self._add_consequence(conversation_id, state, t, "leve") + self._advance_clock(
-            conversation_id, state, t, 1)) if choice == "precio" else []
+            conversation_id, state, t, 1) + self._beat_challenge(conversation_id, state, t)) if choice == "precio" else []
         story.save_state(state)
         return self._trial_update(t, messages, state)
+
+    def _beat_challenge(self, conversation_id: int, state: dict, t: dict) -> list[str]:
+        """Superar el obstáculo de la misión la da por conseguida (el paso avanza tras narrarlo)."""
+        if not t.get("reto") or not state.get("reto"):
+            return []
+        state["reto"]["superado"] = True
+        message = "**Superas el obstáculo** · lo que pedía esta misión está a tu alcance"
+        self.store.add_message(conversation_id, "tarot", message)
+        return [message]
 
     def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
         return {"resultado": t["resultado"], "percepcion": bool(t.get("percepcion")), "mensajes": [m for m in messages if m],
