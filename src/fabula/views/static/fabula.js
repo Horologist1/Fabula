@@ -1176,6 +1176,7 @@ function newConversation() {
 async function openConversation(id) {
   const conv = await (await api("GET", "/conversations/" + id)).json();
   currentId = id;
+  $("sheets").hidden = true;  // las fichas, cerradas al entrar: se abren con «Información», arriba (Miguel)
   log.replaceChildren();
   hideTrial();
   document.body.classList.remove("creating");
@@ -1880,7 +1881,7 @@ async function paintPortraits() {
     if (r.protagonista) showPcPortrait(r.protagonista);
     portraitsPending = (r.faltan || 0) > 0;  // el narrador cortó la tanda: el resto, tras el próximo turno
     if (r.error) note.textContent = r.error;
-    else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
+    else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Información).";
     else note.remove();
     renderSheets();
   } catch (err) {
