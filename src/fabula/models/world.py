@@ -52,6 +52,7 @@ DEFINERS = {"eres": "Quién eres", "pesa": "Tu pasado", "buscas": "Qué quieres"
 # Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
 # una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
 APTITUDE_POINTS, APTITUDE_MAX = 4, 3
+APTITUDE_TOP = 5  # jugando se sube hasta aquí: un punto por misión cumplida (Miguel)
 APTITUDES = {"Espadas": "Ingenio", "Bastos": "Vigor", "Copas": "Empatía", "Oros": "Saber"}
 
 # La tirada del mundo: clave del JSON → la pregunta de esa posición (PLAN.md, apartado 2)
@@ -784,6 +785,18 @@ def aptitude_lines(points: list[int], notes: list[str] = ("", "", "", "")) -> li
     """«Bastos: Vigor (2) — forzar cerraduras», una por línea en el orden de APTITUDES (así se guardan en historia.md)."""
     return [f"{suit}: {name} ({p})" + (f" — {' '.join(note.split())}" if note.strip() else "")
             for (suit, name), p, note in zip(APTITUDES.items(), fix_points(points), notes)]
+
+
+def raise_aptitude(lines: list[str], suit: str) -> list[str] | None:
+    """Sube un punto la aptitud del palo `suit` (sin pasar de APTITUDE_TOP), conservando su descripción.
+    None si no está o ya está al tope."""
+    out, raised = [], False
+    for line in lines:
+        m = re.match(r"^(\w+):(.*?)\((\d)\)(.*)$", line)
+        if m and m[1] == suit and int(m[3]) < APTITUDE_TOP:
+            line, raised = f"{m[1]}:{m[2]}({int(m[3]) + 1}){m[4]}", True
+        out.append(line)
+    return out if raised else None
 
 
 def aptitudes(world: dict | None) -> list[dict]:

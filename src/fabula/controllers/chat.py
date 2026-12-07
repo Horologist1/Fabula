@@ -1042,16 +1042,19 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             kind = kinds[step] if step < len(kinds) else ""
             least, most = ((1, 1) if step == 0 else EVENT_TURNS if kind == "suceso"  # el prólogo dura un turno
                            else step_turns(setup))
+            achieved = False
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
                 done = bool(state.pop("climax_resuelto", False)) or in_step >= CLIMAX_TURN_LIMIT
             else:
                 # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
                 beaten = (state.get("reto") or {}).get("paso") == step and state["reto"].get("superado")
-                done = (((analysis.step_done or beaten) and in_step >= least) or in_step >= most
-                        or self._step_age(state) >= most + PUSH_TURNS)
+                achieved = (analysis.step_done or beaten) and in_step >= least
+                done = achieved or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
+                if kind == "mision" and achieved and (offer := self._offer_improvement(setup, state)):
+                    messages.append(("tarot", offer))  # cumplida (no pasada por tiempo): un punto de ficha
                 if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca (en el terror, el doble)
                     state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
                                                          2 if plots.main(setup).get("amenaza_rapida") else 1)
@@ -1124,7 +1127,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
                 "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state),
-                "mision": self._mission(setup)}
+                "mision": self._mission(setup), "mejora": self.improvement(conversation_id)}
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 

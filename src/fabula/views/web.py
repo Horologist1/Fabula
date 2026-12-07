@@ -441,7 +441,21 @@ def get_conversation(conversation_id: int):
             "pista": controller.hint_ready(conversation_id),
             "mision": controller.mission(conversation_id),
             "libre": bool((controller.sheets(conversation_id) or {}).get("libre")),
+            "mejora": controller.improvement(conversation_id),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
+
+
+class Improvement(BaseModel):
+    palo: str
+
+
+@app.post("/conversations/{conversation_id}/mejora")
+def improve(conversation_id: int, body: Improvement):
+    """Pone el punto de ficha ganado al cumplir una misión en la aptitud elegida."""
+    result = controller.improve(conversation_id, body.palo)
+    if result is None:
+        raise HTTPException(409, "No hay mejora pendiente o esa aptitud ya está al máximo")
+    return result
 
 
 @app.post("/conversations/{conversation_id}/pista")

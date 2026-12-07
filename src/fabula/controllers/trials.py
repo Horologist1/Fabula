@@ -10,7 +10,7 @@ from fabula.models import facts
 from fabula.models import consequences as conseq
 from fabula.models import offscreen
 from fabula.controllers.turn_prompt import just_talk, CLIMAX_CLOCK
-from fabula.models.world import APTITUDES, aptitudes
+from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, raise_aptitude
 
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza con estas y no se pasa de aquí
 
@@ -125,6 +125,8 @@ class Trials:
         else:
             return None
         t["jugada"] = card
+        used = state.setdefault("usadas", {})  # qué aptitudes usas en esta misión: la mejora sugiere la que más
+        used[t["palo"]] = used.get(t["palo"], 0) + 1
         kind = f"percepción ({APTITUDES[t['palo']]})" if t.get("percepcion") else APTITUDES[t['palo']]
         message = (f"**Prueba de {kind}** ({t['dificultad']}) · juegas *{card}*{spent} "
                    f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
@@ -163,6 +165,50 @@ class Trials:
         message = "**Superas el obstáculo** · lo que pedía esta misión está a tu alcance"
         self.store.add_message(conversation_id, "tarot", message)
         return [message]
+
+    def _offer_improvement(self, setup: dict, state: dict) -> str:
+        """Misión cumplida: ganas un punto de ficha y eliges dónde ponerlo (state "mejora"). Se sugiere la aptitud
+        que más usaste en las pruebas de la misión (a igualdad, la más baja): así la mejora sale de lo vivido.
+        Devuelve el aviso del chat, o "" sin mecánicas o con todo al tope."""
+        used, state["usadas"] = state.get("usadas") or {}, {}
+        if setup.get("mecanicas") == "no":
+            return ""
+        open_ = [a for a in aptitudes(setup.get("mundo")) if a["puntos"] < APTITUDE_TOP]
+        if not open_:
+            return ""
+        tried = [a for a in open_ if used.get(a["palo"])]
+        best = max(tried, key=lambda a: (used[a["palo"]], -a["puntos"]), default=None)
+        state["mejora"] = {"sugerida": best["palo"] if best else ""}
+        why = f" Te sugerimos {best['nombre']}, la que más has usado." if best else ""
+        return f"**Misión cumplida** · ganas 1 punto de ficha: elige qué aptitud mejora.{why}"
+
+    def improvement(self, conversation_id: int) -> dict | None:
+        """La mejora pendiente para la página: {"sugerida", "aptitudes"}, o None si no hay."""
+        story = self.story(conversation_id)
+        pending, setup = story.load_state().get("mejora"), story.load_setup() or {}
+        if not pending:
+            return None
+        return {"sugerida": pending.get("sugerida", ""), "tope": APTITUDE_TOP,
+                "aptitudes": [a for a in aptitudes(setup.get("mundo")) if a["puntos"] < APTITUDE_TOP]}
+
+    def improve(self, conversation_id: int, suit: str) -> dict | None:
+        """Pone el punto ganado en la aptitud del palo `suit`. Devuelve {"mensaje", "aptitudes"} o None si no hay
+        mejora pendiente o esa aptitud no puede subir."""
+        story = self.story(conversation_id)
+        state, setup = story.load_state(), story.load_setup()
+        if not state.get("mejora") or not setup or not setup.get("mundo"):
+            return None
+        lines = raise_aptitude(setup["mundo"].get("aptitudes", []), suit)
+        if lines is None:
+            return None
+        setup["mundo"]["aptitudes"] = lines
+        story.save_setup(setup)
+        state.pop("mejora")
+        story.save_state(state)
+        now = next(a for a in aptitudes(setup["mundo"]) if a["palo"] == suit)
+        message = f"**Mejoras** · {now['nombre']} sube a {now['puntos']}: una carta más en sus pruebas"
+        self.store.add_message(conversation_id, "tarot", message)
+        return {"mensaje": message, "aptitudes": aptitudes(setup["mundo"])}
 
     def _trial_update(self, t: dict, messages: list[str], state: dict) -> dict:
         return {"resultado": t["resultado"], "percepcion": bool(t.get("percepcion")), "mensajes": [m for m in messages if m],

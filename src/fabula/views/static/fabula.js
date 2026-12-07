@@ -1182,6 +1182,7 @@ async function openConversation(id) {
   showInfluence(conv.influencia);
   portraitsOn = !!conv.imagenes;
   if (conv.terminada) endStory();
+  else if (conv.mejora) showImprovement(conv.mejora, conv.fin_aventura);
   else if (conv.fin_aventura) showAdventureEnd();
   conv.messages.forEach((m) => bubble(m.role, m.content));
   renderSheets();
@@ -1731,6 +1732,33 @@ async function chooseAndPlay(question, choice) {
 }
 
 // tras el clímax: terminar la historia aquí (epílogo) u otra aventura en el mismo mundo
+// Misión cumplida: un punto de ficha. Botones con cada aptitud que aún puede subir; la sugerida (la que más usaste), primero.
+function showImprovement(m, thenEnd) {
+  const list = [...m.aptitudes].sort((x, y) => (y.palo === m.sugerida) - (x.palo === m.sugerida));
+  const buttons = list.map((a) => {
+    const b = actionButton("", () => improve(a.palo, thenEnd), a.palo !== m.sugerida);
+    b.append(withSuit("name", a.palo, a.nombre + " " + a.puntos + " → " + (a.puntos + 1)));
+    if (a.palo === m.sugerida) b.title = "La que más has usado en esta misión";
+    return b;
+  });
+  showTrial(el("p", null, "Misión cumplida: ganas 1 punto. ¿Qué aptitud mejora?"),
+    el("small", null, "Cada punto es una carta más en tu mano cuando haces una prueba con esa aptitud (máximo " + m.tope + ")."),
+    actions(...buttons));
+}
+
+async function improve(suit, thenEnd) {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  try {
+    const r = await (await api("POST", "/conversations/" + currentId + "/mejora", { palo: suit })).json();
+    bubble("tarot", r.mensaje);
+  } catch (err) {
+    bubble("note", "No se pudo mejorar la aptitud (" + err.message + ").");
+  }
+  hideTrial();
+  if (thenEnd) showAdventureEnd();
+  renderSheets();
+}
+
 function showAdventureEnd() {
   showTrial(el("p", null, "La aventura ha terminado. ¿Qué quieres hacer?"),
     el("small", null, "Con «Otra aventura», el mundo cambia por lo que ha pasado y empieza una nueva, con los mismos "
@@ -1922,7 +1950,8 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     if (result.consecuencias) hurts = result.consecuencias;  // ya con su nombre, o curadas
     clock = result.reloj || null;
     progress = result.progreso || null;
-    if (result.fin_aventura) showAdventureEnd();
+    if (result.mejora) showImprovement(result.mejora, result.fin_aventura);
+    else if (result.fin_aventura) showAdventureEnd();
     hintReady = !!result.pista;
     if (result.mision !== undefined) mission = result.mision;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
     if (result.objetivo !== undefined) showGoal(result.objetivo);
@@ -2143,9 +2172,9 @@ function worldCards(data) {
     const apt = (p.aptitudes || []).length ? el("div", "feelings") : null;
     for (const a of p.aptitudes || []) {
       const bar = el("div", "bar"), fill = el("span");
-      fill.style.width = (a.puntos / 3 * 100) + "%";
+      fill.style.width = (a.puntos / 5 * 100) + "%";  // world.APTITUDE_TOP: jugando se sube hasta 5
       bar.append(fill);
-      bar.title = a.puntos + " de 3";
+      bar.title = a.puntos + " de 5";
       apt.append(withSuit("name", a.palo, a.nombre), bar,
         el("span", "word", a.puntos + (a.descripcion ? " · " + a.descripcion : "")));
     }

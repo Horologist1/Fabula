@@ -2111,3 +2111,48 @@ def test_reto_de_mision_se_supera_con_una_prueba(tmp_path):
         assert story.load_state()["reto"]["superado"] and any("Superas el obstáculo" in m for m in played["mensajes"])
     elif played["resultado"] == "fallo":
         assert not story.load_state()["reto"]["superado"]
+
+
+def test_mision_cumplida_da_un_punto_de_ficha(tmp_path):
+    """Miguel: a veces el personaje gana puntos. Al cumplir una misión (no al pasarla por tiempo), un punto
+    a elegir; se sugiere la aptitud que más usaste en sus pruebas, y nunca se pasa de APTITUDE_TOP."""
+    from fabula.models.world import APTITUDE_TOP, aptitudes, raise_aptitude
+    assert raise_aptitude(["Bastos: Vigor (2) — cerraduras"], "Bastos") == ["Bastos: Vigor (3) — cerraduras"]
+    assert raise_aptitude([f"Bastos: Vigor ({APTITUDE_TOP})"], "Bastos") is None
+
+    controller, _ = make(tmp_path, WorldClient([analysis()]))
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    setup, state = story.load_setup(), story.load_state()
+    state["usadas"] = {"Copas": 2, "Bastos": 1}
+    offer = controller._offer_improvement(setup, state)
+    assert "Misión cumplida" in offer and state["mejora"]["sugerida"] == "Copas" and state["usadas"] == {}
+    story.save_state(state)
+    assert controller.improvement(conv.id)["sugerida"] == "Copas"
+    before = next(a["puntos"] for a in aptitudes(setup["mundo"]) if a["palo"] == "Copas")
+    done = controller.improve(conv.id, "Copas")
+    assert next(a["puntos"] for a in done["aptitudes"] if a["palo"] == "Copas") == before + 1
+    assert controller.improvement(conv.id) is None and controller.improve(conv.id, "Copas") is None  # una vez
+    assert controller._offer_improvement(setup | {"mecanicas": "no"}, {}) == ""  # sin mecánicas, no
+
+
+def test_los_puntos_se_ganan_al_cumplir_no_por_tiempo(tmp_path):
+    done = analysis() | {"paso_cumplido": True}
+    client = WorldClient([analysis(), done, done, done] + [analysis()] * 40)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "prólogo")
+    kinds = controller._kinds(story.load_setup())
+    for word in ("uno", "dos", "tres"):
+        play(controller, conv.id, word)
+    assert kinds[1] == "mision"
+    assert story.load_state()["paso"] == 2 and story.load_state().get("mejora") is not None
+    assert controller.improve(conv.id, "Bastos")
+    for i in range(12):  # sin cumplir: pasa por tiempo y no da punto
+        play(controller, conv.id, f"vuelta {i}")
+    assert story.load_state().get("mejora") is None
