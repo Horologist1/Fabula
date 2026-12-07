@@ -1035,7 +1035,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         corregido. Si falla, el turno se queda como estaba."""
         try:
             with self._measure(story, "revision"):
-                fixes = revise.review(self.client, narration, player, (story.load_setup() or {}).get("pronombres", ""), before)
+                setup, state = story.load_setup() or {}, story.load_state()
+                known = [c.name for c in story.characters.all()] + state.get("visitados", [])[-12:] + list(
+                    state.get("nombrados", {}))  # gente y sitios con nombre que ya han salido
+                fixes = revise.review(self.client, narration, player, setup.get("pronombres", ""), before,
+                                      list(dict.fromkeys(k for k in known if k)), setup.get("nombre", ""))
         except (OSError, ValueError):
             return narration
         return self._apply_fixes(conversation_id, story, narration, fixes, label)

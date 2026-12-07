@@ -39,8 +39,15 @@ y «bien» (cómo debe quedar). Si todo está bien: [].
 GENDER = {"ella": "femenino (ella)", "él": "masculino (él)", "elle": "neutro (elle)"}
 
 
-def context(player: str = "", pronouns: str = "", before: str = "") -> str:
+def context(player: str = "", pronouns: str = "", before: str = "", known: list[str] = (), me: str = "") -> str:
     lines = []
+    if known:  # tanda 4: «pregunta por Eleni», «el bloqueo de las 23:40» sin decir quién o qué es
+        lines.append(f"El jugador ya conoce a: {', '.join(known)}. Si una réplica nombra a alguien, un sitio o un hecho "
+                     "que no está ahí ni se ha contado, añade en pocas palabras quién o qué es («pregunta por Eleni, la "
+                     "que lleva las cuentas del puerto»).")
+    if me:  # tanda 4: desconocidos que llamaban a la protagonista por su nombre
+        lines.append(f"El protagonista se llama {me}: si alguien que no le conoce le llama por su nombre sin que nadie "
+                     "se lo haya dicho, cámbialo por un trato sin nombre.")
     if before.strip():  # lo que ya se contó no hace falta explicarlo otra vez
         lines.append(f"Final del turno anterior (ya contado): «…{before.strip()[-700:]}».")
     if player.strip():
@@ -51,9 +58,11 @@ def context(player: str = "", pronouns: str = "", before: str = "") -> str:
     return "".join(line + "\n" for line in lines)
 
 
-def review(client, narration: str, player: str = "", pronouns: str = "", before: str = "") -> list[tuple[str, str]]:
+def review(client, narration: str, player: str = "", pronouns: str = "", before: str = "", known: list[str] = (),
+           me: str = "") -> list[tuple[str, str]]:
     """[(mal, bien)] que de verdad están en el texto. Lanza OSError o ValueError si la IA falla."""
-    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE, context=context(player, pronouns, before))),
+    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE,
+                                                             context=context(player, pronouns, before, known, me))),
                              Message("user", narration)], SCHEMA, max_tokens=700)
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
     # «bien» vacío solo para quitar lo que el narrador puso en boca del protagonista (una réplica con «—»)

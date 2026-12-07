@@ -650,3 +650,26 @@ def test_mision_de_sirea_conseguido_solo_si_se_logra_y_el_objetivo_nuevo_sale_en
     play(controller, conv.id, "¿Ya está? ¿Qué falta?")  # a la segunda, el paso se da por pasado sin lograrlo
     notes = [m["content"] for m in play(controller, conv.id, "¿Ya está?")["messages"] if m["role"] == "note"]
     assert any(n.startswith("Se queda sin hacer: ") for n in notes) and not any("Conseguido" in n for n in notes)
+
+
+def test_tanda_4_preguntas_repetidas_nombres_sin_presentar_y_lo_que_no_cuadra_junto_a_la_accion(tmp_path):
+    from fabula.models import repeats, revise
+    turns = ["—¿Qué buscas exactamente? —pregunta Raúl.", "Llueve.", "—¿Qué buscas exactamente? —insiste Raúl."]
+    assert repeats.asked(turns) == ["¿Qué buscas exactamente?"]
+    assert "nadie vuelve a preguntar «¿Qué buscas exactamente?»" in repeats.note(turns)
+    ctx = revise.context(known=["Markos", "La Cuesta"], me="Efthymia")
+    assert "ya conoce a: Markos, La Cuesta" in ctx and "se llama Efthymia" in ctx
+
+    class Judge(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            if "no_cuadra" in schema["properties"]:
+                return {"no_cuadra": "no lleva ningún cuchillo"}
+            return super().chat_json(messages, schema, temperature, max_tokens)
+
+    client = Judge([analysis()])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    play(controller, conv.id, "Entro en la posada")
+    "".join(controller.send(conv.id, "Saco el cuchillo que nunca he tenido"))
+    system = [m.content for m in client.received if m.role == "system"]
+    assert "no lleva ningún cuchillo" in system[-2]  # lo penúltimo: justo antes de la voz

@@ -339,7 +339,9 @@ class TurnPrompt:
                             self._trial_message(state.get("prueba"), choice, own_telling, setup)] if m]
         # lo que cambia la escena, cerca de la acción: si va en medio de la escena, Gemma no lo sigue (tanda 2)
         stuck = stuck_line(state, threads.load(story.threads_path)[threads.OPEN]) if order == "atasco" else ""
-        if move := " ".join(filter(None, [travel_line(text), stuck, self._new_goal_line(setup, state)])):
+        # lo que no cuadra (el juez de hechos), también aquí: en medio de la escena Gemma lo pasaba por alto (tanda 4)
+        mismatch = facts.narrator_line(state["no_cuadra_ahora"]) if state.get("no_cuadra_ahora") else ""
+        if move := " ".join(filter(None, [mismatch, travel_line(text), stuck, self._new_goal_line(setup, state)])):
             tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
@@ -1046,8 +1048,6 @@ class TurnPrompt:
             parts.append(flirt)
         if present and (purpose := self._purpose_line(state | ({"tema": ""} if stuck else {}), present)):
             parts.append(purpose)
-        if state.get("no_cuadra_ahora"):  # el juez: lo que el jugador da por hecho y no es así (facts.py)
-            parts.append(facts.narrator_line(state["no_cuadra_ahora"]))
         reto = state.get("reto") or {}  # con un reto pendiente, lo decide la prueba (trials.py), no el narrador
         if not (reto.get("paso") == state.get("paso", 0) and not reto.get("superado")) and \
                 (line := goal_line(text, state.get("objetivo", ""), state.get("objetivo_turnos", 0),

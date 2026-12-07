@@ -104,6 +104,16 @@ def echoed(player: str, narration: str) -> bool:
     return any(" " + " ".join(said[i:i + ECHO_WORDS]) + " " in told for i in range(len(said) - ECHO_WORDS + 1))
 
 
+QUESTION = re.compile(r"¿[^¿?\n]{6,80}\?")
+MAX_QUESTIONS = 3
+
+
+def asked(texts: list[str]) -> list[str]:
+    """Las últimas preguntas que hicieron los personajes en los turnos dados (sin repetir)."""
+    found = [q for t in texts for q in QUESTION.findall(t)]
+    return list(dict.fromkeys(reversed(found)))[:MAX_QUESTIONS][::-1]
+
+
 def note(texts: list[str]) -> str:
     """«Ya usado en tus últimos turnos…» para los últimos turnos del narrador, o "" si no hay nada que avisar."""
     texts = [t for t in texts if t.strip()]
@@ -123,6 +133,8 @@ def note(texts: list[str]) -> str:
         parts.append("no uses " + ", ".join(words) + " (ni sus sinónimos de siempre): busca otra imagen")
     if said := phrases(older):
         parts.append("ni repitas " + ", ".join(f"«{p}»" for p in said))
+    if again := asked(older):  # tanda 4: Raúl preguntaba «¿Qué buscas exactamente?» diez turnos seguidos
+        parts.append("nadie vuelve a preguntar " + ", ".join(f"«{q}»" for q in again) + " (ya se preguntó: que la escena avance)")
     return ("Ya usado en tus últimos turnos: " + "; ".join(parts) + ".") if parts else ""
 
 
