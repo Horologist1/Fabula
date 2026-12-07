@@ -181,12 +181,15 @@
     </section>
     <section class="step-box">
       <h3 class="step">Imágenes <small>(retratos de los personajes)</small></h3>
-      <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
-        <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
-      </label>
-      <label class="check"><input type="checkbox" id="ownPortraits">
-        <span>Poner yo las imágenes <small>(sin IA de imágenes: al crear el mundo te pido una para cada personaje; luego, pulsa la carta de quien aún no tenga)</small></span>
-      </label>
+      <!-- las dos casillas en una línea (Miguel, 7 dic) -->
+      <div class="rules-checks">
+        <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
+          <span>Con retratos <small>(Fábula pinta a cada personaje como una carta de tarot; tarda unos segundos por retrato)</small></span>
+        </label>
+        <label class="check"><input type="checkbox" id="ownPortraits">
+          <span>Poner yo las imágenes <small>(sin IA de imágenes: al crear el mundo te pido una para cada personaje; luego, pulsa la carta de quien aún no tenga)</small></span>
+        </label>
+      </div>
       <div class="row" id="portraitStyleRow">
         <label><span>Estilo de los retratos</span>
           <select id="portraitStyle">
