@@ -2267,3 +2267,16 @@ def test_el_resumen_no_destripa_al_adversario():
     own = plots.resolve({"trama": ["venganza"]})[0]["roles"]["rostro_aprovecha"]
     assert "[rostro_aprovecha]" in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": own}})
     assert "[rostro_aprovecha]" not in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": "provocó lo que pasa, aunque nadie lo sabe"}})
+def test_quien_eres_no_es_solo_oficio_y_las_frases_siguen_el_tono():
+    """Miguel (7 dic): «Quién eres» sortea un tipo (oficio, familia, fama, pasado, vínculo, rasgo); pesa y buscas
+    salen de una bolsa universal; las tres se tiñen del tono elegido. Siempre como inspiración."""
+    import random
+    from fabula.models.world import definer_seeds
+    from fabula.models.ideas import DEFINER_TONES, EGO_KINDS
+    assert len(EGO_KINDS) == 6 and all(len(v) >= 10 for v in EGO_KINDS.values())
+    heads = {definer_seeds({}, ["eres"], random.Random(i)).split(":")[0] for i in range(40)}
+    assert len(heads) >= 4 and all(h.startswith("Para eres, esta vez") for h in heads)
+    dark = definer_seeds({"registro": "oscuro"}, ["eres", "pesa", "buscas"], random.Random(2))
+    assert "tono oscuro" in dark and dark.count("inventa otras") == 3
+    assert any(i in dark for i in DEFINER_TONES["oscuro"]["pesa"])
+    assert "tono" not in definer_seeds({"registro": "neutro"}, ["pesa"], random.Random(1))

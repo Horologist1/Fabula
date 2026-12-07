@@ -21,7 +21,7 @@ from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots, rumors, starts
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -1547,15 +1547,35 @@ def describe_protagonist(client, setup: dict) -> str:
 
 DEFINERS_PROMPT = """\
 Escribe el contexto del protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada \
-una de sus tres frases. Contexto general, no trama: nada de secretos, traiciones, deudas ni giros. Frases \
+una de sus tres frases. Contexto personal, no trama: nada de secretos, traiciones ni giros. Frases \
 sencillas en primera persona, de 4 a 12 palabras, como las diría alguien normal: concretas, sin metáforas ni \
 frases de póster, sin describir su aspecto ni nombrar las cartas. La carta inspira el contenido, no el tono:
-- eres: a qué se dedica o cómo se gana la vida («soy pescadora en el puerto»).
-- pesa: de dónde viene y cómo ha sido su vida hasta ahora («crecí en una granja con mis abuelos»).
-- buscas: qué quiere en la vida, en general («tener una barca propia algún día»).
+- eres: quién es en este mundo, con detalles propios de él: su oficio, su lugar en la familia o el pueblo, su \
+fama, su pasado, un vínculo o un rasgo que le define («soy pescadora en el puerto», «soy la hija del alcalde»).
+- pesa: algo de su vida hasta ahora que aún le importa, que valga en cualquier historia («dejé a mi hermano atrás»).
+- buscas: qué quiere de verdad, algo humano y universal («demostrar que valgo tanto como mi madre»).
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
 {cards}{keep}{seeds}{language}"""
+
+
+def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
+    """Ideas para las frases que se tiran: «Quién eres» de un tipo sorteado (EGO_KINDS), las otras de la bolsa
+    universal; todas teñidas del tono elegido (DEFINER_TONES). Solo inspiración."""
+    tone = DEFINER_TONES.get(setup.get("registro", ""), {})
+    lines = [f"Escríbelas en {tone['regla']}.\n"] if tone else []
+    for k in DEFINERS:
+        if k not in keys:
+            continue
+        if k == "eres":
+            kind = rng.choice(list(EGO_KINDS))
+            pool, head = EGO_KINDS[kind], f"Para eres, esta vez {kind}"
+        else:
+            pool, head = DEFINER_SEEDS[k], f"Ideas para {k}"
+        extra = tone.get(k, [])
+        picked = rng.sample(pool, min(3 if extra else 4, len(pool))) + rng.sample(extra, min(1, len(extra)))
+        lines.append(f"{head}: {', '.join(picked)} (solo ideas: varíalas, mézclalas, inventa otras y ajusta el género).\n")
+    return "".join(lines)
 
 
 def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], rng=random) -> tuple[dict, dict]:
@@ -1569,8 +1589,7 @@ def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], 
         cards=CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in cards) + "\n",
         keep=("Ya escrito por el jugador (respétalo y que lo nuevo encaje): "
               + "; ".join(f"{DEFINERS[k]}: {v}" for k, v in keep.items() if v) + "\n") if any(keep.values()) else "",
-        seeds="".join(f"Ideas para {k}: {ideas(DEFINER_SEEDS[k], 4, rng)}.\n" for k in DEFINERS
-                      if any(c["posicion"] == k for c in cards)),
+        seeds=definer_seeds(setup, [c["posicion"] for c in cards], rng),
         language=LANGUAGE)
     keys = [c["posicion"] for c in cards]
     schema = {"type": "object", "properties": {

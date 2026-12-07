@@ -212,22 +212,86 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
         "haces de guía por la zona", "trabajas de lo que salga", "eres aprendiz de alguien con oficio",
         "eres comerciante de viaje", "trabajas en una mina o una fábrica", "eres escribano o escribana",
     ],
+    # «Tu pasado» y «Qué quieres» salen de una bolsa universal, sin atarse al mundo (Miguel, 7 dic): lo que te pesa
+    # y lo que te mueve valen en cualquier historia; solo «Quién eres» se adapta a la ambientación
     "pesa": [
-        "creciste en un pueblo pequeño", "vienes de una familia numerosa", "te criaron tus abuelos", "llegaste de lejos hace años",
-        "siempre has vivido en esta ciudad", "dejaste tu casa para buscarte la vida", "fuiste soldado una temporada",
-        "aprendiste el oficio de tu madre o tu padre", "has viajado mucho", "creciste en la calle", "estudiaste fuera",
-        "volviste hace poco a tu tierra", "tu familia lo perdió todo hace tiempo", "te casaste joven y enviudaste",
-        "trabajas desde muy joven", "creciste en un barco o en camino", "eres hijo o hija única", "cuidaste de un familiar enfermo",
-        "cambiaste de oficio hace poco", "te mudaste por trabajo", "tu familia es conocida en la zona",
-        "has vivido siempre con poco", "perdiste a alguien querido hace años",
+        "dejaste una deuda sin pagar", "perdiste a alguien y nunca supiste qué le pasó", "rompiste una promesa importante",
+        "te fuiste de casa tras una pelea", "te criaron tus abuelos", "llegaste de lejos hace años", "creciste en la calle",
+        "tu familia lo perdió todo hace tiempo", "te casaste joven y enviudaste", "cuidaste de un familiar enfermo",
+        "fallaste a alguien que confiaba en ti", "te echaron de tu primer trabajo", "un hermano o hermana se marchó sin despedirse",
+        "alguien te salvó la vida y no pudiste agradecérselo", "dejaste atrás a un amor", "siempre has sido la sombra de alguien",
+        "te acusaron de algo que no hiciste", "abandonaste un sueño para sacar adelante a los tuyos",
+        "vienes de una familia con mala fama", "perdiste a tu mejor amigo por una tontería", "has vivido siempre con poco",
+        "aprendiste el oficio de tu madre o tu padre", "volviste hace poco a tu tierra", "trabajas desde muy joven",
+        "nadie esperaba nada de ti", "le debes un favor grande a alguien", "tu padre o tu madre se fue cuando eras pequeño",
     ],
     "buscas": [
-        "una vida tranquila", "tener algo propio", "ver mundo", "que a tu familia no le falte de nada",
-        "ser el mejor en tu oficio", "encontrar tu sitio", "un poco de aventura", "ahorrar para cambiar de vida",
-        "aprender algo nuevo", "hacer amigos de verdad", "volver a casa algún día", "que te tomen en serio",
-        "enamorarte", "ayudar a tu gente", "conocer la verdad de las cosas", "ser libre", "dejar algo que se te recuerde",
-        "salir de la rutina", "cuidar de quien quieres", "vivir sin deber nada a nadie", "descubrir de qué eres capaz",
+        "demostrar que vales", "saldar una deuda", "encontrar a alguien que perdiste", "pedir perdón a alguien",
+        "cumplir una promesa", "volver a casa algún día", "una vida tranquila", "tener algo propio", "ver mundo",
+        "que a tu familia no le falte de nada", "ser el mejor en tu oficio", "encontrar tu sitio", "limpiar tu nombre",
+        "ahorrar para cambiar de vida", "que te tomen en serio", "enamorarte", "ayudar a tu gente", "ser libre",
+        "conocer la verdad de las cosas", "dejar algo que se te recuerde", "descubrir de qué eres capaz",
+        "recuperar algo que era tuyo", "que alguien se sienta orgulloso de ti", "empezar de cero", "vivir sin deber nada a nadie",
     ],
+}
+
+# «Quién eres» no es solo el oficio (Miguel, 7 dic, eligió los seis tipos): el dado sortea un tipo y da ideas de él.
+# Como siempre, inspiración: la IA lo adapta al mundo, puede variarlo o mezclarlo con el oficio
+EGO_KINDS = {
+    "tu oficio": DEFINER_SEEDS["eres"],
+    "tu lugar en la familia o en el pueblo": [
+        "la hija del alcalde", "el hermano pequeño de una familia numerosa", "la forastera recién llegada",
+        "el heredero de la casa más vieja del lugar", "la nieta de la curandera", "el hijo del que todos hablan",
+        "la que cuida de sus hermanos", "el vecino de toda la vida", "la viuda joven del barrio", "el sobrino del dueño de la posada",
+        "la mayor de cinco hermanos", "el único que se quedó cuando todos se fueron"],
+    "tu fama": [
+        "la que nunca pierde una apuesta", "el que todos creen gafe", "la que sabe guardar un secreto",
+        "el más rápido del barrio", "la que siempre dice lo que piensa", "el que arregla cualquier cosa",
+        "la que tiene mano con los animales", "el que nunca llega a tiempo", "la mejor contadora de historias del lugar",
+        "el que se mete en todos los líos", "la que todos buscan cuando hay un problema", "el que nadie se toma en serio"],
+    "tu pasado": [
+        "exsoldado", "huida de la justicia", "antiguo novicio de un templo", "excampeona de algo que ya nadie recuerda",
+        "antiguo ladrón que lo dejó", "la que volvió tras años fuera", "exmarinero que no quiere ver el mar",
+        "antigua aprendiz que abandonó a su maestro", "el que fue rico y ya no lo es", "la que estuvo presa",
+        "antiguo guardia de alguien importante", "la que se escapó de un matrimonio concertado"],
+    "un vínculo": [
+        "la prometida de alguien importante", "el aprendiz de un maestro desaparecido", "la mejor amiga de quien manda",
+        "el hermano gemelo de alguien famoso", "la que cuida de un anciano que lo sabe todo", "el criado de una familia rica",
+        "la ahijada de una vieja leyenda", "el que comparte casa con un extraño", "la hija de un padre que nadie conoce",
+        "el compañero inseparable de una perra vieja", "la socia de un negocio a medias", "el confidente de medio pueblo"],
+    "un rasgo que te define": [
+        "el que no sabe mentir", "la que oye cosas que nadie oye", "el que nunca olvida una cara",
+        "la que no le tiene miedo a nada", "el que cuenta mal todos los chistes", "la que lee a la gente con mirarla",
+        "el que siempre tiene hambre", "la que no soporta una injusticia", "el que habla con todo el mundo",
+        "la que nunca pide ayuda", "el que se pierde en cualquier sitio", "la que siempre tiene un plan"],
+}
+
+# Las tres frases se tiñen del tono elegido (Miguel, 7 dic): estas ideas se suman a las universales. «neutro» no
+# añade nada (un poco de todo). La línea va en el prompt; las ideas, mezcladas con las demás
+DEFINER_TONES = {
+    "amable": {"regla": "tono amable: frases cálidas y cercanas, con cariño o humor; lo que pesa, sin tragedia",
+               "eres": ["la que hace el mejor pan del pueblo", "el que cuida el jardín de todos", "la que siempre tiene la tetera puesta",
+                        "el que enseña a leer a los niños del barrio"],
+               "pesa": ["se te murió el gato que te acompañó media vida", "te mudaste y aún echas de menos tu casa",
+                        "no has vuelto a hablar con tu mejor amiga", "suspendiste el examen de tu oficio"],
+               "buscas": ["abrir tu propia tienda", "reunir a toda la familia en una cena", "hacer las paces con tu hermana",
+                          "que tu pueblo vuelva a celebrar como antes"]},
+    "drama": {"regla": "tono de drama: algo real en juego, emociones claras, sin truculencia",
+              "eres": ["el que carga con el negocio de su padre enfermo", "la que dio la cara por todos y lo pagó"],
+              "pesa": ["tu decisión costó un empleo a alguien", "elegiste entre dos personas y perdiste a una",
+                       "te marchaste cuando más te necesitaban", "un error tuyo hirió a quien querías"],
+              "buscas": ["que te perdonen", "sacar a tu familia adelante", "que se haga justicia", "recuperar la confianza de alguien"]},
+    "melancolico": {"regla": "tono melancólico: nostalgia, lo que se fue y lo que pudo ser, con ternura",
+                    "eres": ["el último que recuerda cómo era el pueblo", "la que guarda las cartas de alguien que ya no está"],
+                    "pesa": ["un amor que dejaste ir", "la casa de tu infancia ya no existe", "no llegaste a despedirte de tu madre",
+                             "los amigos de antes se fueron yendo"],
+                    "buscas": ["volver a ver aquel lugar una vez más", "terminar lo que alguien dejó a medias",
+                               "recordar lo que has olvidado", "decir por fin lo que callaste"]},
+    "oscuro": {"regla": "tono oscuro: lo duro se nombra sin rodeos, culpas y heridas reales, sin regodearse",
+               "eres": ["el que hace los trabajos que nadie quiere", "la superviviente de algo que nadie cuenta"],
+               "pesa": ["sobreviviste cuando otros no", "hiciste algo de lo que no puedes hablar", "te vendieron de niño",
+                        "dejaste morir a alguien por miedo"],
+               "buscas": ["que paguen los que te hicieron daño", "olvidar lo que viste", "redimirte", "proteger a quien queda"]},
 }
 
 
