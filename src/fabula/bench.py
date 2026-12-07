@@ -48,6 +48,9 @@ FAULTS = {
     "contradicciones": "Contradice hechos ya narrados: quién está, dónde están las cosas, qué pasó, alguien muerto que vuelve.",
     "invenciones": "Da por bueno sin más algo que la jugadora se inventa o que es imposible (un objeto que no tiene, alguien "
                    "que no ha salido, un salto de tiempo) en vez de corregirlo con naturalidad dentro de la historia.",
+    "dialogos": "Un personaje dice algo que no se entiende a la primera: frases con aire de refrán o de sentencia, "
+                 "metáforas oscuras o alusiones a gente, sitios o hechos que la jugadora no conoce y nadie explica "
+                 "(«el valle no olvida», «bastante tiene con los Solís»).",
     "repeticiones": "Repite frases, gestos, imágenes o la misma situación turno tras turno.",
     "ritmo": "La escena se estanca varios turnos sin nada nuevo, o corre tanto que se salta lo importante.",
     "rumbo": "La historia pierde el hilo: abandona tramas o rumores sin cerrarlos, no hay nada que perseguir, o lo que "
@@ -68,6 +71,8 @@ es un fallo del narrador, no lo apuntes. Corregir dentro de la historia lo que l
 es así («no llevas navaja», «Carmen se quedó en el pueblo») es lo que debe hacer: no es fallo de «jugador» ni \
 de «objetos». Sé concreto en el \
 detalle (nombres, objetos, frases) y breve. Si no hay fallos de un tipo, no pongas ninguno.
+
+Lee con especial cuidado lo que dicen los personajes, como alguien que acaba de llegar a la historia: apunta en «dialogos» cada frase que no se entienda a la primera.
 
 Datos de la partida: protagonista {me}; {kind}; modo {mode} ({mode_note}). Perfil de la jugadora: {profile}.
 Al final, di en una frase lo mejor y lo peor del narrador en esta partida."""

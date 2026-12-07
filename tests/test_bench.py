@@ -31,7 +31,7 @@ def test_las_notas_bajan_por_cada_fallo_segun_su_gravedad():
     notes = bench.scores([{"tipo": "nombres", "gravedad": "grave"}, {"tipo": "nombres", "gravedad": "leve"},
                           {"tipo": "ritmo", "gravedad": "leve"}] + [{"tipo": "objetos", "gravedad": "grave"}] * 5)
     assert notes["nombres"] == 6 and notes["ritmo"] == 9 and notes["objetos"] == 0 and notes["plazos"] == 10
-    assert notes["global"] == round((6 + 9 + 0 + 10 * 6) / 9, 1)
+    assert notes["global"] == round((6 + 9 + 0 + 10 * (len(bench.FAULTS) - 3)) / len(bench.FAULTS), 1)
 
 
 def test_el_juez_lee_la_partida_con_el_perfil_y_descarta_fallos_fuera_de_la_lista():
