@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
-from fabula.models.characters import (SAMPLE, VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
+from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
@@ -348,8 +348,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 sections[JOB] = face["oficio"]
             if face.get("habla"):
                 sections[VOICE] = face["habla"]
-            if face.get("frase"):
-                sections[SAMPLE] = face["frase"]
             if face.get("contigo"):
                 sections[FOR_YOU] = face["contigo"]
             if face["papel"].endswith(ROMANCE_ROLE[1]) and setup.get("interes_pronombres"):  # los elige el jugador
@@ -905,15 +903,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 return {"messages": []}
             narration = turns[-1].content
             label = f"Turno {story.load_state().get('turno', 0) + 1}"
+            before = turns[-3].content if len(turns) >= 3 and turns[-3].role == "assistant" else ""
             if getattr(self.client, "remote", None):
                 # con una IA de internet, la revisión y el analista van a la vez (Miguel, 7 dic): el turno queda listo
                 # unos segundos antes. El analista lee el turno sin los arreglos (cambian palabras sueltas)
                 with ThreadPoolExecutor(1) as pool:
-                    revised = pool.submit(self._revise, conversation_id, story, narration, label, turns[-2].content)
+                    revised = pool.submit(self._revise, conversation_id, story, narration, label, turns[-2].content, before)
                     result = self._update_story(conversation_id, story, turns[-2].content, narration, len(turns))
                     fixed = revised.result()
             else:  # con Ollama, la tarjeta hace una cosa cada vez: primero se arregla y el analista lee lo arreglado
-                fixed = self._revise(conversation_id, story, narration, label, turns[-2].content)
+                fixed = self._revise(conversation_id, story, narration, label, turns[-2].content, before)
                 result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
             if fixed != narration:  # la página cambia el turno por el corregido
                 result["corregido"] = fixed
@@ -947,12 +946,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             fixed = self._apply_fixes(conversation_id, story, last, fixes, f"Nota «{text}»")
         return {"corregido": fixed if fixed != last else None, "nota": text}
 
-    def _revise(self, conversation_id: int, story: Story, narration: str, label: str, player: str = "") -> str:
+    def _revise(self, conversation_id: int, story: Story, narration: str, label: str, player: str = "",
+                before: str = "") -> str:
         """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto
         corregido. Si falla, el turno se queda como estaba."""
         try:
             with self._measure(story, "revision"):
-                fixes = revise.review(self.client, narration, player, (story.load_setup() or {}).get("pronombres", ""))
+                fixes = revise.review(self.client, narration, player, (story.load_setup() or {}).get("pronombres", ""), before)
         except (OSError, ValueError):
             return narration
         return self._apply_fixes(conversation_id, story, narration, fixes, label)
@@ -1444,7 +1444,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 entry["quien"] = seen["quien"] or entry["quien"]
                 entry["aspecto"] = seen.get("aspecto") or entry.get("aspecto", "")
                 entry["quiere"] = seen["quiere"] or entry["quiere"]
-                entry["frase"] = entry.get("frase") or seen.get("frase", "")  # lo primero que dijo, su voz
                 # el primero que se vio se queda: si el narrador lo cambia luego, el analista no lo sigue
                 entry["pronombres"] = entry.get("pronombres") or seen.get("pronombres", "")
                 if turn not in entry["turnos"]:
@@ -1460,8 +1459,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 if entry.get("perfil"):
                     character.sections[PROFILE] = entry["perfil"]
                     character.sections[VOICE] = cast.voice(entry["perfil"])
-                if entry.get("frase"):
-                    character.sections[SAMPLE] = entry["frase"]
                 character.set_feelings(dict(feel.START))  # los propios de la historia se añaden al moverse
                 book.save(character)
                 characters.append(character)

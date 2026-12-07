@@ -81,3 +81,19 @@ def test_sugerir_nombres_pide_todos_del_genero_elegido():
 
     suggest_names(Fake(), {"pronombres": "ella", "generos": []})
     assert "Todos de mujer" in sent[0]
+
+
+@pytest.mark.revision
+def test_el_editor_de_dialogos_sabe_lo_ya_contado():
+    from fabula.models import revise
+    sent = []
+
+    class Fake:
+        def chat_json(self, messages, schema, **kw):
+            sent.append(messages[0].content)
+            return {"arreglos": [{"mal": "con el aire que sube", "bien": "mientras los demás trabajan"}]}
+
+    text = "—¿Vas a ir con ese cuaderno o vas a quedarte aquí, con el aire que sube?"
+    fixes = revise.review(Fake(), text, "Cojo la badila", "ella", "Teo te tiende una badila.")
+    assert revise.apply(text, fixes).endswith("mientras los demás trabajan?")
+    assert "Teo te tiende una badila." in sent[0] and "acaba de llegar" in sent[0]

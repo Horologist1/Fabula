@@ -8,7 +8,7 @@ con una API; algo más con un modelo local. Si falla, el turno se queda como est
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 
-MAX_FIXES = 4
+MAX_FIXES = 6  # editor de diálogos (Miguel, 7 dic): más arreglos y algo más largos, que una réplica clara ocupa más
 SCHEMA = {
     "type": "object",
     "properties": {"arreglos": {"type": "array", "items": {
@@ -17,11 +17,13 @@ SCHEMA = {
     "required": ["arreglos"],
 }
 PROMPT = """\
-Eres corrector de una novela interactiva escrita en segunda persona («tú» es el protagonista). Lee el turno frase \
-a frase y busca errores claros:
-- frases que no se entienden o no tienen sentido (también en boca de un personaje), y comparaciones absurdas;
-- réplicas de un personaje que suenan ingeniosas pero no dicen nada claro, o que nadie diría hablando («aquí las \
-apuestas se cruzan antes que las palabras»): cámbialas por lo que de verdad quiere decir, dicho llano y con su tono;
+Eres editor de una novela interactiva escrita en segunda persona («tú» es el protagonista). Lo más importante son \
+los diálogos: lee cada réplica como alguien que acaba de llegar y solo sabe lo que se ha contado.
+- Réplicas que no se entienden a la primera: medias palabras, cosas que dan por sabidas y nadie ha explicado, \
+imágenes raras («o vas a quedarte aquí, con el aire que sube»), frases con aire de refrán o que suenan ingeniosas \
+pero no dicen nada («aquí las apuestas se cruzan antes que las palabras»). Reescríbelas claras: lo que el personaje \
+quiere decir, con su tono, como lo diría una persona de verdad.
+- Lo mismo en la narración: frases bonitas que no dicen nada y comparaciones absurdas.
 - frases o actos del protagonista que el jugador no escribió («—Venimos a matricularla —anuncias»): «bien» vacío \
 para quitarlos;
 - la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
@@ -37,8 +39,10 @@ y «bien» (cómo debe quedar). Si todo está bien: [].
 GENDER = {"ella": "femenino (ella)", "él": "masculino (él)", "elle": "neutro (elle)"}
 
 
-def context(player: str = "", pronouns: str = "") -> str:
+def context(player: str = "", pronouns: str = "", before: str = "") -> str:
     lines = []
+    if before.strip():  # lo que ya se contó no hace falta explicarlo otra vez
+        lines.append(f"Final del turno anterior (ya contado): «…{before.strip()[-700:]}».")
     if player.strip():
         lines.append(f"El jugador acaba de escribir: «{player.strip()[:400]}». Una réplica que no cuadra con eso, "
                      "también es un error.")
@@ -47,14 +51,14 @@ def context(player: str = "", pronouns: str = "") -> str:
     return "".join(line + "\n" for line in lines)
 
 
-def review(client, narration: str, player: str = "", pronouns: str = "") -> list[tuple[str, str]]:
+def review(client, narration: str, player: str = "", pronouns: str = "", before: str = "") -> list[tuple[str, str]]:
     """[(mal, bien)] que de verdad están en el texto. Lanza OSError o ValueError si la IA falla."""
-    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE, context=context(player, pronouns))),
-                             Message("user", narration)], SCHEMA, max_tokens=400)
+    data = client.chat_json([Message("system", PROMPT.format(language=LANGUAGE, context=context(player, pronouns, before))),
+                             Message("user", narration)], SCHEMA, max_tokens=700)
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
     # «bien» vacío solo para quitar lo que el narrador puso en boca del protagonista (una réplica con «—»)
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
-            if (good or bad.lstrip().startswith("—")) and len(bad) <= 200 and len(good) <= 2 * len(bad) + 20]
+            if (good or bad.lstrip().startswith("—")) and len(bad) <= 300 and len(good) <= 3 * len(bad) + 40]
 
 
 def _fixes(data, narration: str, most: int) -> list[tuple[str, str]]:

@@ -95,10 +95,6 @@ button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
 .rate button.on { filter: none; border-color: var(--accent); }
 .rate input { flex: 1; min-width: 0; font-size: 0.8125rem; padding: 3px 8px; }
 .rate.failed input { border-color: #9b2c1f; }
-.rate-final { display: grid; gap: 6px; justify-items: center; padding: 10px 14px; }
-.rate-final .stars button { background: none; color: var(--muted); font-size: 1.4rem; padding: 0 3px; }
-.rate-final .stars button.on { color: var(--accent); }
-.rate-final textarea { width: min(420px, 90vw); }
 /* pensamientos de los personajes y avisos: se ven, pero no compiten con la narración */
 .thought { align-self: flex-start; max-width: 85%; padding: 6px 14px; font-style: italic; color: var(--muted); border-style: dashed; background: transparent; }
 .note { align-self: center; padding: 2px 12px; font-size: 0.8125rem; color: var(--muted); border: none; }
@@ -692,7 +688,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 #pcStep .sheet-box h4 { font: 600 1.05rem "Fraunces", Georgia, serif; }
 #pcBasics { display: grid; gap: 12px; }
 /* mientras creas la partida, en la cabecera solo lo que sirve aquí */
-body.creating #rateGame, body.creating #clear { display: none; }
+body.creating #clear { display: none; }
 #pcPortraitBox { display: flex; padding: 12px 14px; border-top: 1px solid var(--line); }
 #pcPortraitBox h4 { margin: 0 0 4px; }
 /* Globos de «?»: la idea arriba y, debajo, cada opción con su explicación en dos columnas */

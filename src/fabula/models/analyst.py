@@ -33,9 +33,9 @@ SCHEMA = {
             "type": "object",
             # los pronombres, al final: delante, algún modelo los repetía al principio de «quien»
             "properties": {"nombre": {"type": "string"}, "quien": {"type": "string"}, "aspecto": {"type": "string"},
-                           "quiere": {"type": "string"}, "frase": {"type": "string"},
+                           "quiere": {"type": "string"},
                            "pronombres": {"type": "string", "enum": ["ella", "él", "elle"]}},
-            "required": ["nombre", "quien", "aspecto", "quiere", "frase", "pronombres"],
+            "required": ["nombre", "quien", "aspecto", "quiere", "pronombres"],
         }},  # schema() le añade «hacia_ti» con los sentimientos de la historia
         "pensamiento": {"type": "object", "properties": {
             "tono": {"type": "string", "enum": ["+", "-", "="]}, "texto": {"type": "string"},
@@ -80,7 +80,7 @@ Analizas un turno de una historia interactiva. El jugador es «tú»{player} y n
 Devuelve solo JSON:
 - presentes: cada personaje con nombre propio que aparece en el turno (sin el jugador), con \
 quien (quién es, menos de 12 palabras), aspecto (edad aproximada, género, complexión, pelo, ropa completa: lo que la narración diga o deje claro; si no, \
-""), quiere (qué desea, si se intuye; si no, ""), frase (una frase que dice en el turno, copiada; si no habla, ""), pronombres (solo «ella», «él» o «elle», según cómo le nombra \
+""), quiere (qué desea, si se intuye; si no, ""), pronombres (solo «ella», «él» o «elle», según cómo le nombra \
 la narración){known} y hacia_ti: para cada \
 sentimiento hacia el jugador ({feelings}), «+» si lo ocurrido en este turno lo aumenta, «-» si lo reduce, \
 «=» si no cambia. Juzga con los ojos de cada personaje: por cómo le ha tratado el jugador y por lo que ha pasado, \
@@ -209,7 +209,6 @@ def parse(data: dict, thinker: str | None) -> Analysis:
             present.append({"nombre": name, "pronombres": pronouns, "quien": _cut(item.get("quien", ""), 20),
                             "aspecto": _cut(item.get("aspecto", ""), 25),
                             "quiere": _cut(item.get("quiere", ""), 20),
-                            "frase": _cut(item.get("frase", ""), 25),
                             "hacia_ti": {k.lower(): v for k, v in towards.items() if v in ("+", "-")}})
     thought = None
     raw = data.get("pensamiento") or {}
@@ -282,8 +281,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            moment=moment or "sin datos", special=relics.RULE,
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            carried=carried or "nada que conste", hands=hands or "nada que conste",
-                           # quien, aspecto, quiere y frase de quien ya tiene ficha no se usan: que no gaste en escribirlos
-                           known=(f'. Ya tienen ficha ({", ".join(known)}): para ellos, quien, aspecto, quiere y frase ""')
+                           # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos
+                           known=(f'. Ya tienen ficha ({", ".join(known)}): para ellos, quien, aspecto y quiere ""')
                            if known else "",
                            compasses=(" Brújulas: " + "; ".join(f"{n}: {c}" for n, c in compasses) + ".")
                            if compasses else "",

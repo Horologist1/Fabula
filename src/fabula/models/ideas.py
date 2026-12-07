@@ -147,11 +147,11 @@ QUIRK_SEEDS = ["nunca se sienta de espaldas a una puerta", "tararea cuando mient
                "nunca termina una comida", "colecciona palabras raras", "mira el cielo antes de decidir"]
 
 
-SPEECH_SEEDS = ["frases cortas y secas", "repite la última palabra que oye", "contesta con preguntas", "palabras de su oficio",
-                "diminutivos para todo", "formalidad excesiva", "palabrotas ingeniosas", "silencios largos",
-                "bromas a destiempo", "habla muy deprisa", "nombra a su familia a cada rato", "exagera todo", "susurra",
-                "termina las frases de los demás", "habla de sí en tercera persona", "metáforas de cocina",
-                "cuenta historias que no vienen a cuento", "promete mucho", "nunca dice que no"]
+# cómo habla: registro y ritmo, claros (sin tics ni metáforas: daban diálogos sin sentido, partida de Nora, 7 dic)
+SPEECH_SEEDS = ["frases cortas y secas", "habla mucho y deprisa", "formal y educado", "llano y directo", "tacos sueltos",
+                "bromista", "habla poco", "pregunta mucho", "cariñoso", "seco con los extraños", "habla despacio",
+                "manda más que pide", "se disculpa a menudo", "va al grano", "le cuesta decir lo que siente",
+                "tono de calle", "ceremonioso", "nervioso, se atropella"]
 
 
 SECRET_SEEDS = ["lo que todos creen un accidente fue planeado", "dos bandos enfrentados comparten un origen",

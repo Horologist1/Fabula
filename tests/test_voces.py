@@ -1,7 +1,8 @@
 """Cada personaje habla a su manera (Miguel, 7 dic: «¿podemos mejorar la manera de hablar de los PJ?»).
 
-Tres piezas: los rostros nacen con «Habla» y una frase suya; los secundarios toman la voz de su figura del tarot y la
-primera frase que dijeron; y la voz del narrador es para la narración, no para los diálogos."""
+Tres piezas: los rostros nacen con «Habla»; los secundarios toman la voz de su figura del tarot; y la voz del narrador
+es para la narración, no para los diálogos. La frase de ejemplo se quitó (partida de Nora: daba frases con aire de
+refrán), aunque las fichas que ya la tienen la conservan sin enseñarla."""
 import random
 
 import pytest
@@ -13,9 +14,9 @@ from tests.test_chat import ARIA, WorldClient, analysis, make, play
 
 
 def test_la_ficha_en_escena_dice_como_habla_y_fuera_de_escena_no():
-    c = Character("Nela", "cazadora de ecos", {VOICE: "seca, frases cortas", SAMPLE: "«No me sigas.»"})
+    c = Character("Nela", "cazadora de ecos", {VOICE: "seca, frases cortas", SAMPLE: "El valle no olvida."})
     card = c.card("")
-    assert "Habla: seca, frases cortas" in card and "«No me sigas.»" in card and "««" not in card
+    assert "Habla: seca, frases cortas" in card and "valle" not in card
     assert "Habla" not in c.line()  # fuera de escena no gasta
 
 
@@ -36,16 +37,16 @@ def test_los_rostros_nacen_con_su_voz_y_el_mundo_la_pide(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
-    assert "habla (cómo habla" in client.world_prompt and "sin refranes" in client.world_prompt
-    assert {"habla", "frase"} <= set(client.world_schema["properties"]["rostro_cambia"]["required"])
+    assert "habla (cómo habla" in client.world_prompt and "sin muletillas" in client.world_prompt
+    required = client.world_schema["properties"]["rostro_cambia"]["required"]
+    assert "habla" in required and "frase" not in required
     bram = next(c for c in controller.story(conv.id).characters.all() if c.name == "Bram")
-    assert bram.sections[VOICE].startswith("llano y pausado") and "campana" in bram.sections[SAMPLE]
+    assert bram.sections[VOICE].startswith("llano y pausado") and SAMPLE not in bram.sections
 
 
-def test_un_secundario_nuevo_guarda_su_voz_y_lo_primero_que_dijo(tmp_path):
+def test_un_secundario_nuevo_guarda_su_voz(tmp_path):
     seen = {"nombre": "Ilse", "quien": "barquera", "quiere": "", "aspecto": "", "pronombres": "ella"}
-    client = WorldClient([analysis(presentes=[seen | {"frase": "¡Sube, que se va la marea!"}]),
-                          analysis(presentes=[seen | {"frase": "Otra cosa."}])] + [analysis()] * 3)
+    client = WorldClient([analysis(presentes=[seen]), analysis(presentes=[seen])] + [analysis()] * 3)
     controller, _ = make(tmp_path, client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
@@ -54,7 +55,7 @@ def test_un_secundario_nuevo_guarda_su_voz_y_lo_primero_que_dijo(tmp_path):
         play(controller, conv.id, f"Hago algo {i}")
     ilse = next(c for c in controller.story(conv.id).characters.all() if c.name == "Ilse")
     assert ilse.sections[VOICE] == cast.voice(ilse.sections[PROFILE])
-    assert ilse.sections[SAMPLE] == "¡Sube, que se va la marea!"
+    assert SAMPLE not in ilse.sections
 
 
 @pytest.mark.revision

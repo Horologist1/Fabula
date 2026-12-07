@@ -68,7 +68,7 @@ def voice(card: str) -> str:
 
 def narrator_line(card: str) -> str:
     return (f"Si aparece alguien nuevo con nombre, que sea así (dale su propio oficio y manías, sin nombrar "
-            f"ninguna carta): {profile(card)}. Habla así: {voice(card)}, con palabras de su oficio y su edad."
+            f"ninguna carta): {profile(card)}. Habla así: {voice(card)}."
             ) if profile(card) else ""
 
 

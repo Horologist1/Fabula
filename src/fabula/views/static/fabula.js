@@ -47,7 +47,7 @@ async function refreshList() {
   }));
   if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
   $("deleteAll").hidden = !items.length;
-  $("clear").hidden = $("folder").hidden = $("rateGame").hidden = !items.some((c) => c.id === currentId);
+  $("clear").hidden = $("folder").hidden = !items.some((c) => c.id === currentId);
 }
 
 // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
@@ -1452,7 +1452,7 @@ async function openConversation(id) {
   ended = false;
   showInfluence(conv.influencia);
   portraitsOn = !!conv.imagenes;
-  if (conv.terminada) endStory(false);
+  if (conv.terminada) endStory();
   else if (conv.mejora) showImprovement(conv.mejora, conv.fin_aventura);
   else if (conv.fin_aventura) showAdventureEnd();
   try { ratings = { id, ...(await (await api("GET", "/conversations/" + id + "/valoraciones")).json()) }; }
@@ -2149,13 +2149,13 @@ async function paintPortraits() {
 }
 
 // la partida ha terminado (final dramático o epílogo): ya no se escribe
-function endStory(askRating = true) {
+function endStory() {
   form.hidden = true;
   ended = true;
   $("influence").hidden = true;
   trialBox.hidden = true;
   bubble("note", "La historia ha terminado. Puedes releerla, consultar las fichas o empezar una nueva partida.");
-  if (askRating && !ratingsOf(currentId).final) showGameRating();
+  // la valoración de la partida ya no se ofrece en la vista (Miguel, 7 dic: solo la usan las pruebas, por la API)
 }
 
 // --- valoraciones (models/feedback.py): 👍/👎 con nota en cada turno y estrellas al final de la partida ---
@@ -2208,50 +2208,6 @@ function rateBar(div) {
   paint();
   bar.append(up, down, note);
   div.append(bar);
-}
-
-function showGameRating() {
-  if (currentId === null) return;
-  log.querySelector(".rate-final")?.remove();
-  const id = currentId, saved = ratingsOf(id).final || {};
-  let stars = saved.estrellas || 0;
-  const box = el("div", "msg note rate-final");
-  const buttons = [1, 2, 3, 4, 5].map((n) => {
-    const b = el("button", null, "★");
-    b.type = "button";
-    b.title = n + (n === 1 ? " estrella" : " estrellas");
-    b.setAttribute("aria-label", b.title);
-    b.onclick = () => { stars = n; paint(); };
-    return b;
-  });
-  const paint = () => buttons.forEach((b, i) => b.classList.toggle("on", i < stars));
-  const row = el("div", "stars");
-  row.append(...buttons);
-  const comment = el("textarea");
-  comment.rows = 2;
-  comment.maxLength = 1000;
-  comment.placeholder = "Lo que más te ha gustado y lo que menos (opcional)";
-  comment.setAttribute("aria-label", "Comentario sobre la partida");
-  comment.value = saved.comentario || "";
-  const status = el("small");
-  const ok = el("button", null, "Guardar valoración");
-  ok.type = "button";
-  ok.onclick = async () => {
-    if (!stars) { status.textContent = "Elige de 1 a 5 estrellas."; return; }
-    const comentario = comment.value.trim();
-    try {
-      await api("POST", "/conversations/" + id + "/valoracion-final", { estrellas: stars, comentario });
-      ratingsOf(id).final = { estrellas: stars, comentario };
-      status.textContent = "Valoración guardada.";
-    } catch (err) {
-      status.textContent = "No se pudo guardar (" + err.message + ").";
-    }
-  };
-  paint();
-  box.append(el("p", null, "¿Qué te ha parecido la partida?"), row, comment, ok, status);
-  log.append(box);
-  log.scrollTop = log.scrollHeight;
-  buttons[Math.max(stars, 1) - 1].focus();
 }
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -3104,7 +3060,6 @@ text.addEventListener("keydown", (e) => {
 $("new").onclick = newConversation;
 $("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
-$("rateGame").onclick = showGameRating;
 $("openFolder").onclick = openFolder;
 $("deleteAll").onclick = deleteAll;
 $("menu").onclick = () => {

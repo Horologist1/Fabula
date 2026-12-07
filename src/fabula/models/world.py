@@ -191,11 +191,11 @@ _TEXT = {"type": "string"}
 # los pronombres de cada personaje, aparte del aspecto: si el aspecto no lo dejaba claro, el retrato podía salir
 # del otro género
 PRONOUN_VALUES = ["ella", "él", "elle"]
-_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "edad", "oficio", "contigo", "quien", "habla", "frase",
+_PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "edad", "oficio", "contigo", "quien", "habla",
                                                                   "aspecto", "aparenta", "quiere", "oculta", "brujula")},
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
-           "required": ["nombre", "edad", "oficio", "contigo", "quien", "habla", "frase", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
+           "required": ["nombre", "edad", "oficio", "contigo", "quien", "habla", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -316,12 +316,13 @@ def cliches(setup: dict, seeded: list[str] = ()) -> str:
 
 
 # Cómo habla cada rostro (Miguel, 7 dic: «que los personajes hablen distinto»). Con un modelo pequeño todos acababan
-# hablando como el narrador: cada uno nace con 2-3 rasgos de habla y una frase suya de ejemplo, que el narrador solo
-# recibe mientras está en escena (Character.card). Sin refranes: el narrador los tiene prohibidos
+# hablando como el narrador: cada uno nace con 2-3 rasgos de habla, que el narrador solo recibe mientras está en escena
+# (Character.card). Sin frase de ejemplo ni muletillas: daban frases con aire de refrán («el valle no olvida…») y tics
+# («mira bien», «¿te importa?» para todo) en la partida de Nora
 def voice_rule() -> str:
     return ("habla (cómo habla, según su carácter, oficio y edad: 2 o 3 rasgos, como registro formal, llano o de "
-            f"calle, frases cortas o largas y una expresión corriente suya; menos de 15 palabras; ideas: {_sample(SPEECH_SEEDS, 3)}; "
-            "distinta en cada rostro); frase (algo que diría, con esa voz, de menos de 20 palabras; sin refranes)")
+            f"calle, frases cortas o largas; menos de 15 palabras; ideas: {_sample(SPEECH_SEEDS, 3)}; distinta en "
+            "cada rostro; sin muletillas ni frases hechas)")
 
 
 def world_voice(setup: dict) -> str:
@@ -999,7 +1000,7 @@ def _person(data, role: str) -> dict | None:
     person = {"nombre": name, "papel": role}
     if data.get("pronombres") in PRONOUN_VALUES:
         person["pronombres"] = data["pronombres"]
-    for key, words in (("edad", 3), ("oficio", 8), ("contigo", 10), ("quien", 35), ("habla", 18), ("frase", 25), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40),
+    for key, words in (("edad", 3), ("oficio", 8), ("contigo", 10), ("quien", 35), ("habla", 18), ("aspecto", 40), ("aparenta", 25), ("quiere", 25), ("oculta", 30), ("choque", 40),
                        ("brujula", 20)):
         if data.get(key):
             person[key] = _text(data[key], words)
@@ -1485,7 +1486,7 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo y de su género: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), habla y frase (cómo habla y algo que diría; si ya existe, cópialos), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
+si ya existe, cópialo), habla (cómo habla; si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
 palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).

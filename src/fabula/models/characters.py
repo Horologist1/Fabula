@@ -28,7 +28,8 @@ ROLE, HIDES, CLASH = "Papel", "Oculta", "Choca contigo"  # rostros e interés ro
 PRONOUNS = "Pronombres"  # si se eligieron (el interés romántico): el narrador concuerda el género con ellos
 LOOKS = "Aspecto"    # lo físico (cuerpo, ropa, un rasgo); la descripción de arriba es quién es y su carácter
 SEEMS = "Aparenta"   # la fachada: lo que muestra a los demás (lo que siente y oculta va en Contigo y Oculta)
-# cómo habla y una frase suya de ejemplo (Miguel, 7 dic): el narrador las ve solo mientras está en escena (card)
+# cómo habla (Miguel, 7 dic): el narrador lo ve solo mientras está en escena (card). «Frase» (una suya de ejemplo) ya
+# no se pide ni se enseña: daba frases con aire de refrán; se queda el nombre por las fichas que ya la tienen
 VOICE, SAMPLE = "Habla", "Frase"
 PROFILE = "Perfil"   # secundarios: su figura del tarot («Reina de Espadas»), ver cast.py
 COMPASS = "Brújula"  # lo que aprueba y lo que no soporta: juzga tus actos con ella (rostros; ver facts.py)
@@ -151,8 +152,6 @@ class Character:
                 lines.append(f"Perfil: {text}")
         if voice := self.voice():
             lines.append(f"Habla: {voice}")
-        if sample := self.sections.get(SAMPLE, "").strip(' «»"'):
-            lines.append(f"Suena así (no lo copies): «{sample}»")
         if feelings_text:
             lines.append(feelings_text)
         lines += [f"Ha pensado: {t}" for t in self.thoughts[:THOUGHTS_SENT]]
