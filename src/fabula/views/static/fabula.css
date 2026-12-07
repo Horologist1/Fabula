@@ -724,3 +724,5 @@ form.free .reading-num { background: var(--alt); }
 .persona-line { display: flex; gap: 12px; align-items: center; }
 .persona-line .reading-row { flex: 1; }
 .reading-row p { margin: 0 !important; }
+#pcLooks { display: grid; gap: 8px; }
+#pcLooks[hidden] { display: none; }

@@ -730,8 +730,8 @@ const personaPick = inWorld("personaPick");
 const personaHome = () => inWorld("playerSheet").before(personaPick);
 function showPlayerSheet(sheet) {
   const box = inWorld("playerSheet");
-  box.hidden = !sheet?.aptitudes?.length;
-  if (box.hidden) return personaHome();
+  box.hidden = inWorld("pcLooks").hidden = !sheet?.aptitudes?.length;
+  if (box.hidden) { inWorld("pcLooks").replaceChildren(); return personaHome(); }
   const grid = el("div", "aptitudes"), left = el("small", "points-left");
   const points = [];
   for (const a of sheet.aptitudes) {
@@ -781,8 +781,10 @@ function showPlayerSheet(sheet) {
   // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
   const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
   being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, 3), pcSpread);
-  stats.append(el("h4", null, "Tu ficha"), grid, left, ...defs.slice(3), describe);
+  stats.append(el("h4", null, "Tu ficha"), grid, left);
   box.replaceChildren(being, stats);
+  // tu descripción, arriba en «Lo básico» con «Proponer descripción» (Miguel, 7 dic), lejos del retrato
+  inWorld("pcLooks").replaceChildren(...defs.slice(3), describe);
   count();
 }
 
@@ -888,7 +890,7 @@ function collectPlayer() {
     nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
     personalidad: pcPersona,
   };
-  sheet.querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
+  inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
   if (!sheet.hidden) {
     pc.puntos = [...sheet.querySelectorAll('input[type="number"]')].map((i) => Number(i.value));
     pc.descripciones = [...sheet.querySelectorAll("input[data-note]")].map((i) => i.value.trim());
@@ -901,7 +903,7 @@ function applyPlayer(pc) {
   if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
   inWorld("pcWho").value = pc.quien || "";
   if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
-  sheet.querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
+  inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
   const points = [...sheet.querySelectorAll('input[type="number"]')];
   if (pc.puntos?.length === points.length) {
     points.forEach((p, n) => { p.value = pc.puntos[n]; });
@@ -1071,7 +1073,7 @@ async function createWorld() {
   const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
   buttons.forEach((b) => { b.disabled = true; });
   inWorld("worldSpread").hidden = true;
-  inWorld("playerSheet").hidden = inWorld("worldFaces").hidden = true;
+  inWorld("playerSheet").hidden = inWorld("pcLooks").hidden = inWorld("worldFaces").hidden = true;
   const timer = showWorldProgress(), id = currentId, setupNow = lastSetup;
   try {
     const request = api("POST", "/conversations/" + id + "/world").then((r) => r.json());
@@ -1269,7 +1271,7 @@ async function proposeLooks(button) {  // la IA escribe tu aspecto según el mun
   try {
     await savePlayer();
     const { descripcion } = await (await api("POST", "/conversations/" + currentId + "/descripcion")).json();
-    if (descripcion) inWorld("playerSheet").querySelector('[data-definer="aspecto"]').value = descripcion;
+    if (descripcion) inWorld("pcLooks").querySelector('[data-definer="aspecto"]').value = descripcion;
   } catch (err) {
     alert("No se pudo proponer la descripción (" + err.message + ").");
   } finally {
@@ -1338,7 +1340,7 @@ function playerSoFar() {
   if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
   if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
   if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
-  inWorld("playerSheet").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
+  inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
   return pc;
 }
 
