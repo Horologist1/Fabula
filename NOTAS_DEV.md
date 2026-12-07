@@ -875,3 +875,6 @@ elemento y el «cerrar todos antes del clímax» de la sección anterior.
 - **Combinados.** `cast_roles` combina un elemento de personaje sin hueco libre con el rostro de su primera preferencia
   (dos como mucho: «mentor+aliado»); `cast_keys` da {elemento: rostro}. El interés romántico ya es uno de los rostros,
   así que un mentor o un rival pueden serlo.
+- **En el resumen del mundo** (Miguel: «que quede claro»): «Tu meta final» va la primera y a la vista (antes,
+  tapada); debajo, cómo va la historia según la duración (`STORY_SHAPES` en fabula.js, solo con `forma` 3, que
+  `public_view` ahora envía) y qué son los elementos. En «Tu tirada»: la carta que abre cada acto trae su elemento.

@@ -756,6 +756,12 @@ const ACT_USES = {
   acto2: "Se volverá a leer al empezar el acto II, para escribir el nudo.",
   acto3: "Ha inspirado la meta final, y se volverá a leer al empezar el acto III.",
 };
+// cómo va la historia según la duración (world.ACTS, forma 3)
+const STORY_SHAPES = {
+  corta: ["Un acto", "2 misiones → un giro → 1 misión → el final."],
+  media: ["Dos actos", "2 misiones → un giro → 3 misiones → el final."],
+  larga: ["Tres actos", "3 misiones → algo cambia → 5 misiones (con una revelación) → un giro → 2 misiones → el final."],
+};
 function actsView(cards) {
   const list = el("div", "wv-acts");
   for (const c of cards) {
@@ -807,28 +813,30 @@ function worldView(m, acts = [], story = null) {
   const [where, ...firstGoal] = (m.inicio || "").split(": ");
   const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
+  for (const [k, v] of [["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
                         ["Por qué", up(m.motivo)],
-                        ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")],
-                        ["La meta final", up(m.objetivo_final)]])
-    if (v) {  // la meta final, tapada: se descubre jugando
-      const dd = el("dd");
-      dd.append(k === "La meta final" ? spoiler(v) : v);
-      list.append(el("dt", null, k), dd);
-    }
+                        ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")]])
+    if (v) list.append(el("dt", null, k), el("dd", null, v));  // la meta final, a la vista y la primera: todo va hacia ella (Miguel)
+  // cómo va la historia (forma 3, Miguel): los actos según la duración, y qué son los elementos
+  const shape = m.forma === "3" && !m.rumores && STORY_SHAPES[lastSetup.duracion];
+  const how = shape && el("div", "wv-shape");
+  if (how) how.append(el("b", null, shape[0]), el("span", null, shape[1]),
+                      el("small", "wv-hint", "Cada misión es un paso hacia tu meta final. Los elementos de la historia "
+                        + "(un mentor, un rival, un aliado…) son personas o cosas que puedes usar, o que se te "
+                        + "interponen, no historias aparte. Los que tengas los verás en «Lo que tienes»."));
   // modo libre: en vez de misión y meta, los rumores que corren (cada uno, de una carta de tu tirada)
   const heard = m.rumores && el("ul", "wv-rumors");
   for (const r of m.rumores || []) heard.append(el("li", null, r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : "")));
   // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
   box.append(section("Tu aventura", m.rumores ? "Así arranca. No hay misión ni final: la historia va donde la lleves."
-                                              : "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list,
+                                              : "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list, how,
                      heard && el("b", "wv-rumors-title", "Rumores que corren"), heard));
   // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
   if (story?.tirada?.length || acts.length) {
     const table = story?.tirada?.length
       ? spreadTable(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media") : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión; las que traen un elemento de la historia lo llevan debajo. Tres de ellas abren los actos:", ...table,
+                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión. La que abre cada acto trae además un elemento de la historia (lo llevan debajo):", ...table,
                        acts.length && actsView(acts)));
   }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));

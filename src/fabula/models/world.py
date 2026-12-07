@@ -1712,7 +1712,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
             "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": world.get("rostro_mision", ""),
             "comienzo": starts.name(world.get("comienzo", "")),
-            "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world)}
+            "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world),
+            "forma": world.get("forma", "")}  # la página explica los actos solo en la forma 3
 
 
 def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
