@@ -2762,6 +2762,12 @@ function learnNames(data) {
     const last = lastOf(c.nombre);  // «Valdés» (o «la señora Valdés») por «Mira Valdés»
     if (last.length >= 4 && lasts[last] === 1 && /^\p{Lu}/u.test(last)) add(exact, last, key);
   }
+  for (const m of data.mencionados || []) {  // solo nombrados de pasada: aún sin ficha
+    const key = "m:" + m.nombre;
+    if (exact[m.nombre]) continue;
+    info[key] = { titulo: m.nombre, tipo: "Solo le han nombrado", lineas: [m.dicho] };
+    add(exact, m.nombre, key);
+  }
   for (const p of data.lugares || []) {
     const key = "l:" + p.nombre;
     info[key] = { titulo: p.nombre, tipo: "Lugar", lineas: [p.descripcion,
@@ -2807,7 +2813,7 @@ function markNames(root) {
 // clic en un nombre: se abre su ficha en el panel (personajes, lugares o la tuya en Mundo)
 async function openNameSheet(key) {
   const n = names.info[key];
-  if (!n || currentId === null) return;
+  if (!n || currentId === null || key[0] === "m") return;  // sin ficha todavía
   sheetsTab = key === "pc" ? "mundo" : key[0] === "l" ? "lugares" : "personajes";
   $("sheets").hidden = false;
   hideCardTip();

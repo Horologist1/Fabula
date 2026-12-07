@@ -122,3 +122,21 @@ def test_cada_rostro_tiene_su_brujula_y_juzga_con_ella(tmp_path):
     play(controller, conv.id, "Le cuento al guardia lo que vi")
     assert "Brújulas: Orsk: aprueba la astucia; no soporta a los chivatos." in client.analyst_calls[-1]
     assert "el mismo acto puede agradar a uno y ofender a otro" in client.analyst_calls[-1]
+
+
+def test_quien_solo_se_nombra_queda_como_mencionado(tmp_path):
+    assert parse_analysis({"nombrados": [{"nombre": "Pablo", "dicho": "tu hermano, murió en el mar"}, "raro"]},
+                          None).mentioned == [("Pablo", "tu hermano, murió en el mar")]
+    client = StoryClient([
+        analysis(presentes=[{"nombre": "Mira", "quien": "posadera"}]) | {
+            "nombrados": [{"nombre": "Orsk", "dicho": "el capitán que manda en el puerto"},
+                          {"nombre": "Mira", "dicho": "la posadera"}]},
+        analysis(presentes=[{"nombre": "Orsk", "quien": "capitán"}]),
+    ])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    play(controller, conv.id, "Pregunto a Mira quién manda aquí")
+    sheets = controller.sheets(conv.id)
+    assert sheets["mencionados"] == [{"nombre": "Orsk", "dicho": "el capitán que manda en el puerto"}]  # Mira está en escena
+    play(controller, conv.id, "Voy a ver a Orsk")
+    assert controller.sheets(conv.id)["mencionados"] == []  # ya tiene ficha: deja de ser «mencionado»

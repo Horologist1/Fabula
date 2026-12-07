@@ -61,10 +61,12 @@ SCHEMA = {
         "objetos": {"type": "array", "items": {"type": "string"}},
         "plazo": {"type": "string"},
         "momento": {"type": "string"},
+        "nombrados": {"type": "array", "items": {"type": "object", "properties": {
+            "nombre": {"type": "string"}, "dicho": {"type": "string"}}, "required": ["nombre", "dicho"]}},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
-                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento"],
+                 "lazos", "consigues", "pierdes", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
 
 PROMPT = """\
@@ -115,6 +117,8 @@ dicho claro: quién, qué, dónde), una frase cada uno con quién lo dijo o dón
 consejos. Como mucho dos; casi siempre [].
 - objetos: objetos que importan en la escena y se describen por primera vez, con su material o rasgo, en menos de \
 8 palabras («el esquema dibujado con carbón»). Como mucho dos; casi siempre [].
+- nombrados: personas con nombre propio que se nombran pero NO están en la escena (ni el jugador), con dicho: lo \
+que la narración cuenta de ellas, en menos de 12 palabras. Casi siempre [].
 - plazo: {deadline}
 - momento: el día y la hora en que acaba la escena, en pocas palabras («martes, al anochecer»), según la narración; \
 si no lo dice, «{moment}».
@@ -168,6 +172,7 @@ class Analysis:
     objects: list[str] = field(default_factory=list)     # objetos de la escena con cómo son (state "objetos")
     deadline: str = ""                   # un plazo nuevo para lo que busca el jugador (state "plazo")
     moment: str = ""                     # día y hora al acabar la escena (state "momento")
+    mentioned: list[tuple[str, str]] = field(default_factory=list)  # (nombre, lo dicho) de quien solo se nombra
 
 
 def _clean_name(value) -> str:
@@ -222,7 +227,10 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     _strings(data.get("pistas"), CHRONICLE_WORDS, 2),
                     _strings(data.get("objetos"), 10, 2),
                     _cut(data.get("plazo") or "", 12).rstrip(".") if isinstance(data.get("plazo"), str) else "",
-                    _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "")
+                    _cut(data.get("momento") or "", 8).rstrip(".") if isinstance(data.get("momento"), str) else "",
+                    [(n, _cut(m.get("dicho", ""), 14).rstrip(".")) for m in (data.get("nombrados") or [])[:4]
+                     if isinstance(m, dict) and (n := _clean_name(m.get("nombre", "")))]
+                    if isinstance(data.get("nombrados"), list) else [])
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:

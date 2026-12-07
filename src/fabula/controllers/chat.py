@@ -53,6 +53,7 @@ OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que hay
 CLIMAX_TURN_LIMIT = 20   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
+MENTIONED_MAX = 30  # nombrados de pasada que se recuerdan (los últimos)
 KNOWN_AFTER = 3  # escenas con un rostro para que su ficha diga lo que quiere y cómo choca contigo
 WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
 SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
@@ -512,6 +513,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         step = steps[min(state.get("paso", 0), len(steps) - 1)][0] if steps else ""
         return {"protagonista": player if setup else None, "mundo": world or None, "personajes": characters,
                 "por_conocer": unknown,
+                # nombrados de pasada, aún sin ficha a la vista: solo lo que ha dicho de ellos el relato
+                "mencionados": [{"nombre": n, "dicho": d} for n, d in state.get("nombrados", {}).items()
+                                if n not in {c["nombre"] for c in characters}],
                 "tirada": self._spread_view(state.get("tirada", []), setup), "etiquetas": titles(setup),
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
@@ -967,6 +971,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                        [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead])
         for name in analysis.dead:
             messages.append(("note", f"Ha muerto: **{canon(name)}**"))
+        # quien solo se nombra (sin escena): una ficha corta de «mencionado» para el relato; la de verdad, al aparecer
+        said = state.get("nombrados", {})
+        for name, what in analysis.mentioned:
+            if canon(name) not in state["presentes"] + [canon(p["nombre"]) for p in analysis.present] and what:  # un rostro aún oculto, también: es lo que dijo el relato
+                said[canon(name)] = what
+        for name in state["presentes"] + [p["nombre"] for p in analysis.present]:  # ya en escena: tendrá su ficha
+            said.pop(canon(name), None)
+        if said or "nombrados" in state:
+            state["nombrados"] = dict(list(said.items())[-MENTIONED_MAX:])
         if analysis.clues:
             state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
         if analysis.deadline and not state.get("plazo"):  # el plazo del arranque, que antes se evaporaba
