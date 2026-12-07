@@ -395,6 +395,10 @@ const stepPersona = (d) => {
   const next = at < 0 ? (d > 0 ? 0 : PERSONAS.length - 1) : (at + d + PERSONAS.length) % PERSONAS.length;
   showPersona(PERSONAS[next].carta);
 };
+inWorld("pcPortraitTurnOn").onclick = () => {  // vuelve al formulario con «Imágenes» a la vista; retratos no cambia el mundo
+  worldCard.remove(); showStorySetup(true);
+  $("portraits").closest("section").scrollIntoView({ block: "center" });
+};
 inWorld("personaPrev").onclick = () => { personaPicked = true; stepPersona(-1); };
 inWorld("personaNext").onclick = () => { personaPicked = true; stepPersona(1); };
 inWorld("personaRoll").onclick = () => {
@@ -776,12 +780,8 @@ function showPlayerSheet(sheet) {
   describe.onclick = () => proposeLooks(describe);
   // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
   const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
-  being.append(el("h4", null, "Tu forma de ser"),
-               el("small", null, "Quién eres por dentro: tu carta y tres frases. Escríbelas a tu manera o tira el dado ⚄."),
-               personaPick, ...defs.slice(0, 3), pcSpread);
-  stats.append(el("h4", null, "Tu ficha"), el("small", null, "Tus puntos para las pruebas y tu aspecto. "
-                                  + "Si pulsas «Regenerar mundo», lo que hayas cambiado se conserva."),
-               grid, left, ...defs.slice(3), describe);
+  being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, 3), pcSpread);
+  stats.append(el("h4", null, "Tu ficha"), grid, left, ...defs.slice(3), describe);
   box.replaceChildren(being, stats);
   count();
 }
@@ -1152,8 +1152,9 @@ function showPhase(next) {
     // pintar tu retrato, solo si marcaste «Con retratos» al principio (Miguel); poner una imagen tuya, siempre
     const paints = lastSetup.imagenes === "sí";
     inWorld("pcPaint").hidden = !paints;
-    inWorld("pcPortraitHint").textContent = paints ? "Se pinta con tu descripción, o pon tú una imagen."
-      : "Si quieres, pon una imagen tuya.";
+    // sin «Con retratos», avisa de por qué no hay «Pintar mi retrato» (Miguel, 7 dic); sin motor de imágenes, no hay enlace
+    inWorld("pcPortraitOff").hidden = paints;
+    inWorld("pcPortraitTurnOn").hidden = !imagesReady;
     inWorld("pcName").focus();
   }
   if (next === "resumen") paintBeforeStart();

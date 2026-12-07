@@ -51,11 +51,10 @@
       <h3 class="step">Tu idea <small>(opcional: si la dejas vacía, es sorpresa)</small></h3>
       <label class="concept"><span>¿De qué va tu historia?</span>
         <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
-        <small>Si la escribes, el mundo se construye alrededor de esta idea y las opciones de abajo la afinan.</small>
       </label>
     </section>
     <section class="step-box">
-      <h3 class="step">Narrador y tono <small>(narrador: cómo se cuenta · tono: qué tipo de historia)</small></h3>
+      <h3 class="step">Narrador y tono</h3>
       <fieldset>
         <legend>Narrador</legend>
         <div class="genres" id="narrator"></div>
@@ -82,7 +81,7 @@
       </label>
     </section>
     <section class="step-box">
-      <h3 class="step">Historia <small>(qué pasa)</small></h3>
+      <h3 class="step">Historia</h3>
       <fieldset>
         <legend>Trama <small>(obligatoria: de qué va la aventura, como misterio, venganza o romance; hasta 2: la primera manda y la segunda le da un toque)</small></legend>
         <div class="genres" id="genres"></div>
@@ -125,7 +124,7 @@
     </section>
     <!-- apartado propio (Miguel, 7 dic): antes era un recuadro de otro color dentro de Historia -->
     <section class="step-box" id="rulesBox">
-      <h3 class="step">Reglas y elementos <small>(cómo se juega y qué trae tu tirada)</small></h3>
+      <h3 class="step">Reglas y elementos</h3>
       <div class="rules-checks">
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(cuando haces algo arriesgado, se resuelve con cartas; desmárcalo si solo quieres narración)</small></span>
@@ -154,7 +153,7 @@
       </details>
     </section>
     <section class="step-box">
-      <h3 class="step">Romance <small>(quién te atrae)</small></h3>
+      <h3 class="step">Romance</h3>
       <p id="minorRomance" class="minor-note" hidden>Con un personaje de 14 a 17 años no hay romance ni obsesiones.</p>
       <div id="romanceBox">
       <!-- las dos casillas juntas (Miguel, 7 dic) -->
@@ -190,7 +189,7 @@
       <div class="name-roll"><button type="button" class="ghost" id="storyAgain">Hacer tirada</button></div>
     </section>
     <section class="step-box">
-      <h3 class="step">Imágenes <small>(retratos de los personajes)</small></h3>
+      <h3 class="step">Imágenes</h3>
       <!-- las dos casillas en una línea (Miguel, 7 dic) -->
       <div class="rules-checks">
         <label class="check" id="portraitsOption"><input type="checkbox" id="portraits" disabled>
@@ -236,14 +235,14 @@
       <div id="worldFaces" class="spread" hidden></div>
     </div>
     <section class="step-box" id="pcStep" hidden>
-      <h3 class="step">Tu personaje <small>(quién eres en este mundo)</small></h3>
+      <h3 class="step">Tu personaje</h3>
       <!-- paneles numerados como el resto del creador (Miguel, 7 dic): lo básico, tu forma de ser, tu ficha, tu retrato -->
       <section class="sheet-box" id="pcBasics">
         <h4>Lo básico</h4>
         <div class="row">
           <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
           <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
-          <label><span>Edad <small>(la elegiste en el formulario)</small></span><select id="pcAge" disabled><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
+          <label><span>Edad</span><select id="pcAge" disabled title="La elegiste en el formulario"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
         </div>
         <div class="name-roll">
           <button type="button" class="ghost" id="nameRoll">Sugerir nombres</button>
@@ -251,11 +250,10 @@
         </div>
         <label><span>Cómo es tu personaje</span>
           <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
-          <small>Opcional. Abajo tienes la ficha que te propone el mundo: cámbiala a tu gusto.</small>
         </label>
       </section>
       <div class="persona-pick" id="personaPick">
-        <h4>Tu carta <small>(tu forma de ser al empezar: pasa las cartas y elige una, o sácala al azar, que puede salir invertida; irá cambiando con lo que hagas)</small></h4>
+        <h4>Tu carta</h4>
         <div class="carousel">
           <button type="button" class="ghost" id="personaPrev" aria-label="Carta anterior">‹</button>
           <div id="pcPersona" class="persona-now"></div>
@@ -268,7 +266,8 @@
         <img id="pcPortrait" alt="Tu retrato" hidden>
         <div>
           <h4>Tu retrato</h4>
-          <small id="pcPortraitHint">Se pinta con tu descripción, o pon tú una imagen.</small>
+          <small id="pcPortraitOff" class="portrait-off" hidden>La generación de imágenes está desactivada en «Tu historia».
+            <button type="button" class="link" id="pcPortraitTurnOn">Volver y activarla</button></small>
           <div class="name-roll">
             <button type="button" class="ghost" id="pcPaint">Pintar mi retrato</button>
             <label class="ghost-file">Poner una imagen<input type="file" id="pcOwn" accept="image/*" hidden></label>
@@ -277,7 +276,7 @@
       </div>
     </section>
     <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">Antes de empezar <small>(revísalo todo)</small></h3>
+      <h3 class="step">Antes de empezar</h3>
       <div id="recap"></div>
     </section>
     <div class="world-actions">
