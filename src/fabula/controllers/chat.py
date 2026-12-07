@@ -419,7 +419,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                          "actual": i == state.get("paso", 0)})
         return {"pasos": rows, "actos": [omens.act_card(setup, n) for n in (1, 2, 4)],
                 "papeles": world.get("rostros", []), "objetivo_final": world.get("objetivo_final", ""),
-                "secreto": world.get("secreto", ""), "amenaza_acecho": world.get("amenaza_acecho", ""),
+                "idea_central": world.get("idea_central", ""), "secreto": world.get("secreto", ""), "amenaza_acecho": world.get("amenaza_acecho", ""),
                 "revelacion": f"{world.get('revelacion', '') or 'de la trama'}, tras la mini-misión "
                               f"{world.get('revelacion_en', '') or 'de la mitad'} del acto II",
                 "partes": state.get("partes", {}),

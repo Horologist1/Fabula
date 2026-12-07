@@ -19,6 +19,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models import elements, persona, omens, plots, romance, rumors, starts
+from fabula.models import premise as central  # la idea central antes del mundo (world.premise es otra cosa)
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
 from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
@@ -1316,6 +1317,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "rostro_mision": _text(mission.get("rostro", ""), 4),
         "secreto": _text(data.get("secreto", ""), 30),
         "causa": _text(data.get("causa", ""), 30),
+        "idea_central": "",  # la pone generate (premise.py) antes de crear el mundo
         "objetivo_final": _text(data.get("objetivo_final", ""), 35),
         "resumen": _text(data.get("resumen", ""), 50),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
@@ -1346,6 +1348,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     tone = tone_line(setup)
+    idea = central.generate(client, setup, spread, seeded)  # antes: todo lo elegido junto en una idea coherente
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
         ("ideas", "Lo que el jugador quiere que salga sí o sí (lugares, criaturas, grupos o escenas: siémbralo en el mundo y en la aventura)"),
@@ -1371,7 +1374,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), speech=_sample(SPEECH_SEEDS, 3), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        core=(CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else ""),
+        core=central.rule(idea) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else ""),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
                 else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
@@ -1401,6 +1404,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     mission = data.get("mision") if isinstance(data.get("mision"), dict) else {}
     data = data | {"localizaciones": fix_objectives(client, data.get("localizaciones"), str(mission.get("descripcion", "")))}
     world, faces = parse(data, plots.main(setup)["roles"])
+    world["idea_central"] = idea
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
