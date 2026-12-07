@@ -2251,3 +2251,10 @@ def test_con_los_caracteres_por_token_medidos_caben_mas_turnos():
     few = len(conv.context_window(max_tokens=6144))
     more = len(conv.context_window(max_tokens=6144, chars_per_token=4.2))
     assert more > few
+
+
+def test_el_formulario_ya_no_elige_arranque_ni_muerte_en_suave():
+    from fabula.views import web
+    setup = web.StorySetup(comienzo="forastero", intensidad="suave", muerte="sí")
+    assert (setup.comienzo, setup.muerte) == ("sorpresa", "no")  # el arranque se sortea; en suave no se muere
+    assert web.StorySetup(intensidad="media", muerte="sí").muerte == "sí"

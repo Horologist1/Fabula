@@ -11,7 +11,7 @@ import re
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from fabula import config
 from fabula.controllers.chat import WORLD_CHARS, ChatController
@@ -24,7 +24,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
-from fabula.models import elements, persona, starts, tarot
+from fabula.models import elements, persona, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 
@@ -171,6 +171,15 @@ class StorySetup(BaseModel):
     buscas: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=400)
     quien: str = Field(default="", max_length=200)  # cómo es, con sus palabras: aspecto, carácter o papel en la trama
+
+    @model_validator(mode="after")
+    def _fixed(self):
+        """Lo que ya no se elige (Miguel, 7 dic): el arranque se sortea siempre, y en suave el protagonista no muere."""
+        if self.comienzo != "sorpresa":  # sin tocar lo no enviado: update_settings solo guarda lo que llega
+            self.comienzo = "sorpresa"
+        if self.intensidad == "suave" and self.muerte != "no":
+            self.muerte = "no"
+        return self
 
 
 class PlayerSheet(BaseModel):
@@ -365,7 +374,6 @@ def index():
     html = html.replace("[/*personajes*/]", json.dumps(list(elements.CHARACTERS)), 1)  # los de personaje, aparte
     html = html.replace("{/*tarot*/}", json.dumps(tarot.glossary(), ensure_ascii=False), 1)
     html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
-    html = html.replace("[/*comienzos*/]", json.dumps(starts.options(), ensure_ascii=False), 1)  # tipos de arranque
     for name in ("fabula.css", "fabula.js"):  # con su fecha: tras actualizar, la ventana no se queda con el viejo
         html = html.replace(f"/static/{name}", f"/static/{name}?v={int((STATIC / name).stat().st_mtime)}", 1)
     return HTMLResponse(html.replace('<html lang="es">', f'<html lang="es"{attrs}>', 1))

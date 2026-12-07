@@ -171,7 +171,7 @@ function showIntensity() {
   $("intenseNote").hidden = level !== "intensa";
   $("softNote").hidden = level !== "suave";
   if (level === "suave") $("death").checked = false;
-  $("death").disabled = level === "suave";
+  $("deathRow").hidden = level === "suave";  // en suave sobra: ya se sabe que no puede morir
 }
 $("intensity").addEventListener("change", showIntensity);
 chips($("fantasy"), "radio", "fantasy", ["ninguna", "contenida", "equilibrada", "desbordante"], ["contenida"]);
@@ -203,8 +203,7 @@ function showAges() {
   block("genre", ["Romance"]);
   showIntensity();
   limitGenres();
-  // en «Tu personaje», la edad sigue en el mismo lado: el mundo ya está hecho para un menor o para un adulto
-  [...inWorld("pcAge").options].forEach((o) => { o.disabled = isMinor(o.value) !== minor; });
+  // en «Tu personaje» la edad no se cambia (Miguel, 7 dic): sale la del formulario, bloqueada
 }
 $("age").addEventListener("change", showAges);
 // La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
@@ -285,15 +284,7 @@ function limitSettings() {  // como los géneros, pero sin orden: al llegar a MA
 $("settings").addEventListener("change", limitSettings);
 $("settingOther").addEventListener("input", limitSettings);
 chips($("rhythm"), "radio", "rhythm", ["tranquilo", "equilibrado", "trepidante"], ["equilibrado"]);
-// cómo empieza la partida (starts.py): la clave va en el valor; se lee su nombre, y debajo, qué es
-chips($("start"), "radio", "start", STARTS.map((t) => t.clave), ["sorpresa"]);
-$("start").querySelectorAll("label").forEach((l, i) => { l.lastChild.textContent = STARTS[i].nombre; });
-const showStart = () => {
-  const t = STARTS.find((t) => t.clave === picked("start", "sorpresa"));
-  $("startHelp").textContent = t ? t.nombre + ": " + t.ayuda + "." : "";
-};
-$("start").addEventListener("change", showStart);
-showStart();
+// cómo empieza la partida (starts.py): no se elige, se sortea siempre (Miguel, 7 dic)
 chips($("narrator"), "radio", "narrator", Object.keys(NARRATORS), ["clásico"]);
 const showNarrator = () => {
   $("narratorHelp").textContent = NARRATORS[picked("narrator", "clásico")];
@@ -435,7 +426,6 @@ function showStorySetup(keepAnswers = false) {
   showRegister();
   showNarrator();
   showRomance();
-  showStart();
   storyForm.hidden = false;
   form.hidden = true;  // no se escribe hasta que empieza la historia
   if (keepAnswers) snapshotForm();  // vuelves del mundo: si cambias algo y luego cancelas, se vuelve a esto
@@ -453,7 +443,7 @@ function restoreForm() {
   formStory = { ...formSnapshot.formStory };
   formSpread = [...formSnapshot.formSpread];
   $("storyCards").replaceChildren(...formSnapshot.cards);
-  limitGenres(); limitElements(); limitSettings(); showFree(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance(); showStart();
+  limitGenres(); limitElements(); limitSettings(); showFree(); showAges(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
 }
 
 storyForm.addEventListener("submit", async (e) => {
@@ -464,7 +454,7 @@ storyForm.addEventListener("submit", async (e) => {
     intensidad: picked("intensity", "media"),
     fantasia: picked("fantasy", "contenida"),
     ritmo: picked("rhythm", "equilibrado"),
-    comienzo: picked("start", "sorpresa"),
+    comienzo: "sorpresa",
     narrador: picked("narrator", "clásico"),
     prosa: picked("prose", "equilibrada"),
     duracion: pickedDuration(),
@@ -966,7 +956,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                        ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
     panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
                        ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
-                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || pickedLabel("start")], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
+                       ["Ritmo", cap(s.ritmo)], ["Cómo empiezas", lastStart || "Sorpresa"], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
                        ["Romance", s.romance === "no" ? "Sin romance" : s.interes]]));
   const world = panel("Mundo", [], true);
   if (lastWorld) {

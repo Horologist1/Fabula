@@ -90,11 +90,6 @@
         <legend>Ritmo <small>(cada cuánto llegan los problemas · tranquilo: más calma y charla · trepidante: problemas casi cada turno)</small></legend>
         <div class="genres" id="rhythm"></div>
       </fieldset>
-      <fieldset>
-        <legend>Cómo empiezas <small>(la primera escena · sorpresa: uno que encaje con tu historia y distinto de los últimos)</small></legend>
-        <div class="genres" id="start"></div>
-        <small id="startHelp"></small>
-      </fieldset>
       <fieldset id="durationBox">
         <legend>Duración de la aventura <small>(cuánto dura y cómo acaba · corta: unos 25 turnos · media: unos 40 · larga: unos 80; al acabar puedes seguir con otra aventura · libre: sin misión ni final, la historia va donde la lleves; tu tirada son rumores que corren por el mundo y cada pocos turnos se cierra un capítulo)</small></legend>
         <div class="genres" id="duration"></div>
@@ -113,7 +108,7 @@
         <label class="check"><input type="checkbox" id="mechanics" checked>
           <span>Con mecánicas de juego <small>(cuando haces algo arriesgado, se resuelve con cartas; desmárcalo si solo quieres narración)</small></span>
         </label>
-        <label class="check"><input type="checkbox" id="death">
+        <label class="check" id="deathRow"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
         <details class="machine" id="elementsFold">
@@ -203,7 +198,7 @@
       <div class="row">
         <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
         <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
-        <label><span>Edad</span><select id="pcAge"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
+        <label><span>Edad <small>(la elegiste en el formulario)</small></span><select id="pcAge" disabled><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
       </div>
       <div class="name-roll">
         <button type="button" class="ghost" id="nameRoll">Sugerir nombres</button>
@@ -320,7 +315,6 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/], TAROT = {/*tarot*/};
-  const STARTS = [/*comienzos*/];
   const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/];
 </script>
 <script src="/static/fabula.js"></script>
