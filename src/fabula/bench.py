@@ -276,8 +276,13 @@ def main(argv=None) -> int:
     p.add_argument("--solo", default="", help="ids de configuración separados por comas")
     p.add_argument("--sin-local", action="store_true", help="solo las configuraciones con la API")
     p.add_argument("--juzgar", default="", help="carpeta de una tanda ya jugada: solo juzgar y escribir el informe")
+    p.add_argument("--sin-api", action="store_true", help="sin gastar la API: solo las partidas locales, y el "
+                                                          "jugador simulado y el juez también en local")
+    p.add_argument("--sin-juez", action="store_true", help="jugar sin juzgar (se juzga luego con --juzgar)")
     args = p.parse_args(argv)
     playtest.live_output()
+    if args.sin_api:  # la API «elegida» pasa a ser ninguna: nadie la usa durante la tanda
+        playtest._API[:] = [None]
 
     if args.juzgar:
         folder = Path(args.juzgar)
@@ -287,7 +292,8 @@ def main(argv=None) -> int:
         return 0
 
     chosen = {int(x) for x in args.solo.split(",") if x.strip()}
-    configs = [config_of(c) for c in CONFIGS if (not chosen or c[0] in chosen) and not (args.sin_local and c[1])]
+    configs = [config_of(c) for c in CONFIGS if (not chosen or c[0] in chosen) and not (args.sin_local and c[1])
+               and not (args.sin_api and not c[1])]
     folder = config.DATA_DIR / "pruebas" / "tandas" / f"tanda-{datetime.now():%Y%m%d-%H%M}"
     folder.mkdir(parents=True, exist_ok=True)
     results = []
@@ -309,6 +315,9 @@ def main(argv=None) -> int:
         (folder / "resumen.json").write_text(json.dumps({"nombre": folder.name, "partidas": results},
                                                         ensure_ascii=False, indent=1), encoding="utf-8")
     results.sort(key=lambda r: r["config"]["id"])
+    if args.sin_juez:
+        print(f"\nSin juzgar: python -m fabula.bench --juzgar {folder}")
+        return 0
     judge_all(folder, results)
     report = write_batch_report(folder, results)
     print(f"\nInforme de la tanda: {report}")

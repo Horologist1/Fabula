@@ -148,3 +148,12 @@ def test_si_la_ia_se_corta_el_turno_se_vuelve_a_pedir(monkeypatch):
     p = Player()
     assert playtest.player_turn(p, "x", "y", before=["«Vaya día de perros»"]) == "Entro en la tienda."
     assert "«Vaya día de perros»" in p.prompts[-1]
+
+
+def test_sin_api_solo_juega_en_local_y_nadie_usa_la_api(tmp_path, monkeypatch):
+    played = []
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(playtest, "_API", [])
+    monkeypatch.setattr(playtest, "play", lambda a: played.append((a.modelo, list(playtest._API))) or None)
+    assert bench.main(["--sin-api", "--sin-juez", "--turnos", "1"]) == 0
+    assert len(played) == 6 and all(m == bench.LOCAL and api == [None] for m, api in played)
