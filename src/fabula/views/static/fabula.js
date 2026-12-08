@@ -883,7 +883,7 @@ function applyStoryForm(data) {
     if ([...d.querySelectorAll("input, textarea")].some((i) => (i.type === "checkbox" ? i.checked  // las de opción siempre traen una
                                                                 : i.type !== "radio" && i.value.trim()))) d.open = true;
   });
-  formStory = {}; formSpread = [];  // la tirada no se guarda: otra vez los huecos vacíos
+  formStory = { ...(data.tirada || {}) }; formSpread = [];  // la tirada solo viene en la de una partida empezada; si no, huecos vacíos
   showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
   drawStory(false);
 }
@@ -927,14 +927,20 @@ $("presetBars").append(storyPresets, playerPresets);
 const PRESET_KINDS = { mundo: { bar: () => storyPresets, apply: applyStoryForm, collect: collectStoryForm, where: "el formulario" },
                        personaje: { bar: () => playerPresets, apply: applyPlayer, collect: collectPlayer, where: "«Tu personaje»" } };
 const presetOnScreen = () => (storyForm.isConnected && !storyForm.hidden ? "mundo"
-                              : worldCard.isConnected && phase === "personaje" ? "personaje" : null);
+                              : worldCard.isConnected && phase === "personaje" ? "personaje"
+                              : document.body.classList.contains("in-game") && currentId !== null ? "partida" : null);
+const PRESET_NONE = $("presetNone").textContent;
 function showPresetPanel() {  // el panel enseña la barra de lo que tienes delante; en Mundo y Resumen, un aviso
   const kind = presetOnScreen();
   storyPresets.hidden = kind !== "mundo";
   playerPresets.hidden = kind !== "personaje";
-  $("presetNone").hidden = !!kind;
+  $("presetGame").hidden = kind !== "partida";
+  $("presetNone").hidden = !!kind && kind !== "partida";
+  $("presetNone").textContent = kind !== "partida" ? PRESET_NONE : "Guarda la configuración de esta partida (tu historia con su tirada, y tu personaje tal como empezó) para crear otra igual: "
+    + "en una partida nueva, carga la de la historia en el formulario y, al llegar a «Tu personaje», la del personaje. El mundo se vuelve a crear con las mismas cartas.";
   $("exportBtn").disabled = !kind;
-  $("presetTitle").textContent = { mundo: "Configuraciones de tu historia", personaje: "Configuraciones de tu personaje" }[kind] || "Configuraciones";
+  $("presetTitle").textContent = { mundo: "Configuraciones de tu historia", personaje: "Configuraciones de tu personaje",
+                                   partida: "Configuración de esta partida" }[kind] || "Configuraciones";
 }
 function togglePresets(open = $("presetPanel").hidden) {
   $("presetPanel").hidden = !open;
@@ -946,6 +952,7 @@ $("presetsBtn").onclick = () => togglePresets();
 $("presetClose").onclick = () => togglePresets(false);
 $("exportBtn").onclick = async () => {
   const kind = presetOnScreen();
+  if (kind === "partida") return exportGame();
   if (!kind) return alert("Abre el formulario de una partida nueva o «Tu personaje» para exportar su configuración.");
   const bar = PRESET_KINDS[kind].bar(), name = bar.querySelector("input").value.trim() || bar.querySelector("select").value;
   try {
@@ -960,14 +967,71 @@ $("importFile").onchange = async (e) => {
   let saved;
   try { saved = JSON.parse(await file.text()); } catch { saved = null; }
   const kind = saved?.fabula, info = PRESET_KINDS[kind];
+  const name = (saved?.nombre || file.name.replace(/\.json$/i, "")).slice(0, 60);
+  if (kind === "partida" && typeof saved.datos === "object") {  // las dos, a sus listas
+    try { await saveGamePresets(name, saved.datos); } catch (err) { return alert("No se pudo importar (" + err.message + ")."); }
+    const now = presetOnScreen();
+    if (now === "mundo" || now === "personaje") PRESET_KINDS[now].apply(saved.datos[now]);
+    return alert("Importada «" + name + "»: la historia está en las configuraciones del formulario y el personaje en las de «Tu personaje».");
+  }
   if (!info || typeof saved.datos !== "object") return alert("Ese fichero no es una configuración de Fábula.");
-  const name = (saved.nombre || file.name.replace(/\.json$/i, "")).slice(0, 60);
   try { await api("PUT", "/configuraciones/" + kind + "/" + encodeURIComponent(name), saved.datos); }  // queda en tu lista
   catch (err) { return alert("No se pudo importar (" + err.message + ")."); }
   await info.bar().refresh(name);
   if (presetOnScreen() === kind) info.apply(saved.datos);
   else alert("Importada «" + name + "». Está en la lista de configuraciones de " + info.where + ": cárgala desde allí.");
 };
+
+// La configuración de una partida ya empezada (Miguel, 8 dic: «para poder recrearlas»): lo guardado al crearla
+// (historia.md) pasado a lo que entiende el formulario, con su tirada, y el personaje tal como empezó
+const yes = (v) => v === "sí";
+function setupToStoryPreset(h) {
+  const style = h.estilo_retratos || "", styleOption = [...$("portraitStyle").options].some((o) => o.value === style);
+  const genres = h.generos || [], places = h.ambientacion || [];
+  const known = genres.filter((g) => GENRES.includes(g));
+  const campos = {
+    concept: h.concepto || "", tone: h.tono || "", age: h.edad || "25 a 30 años", avoid: h.evitar || "",
+    genreOther: genres.find((g) => !GENRES.includes(g)) || "", settingOther: places.find((g) => !SETTINGS.includes(g)) || "",
+    wSituation: h.situacion || "", wThreat: h.amenaza_vigente || "", ownIdeas: h.ideas || "", ownElement: h.elemento_propio || "",
+    mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
+    interest: h.interes || "", interestPron: h.interes_pronombres || "",
+    suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
+    portraits: yes(h.imagenes), ownPortraits: h.imagenes === "propias",
+    portraitStyle: styleOption ? style : "otro", portraitStyleOther: styleOption ? "" : style,
+  };
+  const opciones = {
+    narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"], prose: [h.prosa || "equilibrada"],
+    intensity: [h.intensidad || "media"], fantasy: [h.fantasia || "contenida"], rhythm: [h.ritmo || "equilibrado"],
+    duration: [yes(h.libre) ? "libre" : h.duracion || "media"], obsession: [h.obsesion || "a veces"],
+    genre: known, setting: places.filter((g) => SETTINGS.includes(g)), element: h.elementos || [],
+  };
+  const tirada = Object.fromEntries(Object.entries(h).filter(([k, v]) => /^carta_\d+$/.test(k) && v));
+  return { campos, opciones, orden_tramas: known, tirada };
+}
+async function gamePresets() {
+  const data = await (await api("GET", "/conversations/" + currentId + "/configuracion")).json();
+  return { titulo: data.titulo, datos: { mundo: setupToStoryPreset(data.historia), personaje: data.personaje } };
+}
+async function saveGamePresets(name, datos) {  // la historia y el personaje, cada uno en su lista, con el mismo nombre
+  for (const kind of ["mundo", "personaje"]) {
+    if (datos[kind]) await api("PUT", "/configuraciones/" + kind + "/" + encodeURIComponent(name), datos[kind]);
+  }
+  await Promise.all([storyPresets.refresh(), playerPresets.refresh()]);
+}
+$("presetGameSave").onclick = async () => {
+  try {
+    const game = await gamePresets(), name = $("presetGameName").value.trim() || game.titulo || "Partida";
+    await saveGamePresets(name.slice(0, 60), game.datos);
+    alert("Guardada «" + name + "»: la historia está en las configuraciones del formulario y el personaje en las de «Tu personaje».");
+  } catch (err) { alert("No se pudo guardar (" + err.message + ")."); }
+};
+async function exportGame() {
+  try {
+    const game = await gamePresets(), name = $("presetGameName").value.trim() || game.titulo || "Partida";
+    const { ruta } = await (await api("POST", "/configuraciones/exportar", { tipo: "partida", nombre: name.slice(0, 60), datos: game.datos })).json();
+    alert("Exportada en:\n" + ruta);
+  } catch (err) { alert("No se pudo exportar (" + err.message + ")."); }
+}
 
 // El mundo, ordenado y en palabras de quien acaba de llegar (Miguel: «la parte de mundo no está nada clara»):
 // qué es esta pantalla, dónde estás, qué pasa, quién importa, cómo empiezas y adónde vas. Sin el secreto
@@ -1385,6 +1449,7 @@ inWorld("worldGo").onclick = async () => {
   const withSheet = !inWorld("playerSheet").hidden;
   worldCard.remove();
   document.body.classList.remove("creating");
+  document.body.classList.add("in-game");  // «Configuraciones» arriba: la de esta partida
   form.hidden = false;
   setMechanics(storyForm.querySelector("#mechanics").checked && withSheet);
   refreshInfluence();
@@ -1418,6 +1483,7 @@ function resetCreator() {
 
 function newConversation() {
   currentId = null;
+  document.body.classList.remove("in-game");
   portraitsOn = false;  // una partida nueva no pinta nada hasta que marques «Retratos»
   resetCreator();
   hideTrial();
@@ -1444,6 +1510,8 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   log.replaceChildren();
   hideTrial();
   document.body.classList.remove("creating");
+  document.body.classList.toggle("in-game", !!(conv.messages.length || restarted));
+  if (!$("presetPanel").hidden) showPresetPanel();  // el panel abierto pasa a ser el de esta partida
   resetCreator();
   if (conv.messages.length || restarted) form.hidden = false; else showStorySetup();  // partida sin empezar
   setMechanics(conv.mecanicas);

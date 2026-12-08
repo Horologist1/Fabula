@@ -36,6 +36,10 @@
     <div class="preset-head"><b id="presetTitle">Configuraciones</b><button type="button" id="presetClose" aria-label="Cerrar" title="Cerrar">×</button></div>
     <p id="presetNone" hidden>Las configuraciones se guardan desde el formulario (tu historia) o desde «Tu personaje».</p>
     <div id="presetBars"></div>
+    <div id="presetGame" class="preset-bar" hidden>
+      <input type="text" id="presetGameName" maxlength="60" placeholder="Nombre para guardarla" aria-label="Nombre para guardar la configuración de esta partida">
+      <button type="button" class="ghost" id="presetGameSave">Guardar en mis configuraciones</button>
+    </div>
     <div class="preset-files">
       <button type="button" class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar a un fichero</button>
       <label class="ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar un fichero<input type="file" id="importFile" accept=".json,application/json" hidden></label>

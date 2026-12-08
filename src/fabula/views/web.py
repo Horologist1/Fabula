@@ -391,9 +391,30 @@ def share_story(conversation_id: int, body: ShareBody):
 
 
 class PresetExport(BaseModel):
-    tipo: PresetKind
+    tipo: Literal["mundo", "personaje", "partida"]
     nombre: str = Field(default="", max_length=60)
     datos: dict
+
+
+@app.get("/conversations/{conversation_id}/configuracion")
+def game_preset(conversation_id: int):
+    """La configuración de una partida ya empezada (Miguel, 8 dic: «para poder recrearlas»): lo elegido en el
+    formulario, con su tirada, y el personaje tal como empezó. La página lo pasa a configuraciones de mundo y de
+    personaje. Sin el mundo escrito ni sus secretos: al recrearla, el mundo se vuelve a crear con las mismas cartas."""
+    setup = controller.story(conversation_id).load_setup()
+    if not setup:
+        raise HTTPException(404, "Partida no encontrada o sin historia")
+    from fabula.models.world import aptitudes, definers
+    sheet = aptitudes(setup.get("mundo"))
+    player = {"nombre": setup.get("nombre", ""), "pronombres": setup.get("pronombres", ""), "quien": setup.get("quien", ""),
+              "personalidad": setup.get("personalidad", ""), "aspecto": setup.get("aspecto", ""), **definers(setup),
+              "descripciones": [a["descripcion"] for a in sheet]}
+    if sum(a["puntos"] for a in sheet) == 4:  # con puntos ganados jugando ya no cabe en el reparto inicial de 4
+        player["puntos"] = [a["puntos"] for a in sheet]
+    story = {k: v for k, v in setup.items() if k not in ("mundo", "papeles") and k not in ("nombre", "pronombres", "quien",
+                                                                                         "personalidad", "aspecto", "eres", "pesa", "buscas")}
+    return {"titulo": controller.get(conversation_id).title if controller.get(conversation_id) else "",
+            "historia": story, "personaje": player}
 
 
 @app.post("/configuraciones/exportar")

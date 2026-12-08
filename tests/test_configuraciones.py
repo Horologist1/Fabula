@@ -57,3 +57,29 @@ def test_exportar_deja_un_fichero_que_se_puede_importar(tmp_path):
     saved = json.loads(first.read_text(encoding="utf-8"))
     assert saved == {"fabula": "mundo", "nombre": "Mi noir", "datos": {"campos": {"tone": "lluvia"}}}
     assert export("personaje", "", {}, tmp_path).name == "Fabula personaje - personaje.json"
+
+
+def test_configuracion_de_una_partida_empezada(tmp_path, monkeypatch):
+    """Miguel (8 dic): exportar la configuración de una historia ya empezada para recrearla."""
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from fabula.views import web
+
+    class FakeStory:
+        def load_setup(self):
+            return {"generos": ["Misterio", "un exilio"], "narrador": "noir", "carta_1": "La Luna", "carta_2": "",
+                    "nombre": "Celeste", "pronombres": "ella", "personalidad": "El Loco", "eres": "pescadora",
+                    "aspecto": "pelo rapado", "papeles": {"x": "y"},
+                    "mundo": {"def_pesa": "una deuda", "secreto": "no debe salir",
+                              "aptitudes": ["Espadas: Ingenio (2) — mapas", "Bastos: Vigor (1)", "Copas: Empatía (1)", "Oros: Saber (0)"]}}
+
+    monkeypatch.setattr(web.controller, "story", lambda conversation_id: FakeStory())
+    monkeypatch.setattr(web.controller, "get", lambda conversation_id: type("C", (), {"title": "La niebla"})())
+    data = TestClient(web.app, base_url="http://localhost").get("/conversations/1/configuracion").json()
+    assert data["titulo"] == "La niebla"
+    assert data["historia"]["narrador"] == "noir" and data["historia"]["carta_1"] == "La Luna"
+    assert "mundo" not in data["historia"] and "nombre" not in data["historia"]  # ni el mundo ni sus secretos
+    assert "no debe salir" not in str(data)
+    pc = data["personaje"]
+    assert pc["nombre"] == "Celeste" and pc["pesa"] == "una deuda" and pc["eres"] == "pescadora"
+    assert pc["puntos"] == [2, 1, 1, 0] and pc["descripciones"][0] == "mapas"

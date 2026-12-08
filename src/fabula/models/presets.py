@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 KINDS = ("mundo", "personaje")
+EXPORT_KINDS = KINDS + ("partida",)  # «partida»: mundo y personaje de una partida empezada, en un solo fichero
 MAX_BYTES = 50_000  # una configuración son unas decenas de campos: más es un error
 
 
@@ -74,7 +75,7 @@ def export_folder() -> Path:
 def export(kind: str, name: str, data: dict, folder: Path) -> Path:
     """Un fichero que se puede importar en otra Fábula: dice de qué tipo es, su nombre y lo guardado. Si ya hay
     uno con ese nombre, no lo pisa: añade (2), (3)…"""
-    if kind not in KINDS:
+    if kind not in EXPORT_KINDS:
         raise ValueError("tipo desconocido")
     base = "Fabula " + kind + " - " + _file_name(name or kind)[:-5]
     text = json.dumps({"fabula": kind, "nombre": name.strip() or kind, "datos": data}, ensure_ascii=False, indent=2)
