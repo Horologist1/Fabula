@@ -353,7 +353,7 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
         setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
         # una criatura (creatures.py): el detalle que la delata; tú, si lo eres, aunque tu ficha no lo diga
-        creatures.look(setup, f"{looks} {who} {character.sections.get(ROLE, '')}",
+        creatures.look(setup, f"{looks} {mind} {character.sections.get(ROLE, '')}",
                        setup.get("criatura", "") if setup.get("nombre") and same_person(character.name, setup["nombre"]) else ""),
         f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS,
         GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]))  # el género, otra vez al final: si no, se perdía
