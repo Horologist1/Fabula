@@ -174,3 +174,18 @@ def test_el_mundo_que_escribe_el_jugador_manda_en_el_retrato():
     # sin mundo propio, como siempre
     plain = {k: v for k, v in setup.items() if k not in ("situacion",)} | {"ambientacion": ["Fantasía"]}
     assert "Fantasy world: medieval" in portraits.prompt(sanae, plain, 7) and portraits.own_world(plain) == ""
+
+
+def test_una_mujer_sin_pelo_descrito_sale_mujer():
+    """Halei (8 dic): «pelo no descrito, ropa no descrita» y una mandíbula cuadrada sorteada la pintaron de chico."""
+    halei = Character("Halei", "Compañera de tribunal", {LOOKS: "Joven, mujer, complexión menuda, pelo no descrito, "
+                                                                 "ropa no descrita.", PRONOUNS: "ella"})
+    for n in range(40):
+        p = portraits.prompt(halei, {"ambientacion": "Dark academia"}, n)
+        assert "no descrit" not in p and "square jaw" not in p and "strong chin" not in p
+        assert "hair" in p.split("Facial features:")[1] and p.endswith("A woman.")
+
+
+def test_el_relleno_del_aspecto_se_quita():
+    assert portraits.unsaid("Joven, mujer, pelo no descrito, ropa no descrita.") == "Joven, mujer."
+    assert portraits.unsaid("Alta, pelo sin describir; ojos verdes") == "Alta; ojos verdes"

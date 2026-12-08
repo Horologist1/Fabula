@@ -155,6 +155,9 @@ EXPRESSIONS = ["a faint confident smile", "a warm open smile", "a thoughtful far
 # rasgos de la cara, solo si el aspecto no los dice (si dice «pelo», «piel»…, manda él)
 FACES = ["an oval face", "a heart-shaped face", "a square jaw", "high cheekbones", "a round, soft face",
          "a long, angular face", "a strong chin", "a delicate face"]
+# a una mujer, sin mandíbula cuadrada ni mentón fuerte: con eso y sin pelo descrito salía un chico (Halei, 8 dic)
+MALE_FACES = ("a square jaw", "a strong chin", "a long, angular face")
+FEMALE_FACES = [f for f in FACES if f not in MALE_FACES]
 EYES = ["almond-shaped eyes", "large round eyes", "hooded eyes", "upturned eyes", "deep-set eyes",
         "narrow, sharp eyes", "wide-set eyes"]
 NOSES = ["a straight nose", "an aquiline nose", "a small upturned nose", "a broad nose", "a freckled nose",
@@ -178,11 +181,12 @@ def _pick(items: list, n: int, salt: int) -> str:
     return items[(n // salt) % len(items)] if salt else items[n % len(items)]
 
 
-def variation(n: int, looks: str = "", native: bool = False) -> str:
+def variation(n: int, looks: str = "", native: bool = False, pron: str = "") -> str:
     """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
     aspecto). `native`: el jugador describió su mundo; el color de pelo y la piel, los de su gente (no al azar)."""
     low = looks.lower()
-    face = [pick for words, pick in ((FACE_WORDS, _pick(FACES, n, 3)), (EYE_WORDS, _pick(EYES, n, 11)),
+    faces = FEMALE_FACES if pron == "ella" else FACES
+    face = [pick for words, pick in ((FACE_WORDS, _pick(faces, n, 3)), (EYE_WORDS, _pick(EYES, n, 11)),
                                      (NOSE_WORDS, _pick(NOSES, n, 17))) if not any(w in low for w in words)]
     if not any(w in low for w in HAIR_WORDS):
         color = "hair in a color common among the people of that world," if native else f"{_pick(HAIR_COLORS, n, 29)} hair"
@@ -228,10 +232,22 @@ INNER = ("camisa", "camiseta", "blusa", "jersey", "sudadera", "suéter", "túnic
          "top", "armadura", "cota", "uniforme", "hábito", "toga", "body", "cuello alto", "jubón", "kimono", "sari")
 
 
+# lo que el analista escribe cuando la narración no lo dice («pelo no descrito, ropa no descrita»): fuera, o contaba
+# como pelo y ropa dichos y no se sorteaba ninguno (Halei, 8 dic)
+UNSAID = re.compile(r"(^|[,;.])\s*[^,;.]*?\b(no descrit[oa]s?|sin describir|no especificad[oa]s?|sin especificar|"
+                    r"no se (dice|sabe|menciona))\b[^,;.]*", re.IGNORECASE)
+
+
+def unsaid(looks: str) -> str:
+    """El aspecto sin «pelo no descrito», «ropa no especificada» y parecidos."""
+    text = " ".join(UNSAID.sub(r"\1", looks or "").split())
+    return re.sub(r"\s*[,;]+\s*(?=[,;.]|$)", "", text).strip(" ,;")
+
+
 def dressed(looks: str) -> str:
     """El aspecto sin lo que deja el torso al aire: «camisa abierta» → «camisa cerrada»; «sin camisa», fuera; y si
     solo dice una prenda de encima, con una camisa cerrada debajo."""
-    looks = " ".join(OPEN.sub(r"\1 cerrada", BARE.sub("", looks)).split())
+    looks = " ".join(OPEN.sub(r"\1 cerrada", BARE.sub("", unsaid(looks))).split())
     low = looks.lower() + " "
     if any(w in low for w in OUTER) and not any(w in low for w in INNER):
         looks = looks.rstrip(". ") + ". Debajo, una camisa cerrada hasta el cuello."
@@ -313,10 +329,11 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
         # sin aspecto en la ficha (tu personaje, si no lo escribiste), lo que es: no es su aspecto
         (f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}." if character.sections.get(LOOKS) else
          f"Who they are (in Spanish): {looks.rstrip('. ')}." if looks else ""),
-        variation(n, looks, native=bool(world)), expression,
+        variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, "")), expression,
         setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
-        f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS]))
+        f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS,
+        GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]))  # el género, otra vez al final: si no, se perdía
 
 
 FANTASY_LOOKS = ("Fantasy world", "Fairy-tale world")
