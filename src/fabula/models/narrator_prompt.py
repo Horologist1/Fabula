@@ -57,8 +57,14 @@ NARRATOR_STYLES = {
     "cronista": ("vocabulario preciso y sobrio, de quien deja constancia: nombres exactos, cantidades, oficios, "
                  "costumbres; la hora, solo cuando cambie o importe. Tono contenido, con poca emoción en la voz: la "
                  "emoción está en lo que hacen y dicen los personajes. En presente."),
-    "acogedor": ("vocabulario cercano y doméstico (comida, refugio, oficios, manías). Tono cálido y desenfadado, con "
-                 "humor amable: los problemas importan, pero nadie es cruel sin motivo. En presente."),
+    # Miguel (8 dic): «no suena muy acogedor ni diferente de los otros». La descripción era una sola idea abstracta;
+    # ahora dice qué hace distinto en cada turno: en qué se fija, cómo trata a la gente y con qué ritmo
+    "acogedor": ("voz cálida y cercana, como quien cuenta la historia a alguien querido junto al fuego. Vocabulario "
+                 "doméstico y concreto: comida, mantas, tazas, oficios, manías, el tiempo que hace. Se fija en los "
+                 "pequeños gestos de cuidado (alguien te guarda sitio, te ofrece algo caliente, se preocupa por ti) y "
+                 "en el humor amable de la gente; los problemas importan, pero nadie es cruel sin motivo y siempre "
+                 "queda un rincón de alivio. Ritmo pausado, sin prisa. Cada turno trae al menos un detalle "
+                 "reconfortante, aunque sea en medio del lío. En presente."),
     # al estilo romantasy (Miguel, 7 dic), y distinto del acogedor («suena a acogedor»): tensión, no comodidad
     "romántico": ("voz de romantasy: vocabulario del cuerpo y la distancia (miradas, manos, voz, cercanía), sin "
                   "cursilería. Tono de tensión que se acumula poco a poco: réplicas afiladas, chispa, lo que se desea y "
@@ -95,7 +101,7 @@ STYLE_EXAMPLES = {
     "noir": "Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.",
     "bardo": "Llovía, amigo mío, como llueve solo cuando algo va a empezar. Alguien te esperaba en tu misma puerta, con una mano escondida y una sonrisa que no acababa de llegar.",
     "cronista": "La lluvia no ha parado en todo el día. En tu puerta espera alguien, con la ropa empapada y la mano derecha a la espalda desde que te ha visto.",
-    "acogedor": "—Por fin. Entra, que te calas —dice quien te espera en la puerta, con algo escondido a la espalda—. Lo que traigo puede esperar a que te seques.",
+    "acogedor": "La lluvia repiquetea en el alero y, en tu puerta, alguien te espera con el pelo pegado a la frente y algo escondido a la espalda. —Por fin. Entra, que te calas —dice, y ya te está quitando la capa mojada—. Lo que traigo puede esperar a que haya algo caliente en la mesa.",
     "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.",
 }
 
