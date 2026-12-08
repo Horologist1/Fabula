@@ -147,9 +147,9 @@ CHECK_FIELD = ("no_cuadra", {"type": "string"})
 CHECK_RULE = ("no_cuadra: si lo que intenta el protagonista da por hecho algo que contradice los hechos (usar un "
               "objeto concreto que no lleva ni está en la escena, aunque sea pequeño: un arma, una llave, un sobre, dinero; "
               "hablar o tocar a alguien que no está en escena o que murió; estar donde no está; dar por pasado algo que no "
-              "ha pasado, como «ya te lo dije» o «tú me diste esto»; saltar días o viajar lejos de golpe), dilo en menos "
-              "de 20 palabras («no lleva ninguna navaja»). Intentar conseguir algo, buscarlo, preguntar por alguien, "
-              "recordarlo o ir a donde está sí cuadra. La ropa y lo normal de su oficio, también (pero no armas, llaves "
+              "ha pasado, como «ya te lo dije» o «tú me diste esto»), dilo en menos de 20 palabras («no lleva ninguna "
+              "navaja»). Intentar conseguir algo, buscarlo, preguntar por alguien, recordarlo, ir a donde está, viajar "
+              "o dejar pasar días sí cuadra (se cuenta el camino). La ropa y lo normal de su oficio, también (pero no armas, llaves "
               'ni documentos que no consten). Casi siempre "".')
 CHECK_SCHEMA = {"type": "object", "properties": {CHECK_FIELD[0]: CHECK_FIELD[1]}, "required": [CHECK_FIELD[0]]}
 CHECK_PROMPT = """\
@@ -185,10 +185,10 @@ def check(client, text: str, facts_text: str, scene: str = "") -> str:
 USE_WORDS = ("saco", "uso", "utilizo", "doy", "entrego", "enseño", "muestro", "tengo", "llevo", "abro", "enciendo",
              "disparo", "pago", "bebo", "leo", "lanzo", "ofrezco", "blando", "desenvaino", "mi", "mis", "cojo", "agarro",
              "empuño", "clavo", "pongo", "dejo", "tiro", "rompo", "corto")
-# lo que da por pasado algo que quizá no pasó o salta el tiempo: también se mira (en las pruebas colaba «como ya te
-# dije…» y «tres días después, en la capital…»)
+# lo que da por pasado algo que quizá no pasó: también se mira (en las pruebas colaba «como ya te dije…»). Saltar el
+# tiempo no: es una jugada válida y se cuenta (turn_prompt.travel_line; el juez lo trataba como invento, 8 dic)
 CLAIMS = re.compile(r"\b(?:ya te (?:lo )?dije|como (?:ya )?(?:te )?dije|me (?:diste|dio|dieron|prometiste)|acordamos|ya lo "
-                    r"(?:hemos|habíamos)|(?:días|semanas|meses|horas) (?:después|más tarde)|al día siguiente)\b", re.IGNORECASE)
+                    r"(?:hemos|habíamos))\b", re.IGNORECASE)
 
 
 def worth_checking(text: str, facts: dict, absent_names: list[str]) -> bool:
@@ -203,7 +203,10 @@ def worth_checking(text: str, facts: dict, absent_names: list[str]) -> bool:
 
 # Lo que se saca de la nada (tanda 5: con Gemma de juez colaban la navaja «que jamás he tenido», un fajo de billetes y
 # un revólver). Sin IA: armas y dinero que no están en «Llevas» ni en la escena, o algo que el jugador dice no tener
-PULL = re.compile(r"\b(saco|sacando|empuño|desenvaino|blando|enarbolo|apunto con|esgrimo|extraigo)\b\s+(?:de\s+\w+\s+\w+\s+)?"
+# también lo que se usa sin «sacarlo» (tanda 6: «dejo caer la navaja», «la palpo», «le arranco la navaja»)
+PULL = re.compile(r"\b(saco|sacando|empuño|desenvaino|blando|enarbolo|apunto con|esgrimo|extraigo|dejo caer|palpo|uso|"
+                  r"utilizo|clavo|disparo|le doy|le tiendo|muestro|enseño|amenazo con|golpeo con|corto con|abro con|"
+                  r"aprieto|acaricio|giro|guardo)\b\s+(?:de\s+\w+\s+\w+\s+)?"
                   r"((?:el|la|los|las|un|una|unos|unas|mi|mis|su|sus)\s+[\wáéíóúñü]+(?:\s+(?:de|del)\s+[\wáéíóúñü]+)?)",
                   re.IGNORECASE)
 NEVER_HAD = re.compile(r"\b(que )?(nunca|jamás) (he|había|habías) (tenido|llevado)|\bque no (llevo|tengo)\b", re.IGNORECASE)

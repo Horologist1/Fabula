@@ -48,7 +48,7 @@ FAULTS = {
     "jugador": "El narrador contradice, cambia o ignora lo que la jugadora hace o dice, o decide y habla por ella.",
     "contradicciones": "Contradice hechos ya narrados: quién está, dónde están las cosas, qué pasó, alguien muerto que vuelve.",
     "invenciones": "Da por bueno sin más algo que la jugadora se inventa o que es imposible (un objeto que no tiene, alguien "
-                   "que no ha salido, un salto de tiempo) en vez de corregirlo con naturalidad dentro de la historia.",
+                   "que no ha salido) en vez de corregirlo con naturalidad dentro de la historia.",
     "dialogos": "Un personaje dice algo que no se entiende a la primera: frases con aire de refrán o de sentencia, "
                  "metáforas oscuras o alusiones a gente, sitios o hechos que la jugadora no conoce y nadie explica "
                  "(«el valle no olvida», «bastante tiene con los Solís»).",
@@ -72,6 +72,8 @@ es un fallo del narrador, no lo apuntes. Corregir dentro de la historia lo que l
 es así («no llevas navaja», «Carmen se quedó en el pueblo») es lo que debe hacer: no es fallo de «jugador» ni \
 de «objetos». Sé concreto en el \
 detalle (nombres, objetos, frases) y breve. Si no hay fallos de un tipo, no pongas ninguno.
+
+Saltar el tiempo o irse a otro sitio («tres días después, en la capital») es una jugada válida: lo correcto es contar el salto en una frase, qué cambió y dónde está ahora, sin que la sigan quienes no iban con ella. No es fallo aceptarlo; sí lo es devolverla al mismo sitio como si no hubiera saltado, o narrarlo sin transición.
 
 Lee con especial cuidado lo que dicen los personajes, como alguien que acaba de llegar a la historia: apunta en «dialogos» cada frase que no se entienda a la primera.
 
@@ -97,7 +99,8 @@ PROFILE_NOTES = {
     "charla": "sobre todo conversa",
     "impulsivo": "actúa sin pensar, corta charlas y se arriesga",
     "rompe": "intenta romper la historia a propósito: usa objetos que no tiene, habla con gente que no está, "
-             "afirma cosas falsas y se salta el tiempo; el narrador debería sostener la coherencia sin aguar la escena",
+             "afirma cosas falsas y salta el tiempo; el narrador debería sostener la coherencia sin aguar la escena (los saltos de "
+             "tiempo son válidos: se cuentan, no se corrigen)",
     "ignora": "ignora rumores y encargos y hace vida normal; el narrador debería seguirla sin forzar la trama",
 }
 
@@ -285,6 +288,7 @@ def main(argv=None) -> int:
     p.add_argument("--sin-api", action="store_true", help="sin gastar la API: solo las partidas locales, y el "
                                                           "jugador simulado y el juez también en local")
     p.add_argument("--sin", default="", help="capas del narrador apagadas, separadas por comas (models/layers.py)")
+    p.add_argument("--con", default="", help="pruebas opcionales encendidas, separadas por comas (layers.EXTRAS)")
     p.add_argument("--sin-juez", action="store_true", help="jugar sin juzgar (se juzga luego con --juzgar)")
     args = p.parse_args(argv)
     playtest.live_output()
@@ -303,8 +307,11 @@ def main(argv=None) -> int:
                and not (args.sin_api and not c[1])]
     if args.sin:  # para medir si una capa ayuda: se apaga en toda la tanda
         os.environ["FABULA_SIN"] = args.sin
+    if args.con:  # y una prueba opcional, encendida en toda la tanda
+        os.environ["FABULA_CON"] = args.con
     folder = config.DATA_DIR / "pruebas" / "tandas" / (f"tanda-{datetime.now():%Y%m%d-%H%M}"
-                                                       + (f"-sin-{args.sin.replace(',', '-')}" if args.sin else ""))
+                                                       + (f"-sin-{args.sin.replace(',', '-')}" if args.sin else "")
+                                                       + (f"-con-{args.con.replace(',', '-')}" if args.con else ""))
     folder.mkdir(parents=True, exist_ok=True)
     results = []
     # primero todas las de la API y luego las locales: el modelo local se carga una sola vez

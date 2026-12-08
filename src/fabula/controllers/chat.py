@@ -1054,11 +1054,20 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 setup, state = story.load_setup() or {}, story.load_state()
                 known = [c.name for c in story.characters.all()] + state.get("visitados", [])[-12:] + list(
                     state.get("nombrados", {}))  # gente y sitios con nombre que ya han salido
+                known = list(dict.fromkeys(k for k in known if k))
                 fixes = revise.review(self.client, narration, player, setup.get("pronombres", ""), before,
-                                      list(dict.fromkeys(k for k in known if k)), setup.get("nombre", ""))
+                                      known, setup.get("nombre", ""))
         except (OSError, ValueError):
             return narration
-        return self._apply_fixes(conversation_id, story, narration, fixes, label)
+        narration = self._apply_fixes(conversation_id, story, narration, fixes, label)
+        if layers.extra("borrador"):  # a prueba (8 dic): segundo borrador de los diálogos
+            try:
+                with self._measure(story, "borrador"):
+                    drafted = revise.dialogue_draft(self.client, narration, before, known, setup.get("nombre", ""))
+            except (OSError, ValueError):
+                return narration
+            narration = self._apply_fixes(conversation_id, story, narration, drafted, label + " (borrador)")
+        return narration
 
     def _apply_fixes(self, conversation_id: int, story: Story, text: str, fixes: list, why: str) -> str:
         """Aplica los arreglos {mal, bien} al último turno guardado y apunta el antes y el después en revisiones.md

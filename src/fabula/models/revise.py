@@ -127,3 +127,28 @@ def correct(client, narration: str, note: str) -> list[tuple[str, str]]:
     data = client.chat_json([Message("system", NOTE_PROMPT.format(note=note, language=LANGUAGE)),
                              Message("user", narration)], SCHEMA, max_tokens=500)
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES + 2) if len(bad) <= 400]
+
+
+# Segundo borrador de los diálogos (8 dic, a prueba: se queda solo si la tanda mejora; layers.extra("borrador")).
+# La revisión de arriba arregla pocas frases sueltas; esta pasada mira solo las réplicas y reescribe todas las que no
+# se entienden a la primera (tandas 4-6: los diálogos eran lo más flojo, también con DeepSeek)
+MAX_DIALOGUE_FIXES = 12
+DIALOGUE_PROMPT = """\
+Eres editor de diálogos de una novela interactiva en segunda persona. Lee SOLO las réplicas de los personajes (lo que \
+va tras «—» o entre comillas) como alguien que acaba de llegar a la historia y solo sabe lo contado.
+Reescribe cada réplica que no se entienda a la primera: sentencias o refranes, metáforas oscuras, medias palabras, \
+alusiones a gente, sitios o hechos que no se han presentado. La nueva versión dice claro lo que el personaje quiere \
+decir, con su tono y en pocas palabras más; si nombra algo nuevo, dice quién o qué es. Quien habla y lo que quiere \
+conseguir no cambian. No toques la narración ni las réplicas que ya se entienden.
+{context}Devuelve JSON: arreglos, cada uno con «mal» (la réplica o el trozo exacto, copiado letra a letra) y «bien» \
+(cómo debe quedar). Si todas se entienden: [].
+{language}"""
+
+
+def dialogue_draft(client, narration: str, before: str = "", known: list[str] = (), me: str = "") -> list[tuple[str, str]]:
+    """[(mal, bien)] para las réplicas que no se entienden. Lanza OSError o ValueError si la IA falla."""
+    data = client.chat_json([Message("system", DIALOGUE_PROMPT.format(language=LANGUAGE,
+                                                                      context=context("", "", before, known, me))),
+                             Message("user", narration)], SCHEMA, max_tokens=1200)
+    return [(bad, good) for bad, good in _fixes(data, narration, MAX_DIALOGUE_FIXES)
+            if good and len(bad) <= 400 and len(good) <= 2 * len(bad) + 80]

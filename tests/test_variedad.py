@@ -734,3 +734,42 @@ def test_al_cerrar_una_escena_el_narrador_abre_la_siguiente(tmp_path):
     turns = store.get(conv.id).messages
     assert [m.content for m in turns if m.role == "user"][-1] == OPENING_SHOWN and "Hasta ahora" in OPENING_ASK
     assert not controller.analyze_last(conv.id)["abrir"]  # la escena ya está abierta: no se vuelve a pedir
+
+
+def test_tanda_6_saltos_validos_objetos_que_no_se_sacan_y_segundo_borrador(tmp_path, monkeypatch):
+    from fabula.models import facts, revise
+    from fabula.models.facts import pulled_from_nowhere as pulled
+    assert "viajar o dejar pasar días sí cuadra" in facts.CHECK_RULE
+    assert pulled("Dejo caer la navaja abierta entre los pliegues de la manga", [])
+    assert pulled("Palpo el revólver bajo la chaqueta", []) and not pulled("Palpo el revólver", ["revólver"])
+
+    class Drafter:
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            self.system = messages[0].content
+            return {"arreglos": [{"mal": "—El valle no olvida.", "bien": "—Aquí todos recuerdan lo del incendio."},
+                                 {"mal": "no está en el texto", "bien": "x"}]}
+
+    d = Drafter()
+    text = "Llueve. —El valle no olvida. —Dolores se cruza de brazos."
+    assert revise.dialogue_draft(d, text, known=["Dolores"]) == [("—El valle no olvida.",
+                                                                  "—Aquí todos recuerdan lo del incendio.")]
+    assert "ya conoce a: Dolores" in d.system
+
+    # encendido con FABULA_CON=borrador, el turno guardado pasa por las dos revisiones
+    class Client(StoryClient):
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            if messages[0].content.startswith("Eres editor de diálogos"):
+                return {"arreglos": [{"mal": "hola", "bien": "hola, soy Mira"}]}
+            if "arreglos" in schema["properties"]:
+                return {"arreglos": []}
+            return super().chat_json(messages, schema, temperature, max_tokens)
+
+    monkeypatch.setenv("FABULA_CON", "borrador")
+    client = Client([analysis()] * 3)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    play(controller, conv.id, "Miro")
+    last = store.get(conv.id).turns()[-1].content
+    monkeypatch.delenv("FABULA_CON")
+    assert last == "hola, soy Mira"
+    assert "(borrador)" in (controller.story(conv.id).folder / "revisiones.md").read_text(encoding="utf-8")

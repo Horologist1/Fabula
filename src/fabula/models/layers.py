@@ -19,3 +19,13 @@ def off() -> set[str]:
 
 def on(name: str) -> bool:
     return name not in off()
+
+
+# Pruebas opcionales, apagadas salvo que se pidan: FABULA_CON=borrador (bench --con borrador)
+EXTRAS = {
+    "borrador": "segundo borrador de los diálogos: otra pasada que reescribe las réplicas que no se entienden",
+}
+
+
+def extra(name: str) -> bool:
+    return name in {x.strip() for x in os.environ.get("FABULA_CON", "").split(",") if x.strip()}
