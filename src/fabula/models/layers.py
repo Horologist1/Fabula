@@ -24,6 +24,7 @@ def on(name: str) -> bool:
 # Pruebas opcionales, apagadas salvo que se pidan: FABULA_CON=borrador (bench --con borrador)
 EXTRAS = {
     "borrador": "segundo borrador de los diálogos: otra pasada que reescribe las réplicas que no se entienden",
+    "piensa": "el narrador local piensa antes de escribir cada turno (más lento)",
 }
 
 

@@ -3,6 +3,7 @@ import urllib.request
 from collections.abc import Iterator
 from dataclasses import asdict
 
+from fabula.models import layers
 from fabula.models.conversation import Message
 
 
@@ -98,7 +99,8 @@ class OllamaClient:
             "model": self.model,
             "messages": [asdict(m) for m in messages],
             "stream": True,
-            "think": False,  # el razonamiento no se enseña: solo haría esperar más
+            # el razonamiento no se enseña; en la prueba «piensa» el narrador piensa antes de escribir
+            "think": layers.extra("piensa"),
             "keep_alive": KEEP_ALIVE,
             "options": {"num_ctx": self.context_tokens},  # tamaño de contexto fijo y conocido
         }).encode()
