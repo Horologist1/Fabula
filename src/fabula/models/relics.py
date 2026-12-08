@@ -44,8 +44,9 @@ def update(specials: list[dict], found: tuple[str, str] | None, carried: list[st
             notes.append(f"Ya no tienes tu objeto especial: *{s['objeto']}*")
     if found and len(kept) < MAX and not any(facts.same_item(found[0], s["objeto"]) for s in kept):
         kept.append({"objeto": found[0], "palo": found[1]})
-        notes.append(f"**Objeto especial** · *{found[0]}*: una carta más en las pruebas de "
-                     f"{APTITUDES[found[1]]} cuando lo uses")
+        # dicho claro: lo has conseguido y para qué sirve (Miguel, 9 dic: «Objeto especial · …» no se entendía)
+        notes.append(f"**Has conseguido un objeto especial: {found[0]}.** Si lo usas en una prueba de "
+                     f"{APTITUDES[found[1]]}, sacas una carta más.")
     return kept, notes
 
 

@@ -1882,8 +1882,9 @@ function showInfluence(cards) {
   }
   if (goalLine) goalLine.title = pending ? "La historia te planteará qué toca ahora"
                                          : goalLine.dataset.why || "Lo que intentas conseguir ahora";
+  // la misión de la que es un paso, solo en el globo (Miguel, 9 dic: en la barra, cargaba demasiado)
   if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
-    goalLine.append(el("small", "goal-why", " · es un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1)));
+    goalLine.title += "\nEs un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1);
   }
   if (goalLine && hintReady && !ended && !pending) {  // la pista, de un objetivo que ya conoces
     const ask = el("button", "hint-btn", freeGame ? "¿Qué podría hacer?" : "Pedir pista");
