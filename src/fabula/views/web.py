@@ -96,6 +96,7 @@ class Question(BaseModel):
     eleccion: Literal["precio", "retirarse", ""] = ""
     relato: str = Field(default="", max_length=1000)
     forzado: bool = False  # el jugador pulsó «Tirar»: el árbitro prepara la prueba sí o sí
+    apertura: bool = False  # parte nueva: el narrador abre la escena siguiente sin acción del jugador
 
 
 class TrialStart(BaseModel):
@@ -643,7 +644,7 @@ def clear_conversation(conversation_id: int):
 
 @app.post("/conversations/{conversation_id}/chat")
 def chat(conversation_id: int, q: Question):
-    stream = controller.send(conversation_id, q.text, q.eleccion, q.relato)
+    stream = controller.send(conversation_id, q.text, q.eleccion, q.relato, q.apertura)
     if stream is None:
         raise HTTPException(404, "Partida no encontrada")
     return StreamingResponse(stream, media_type="text/plain; charset=utf-8")

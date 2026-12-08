@@ -12,6 +12,7 @@ function showPageError(message) {
 }
 window.addEventListener("error", (e) => showPageError(e.message));
 window.addEventListener("unhandledrejection", (e) => showPageError(e.reason?.message || String(e.reason)));
+const OPENING_SHOWN = "(Sigue la historia)";  // el turno que abre el narrador al empezar una parte (chat.OPENING_SHOWN)
 let currentId = null;  // null = partida nueva que aún no existe en el servidor
 
 async function api(method, url, body) {
@@ -1460,7 +1461,8 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   try { ratings = { id, ...(await (await api("GET", "/conversations/" + id + "/valoraciones")).json()) }; }
   catch { ratings = { id, turnos: {}, final: null }; }
   if (currentId !== id) return;  // mientras tanto se abrió otra partida
-  conv.messages.forEach((m) => bubble(m.role, m.content));
+  conv.messages.forEach((m) => m.role === "user" && m.content === OPENING_SHOWN  // la escena la abrió el narrador
+    ? bubble("note", "La historia sigue…") : bubble(m.role, m.content));
   log.querySelectorAll(".msg.assistant").forEach(rateBar);
   moreOpen = false;
   showInfluence(influence);  // otra vez, ya con los turnos en la página (las ayudas del modo libre los cuentan)
@@ -2080,6 +2082,7 @@ async function improve(suit, thenEnd) {
   hideTrial();
   if (thenEnd) showAdventureEnd();
   renderSheets();
+  if (openNext && !thenEnd) showContinue();  // la mejora ya está: aviso de fin de escena y «Continuar»
 }
 
 function showAdventureEnd() {
@@ -2265,9 +2268,28 @@ async function playCard(question, name, chosen) {
 }
 
 // Un turno completo: el narrador cuenta (paso 1) y después se actualizan los personajes (paso 2)
-async function playTurn(question, extra = {}) {  // extra: lo elegido tras una prueba (eleccion, relato)
+// Al acabar una escena (Miguel, 8 dic): un aviso de lo cumplido y «Continuar la historia ›»; al pulsarlo, el narrador
+// abre la siguiente con un «Hasta ahora…», sin que tengas que escribir. Tras la mejora de aptitud, si la hay
+let openNext = false, closedScene = null;  // closedScene: {texto, logrado} de la escena que acaba de cerrarse
+function showContinue() {
+  const c = closedScene || {};
+  const go = actionButton("Continuar la historia ›", () => { hideTrial(); openScene(); });
+  go.classList.add("go");
+  const what = (c.texto || "").replace(/^(Conseguido|Se queda sin hacer):\s*/, "").replace(/\.$/, "");
+  showTrial(el("p", c.logrado ? "win" : null, c.logrado ? "¡Misión cumplida!" : "Termina esta parte de la historia"),
+    what ? el("small", null, (c.logrado ? "Has conseguido " : "Se queda sin hacer: ") + what.charAt(0).toLowerCase() + what.slice(1) + ".") : null,
+    el("small", null, "Al continuar, Fábula recuerda lo que ha pasado y te presenta la escena siguiente."),
+    actions(go));
+  go.focus();
+}
+function openScene() {
+  openNext = false;
+  if (currentId !== null && !ended) playTurn(OPENING_SHOWN, { apertura: true });
+}
+async function playTurn(question, extra = {}) {  // extra: lo elegido tras una prueba (eleccion, relato), apertura
   send.disabled = true;
-  bubble("user", question);
+  if (extra.apertura) bubble("note", "La historia sigue…");
+  else bubble("user", question);
   const out = bubble("assistant", "…");
   let done = () => {};
   try {
@@ -2276,7 +2298,8 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
     }
     const id = currentId;
     pending[id] = { kind: "turno", promise: new Promise((ok) => { done = () => { delete pending[id]; ok(); }; }) };
-    const resp = await api("POST", "/conversations/" + id + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "" });
+    const resp = await api("POST", "/conversations/" + id + "/chat", { text: question, eleccion: extra.eleccion || "", relato: extra.relato || "",
+                                                                    apertura: !!extra.apertura });
     const reader = resp.body.getReader(), decoder = new TextDecoder();
     let md = "";
     for (;;) {
@@ -2305,6 +2328,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
     send.disabled = false;
     text.focus();
   }
+  if (openNext && trialBox.hidden) showContinue();  // fin de escena: aviso y «Continuar» (si hay mejora, tras ella)
 }
 
 // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
@@ -2332,6 +2356,8 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     if (result.influencia) influence = result.influencia;  // una misión cumplida da Influencia
     if (result.objetivo !== undefined) showGoal(result.objetivo, result.objetivo_pendiente);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
+    openNext = !!result.abrir;
+    closedScene = result.abrir ? { texto: result.cerrado || "", logrado: !!result.logrado } : null;
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
     showEmotions(result.emociones);
   } catch (err) {

@@ -39,6 +39,16 @@ RECENT_TURNS_BIG = 16    # con una IA de internet (contexto grande), turnos que 
 BIG_HISTORY = 16000      # a partir de este historial (tokens), se usa RECENT_TURNS_BIG
 KEEP_MESSAGES = 5        # el mensaje del jugador y los dos turnos anteriores van siempre enteros al narrador
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
+# Al acabar una parte (Miguel, 8 dic): en vez de esperar a que escribas, el narrador abre la escena siguiente con un
+# breve «Hasta ahora…». Es lo que recibe en lugar de tu acción; en la partida queda OPENING_SHOWN
+OPENING_ASK = ("(El jugador no actúa: abre tú la escena siguiente. Empieza con «Hasta ahora…» y dos o tres frases que "
+               "recuerden lo que importa: qué ha logrado el protagonista, qué ha cambiado con quién y qué queda "
+               "pendiente. Después, en un párrafo aparte y con un salto de tiempo o de lugar si hace falta, presenta la "
+               "situación nueva: dónde estás, quién está y qué pasa, y que alguien en escena plantee lo que toca ahora. "
+               "Termina en un momento que pida reaccionar, sin decidir, hablar ni actuar por el protagonista.)")
+OPENING_SHOWN = "(Sigue la historia)"
+OPENING_KINDS = ("mision", "suceso", "climax")  # al llegar a estos pasos; no al «Después» ni al final
+
 HINT_PROMPT = """\
 Eres el director de una partida de rol. El jugador lleva rato sin avanzar y pide ayuda. Escribe la acción que de \
 verdad le lleva a cumplir su objetivo ahora (o le deja a un paso): la más directa y concreta, con el sitio, la \
@@ -824,13 +834,17 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     # --- paso 1: narrar ---
 
-    def send(self, conversation_id: int, text: str, choice: str = "", own_telling: str = "") -> Iterator[str] | None:
+    def send(self, conversation_id: int, text: str, choice: str = "", own_telling: str = "",
+             opening: bool = False) -> Iterator[str] | None:
         """Devuelve la narración trozo a trozo, o None si la partida no existe.
         Si hay una prueba resuelta, `choice` es lo elegido en un éxito con complicación («precio» o «retirarse»)
-        y `own_telling`, lo que cuenta el jugador de su éxito total («Cuéntalo tú»)."""
+        y `own_telling`, lo que cuenta el jugador de su éxito total («Cuéntalo tú»). `opening`: el narrador abre la
+        escena siguiente sin acción del jugador (OPENING_ASK; lo escrito en `text` no cuenta)."""
         conversation = self.store.get(conversation_id)
         if conversation is None:
             return None
+        if opening:
+            text = OPENING_ASK
         return self._stream(conversation, text, choice, own_telling)
 
     def _stream(self, conversation: Conversation, text: str, choice: str = "", own_telling: str = "") -> Iterator[str]:
@@ -848,7 +862,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             self.weave(conversation.id)
             state = story.load_state()
         recent = [m.content for m in conversation.turns() if m.role == "assistant"][-6:]  # para no repetirse
-        if mismatch := self._mismatch(conversation, story, state, text):
+        opening = text == OPENING_ASK
+        if not opening and (mismatch := self._mismatch(conversation, story, state, text)):
             state["no_cuadra_ahora"] = mismatch  # solo para este turno (TurnPrompt._scene_message)
         extra, tail, pulse, event = self._narrator_messages(story, state, text, choice, own_telling, recent)
         setup_now = story.load_setup() or {}
@@ -870,7 +885,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         except OSError as e:  # URLError y los errores de Ollama o de la API son OSError
             yield f"\n\n*No puedo hablar con la IA: {e}*"
             return  # no se guarda nada: así no queda un turno sin respuesta
-        self.store.add_message(conversation.id, "user", text)
+        self.store.add_message(conversation.id, "user", OPENING_SHOWN if opening else text)
         self.store.add_message(conversation.id, "assistant", "".join(reply))
         state = story.load_state()
         state.pop("no_cuadra", None)  # el juez ya ha servido a este turno
@@ -1236,6 +1251,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             visited.append(analysis.place)
             del visited[:-30]  # ponytail: los 30 últimos bastan para el panel
         won, change_at = False, len(messages)  # ¿logrado o pasado por tiempo?; dónde van los avisos del cambio de paso
+        closed = ""  # «Conseguido: …» o «Se queda sin hacer: …», para el aviso de fin de escena de la página
         if step < len(steps) - 1:  # el último paso («Después») es juego libre: no avanza
             in_step = state.get("turnos_en_paso", 0) + (0 if state.get("turno_rol") else 1)  # charlar no gasta
             kinds = self._kinds(setup)
@@ -1357,6 +1373,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                          if step < len(kinds_now) and kinds_now[step] == "mision" and left else "")
             if done_line:
                 messages.insert(change_at, ("note", done_line))
+            closed = done_line
             state["objetivo_oculto"] = True
         elif state.pop("objetivo_oculto", None) and state.get("objetivo"):
             # el turno que acaba de narrarse ya lo planteaba: ahora sí, a la vista (y por qué)
@@ -1375,7 +1392,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "fin_aventura": bool(state.get("fin_aventura")), "reloj": self._clock_view(setup, state),
                 "progreso": self._progress_view(setup, state), "emociones": emotions,
                 "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state),
-                "mision": self._mission(setup), "mejora": self.improvement(conversation_id)}
+                "mision": self._mission(setup), "mejora": self.improvement(conversation_id),
+                # parte nueva: la página pide al narrador que abra la escena (OPENING_ASK) sin esperar al jugador
+                "cerrado": closed, "logrado": bool(won),
+                "abrir": (now != step and now < len(kinds_now) and kinds_now[now] in OPENING_KINDS and not free
+                          and not state.get("fin_aventura") and not state.get("final"))}
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---
 

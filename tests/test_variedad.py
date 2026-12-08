@@ -713,3 +713,24 @@ def test_al_llegar_al_climax_el_objetivo_de_la_mision_de_antes_no_se_queda(tmp_p
     goal = before["objetivo"]
     assert final and final.lower()[:20] in goal.lower()  # la meta final, no la misión de antes
     assert result["objetivo"] == "" and result["objetivo_pendiente"]  # se ve cuando la historia lo plantee
+
+
+def test_al_cerrar_una_escena_el_narrador_abre_la_siguiente(tmp_path):
+    """Miguel (8 dic): al acabar una escena, aviso con «Continuar» y el narrador presenta la siguiente con un
+    «Hasta ahora…», sin esperar a que el jugador escriba."""
+    from fabula.controllers.chat import OPENING_ASK, OPENING_SHOWN
+    from tests.test_chat import WorldClient
+    client = WorldClient([analysis(), analysis() | {"paso_cumplido": True}] + [analysis()] * 6)
+    controller, store = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    first = play(controller, conv.id, "Empieza")  # del prólogo a la primera misión: también se abre
+    assert first["abrir"] and first["cerrado"] == ""
+    result = play(controller, conv.id, "Toco la campana")
+    assert result["abrir"] and result["logrado"] and result["cerrado"].startswith("Conseguido: ")
+    "".join(controller.send(conv.id, "lo que sea", opening=True))
+    assert any("Hasta ahora" in m.content for m in client.received if m.role == "user")
+    turns = store.get(conv.id).messages
+    assert [m.content for m in turns if m.role == "user"][-1] == OPENING_SHOWN and "Hasta ahora" in OPENING_ASK
+    assert not controller.analyze_last(conv.id)["abrir"]  # la escena ya está abierta: no se vuelve a pedir
