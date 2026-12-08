@@ -566,7 +566,7 @@ def test_fichas_para_el_panel_sin_spoilers_salvo_que_se_pidan(tmp_path):
     assert controller.sheets(conv.id)["mundo"] is None  # partida sin empezar: nada que mostrar todavía
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
-    play(controller, conv.id, "Empieza la historia")
+    play(controller, conv.id, "Empieza la historia con Nela")  # nombrada: si no, no entra en escena
     play(controller, conv.id, "Le tiendo la mano")  # Nela ya estaba en escena: le toca pensar
 
     sheets = controller.sheets(conv.id)
@@ -732,7 +732,7 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     assert book["Bram"].sections["Aparenta"] == "amable con todos"
     assert story.load_state()["obsesivos"] == ["Nela"]
 
-    assert play(controller, conv.id, "Empieza la historia")["emociones"] == {}  # medio punto: sin cambiar de tramo
+    assert play(controller, conv.id, "Empieza la historia con Nela y Bram")["emociones"] == {}  # medio punto: sin cambiar de tramo
     shown = play(controller, conv.id, "Le regalo a Nela mi capa")["emociones"]  # para los bocadillos de la página
     assert shown["Bram"] == [{"sentimiento": "afinidad", "sube": False, "oculto": False}]
     assert {"sentimiento": "confianza", "sube": False, "oculto": False} in shown["Nela"]

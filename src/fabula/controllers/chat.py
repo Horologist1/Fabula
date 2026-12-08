@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
-                                      same_person, slug)
+                                      mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import layers, rumors, feelings as feel
@@ -1136,7 +1136,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             slots[pending]["texto"] = analysis.consequence
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
-        present = self._present_after(analysis, characters, state, turn, story.characters, messages)
+        present = self._present_after(analysis, characters, state, turn, story.characters, messages,
+                                      f"{player_text}\n{narration}")
         seen = state.setdefault("veces_visto", {})  # cuántos turnos ha salido cada uno: la ficha se descubre jugando
         for c in present:
             seen[c.name] = seen.get(c.name, 0) + 1
@@ -1591,10 +1592,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         return emotions
 
     def _present_after(self, analysis, characters: list[Character], state: dict, turn: int,
-                       book: CharacterBook, messages: list) -> list[Character]:
+                       book: CharacterBook, messages: list, text: str = "") -> list[Character]:
         """Quién queda en escena. Los nombres sin ficha esperan en "pendientes" hasta salir en
-        APPEARANCES_TO_CREATE turnos distintos; entonces se crea su ficha."""
+        APPEARANCES_TO_CREATE turnos distintos; entonces se crea su ficha. Con `text` (lo jugado y lo narrado), quien
+        tiene ficha y no estaba solo entra si se le nombra: en la partida de Mira (8 dic), el analista puso a Danea en
+        escena tres turnos antes de que llegara."""
         pending = state.setdefault("pendientes", {})
+        before = set(state.get("presentes", []))
         present = []
         for seen in analysis.present:
             name = seen["nombre"]
@@ -1628,6 +1632,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 messages.append(("note", f"Nueva ficha: **{character.name}**"
                                          + (f" — {character.description}" if character.description else "")))
             else:  # lo que aún no tenía su ficha (aspecto o pronombres) se apunta
+                if text and character.name not in before and not any(
+                        mentioned(n, text) for n in {character.name, character.name.split()[0]}):
+                    continue  # no estaba y nadie la nombra: el analista se la ha imaginado
                 missing = {s: seen.get(k) for s, k in ((LOOKS, "aspecto"), (PRONOUNS, "pronombres"))
                            if seen.get(k) and not character.sections.get(s)}
                 if missing:

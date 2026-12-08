@@ -56,3 +56,18 @@ def test_el_editor_no_mete_hechos_nuevos():
             return {"arreglos": [{"mal": "en Iwayama", "bien": "en Iwayama, el torneo de las islas"},
                                  {"mal": "comiendo", "bien": "llevando"}]}
     assert revise.review(Editor(), text) == [("comiendo", "llevando")]
+
+
+def test_quien_no_estaba_solo_entra_en_escena_si_se_le_nombra(tmp_path):
+    """Partida de Mira (8 dic): el analista puso a Danea en escena tres turnos antes de que llegara."""
+    from tests.test_chat import ARIA, WorldClient, analysis, make, play
+    nela, bram = {"nombre": "Nela", "quien": "", "quiere": ""}, {"nombre": "Bram", "quien": "", "quiere": ""}
+    client = WorldClient([analysis(presentes=[nela, bram]), analysis(presentes=[nela, bram])])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza la historia con Nela")
+    assert controller.story(conv.id).load_state()["presentes"] == ["Nela"]
+    play(controller, conv.id, "Le tiendo la mano a Bram")
+    assert controller.story(conv.id).load_state()["presentes"] == ["Nela", "Bram"]
