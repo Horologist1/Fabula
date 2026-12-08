@@ -998,7 +998,7 @@ $("importFile").onchange = async (e) => {
 // (historia.md) pasado a lo que entiende el formulario, con su tirada, y el personaje tal como empezó
 const yes = (v) => v === "sí";
 function setupToStoryPreset(h) {
-  const style = h.estilo_retratos || "", styleOption = [...$("portraitStyle").options].some((o) => o.value === style);
+  const style = h.estilo_retratos || "", styleOption = [...storyForm.querySelector("#portraitStyle").options].some((o) => o.value === style);
   const genres = h.generos || [], places = h.ambientacion || [];
   const known = genres.filter((g) => GENRES.includes(g));
   const campos = {
