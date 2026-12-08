@@ -3334,13 +3334,6 @@ function wordsRe(terms, flags) {  // palabras enteras, también con tildes y eñ
   const list = [...new Set(terms)].filter((t) => t.length >= 3).sort((a, b) => b.length - a.length);
   return list.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + list.map(escapeRe).join("|") + ")(?![\\p{L}\\p{N}])", flags) : null;
 }
-// lo que siente por ti, en palabras («recela de ti · le atraes»), sin lo oculto ni lo que no siente («ninguna»)
-const GENERIC_FEEL = ["poco", "algo", "bastante", "muchísimo"];
-function feelWords(feelings) {
-  const words = (feelings || []).filter((f) => !f.oculto && f.palabra && !["ninguna", "nada"].includes(f.palabra))
-    .map((f) => GENERIC_FEEL.includes(f.palabra) ? f.nombre + ": " + f.palabra : f.palabra);
-  return words.length ? "Contigo: " + words.join(" · ") : "";
-}
 function learnNames(data) {
   const info = {}, exact = {};
   const add = (map, term, key) => { term = (term || "").trim(); if (term.length >= 3 && !(term in map)) map[term] = key; };
@@ -3365,10 +3358,8 @@ function learnNames(data) {
     // quién es, para tener contexto (Miguel): su oficio y qué es para ti; sus manías y lo que quiere, en su ficha
     const who = c.oficio || (c.descripcion || "").split(/(?<=[.;])\s/)[0];
     info[key] = { titulo: c.nombre, tipo: c.papel ? "Personaje · " + c.papel : "Personaje",
-                  // el mismo orden que su ficha: quién es, qué es para ti y qué siente, cómo es, y dónde está
-                  lineas: [who, c.para_ti && "Para ti: " + c.para_ti,
-                           feelWords(c.sentimientos),
-                           c.aspecto && "Aspecto: " + c.aspecto.split(/(?<=[.;])\s/)[0],
+                  // quién es y dónde está; sin su aspecto ni lo de «Contigo» (Miguel, 8 dic): eso, en su ficha
+                  lineas: [who,
                            c.en_escena ? "Está aquí, contigo." : where[c.nombre] && "Dónde está: " + where[c.nombre]],
                   retrato: c.retrato };
     add(exact, c.nombre, key);
