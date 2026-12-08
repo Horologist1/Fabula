@@ -79,7 +79,7 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
                 "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
-                "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "idea_central": "Idea central", "objetivo_final": "Objetivo final", "resumen": "Resumen",
+                "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "idea_central": "Idea central", "gancho": "De qué va tu historia", "objetivo_final": "Objetivo final", "resumen": "Resumen",
                 "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
                 "def_buscas": "Lo que buscas (propuesto)",
                 # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)

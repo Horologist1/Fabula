@@ -182,6 +182,8 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .world-view h3.wv-name { margin: 0; font: 600 1.6rem "Fraunces", Georgia, serif; }
 .world-view p { margin: 0; }
 .wv-lead { font-style: italic; color: var(--muted); }
+.wv-hook { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; }
+.wv-hook b { display: block; font-size: .8em; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
 .wv-threats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wv-threat { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bot); }
 .wv-threat b { color: var(--accent); }

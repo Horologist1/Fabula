@@ -266,7 +266,7 @@ Protagonista: {player}.
 {answers}{core}{cards}
 Devuelve solo JSON:
 - nombre: {world_name}
-- situacion: cómo está el mundo ahora y por qué (2 frases). No menciones géneros, tono ni al protagonista. Nada de comercio, rutas, escasez, suministros ni deudas, salvo que lo pidan el jugador, la trama o una carta.
+- situacion: cómo está el mundo ahora y qué está en juego: qué se pierde si nadie hace nada (2 frases), sin desvelar el secreto ni lo que acecha. No menciones géneros, tono ni al protagonista. Nada de comercio, rutas, escasez, suministros ni deudas, salvo que lo pidan el jugador, la trama o una carta.
 - amenaza_vigente: {vigente}, a la escala de la historia (1 frase).
 - amenaza_acecho: {acecho} (1 frase).
 - estilo_nombres: {names_style}
@@ -1375,6 +1375,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "secreto": _text(data.get("secreto", ""), 30),
         "causa": _text(data.get("causa", ""), 30),
         "idea_central": "",  # la pone generate (premise.py) antes de crear el mundo
+        "gancho": "",  # y esto, premise.check después
         "objetivo_final": _text(data.get("objetivo_final", ""), 35),
         "resumen": _text(data.get("resumen", ""), 50),
         "rostros": [f"{p['nombre']}: {p['papel']}" for p in faces],
@@ -1457,11 +1458,13 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         data = respect_romance_wish(client, data, setup, plots.main(setup)["roles"])
         data = respect_romance_age(data, setup)  # después de lo pedido: si cambia, a uno que también encaje
     data = respect_idea(client, data, setup)
+    data, hook = central.check(client, data, idea)  # ¿sigue el mundo la idea central? si no, se reescribe en torno a ella
     data = respect_mix(client, data, setup)
     mission = data.get("mision") if isinstance(data.get("mision"), dict) else {}
     data = data | {"localizaciones": fix_objectives(client, data.get("localizaciones"), str(mission.get("descripcion", "")))}
     world, faces = parse(data, plots.main(setup)["roles"])
     world["idea_central"] = idea
+    world["gancho"] = hook  # la idea central para el jugador, sin secretos: «De qué va tu historia»
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
@@ -1831,7 +1834,8 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": "" if world.get("comienzo") == "solo" else world.get("rostro_mision", ""), "causa": world.get("causa", ""),
             "comienzo": starts.name(world.get("comienzo", "")),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world),
-            "forma": world.get("forma", "")}  # la página explica los actos solo en la forma 3
+            "forma": world.get("forma", ""),  # la página explica los actos solo en la forma 3
+            "gancho": world.get("gancho", "")}
 
 
 def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:

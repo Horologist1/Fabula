@@ -10,6 +10,8 @@ juego y cómo encajan los elementos y las cartas en ella (si algo choca, cómo e
 idea va arriba del todo en el prompt del mundo y manda. Se guarda en el mundo («idea_central») y se ve en la
 estructura de depuración. Si la llamada falla, el mundo se crea como antes.
 """
+import json
+
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 
@@ -81,3 +83,56 @@ def generate(client, setup: dict, spread: list[dict] = (), seeded: list[str] = (
 
 def rule(idea: str) -> str:
     return RULE.format(idea=idea) if idea else ""
+
+
+# Después del mundo (Miguel, 8 dic, partida de Halei): la idea central iba en el prompt, pero el mundo salía a su aire
+# (la idea era proteger a alguien con tu enemigo como única opción; el mundo, otra cosa). Una llamada corta mira si el
+# mundo la sigue; si no, reescribe lo que la cuenta (situación, amenazas, arranque, misión, meta y resumen) en torno a
+# ella. De paso escribe el «gancho»: la idea para el jugador, sin secretos, que se ve como «De qué va tu historia».
+CHECK_KEYS = ("situacion", "amenaza_vigente", "amenaza_acecho", "arranque", "mision", "objetivo_final", "resumen")
+HOOK_WORDS = 45
+CHECK_TOKENS = 1400
+
+CHECK_PROMPT = """Este es el mundo recién creado de una historia interactiva. Tiene que seguir esta IDEA CENTRAL: «{idea}»
+El mundo:
+{world}
+1. gancho: en 1 o 2 frases (como mucho {words} palabras), de qué va la historia para quien la va a jugar, hablándole \
+de tú: qué está en juego y por qué le toca. Sin desvelar el secreto, lo que acecha ni ningún giro.
+2. encaja: ¿la situación, las amenazas, la misión y la meta cuentan esa idea? true si sí; false si la idea se ha quedado \
+fuera o de decorado.
+3. Solo si encaja es false, reescribe en torno a la idea: situacion (2 frases: cómo está el mundo y qué está en juego), \
+amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion), mision (descripcion y \
+rostro), objetivo_final y resumen (2 frases). Conserva los nombres de los rostros y de los lugares y el secreto; usa \
+solo nombres que ya existen. Si encaja es true, no los escribas.
+Devuelve solo JSON.
+{language}"""
+
+
+def check(client, data: dict, idea: str) -> tuple[dict, str]:
+    """(mundo, gancho): el mundo reescrito en torno a la idea central si no la sigue, y la idea para el jugador.
+    Sin idea, o si la llamada falla, el mundo como estaba y sin gancho."""
+    if client is None or not idea:
+        return data, ""
+    from fabula.models.world import ROLES, schema
+    props = schema(False)["properties"]
+    world = {k: data.get(k) for k in ("nombre", "secreto", *CHECK_KEYS) if data.get(k)}
+    world["rostros"] = [f"{p.get('nombre', '')} ({p.get('oficio', '')})" for k in ROLES if isinstance(p := data.get(k), dict)]
+    places = data.get("localizaciones") if isinstance(data.get("localizaciones"), list) else []
+    world["lugares"] = [p.get("nombre", "") for p in places if isinstance(p, dict)]
+    prompt = CHECK_PROMPT.format(idea=idea, world=json.dumps(world, ensure_ascii=False), words=HOOK_WORDS,
+                                 language=LANGUAGE)
+    answer = {"type": "object", "properties": {"gancho": {"type": "string"}, "encaja": {"type": "boolean"},
+                                               **{k: props[k] for k in CHECK_KEYS}},
+              "required": ["gancho", "encaja"]}
+    try:
+        new = client.chat_json([Message("user", prompt)], answer, temperature=0.5, max_tokens=CHECK_TOKENS)
+    except (OSError, ValueError):
+        return data, ""
+    if not isinstance(new, dict):
+        return data, ""
+    hook = new.get("gancho") if isinstance(new.get("gancho"), str) else ""
+    hook = " ".join(" ".join(hook.split()).split(" ")[:HOOK_WORDS + 15]).strip()
+    if new.get("encaja") is False:
+        fixed = {k: v for k, v in new.items() if k in CHECK_KEYS and v and type(v) is type(data.get(k, v))}
+        data = data | fixed
+    return data, hook

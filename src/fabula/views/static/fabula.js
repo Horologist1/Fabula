@@ -1021,7 +1021,10 @@ function worldView(m, acts = [], story = null) {
   threats.append(later);
   // primero el mundo; tu historia (el resumen), en «Tu aventura», cuando ya sabes quién es cada uno (Miguel)
   // qué llevó al mundo a esta situación (supervivencia y postapocalíptico, Miguel)
-  box.append(section("El mundo", "", el("p", null, m.situacion), m.causa ? el("p", null, "Qué pasó: " + m.causa) : "", threats));
+  // de qué va, sin secretos (Miguel, 8 dic: el mundo no parecía tener que ver con la trama)
+  const hook = m.gancho && el("p", "wv-hook");
+  if (hook) hook.append(el("b", null, "De qué va tu historia"), el("span", null, m.gancho));
+  box.append(section("El mundo", "", hook, el("p", null, m.situacion), m.causa ? el("p", null, "Qué pasó: " + m.causa) : "", threats));
   const faces = el("div", "wv-faces");
   for (const f of m.rostros) {
     const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
