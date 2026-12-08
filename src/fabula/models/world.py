@@ -274,7 +274,7 @@ Devuelve solo JSON:
 - rostro_acecho (su papel): {rostro_acecho}.
 - rostro_cambia (su papel): {rostro_cambia}.
 {romance}- De cada rostro: nombre de pila con el estilo de nombres y de su género (sus pronombres); edad (en años, un número: «34»); oficio (su lugar en el mundo, en menos de 6 palabras: oficio o posición, sin carácter ni manías: «farera del puerto»); contigo (qué tiene que ver con el protagonista al empezar, en menos de 8 palabras y sin desvelar su papel ni lo que oculta: «te debe un favor», «tu vecina de toda la vida»); quien (quién es y su carácter de verdad: cómo es \
-y una manía; menos de 20 palabras; ideas de manías: {quirks}; ninguna repetida entre rostros); {voice_rule}; aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras); \
+y una manía; menos de 20 palabras; ideas de manías: {quirks}; ninguna repetida entre rostros); {voice_rule}; {looks_rule}; \
 aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincidir con lo que siente); \
 quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
 los demás, menos de 15 palabras: «aprueba la lealtad y el trabajo duro; no soporta la crueldad ni la cobardía»; \
@@ -323,6 +323,33 @@ def voice_rule() -> str:
     return ("habla (cómo habla, según su carácter, oficio y edad: 2 o 3 rasgos, como registro formal, llano o de "
             f"calle, frases cortas o largas; menos de 15 palabras; ideas: {_sample(SPEECH_SEEDS, 3)}; distinta en "
             "cada rostro; sin muletillas ni frases hechas)")
+
+
+# El aspecto de los rostros (Miguel, 8 dic: «deberíamos variar más las descripciones»; «las imágenes deberían estar
+# basadas en descripciones y personalidad»). Con la misma lista para todos (género, complexión, pelo, ropa, un rasgo),
+# los tres salían con la misma plantilla: «Hombre de complexión delgada, pelo castaño…, lleva un chaleco de cuero
+# sobre una camisa… Siempre lleva una lupa». Ahora cada rostro empieza por algo distinto, con complexiones distintas,
+# y el aspecto deja ver su carácter (cómo se mueve, cómo lleva la ropa, su gesto), que es lo que pinta el retrato
+LOOK_OPENINGS = ["su silueta o su forma de moverse, lo que se ve de lejos", "su cara y su mirada",
+                 "su ropa y cómo la lleva", "un detalle que no se olvida (una cicatriz, un tatuaje, una joya, una "
+                 "marca de su oficio)", "su postura y sus manos", "su pelo y cómo lo lleva", "el gesto que pone sin darse cuenta"]
+BUILDS = ["alto y desgarbado", "bajo y fornido", "menudo", "corpulento", "de hombros anchos", "enjuto", "rollizo",
+          "atlético", "encorvado", "esbelto", "robusto", "flaco y nervudo", "grande y lento", "compacto y ágil"]
+LOOKS_TELL = ("que se le note el carácter: en cómo se mueve, cómo lleva la ropa (pulcra, descuidada, ostentosa, "
+              "prestada, remendada con cariño…) y en su gesto")
+LOOKS_FORMULAS = ("sin la fórmula «lleva X sobre Y» ni frases de «siempre lleva…»; escrito con frases propias, no "
+                  "como una lista")
+
+
+def looks_rule(keys=("rostro_aprovecha", "rostro_acecho", "rostro_cambia"), rng=random) -> str:
+    """Lo que se pide del aspecto de cada rostro: lo de siempre (para el narrador y el retrato), su carácter a la
+    vista y, para que no salgan con la misma plantilla, un punto de partida y una complexión distintos para cada uno."""
+    starts = rng.sample(LOOK_OPENINGS, len(keys))
+    builds = rng.sample(BUILDS, len(keys) + 2)
+    each = "; ".join(f"{k}, por {s}" for k, s in zip(keys, starts))
+    return (f"aspecto (edad aproximada, género, complexión, pelo, cara y ropa completa con lo que lleva en el torso, "
+            f"en menos de 35 palabras, y {LOOKS_TELL}. Cada rostro empieza por algo distinto ({each}) y con "
+            f"complexiones distintas (ideas: {', '.join(builds)}, concordando el género); {LOOKS_FORMULAS})")
 
 
 def world_voice(setup: dict) -> str:
@@ -1451,7 +1478,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]),
         player=player, scale=scale_rule(setup) + " " + seeds(setup), feelings=feeling_seeds(),
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(), voice=world_voice(setup),
-        quirks=ideas(QUIRK_SEEDS, 4), voice_rule=voice_rule(), secrets=ideas(SECRET_SEEDS, 2),
+        quirks=ideas(QUIRK_SEEDS, 4), voice_rule=voice_rule(), looks_rule=looks_rule(), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
         core=central.rule(idea) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else ""),
@@ -1532,7 +1559,7 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 - rostro_aprovecha ({rostro_aprovecha}), rostro_acecho ({rostro_acecho}) y rostro_cambia \
 ({rostro_cambia}). Pueden ser personajes que ya existen (con su mismo nombre) o \
 nuevos (nombre con este estilo y de su género: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
-si ya existe, cópialo), habla (cómo habla; si ya existe, cópialo), aspecto (edad aproximada, género, complexión, pelo y rostro, ropa completa (qué lleva en el torso y encima) y un rasgo reconocible, menos de 35 palabras; si ya existe, cópialo), aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
+si ya existe, cópialo), habla (cómo habla; si ya existe, cópialo), {looks_rule}; si ya existe, cópialo, aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
 palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
 - arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).
@@ -1576,7 +1603,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
         fantasy=FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), world=narrator_view(old),
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(),
-        premise=premise(setup),
+        premise=premise(setup), looks_rule=looks_rule(),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
@@ -1622,7 +1649,8 @@ Solo el nombre de pila, sin apellidos ni títulos."""
 LOOKS_PROMPT = """\
 Describe el aspecto del protagonista de una historia de rol, para que el narrador y el retratista lo recuerden igual \
 toda la partida. Dos o tres frases, como mucho 45 palabras, en tercera persona y sin su nombre: rasgos físicos \
-concretos (edad aparente, cara, pelo, complexión), ropa propia de este mundo y un detalle que lo distinga.
+concretos (edad aparente, cara, pelo, complexión), ropa propia de este mundo y un detalle que lo distinga, y {tell}. \
+Empieza por {start}; {formulas}.
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}. Pronombres: {pron}: concuerda el género gramatical.
 Respeta lo que ya diga de su aspecto y complétalo. Nada de metáforas ni adjetivos vacíos («misterioso», «enigmático»).
@@ -1649,7 +1677,8 @@ def describe_protagonist(client, setup: dict) -> str:
     """Una descripción del aspecto del protagonista que encaja con el mundo (el botón «Proponer descripción»):
     queda en historia.md como su aspecto, la referencia del narrador y de su retrato. Lanza OSError si la IA falla."""
     world = setup.get("mundo") or {}
-    prompt = LOOKS_PROMPT.format(kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
+    prompt = LOOKS_PROMPT.format(tell=LOOKS_TELL, start=random.choice(LOOK_OPENINGS), formulas=LOOKS_FORMULAS,
+                                 kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
                                  player=player_line(setup) or "aún sin describir", pron=setup.get("pronombres") or "ella",
                                  language=LANGUAGE)
     return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.9, 300) or "", 60)

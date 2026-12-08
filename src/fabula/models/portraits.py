@@ -21,7 +21,7 @@ import re
 import sys
 import urllib.request
 
-from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character, same_person
+from fabula.models.characters import LOOKS, PRONOUNS, ROLE, SEEMS, Character, same_person
 from fabula.models.world import COZY_WORDS, DARK_WORDS, is_minor, realistic, story_text
 
 # El prompt va en INGLÉS: el modelo (Z-Image Turbo, con Qwen como lector del texto) entiende mucho mejor el inglés, y
@@ -181,9 +181,15 @@ def _pick(items: list, n: int, salt: int) -> str:
     return items[(n // salt) % len(items)] if salt else items[n % len(items)]
 
 
-def variation(n: int, looks: str = "", native: bool = False, pron: str = "") -> str:
+# con carácter, la postura la pone él: del sorteo, solo el ángulo de la cámara (una pose «desafiante, por encima del
+# hombro» contradecía a un tímido)
+ANGLES = POSES[:4]
+
+
+def variation(n: int, looks: str = "", native: bool = False, pron: str = "", posed: bool = False) -> str:
     """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
-    aspecto). `native`: el jugador describió su mundo; el color de pelo y la piel, los de su gente (no al azar)."""
+    aspecto). `native`: el jugador describió su mundo; el color de pelo y la piel, los de su gente (no al azar).
+    `posed`: su carácter ya dice el gesto y la postura; solo se sortea el ángulo."""
     low = looks.lower()
     faces = FEMALE_FACES if pron == "ella" else FACES
     face = [pick for words, pick in ((FACE_WORDS, _pick(faces, n, 3)), (EYE_WORDS, _pick(EYES, n, 11)),
@@ -196,7 +202,7 @@ def variation(n: int, looks: str = "", native: bool = False, pron: str = "") -> 
     elif not any(w in low for w in SKIN_WORDS):
         face.append(_pick(SKINS, n, 41))
     features = f" Facial features: {', '.join(face)}." if face else ""
-    return (f"{_pick(SHOTS, n, 5)}, {_pick(POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
+    return (f"{_pick(SHOTS, n, 5)}, {_pick(ANGLES if posed else POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
             f"{_pick(COLORS, n, 53)}.{features}")
 
 
@@ -309,27 +315,40 @@ def subject(character: Character, setup: dict) -> str:
     return " ".join(filter(None, parts))
 
 
+PERSONALITY_MAX = 220
+
+
+def personality(character: Character, looks: str = "") -> str:
+    """Su carácter (la descripción de arriba de la ficha) y lo que aparenta, para la expresión y la postura del
+    retrato; vacío si no hay o si la descripción es el propio aspecto."""
+    who = character.description.strip().rstrip(".")
+    who = "" if not who or who == looks.strip().rstrip(".") else who
+    seems = character.sections.get(SEEMS, "").strip().rstrip(".")
+    return _cut("; ".join(filter(None, [who, f"what they show to others: {seems}" if seems else ""])), PERSONALITY_MAX)
+
+
 def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
     """El prompt del motor local, en inglés: estilo, mundo, ánimo, encuadre y rasgos, quién es y cómo viste."""
     n = seed_value
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
-    who = character.description
     custom = (setup.get("estilo_retratos") or "").strip() not in ("", *ART_STYLES)  # su estilo, sin paleta nuestra
     worlds = setting_looks(setup)
     world = own_world(setup)  # el mundo que escribió el jugador manda sobre el genérico (la fantasía medieval)
     setting = (f"Their world, described by the player in Spanish; their looks, clothes and background belong to it: "
                f"{world}." if world else " ".join(look for look, _ in worlds))
     background = "a place from that world" if world else worlds[0][1]
-    expression = (f"Their expression and gesture show their personality ({who.rstrip('.')}); for instance "
-                  f"{_pick(EXPRESSIONS, n, 13)}." if who and who != looks else
-                  f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
+    # el carácter decide la expresión, el gesto y la postura (Miguel, 8 dic: «las imágenes deberían estar basadas en
+    # descripciones y personalidad»); antes iba con una expresión sorteada «for instance…» que a menudo lo contradecía
+    mind = personality(character, looks)
+    expression = (f"Their facial expression, gesture and posture clearly show their personality (in Spanish): "
+                  f"{mind}." if mind else f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
     return " ".join(filter(None, [
         # el aspecto de la ficha, antes que lo sorteado: lo que dice tu descripción es lo que tiene que salir
         art_style(setup), subject(character, setup),
         # sin aspecto en la ficha (tu personaje, si no lo escribiste), lo que es: no es su aspecto
         (f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}." if character.sections.get(LOOKS) else
          f"Who they are (in Spanish): {looks.rstrip('. ')}." if looks else ""),
-        variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, "")), expression,
+        expression, variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, ""), posed=bool(mind)),
         setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
         f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS,
@@ -439,7 +458,7 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
                      GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]).strip()
     room = API_PROMPT_MAX - len(head) - 1
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
-    who = character.description if character.description != looks else ""
+    who = personality(character, looks)
     text = looks
     if translate:
         try:
@@ -466,7 +485,7 @@ def english_looks(ai):
         return ai.chat_json([
             Message("system", "Conviertes la ficha de un personaje en una descripción breve en inglés para un retrato."),
             Message("user", f"Aspecto: {looks}\nCarácter: {who}\nRopa, si el aspecto no la dice: {clothes}\n\n"
-                            f"Escribe en inglés, en menos de {room} caracteres, solo su físico, su ropa y su expresión. "
+                            f"Escribe en inglés, en menos de {room} caracteres, solo su físico, su ropa, y su expresión y postura según su carácter. "
                             "Sin nombres, sin lugar ni escenario, y sin objetos salvo los que diga el aspecto.")],
             ENGLISH_SCHEMA, max_tokens=150)["en"]
     return translate

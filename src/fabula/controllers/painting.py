@@ -6,7 +6,7 @@ from pathlib import Path
 from fabula.models.characters import (LOOKS, PRONOUNS, Character, CharacterBook,
                                       same_person, slug)
 from fabula.models.story import Story
-from fabula.models import portraits
+from fabula.models import persona, portraits
 from fabula.models.world import definers
 
 PROTAGONIST_LOOKS = "protagonista.txt"  # con qué descripción se pintó tu retrato («propio»: lo pusiste tú)
@@ -101,6 +101,11 @@ class Painting:
     def _protagonist(setup: dict) -> Character:
         """La protagonista como si fuera un personaje, para pintarla: su aspecto, lo que es y sus pronombres."""
         who = definers(setup).get("eres") or setup.get("quien", "")
+        if setup.get("aspecto") and setup.get("quien"):  # su carácter, para la expresión y la postura del retrato
+            who = setup["quien"]
+        card = persona.clean(setup.get("personalidad", ""))  # su carta de personalidad, sin el nombre de la carta
+        if card and persona.meaning(card):
+            who = ". ".join(filter(None, [who.rstrip(". "), persona.meaning(card)]))
         # sin aspecto en la ficha, su descripción del formulario (puede que hable de su aspecto)
         sections = {LOOKS: setup.get("aspecto") or setup.get("quien", ""), PRONOUNS: setup.get("pronombres", "")}
         return Character(setup.get("nombre") or "Protagonista", who, {k: v for k, v in sections.items() if v})

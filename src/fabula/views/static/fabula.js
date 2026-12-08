@@ -2407,6 +2407,21 @@ function field(label, value, extraClass) {  // «ETIQUETA» + texto, si hay text
   p.append(el("span", "label", label), value);
   return p;
 }
+// un texto largo de la ficha (el aspecto, Miguel 8 dic: «una versión reducida, o hacerla plegable»): su primera frase
+// y «más» para ver el resto
+function shortField(label, value, max = 90) {
+  if (!value) return null;
+  const cut = /^(.+?[.;!?])\s+(.+)$/s.exec(value);
+  if (!cut || value.length <= max) return field(label, value);
+  const p = el("p", "short-field");
+  const rest = el("span", "rest", " " + cut[2]);
+  rest.hidden = true;
+  const more = el("button", "link more", "más");
+  more.type = "button";
+  more.onclick = () => { rest.hidden = !rest.hidden; more.textContent = rest.hidden ? "más" : "menos"; };
+  p.append(el("span", "label", label), cut[1], rest, " ", more);
+  return p;
+}
 function bulletList(items) {
   const ul = el("ul");
   items.forEach((item) => ul.append(el("li", null, item)));
@@ -2487,7 +2502,7 @@ function characterCard(c) {
     ...section("Quién es", field("Oficio", c.oficio), c.descripcion && el("p", null, c.descripcion)),
     ...section("Contigo", field("Para ti", c.para_ti), field("Vuestro vínculo", c.vinculo && c.vinculo[0].toUpperCase() + c.vinculo.slice(1)), feelingBars(c.sentimientos || []), field("Choca contigo", c.choque),
       last && field("Piensa", thoughtText(last), "quote")),
-    ...section("Cómo es", field("Aspecto", c.aspecto), field("Aparenta", c.aparenta)),
+    ...section("Cómo es", shortField("Aspecto", c.aspecto), field("Aparenta", c.aparenta)),
     // lo de dentro (lo que quiere, su brújula, sus lazos, lo que oculta y su carta), solo con «Ver secretos» (Miguel)
     ...(!$("spoilers").checked ? [] : section("Por dentro", field("Quiere", c.quiere), field("Brújula", c.brujula), field("Lazos", (c.lazos || []).join(" · ")),
       field("Oculta", c.oculta, "secret"), profileFlip(c))),
@@ -2610,7 +2625,7 @@ function worldCards(data) {
       field("Edad", p.edad), p.quien && el("p", null, p.quien),
       ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
       field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
-      field("Aspecto", p.aspecto), apt,
+      shortField("Aspecto", p.aspecto), apt,
       field("Objetos especiales", (p.especiales || []).map((o) => o.objeto + " (+1 carta en " + o.aptitud + ")").join("; ")),
       field("Tu Influencia", (p.influencia || []).join(" · ")), field("Provisiones", p.provisiones), consequenceSlots(p.consecuencias),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
