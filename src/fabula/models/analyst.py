@@ -93,7 +93,8 @@ un secreto...), cuéntalo en una frase en segunda persona de menos de 15 palabra
 - lugar: dónde termina la escena, en pocas palabras.{places}
 - paso_cumplido: {step}
 - objetivo: lo que el jugador intenta conseguir ahora mismo, según lo que él sabe (nada que no haya descubierto), \
-en menos de 15 palabras y empezando por un verbo en infinitivo. Si sigue siendo el mismo, cópialo: «{goal}».
+en menos de 15 palabras y empezando por un verbo en infinitivo; un resultado que se pueda comprobar (llegar a…, \
+hacerte con…, averiguar quién…), no un proceso (convencer, investigar, pedir). Si sigue siendo el mismo, cópialo: «{goal}».
 - consecuencia: {consequence}
 - tema: de qué va la escena ahora mismo, en menos de 12 palabras: la conversación, la pregunta o el problema que \
 tiene el jugador entre manos al acabar el turno («Nela explica por qué huyó del puerto»).
@@ -277,7 +278,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
         rule += f" Lo último que pensó fue «{last_thought}»: ahora, algo distinto, sobre lo nuevo de este turno."
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
     step_rule = (f"true solo si, en lo narrado, el protagonista ya lo ha conseguido (o ha pasado) del todo: «{step}». "
-                 "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí. "
+                 "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí: da "
+                 "igual cómo, dónde o con ayuda de quién. Si dependía de que alguien aceptara y ya ha aceptado (aunque "
+                 "ponga una condición menor), cuenta. "
                  "También true si ya no tiene sentido por lo ocurrido (ya está hecho, ya no hace falta o ya no se "
                  "puede). Si no, false."
                  if step else "false.")

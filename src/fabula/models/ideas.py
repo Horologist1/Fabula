@@ -111,9 +111,10 @@ MISSION_SEEDS = {
 }
 
 
-OBJECTIVE_VERBS = ["seguir", "esconder", "intercambiar", "vigilar", "falsificar", "despertar", "sellar", "guiar",
-                   "liberar", "romper", "devolver", "cruzar", "esperar", "distraer", "curar", "negociar", "espiar",
-                   "reparar", "robar", "proteger", "convencer", "rescatar", "descifrar", "entregar", "encontrar"]
+# solo resultados (Miguel, 8 dic): fuera seguir, vigilar, esperar, distraer, negociar, espiar y convencer
+OBJECTIVE_VERBS = ["esconder", "intercambiar", "falsificar", "despertar", "sellar", "guiar", "llegar a", "sacar",
+                   "liberar", "romper", "devolver", "cruzar", "recuperar", "salir de", "curar", "abrir", "averiguar quién",
+                   "reparar", "robar", "proteger", "hacerte con", "rescatar", "descifrar", "entregar", "encontrar"]
 
 
 # Cómo se llaman los lugares: salían todos con la misma forma («El Muelle Mudo», «La Torre Quieta»…). Cada petición

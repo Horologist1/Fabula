@@ -168,7 +168,7 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     # «descubrir» a secas salía como objetivo (Miguel, partida de Sael: «no tiene sentido»): frase entera, no un verbo
     goals = (f"objetivo (qué hay que conseguir allí, en una frase que se entienda sola: verbo + qué + con quién o dónde, "
-             f"de 5 a 14 palabras, «Convencer a Nia de que te preste su mapa», nunca un verbo suelto; verbos posibles: "
+             f"de 5 a 14 palabras, nunca un verbo suelto: {RESULT_RULE}; verbos posibles: "
              f"{objectives(plots.main(setup)['objetivos'])})")
     text = (f"{count} lugares{new} para la misión, en orden, con nombre, descripcion (lo que se ve, menos de 15 palabras) "
             f"y {goals}. Cada objetivo es un paso hacia el objetivo final de la aventura (lo acerca, lo desbloquea o "
@@ -373,9 +373,29 @@ def intensities(setup: dict, turn: bool = True) -> dict[str, str]:
             for level, text in INTENSITY.items()}
 
 
+# Objetivos que el juego sepa reconocer (Miguel, 8 dic): un resultado que se comprueba con un sí o un no al leer la
+# escena, no un proceso. «Convencer a Haruki de cruzar» no se cumplía nunca (Haruki ponía otra condición y el analista
+# no sabía si contaba); «Cruzar el camino de las estelas», sí: o estás al otro lado o no
+RESULT_RULE = ("un resultado que se pueda comprobar con un sí o un no al leer la escena (llegar a…, hacerte con…, "
+               "averiguar quién o qué…, sacar a alguien de…, entregar…, salir de…), y da igual cómo se consiga; nunca un "
+               "proceso (convencer, investigar, pedir, hablar con, negociar, vigilar, buscar) ni algo que dependa de que "
+               "una persona acepte: «Hacerte con el mapa de Nia», no «Convencer a Nia de que te preste su mapa»")
+PROCESS_VERBS = ("convenc", "persuad", "investig", "pedir", "pedirl", "pídel", "intent", "trat", "procur", "habl",
+                 "pregunt", "interrog", "vigil", "espi", "esper", "negoci", "distra", "observ", "explor", "busc",
+                 "segu", "acerc", "averiguar si", "conseguir que", "lograr que", "hacer que")
+
+
+def process_goal(goal: str) -> bool:
+    """¿El objetivo es un proceso («Convencer a…», «Investigar…», «Conseguir que X…») y no un resultado?"""
+    head = " ".join(goal.lower().strip(" ¿¡«").split()[:2])
+    first = head.split(" ")[0] if head else ""
+    return any(head.startswith(v) if " " in v else first.startswith(v) and first.endswith(("ar", "er", "ir", "le", "la", "lo", "les", "los", "las", "se", "te"))
+               for v in PROCESS_VERBS)
+
+
 def objectives(plot_verbs: str, rng=random) -> str:
     """Los verbos de objetivo de la trama más tres de la bolsa común, barajados (antes, siempre los mismos y en orden)."""
-    own = [v.strip(" .") for v in plot_verbs.split(",") if v.strip(" .")]
+    own = [v.strip(" .") for v in plot_verbs.split(",") if v.strip(" .") and not process_goal(v.strip(" ."))]
     extra = [v for v in OBJECTIVE_VERBS if v not in own]
     verbs = own + rng.sample(extra, 3)
     rng.shuffle(verbs)

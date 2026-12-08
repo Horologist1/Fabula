@@ -1790,10 +1790,14 @@ function showInfluence(cards) {
   let goalLine = null;  // sin emojis: etiquetas de texto, como «Tu Influencia:»
   if (goal || pending || (freeGame && hintReady)) {  // modo libre: aunque aún no persigas nada, sus botones
     goalLine = el("span", "goal");
-    if (goal) goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), goal);
+    // corto, sin el «porque…» (Miguel, 8 dic: la frase entera, repetida, confundía); el porqué, en el globo
+    const [short, ...why] = goal.split(/,?\s+porque\s+/i);
+    goalLine.dataset.why = why.length ? "Porque " + why.join(" porque ").replace(/\.$/, "") + "." : "";
+    if (goal) goalLine.append(el("b", null, freeGame ? "Lo que persigues: " : "Objetivo actual: "), short.replace(/[.,\s]+$/, ""));
     else if (pending) goalLine.append(el("b", null, "Objetivo actual: "), el("em", null, "por descubrir"));
   }
-  if (goalLine) goalLine.title = pending ? "La historia te planteará qué toca ahora" : "Lo que intentas conseguir ahora";
+  if (goalLine) goalLine.title = pending ? "La historia te planteará qué toca ahora"
+                                         : goalLine.dataset.why || "Lo que intentas conseguir ahora";
   if (goalLine && mission && goal && !ended && goal.toLowerCase().replace(/\.$/, "") !== mission.toLowerCase()) {
     goalLine.append(el("small", "goal-why", " · es un paso de tu misión: " + mission.charAt(0).toLowerCase() + mission.slice(1)));
   }

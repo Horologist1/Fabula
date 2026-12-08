@@ -31,7 +31,7 @@ from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
-from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok
+from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
@@ -1114,7 +1114,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             with self._measure(story, "analista"):
                 analysis = analyze(self.client, player_text, narration, thinker.name if thinker else None,
                                    setup.get("nombre", ""), setup.get("pronombres", ""), places,
-                                   self._step_goal(setup, state, steps, step),
+                                   condition(self._step_goal(setup, state, steps, step)),  # sin el «porque»
                                    feel.BASE + [name for name, _ in custom_feelings(setup.get("mundo"))],
                                    self._goal(setup, state), self._pending_consequence(state),
                                    threads.for_analyst(open_threads), persona.line(setup),
@@ -1389,8 +1389,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             closed = done_line
             state["objetivo_oculto"] = True
         elif state.pop("objetivo_oculto", None) and state.get("objetivo"):
-            # el turno que acaba de narrarse ya lo planteaba: ahora sí, a la vista (y por qué)
-            messages.insert(change_at, ("note", f"Ahora: {state['objetivo'].rstrip('. ')}."))
+            # el turno que acaba de narrarse ya lo planteaba: ahora sí, a la vista; corto, sin el «porque» (Miguel,
+            # 8 dic: la frase larga, repetida en el aviso y en la barra, confundía; el porqué, en el globo de la barra)
+            messages.insert(change_at, ("note", f"Ahora: {condition(state['objetivo'])}."))
         # las leves se curan solas a los LIGHT_TURNS turnos, si antes no ha cambiado el paso
         # (recibida en el turno t, dura de t a t+LIGHT_TURNS-1 y se cura al terminar ese)
         for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn - conseq.LIGHT_TURNS + 2):

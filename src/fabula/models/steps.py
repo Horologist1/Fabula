@@ -6,7 +6,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models import plots, romance, starts, supplies
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.world import (_stems, BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
+from fabula.models.world import (_stems, RESULT_RULE, process_goal, BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
 
 # Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
@@ -301,8 +301,9 @@ PART_PROMPT = """Empieza una parte nueva de la aventura. Escribe también:
 - cierre: cómo terminó la parte anterior (máximo 50 palabras): lo que el protagonista consiguió y decidió, y lo que \
 quedó abierto.
 - objetivo_parte: lo que el protagonista persigue ahora, en esta parte (máximo 15 palabras, empezando por un verbo \
-en infinitivo): concreto, consecuencia de lo que hizo y de lo que quedó abierto, y que le acerque al objetivo final. \
-Si lo que ha hecho el protagonista no encaja con lo previsto, manda lo que ha hecho.
+en infinitivo): concreto, consecuencia de lo que hizo y de lo que quedó abierto, y que le acerque al objetivo final; \
+tiene que ser """ + RESULT_RULE + """. Si lo que ha hecho el protagonista no encaja con lo previsto, manda lo que ha \
+hecho.
 """
 # el esqueleto (spine.py, escrito al empezar): hacia dónde tiene que llevar esta parte. Si el jugador se ha salido del
 # plan y su hito ya no puede ocurrir, se reescribe; el secreto y el final, nunca
@@ -391,7 +392,7 @@ Hechos: {facts}
 Ya conseguido o entregado (no lo pidas otra vez): {done}
 Devuelve solo JSON con objetivo y porque:
 - objetivo: lo que el protagonista tiene que conseguir ahora, en una frase entera que se entienda sola: verbo en \
-infinitivo + qué + con quién o dónde, de 5 a 14 palabras («Convencer a Nia de que te preste su mapa»). Si lo planeado \
+infinitivo + qué + con quién o dónde, de 5 a 14 palabras. Tiene que ser {result}. Si lo planeado \
 aún tiene sentido, déjalo igual o retócalo. Si ya se ha hecho, ya no hace falta o choca con lo ocurrido, escribe el \
 siguiente paso de verdad hacia la misión desde donde está la historia (lo que los personajes ya han decidido hacer, si \
 lo han dicho). Solo nombres que ya salen aquí.
@@ -428,6 +429,12 @@ def goal_ok(text: str) -> bool:
     return len(words) >= GOAL_MIN_WORDS and bool(INFINITIVE.match(words[0].lower().strip("¿¡«")))
 
 
+def condition(goal: str) -> str:
+    """El objetivo sin su «porque…» (Miguel, 8 dic): lo que comprueba el analista (le estorbaba para decidir) y lo que
+    se ve en el aviso «Ahora: …». Lo que va detrás («(en El Archivo)», la clave de la misión) se queda."""
+    return re.sub(r",?\s+porque\s[^(;]*?(?=\s\(en\s|;|$)", "", goal, count=1).strip(" .,")
+
+
 def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
                  done: list[str] = (), names: list[str] = (), toward: str = "") -> dict:
     """Al llegar a una mini-misión, una sola llamada: {"objetivo": «X, porque y» al día con lo que ha pasado ("" si
@@ -437,7 +444,8 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     {} si la IA falla. `toward`: el esqueleto de esta parte (spine.toward_line): el objetivo lleva hacia su hito."""
     prompt = REFRESH_PROMPT.format(mission=mission or "-", toward=(
         f"El esqueleto de la historia (el objetivo tiene que llevar hacia aquí):\n{toward}\n" if toward else ""), title=title, planned=planned or "-", story=story or "-",
-                                   facts=facts_text or "-", done="; ".join(done) or "-", language=LANGUAGE)
+                                   facts=facts_text or "-", done="; ".join(done) or "-", result=RESULT_RULE,
+                                   language=LANGUAGE)
     try:
         data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=400)
     except (OSError, ValueError):
@@ -445,6 +453,8 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     if not isinstance(data, dict):
         return {}
     goal = tidy_goal(_text(data.get("objetivo", ""), 24).replace(".", ","), names)
+    if process_goal(goal):  # «Convencer a…», «Investigar…»: un proceso no se sabe cuándo acaba; se queda el planeado
+        goal = ""
     why = re.sub(r"^porque\s+", "", _text(data.get("porque", ""), 14).strip(" ."), flags=re.IGNORECASE).replace(".", ",")
     clues = data.get("pistas") if isinstance(data.get("pistas"), list) else []
     return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",
