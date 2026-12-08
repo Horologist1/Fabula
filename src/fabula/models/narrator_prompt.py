@@ -57,14 +57,15 @@ NARRATOR_STYLES = {
     "cronista": ("vocabulario preciso y sobrio, de quien deja constancia: nombres exactos, cantidades, oficios, "
                  "costumbres; la hora, solo cuando cambie o importe. Tono contenido, con poca emoción en la voz: la "
                  "emoción está en lo que hacen y dicen los personajes. En presente."),
-    # Miguel (8 dic): «no suena muy acogedor ni diferente de los otros». La descripción era una sola idea abstracta;
-    # ahora dice qué hace distinto en cada turno: en qué se fija, cómo trata a la gente y con qué ritmo
-    "acogedor": ("voz cálida y cercana, como quien cuenta la historia a alguien querido junto al fuego. Vocabulario "
-                 "doméstico y concreto: comida, mantas, tazas, oficios, manías, el tiempo que hace. Se fija en los "
-                 "pequeños gestos de cuidado (alguien te guarda sitio, te ofrece algo caliente, se preocupa por ti) y "
-                 "en el humor amable de la gente; los problemas importan, pero nadie es cruel sin motivo y siempre "
-                 "queda un rincón de alivio. Ritmo pausado, sin prisa. Cada turno trae al menos un detalle "
-                 "reconfortante, aunque sea en medio del lío. En presente."),
+    # Miguel (8 dic): «no suena muy acogedor ni diferente de los otros». Miguel (9 dic): aventura amable entre un paseo
+    # tranquilo con charlas y una fantasía de bosque bondadosa (A Short Hike, Humblewood); ni de viajes ni de un lugar
+    "acogedor": ("voz cálida y pausada, de aventura amable: como quien cuenta una excursión que salió mejor de lo "
+                 "esperado. Vocabulario sencillo y concreto: comida, mantas, botas mojadas, oficios, manías, el "
+                 "tiempo que hace. Le gustan las charlas con la gente del lugar, que es amable a su manera, tiene "
+                 "sus rarezas y un humor tierno; se fija en los pequeños gestos de cuidado y en las maravillas "
+                 "pequeñas (una vista, una canción, un bicho curioso). Los peligros y los problemas son reales, pero "
+                 "nadie es cruel sin motivo y siempre queda un rincón de alivio. Cada turno deja al menos un detalle "
+                 "reconfortante, aunque sea en medio del lío. Sirve para cualquier época y lugar. En presente."),
     # al estilo romantasy (Miguel, 7 dic), y distinto del acogedor («suena a acogedor»): tensión, no comodidad
     "romántico": ("voz de romantasy: vocabulario del cuerpo y la distancia (miradas, manos, voz, cercanía), sin "
                   "cursilería. Tono de tensión que se acumula poco a poco: réplicas afiladas, chispa, lo que se desea y "
@@ -76,7 +77,7 @@ STYLE_TOUCHES = {
     "noir": "una frase de una sola palabra, una comparación dura y cotidiana o un diálogo con segundas",
     "bardo": "una exageración épica que luego baja con humor",
     "cronista": "un apunte de cómo esto pesará después (sin desvelar el futuro) o un dato exacto",
-    "acogedor": "un pequeño placer (algo caliente, un rincón) o una broma cariñosa",
+    "acogedor": "un pequeño placer (algo caliente, un buen rincón), una maravilla pequeña o una broma cariñosa",
     "romántico": "una mirada que se sostiene o se aparta, o algo que dos personas se callan",
 }
 
