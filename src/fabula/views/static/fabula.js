@@ -74,7 +74,7 @@ const NARRATORS = {
   noir: "«Llueve, como siempre que alguien viene a pedir algo. En tu puerta hay una figura con una mano a la espalda. Nadie esconde así las buenas noticias.»",
   bardo: "«Llovía aquella tarde como llueve cuando algo va a empezar, y en tu misma puerta te esperaba alguien con una mano escondida a la espalda. Tardó en sonreír, y bien que hizo: lo que traía no era para recibirlo con prisas.»",
   cronista: "«Lleva lloviendo desde las seis. En tu puerta espera alguien con el abrigo empapado y la mano derecha a la espalda desde que te ha visto doblar la esquina.»",
-  acogedor: "«Llueve con ganas, y en tu puerta te espera alguien con el pelo pegado a la frente y algo escondido a la espalda. —¡Por fin! Te traigo una cosa —dice, y se le escapa la risa—. Pero entra, que te calas. Lo encontré en el camino y solo brilla cuando llueve.»",
+  acogedor: "«Llueve con ganas, y en tu puerta te espera alguien con el pelo pegado a la frente y algo escondido a la espalda. —¡Por fin! Te traigo una cosa —dice, y se le escapa la risa—. Pero entra, que te calas, que hay algo caliente esperando y esto se abre mejor sentados.»",
   "romántico": "«Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no da un paso atrás, y no sabes si tiembla por el frío o por lo que esconde a la espalda.»",
 };
 const storyForm = $("story"), worldCard = $("worldCard");
