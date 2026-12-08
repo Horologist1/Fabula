@@ -637,21 +637,26 @@ form#form { align-items: stretch; }
 .preset-bar input[type="text"] { flex: 1 1 10rem; min-width: 8rem; }
 /* El botón «Configuraciones» (arriba) abre este panel bajo la cabecera; solo mientras se crea una partida */
 body:not(.creating):not(.in-game) #presetsBtn, body:not(.creating):not(.in-game) #presetPanel { display: none; }
-#presetsBtn.on { background: var(--accent); color: var(--bot); }
+#presetsBtn.on { background: var(--accent); border-color: var(--accent); color: var(--bot); }
 #presetPanel { display: grid; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid var(--line); background: var(--bot);
                box-shadow: 0 6px 16px #0001; }
 #presetPanel > * { width: 100%; max-width: calc(828px * var(--fs, 1)); margin: 0 auto; }
 #presetPanel .preset-head { display: flex; align-items: center; justify-content: space-between; }
 #presetPanel .preset-head b { font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }
 #presetClose { background: none; color: var(--muted); font-size: 1.3rem; padding: 0 6px; }
-#presetPanel p { margin: 0; color: var(--muted); font-size: .875rem; }
-#presetPanel .preset-bar { margin: 0; padding: 0; border: none; background: none; }
+#presetPanel p { margin: 0 auto; color: var(--muted); font-size: .875rem; }
+#presetPanel .preset-bar { margin: 0 auto; padding: 0; border: none; background: none; }
+#presetPanel .preset-bar[hidden] { display: none; }
 #presetPanel input[type="text"], #presetPanel select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--fg); }
 .preset-files { display: flex; flex-wrap: wrap; gap: 8px; }
-#importBtn { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; background: var(--btn); color: var(--btn-fg);
-             font: 600 0.8125rem system-ui; cursor: pointer; white-space: nowrap; }
-#importBtn:hover { filter: brightness(.95); }
-#exportBtn { font-size: .8125rem; }
+/* todos los botones del panel, del mismo tamaño; exportar e importar, con borde (son secundarios) */
+#presetPanel button:not(.link):not(#presetClose), #importBtn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px;
+  border-radius: 8px; font: 600 .8125rem system-ui; white-space: nowrap; }
+#presetPanel select, #presetPanel input[type="text"] { min-height: 32px; box-sizing: border-box; }
+.preset-files { padding-top: 8px; border-top: 1px dashed var(--line); }
+#exportBtn, #importBtn { background: transparent; border: 1px solid var(--btn); color: var(--fg); cursor: pointer; }
+#exportBtn:hover, #importBtn:hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
+#exportBtn:disabled { opacity: .5; cursor: default; }
 
 /* Revisión estética del creador (Miguel, 7 dic) */
 /* el paso siguiente, en color lleno; volver o regenerar, solo con borde */
@@ -697,8 +702,8 @@ body:not(.creating):not(.in-game) #presetsBtn, body:not(.creating):not(.in-game)
 #pcStep > h3.step, #recapStep > h3.step { color: inherit; }
 .reading-row { border-left-color: var(--accent); }
 /* cabecera más ligera: solo con borde; «Configuraciones» destaca */
-header .actions button.ghost:not(#presetsBtn) { background: transparent; border-color: var(--btn); color: var(--fg); }
-header .actions button.ghost:not(#presetsBtn):hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
+header .actions button.ghost:not(#presetsBtn.on) { background: transparent; border-color: var(--btn); color: var(--fg); }
+header .actions button.ghost:not(#presetsBtn.on):hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
 /* casillas y opciones del color de la app (antes, azul en claro y gris en oscuro) */
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
 /* la tirada, lo primero que falta: su botón destaca y «Crear mundo» espera */

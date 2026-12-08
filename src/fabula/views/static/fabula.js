@@ -949,8 +949,7 @@ function showPresetPanel() {  // el panel enseña la barra de lo que tienes dela
   playerPresets.hidden = kind !== "personaje";
   $("presetGame").hidden = kind !== "partida";
   $("presetNone").hidden = !!kind && kind !== "partida";
-  $("presetNone").textContent = kind !== "partida" ? PRESET_NONE : "Guarda la configuración de esta partida (tu historia con su tirada, y tu personaje tal como empezó) para crear otra igual: "
-    + "en una partida nueva, carga la de la historia en el formulario y, al llegar a «Tu personaje», la del personaje. El mundo se vuelve a crear con las mismas cartas.";
+  $("presetNone").textContent = kind !== "partida" ? PRESET_NONE : "Guarda tu historia (con su tirada) y tu personaje para crear otra partida igual. El mundo se vuelve a escribir con las mismas cartas.";
   $("exportBtn").disabled = !kind;
   $("presetTitle").textContent = { mundo: "Configuraciones de tu historia", personaje: "Configuraciones de tu personaje",
                                    partida: "Configuración de esta partida" }[kind] || "Configuraciones";
