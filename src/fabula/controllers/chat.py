@@ -31,7 +31,7 @@ from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt)
 from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
-from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, tidy_goal, goal_ok
+from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok
 
 
 SUMMARY_CHUNK = 4        # turnos que se resumen de una vez (en 2-3 frases)
@@ -1124,7 +1124,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
                                    hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()),
                                    last_thought=(thinker.thoughts[0].partition(" ")[2].strip("«»")
-                                                 if thinker and thinker.thoughts else ""))
+                                                 if thinker and thinker.thoughts else ""),
+                                   to_tell=(telling := self._to_tell(state))[1])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1180,6 +1181,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             messages.append(("tarot", aviso))
         if analysis.clue:
             state["pistas"] = state.get("pistas", 0) + 1
+        if telling[0]:  # el gran momento o el elemento del paso: contado, o un intento más (TurnPrompt._force_tell)
+            if analysis.told:
+                state["contado"] = [*state.get("contado", []), telling[0]]
+            elif self._force_tell(setup, state)[0]:
+                tries = state.setdefault("insistido", {})
+                tries[telling[0]] = tries.get(telling[0], 0) + 1
         if analysis.decision:
             if not state.get("mazos"):
                 state["mazos"] = new_decks(self.rng)
@@ -1280,6 +1287,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     done = done or times >= ASKS_TO_CLOSE
             if done:
                 self._log_step(story, state, setup, steps, kinds, step, turn)
+                if (gone := (state.get("objetivo") or self._step_goal(setup, state, steps, step) or "").rstrip(". ")) \
+                        and kind == "mision":  # lo logrado (o pasado), para no volver a pedirlo (partida de Sanae)
+                    state["objetivos_hechos"] = [*state.get("objetivos_hechos", []), gone][-8:]
+                    if won:  # y quien lo concedió cumple ya, sin condiciones nuevas (TurnPrompt._done_line)
+                        state["logrado_hace"] = {"texto": gone, "turno": turn}
                 if kind == "mision" and achieved and (offer := self._offer_improvement(setup, state)):
                     messages.append(("tarot", offer))  # cumplida (no pasada por tiempo): un punto de ficha
                 if kind == "mision" and achieved and setup.get("mecanicas") != "no" \
@@ -1439,7 +1451,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         conversation = self.store.get(conversation_id)
         last = "\n".join(m.content for m in (conversation.turns() if conversation else [])[-6:])[-3500:]
         told = "\n".join([*story.load_summary()[-4:], *story.load_log()[-6:], last])
-        done = [g for g in [before.split(", porque")[0]] if g] + [h for h in state.get("halladas", [])][-3:]
+        finished = [g for g in [before.split(", porque")[0], *state.get("objetivos_hechos", [])] if g]
+        done = list(dict.fromkeys(finished)) + [h for h in state.get("halladas", [])][-3:]
         part = self._kinds(setup)[:i + 1].count("suceso") + 1
         toward = spine.toward_line(self._spine(story, setup), part)  # hacia el hito de esta parte (spine.py)
         try:
@@ -1450,6 +1463,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         except (OSError, ValueError):
             fresh = {}
         goal = fresh.get("objetivo", "") if isinstance(fresh, dict) else ""
+        if goal and repeats_goal(goal, finished):  # el mismo de antes con otras palabras: se queda el planeado
+            goal = ""
         if isinstance(fresh, dict) and fresh.get("clave"):  # la respuesta escrita de esta misión (steps.clue_line)
             state.setdefault("claves_paso", {})[str(i)] = {"clave": fresh["clave"], "pistas": fresh.get("pistas", [])}
         if goal and goal.split(", porque")[0].lower() != planned.split(", porque")[0].lower():

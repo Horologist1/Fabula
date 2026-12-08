@@ -422,7 +422,7 @@ class Adventure:
             healed += conseq.heal(state.get("consecuencias") or [], "grave")
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
                     "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace",
-                    "objetivo_oculto"):
+                    "objetivo_oculto", "contado", "insistido", "logrado_hace", "objetivos_hechos"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,
                   "elementos": dealt,

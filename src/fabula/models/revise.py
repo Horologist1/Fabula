@@ -5,6 +5,8 @@ devuelve SOLO las frases que hay que arreglar (sin sentido, mal construidas, con
 equivocados, palabras inventadas o de América), cada una con su corrección. Python las cambia en el texto guardado y la
 página sustituye el turno. Como la IA solo escribe los arreglos (casi siempre ninguno), tarda poco: un par de segundos
 con una API; algo más con un modelo local. Si falla, el turno se queda como estaba."""
+import re
+
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 
@@ -28,7 +30,8 @@ quiere decir, con su tono, como lo diría una persona de verdad.
 para quitarlos;
 - la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
 - palabras inventadas, mal escritas o que no son de España; concordancias rotas; el tiempo verbal equivocado.
-{context}No toques el estilo, el contenido ni los nombres: solo lo que está mal.
+{context}No toques el estilo, el contenido ni los nombres: solo lo que está mal. Nunca añadas nombres, lugares, \
+hechos ni explicaciones que no estén ya en el texto: reformula con lo que hay.
 Devuelve JSON: arreglos, cada uno con «mal» (el trozo exacto del texto, copiado letra a letra, lo más corto posible) \
 y «bien» (cómo debe quedar). Si todo está bien: [].
 {language}"""
@@ -43,8 +46,9 @@ def context(player: str = "", pronouns: str = "", before: str = "", known: list[
     lines = []
     if known:  # tanda 4: «pregunta por Eleni», «el bloqueo de las 23:40» sin decir quién o qué es
         lines.append(f"El jugador ya conoce a: {', '.join(known)}. Si una réplica nombra a alguien, un sitio o un hecho "
-                     "que no está ahí ni se ha contado, añade en pocas palabras quién o qué es («pregunta por Eleni, la "
-                     "que lleva las cuentas del puerto»).")
+                     "que no está ahí ni se ha contado, añade en pocas palabras quién o qué es, solo si el propio texto lo "
+                     "dice («pregunta por Eleni, la que lleva las cuentas del puerto»); si no lo dice, déjalo como está: "
+                     "no lo inventes.")
     if me:  # tanda 4: desconocidos que llamaban a la protagonista por su nombre
         lines.append(f"El protagonista se llama {me}: si alguien que no le conoce le llama por su nombre sin que nadie "
                      "se lo haya dicho, cámbialo por un trato sin nombre.")
@@ -66,8 +70,28 @@ def review(client, narration: str, player: str = "", pronouns: str = "", before:
                              Message("user", narration)], SCHEMA, max_tokens=700)
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
     # «bien» vacío solo para quitar lo que el narrador puso en boca del protagonista (una réplica con «—»)
+    said = " ".join([narration, player, before, *known, me])
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
-            if (good or bad.lstrip().startswith("—")) and len(bad) <= 300 and len(good) <= 3 * len(bad) + 40]
+            if (good or bad.lstrip().startswith("—")) and len(bad) <= 300 and len(good) <= 3 * len(bad) + 40
+            and not adds_facts(bad, good, said)]
+
+
+# partida de Sanae (8 dic): «representarás a los Teshima en Iwayama» → «en Iwayama, el torneo de las islas». Iwayama
+# era el santuario; el torneo de las islas no existía. Un arreglo que alarga el texto con palabras que no estaban en
+# ninguna parte, o con un nombre nuevo, mete hechos: fuera
+NEW_WORDS = 2     # palabras con contenido que no estaban en el texto, a partir de las que un añadido es un hecho nuevo
+GROWS = 10        # caracteres de más para que cuente como añadido (reformular cambia palabras sin alargar)
+
+
+def _roots(text: str) -> set[str]:
+    return {w.lower()[:5] for w in re.findall(r"[^\W\d_]{5,}", text)}
+
+
+def adds_facts(bad: str, good: str, said: str) -> bool:
+    """¿El arreglo mete un nombre propio nuevo, o alarga el texto con dos o más palabras que no salían en ningún sitio?"""
+    names = set(re.findall(r"(?<![.!?¿¡—«]\s)(?<!^)\b[A-ZÁÉÍÓÚÑ][a-záéíóúñü]{2,}", good)) - set(re.findall(r"\w+", said))
+    new = _roots(good) - _roots(said)
+    return bool(names) or (len(new) >= NEW_WORDS and len(good) > len(bad) + GROWS)
 
 
 def _fixes(data, narration: str, most: int) -> list[tuple[str, str]]:

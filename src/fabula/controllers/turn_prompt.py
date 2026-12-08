@@ -48,6 +48,12 @@ CHALLENGE_FRESH = 3      # turnos en que se le recuerda al narrador que el obst�
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
 STUCK_TURNS = THEME_TURNS + 3  # si ni así cambia, un suceso forzado
+# partida de Sanae (8 dic): la crisis y el clímax escritos («la profecía de la monja ciega…») y el elemento de la
+# misión (la profecía) no salieron nunca en el relato. Lo que tiene que salir en un paso es el suceso del turno hasta
+# que el analista lo ve contado, como mucho estos turnos (si no, se deja: mejor seguir que atascarse)
+MUST_TELL_TRIES = 3
+# y Haruki, ya convencido, ponía una condición nueva cada turno: lo logrado se respeta estos turnos después
+DONE_TURNS = 2
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
@@ -142,7 +148,7 @@ def stuck_line(state: dict, open_threads: list[str]) -> str:
 # lo que «hace pasar algo» y no se puede juntar con otra orden del mismo tipo: con todo a la vez, Gemma elegía al azar
 # (tanda 3: «respiro, nada de problemas nuevos» + «llega el plazo» + «la escena está atascada» en el mismo turno)
 PULSE_ORDERS = ("desenlace", "empuje", "retomar")  # pulsos que ya son el suceso del turno
-URGENT_EVENTS = ("cierre", "plazo")                 # sucesos que no esperan (salvo al desenlace de la misión)
+URGENT_EVENTS = ("cierre", "plazo", "momento")                 # sucesos que no esperan (salvo al desenlace de la misión)
 
 
 def one_order(pulse: str, event: str, line: str, stuck: bool) -> tuple[str, str, str]:
@@ -341,7 +347,8 @@ class TurnPrompt:
         stuck = stuck_line(state, threads.load(story.threads_path)[threads.OPEN]) if order == "atasco" else ""
         # lo que no cuadra (el juez de hechos), también aquí: en medio de la escena Gemma lo pasaba por alto (tanda 4)
         mismatch = facts.narrator_line(state["no_cuadra_ahora"]) if state.get("no_cuadra_ahora") else ""
-        if move := " ".join(filter(None, [mismatch, travel_line(text), stuck, self._new_goal_line(setup, state)])):
+        if move := " ".join(filter(None, [mismatch, travel_line(text), stuck, self._new_goal_line(setup, state),
+                                         self._done_line(state)])):
             tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
@@ -780,6 +787,8 @@ class TurnPrompt:
         if (deadline := state.get("plazo")) and state.get("turno", 0) + 1 - deadline["turno"] >= DEADLINE_TURNS:
             return "plazo", (f"Suceso de este turno: llega el plazo ({deadline['texto']}). Que pase lo anunciado, con "
                              "sus consecuencias, haya llegado a tiempo el protagonista o no.")
+        if (key := self._force_tell(setup, state))[0]:
+            return key[0].partition(":")[0], key[2]
         if echo := self._echo(setup, state):
             return "eco", decisions.narrator_line(echo)
         i = state.get("paso", 0)
@@ -809,6 +818,45 @@ class TurnPrompt:
         if ahead := self._ahead_line(setup, state):
             return "avecina", ahead
         return "", ""
+
+    @staticmethod
+    def _done_line(state: dict) -> str:
+        """Lo que se acaba de conseguir ya está hecho: quien aceptó o concedió algo actúa en consecuencia."""
+        done = state.get("logrado_hace") or {}
+        if not done or state.get("turno", 0) - done.get("turno", 0) >= DONE_TURNS:
+            return ""
+        return (f"Ya está conseguido: {done['texto'][0].lower()}{done['texto'][1:]}. Quien lo aceptó o lo concedió "
+                "cumple ya y actúa en consecuencia: nada de condiciones nuevas, ni pedir que se lo repitan, ni "
+                "volver a discutirlo.")
+
+    @staticmethod
+    def _to_tell(state: dict) -> tuple[str, str]:
+        """(clave, qué) de lo que este paso tiene que contar y aún no ha salido en el relato: el gran momento escrito
+        al llegar («momento:3») o un elemento de la tirada que entra en esta misión («elemento:2:profecia»; los de
+        un rostro, no: ese ya está en escena). ("", "") si nada."""
+        i, told = state.get("paso", 0), state.get("contado", [])
+        if (happens := state.get("momentos", {}).get(str(i), "")) and f"momento:{i}" not in told:
+            return f"momento:{i}", happens.rstrip(". ")
+        for e in state.get("elementos", []):
+            key = f"elemento:{i}:{e.get('clave', '')}"
+            if e.get("paso") == i and e.get("clave") in elements.ELEMENTS and not e.get("rostro") and key not in told:
+                name, what = elements.ELEMENTS[e["clave"]][:2]
+                return key, (e.get("texto", "") if e["clave"] == elements.OWN else f"{name.lower()} ({what})").rstrip(". ")
+        return "", ""
+
+    def _force_tell(self, setup: dict, state: dict) -> tuple[str, str, str]:
+        """(clave, qué, línea para el narrador) si toca exigir que salga: el momento, desde el primer turno de su paso;
+        el elemento, si va por la mitad de la misión sin salir. Como mucho MUST_TELL_TRIES turnos cada uno."""
+        key, what = self._to_tell(state)
+        if not key or rumors.free(setup) or state.get("insistido", {}).get(key, 0) >= MUST_TELL_TRIES:
+            return "", "", ""
+        if key.startswith("momento"):
+            return key, what, (f"Suceso de este turno, lo principal: {what}. Que ocurra en escena y se entienda en este "
+                               "turno; no lo dejes para luego ni lo cambies por otra conversación.")
+        if self._step_age(state) >= max(1, step_turns(setup)[1] // 2):
+            return key, what, (f"Suceso de este turno: que salga ya, en escena y claro, {what}, y que pese en el "
+                               "objetivo de la misión.")
+        return "", "", ""
 
     def _challenge_due(self, setup: dict, state: dict, pulse: str) -> bool:
         """Con mecánicas, en cada misión llega un reto ligado a su objetivo (Miguel: más tiradas y más agencia)."""

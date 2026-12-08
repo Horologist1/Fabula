@@ -51,6 +51,7 @@ SCHEMA = {
         "decision": {"type": "string"},
         "caracter": {"type": "string"},
         "pista_secreto": {"type": "boolean"},
+        "contado": {"type": "boolean"},
         "lazos": {"type": "array", "items": {"type": "object", "properties": {
             "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},
             "required": ["de", "a", "lazo"]}},
@@ -70,7 +71,7 @@ SCHEMA = {
             "nombre": {"type": "string"}, "dicho": {"type": "string"}}, "required": ["nombre", "dicho"]}},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto",
+                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto", "contado",
                  "lazos", "consigues", "especial", "pierdes", "en_manos", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
 
@@ -108,6 +109,7 @@ traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y n
 segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \
 una decisión: "".
 - pista_secreto: {secret}
+- contado: {to_tell}
 - lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 - consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
@@ -184,6 +186,7 @@ class Analysis:
     mentioned: list[tuple[str, str]] = field(default_factory=list)  # (nombre, lo dicho) de quien solo se nombra
     special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto especial (ver relics.py)
     moved: list[tuple[str, str]] = field(default_factory=list)  # (objeto, quién lo tiene ahora) (facts.update)
+    told: bool = False                   # ha salido en el relato lo que el paso tenía que contar (TurnPrompt._to_tell)
 
 
 def _clean_name(value) -> str:
@@ -250,7 +253,7 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     if isinstance(data.get("nombrados"), list) else [], relics.parse(data.get("especial")),
                     [(o, h) for m in (data.get("en_manos") or [])[:4] if isinstance(m, dict)
                      and (o := _cut(m.get("objeto", ""), 8).rstrip(".")) and (h := _cut(m.get("lo_tiene", ""), 8).rstrip("."))]
-                    if isinstance(data.get("en_manos"), list) else [])
+                    if isinstance(data.get("en_manos"), list) else [], data.get("contado") is True)
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -265,7 +268,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
-            moment: str = "", hands: str = "", last_thought: str = "") -> Analysis:
+            moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -300,6 +303,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                             'cruel, generoso…), dilo en menos de 10 palabras; si no, "". Casi siempre "".'),
                            secret=(f"true si en este turno se ha dejado ver algo que apunta a este secreto, aunque sea "
                                    f"poco y sin desvelarlo: «{secret}». Si no, false." if secret else "false."),
+                           to_tell=(f"true si en este turno ha ocurrido o ha salido en la narración, de forma clara y no "
+                                    f"solo como algo que se dice de pasada: «{to_tell}». Si no, false."
+                                    if to_tell else "false."),
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
                                         "desconfía de ti»)." if consequence else '""'))

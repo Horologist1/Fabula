@@ -6,7 +6,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models import plots, romance, starts, supplies
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.world import (BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
+from fabula.models.world import (_stems, BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
 
 # Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
@@ -450,6 +450,17 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",
             "clave": _text(data.get("clave", ""), 30).rstrip("."),
             "pistas": [c for c in (_text(c, 18).rstrip(".") for c in clues if isinstance(c, str)) if c][:2]}
+
+
+def repeats_goal(goal: str, done: list[str]) -> bool:
+    """¿Es casi el mismo objetivo que uno ya hecho? (Partida de Sanae: tras «Convencer a Haruki de cruzar» vino
+    «Pedirle a Haruki que cruce sin apuesta».) Dos tercios de sus palabras con contenido en común, sin el «porque»."""
+    words = _stems(goal.split(", porque")[0])
+    for old in done:
+        before = _stems(old.split(", porque")[0])
+        if words and before and len(words & before) >= max(2, round(2 * min(len(words), len(before)) / 3)):
+            return True
+    return False
 
 
 # --- cuando una mini-misión se acaba por tiempo: que pase algo de verdad ---
