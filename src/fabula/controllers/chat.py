@@ -12,7 +12,7 @@ from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB
                                       mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models import layers, rumors, feelings as feel
+from fabula.models import creatures, layers, rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
@@ -177,7 +177,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         return f"{setup['nombre']} · {kinds}" if setup.get("nombre") else kinds or "Nueva historia"
 
     def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str, age: str = "",
-                         personality: str = "") -> bool:
+                         personality: str = "", creature: str = "") -> bool:
         """El paso «Tu personaje», con el mundo ya aceptado: guarda nombre, pronombres y cómo es sin tocar el mundo.
         False si la partida no existe o aún no tiene mundo."""
         story = self.story(conversation_id)
@@ -188,7 +188,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if is_minor({"edad": age}) != is_minor(setup):  # el mundo ya se creó para un adulto o para un menor
             age = setup.get("edad", "")
         setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()), "edad": age,
-                  "personalidad": persona.clean(personality)}
+                  "personalidad": persona.clean(personality),
+                  "criatura": creature if creature in creatures.CREATURES else ""}  # o humano (Miguel, 9 dic)
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         self.plan_spine(conversation_id)  # el esqueleto (spine.py); si luego cambian tus frases, se rehace

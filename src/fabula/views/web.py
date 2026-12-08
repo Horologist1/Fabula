@@ -24,7 +24,7 @@ from fabula.models.conversation_store import ConversationStore
 from fabula.models.api_client import AIClient
 from fabula.models.llm_client import OllamaClient
 from fabula.models.model_catalog import build_options
-from fabula.models import elements, persona, share, tarot
+from fabula.models import creatures, elements, persona, share, tarot
 from fabula.models.narrator_prompt import NARRATOR_PROMPT
 from fabula.models.portraits import CloudPainter
 from fabula.models.presets import Presets, export, export_folder
@@ -138,6 +138,7 @@ class StorySetup(BaseModel):
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
     elemento_propio: str = Field(default="", max_length=120)  # un elemento que escribe el jugador: ocupa un hueco (elements.OWN)
+    criaturas: list[Literal[tuple(creatures.CREATURES)]] = Field(default=[], max_length=8)  # creatures.py: no ocupan hueco
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
     comienzo: Literal["sorpresa", "rutina", "solo", "accion", "grupo", "forastero", "encargo", "regreso", "publico"] = "sorpresa"  # starts.py
     libre: Literal["sí", "no"] = "no"  # «sí»: modo libre, sin misión ni final; la tirada son rumores (rumors.py)
@@ -206,12 +207,13 @@ class Protagonist(BaseModel):
     quien: str = Field(default="", max_length=200)
     edad: str = Field(default="", max_length=40)
     personalidad: str = Field(default="", max_length=40)  # una carta de los Arcanos Mayores (persona.py)
+    criatura: Literal[("",) + tuple(creatures.CREATURES)] = ""  # qué eres: humano ("") o una criatura (creatures.py)
 
 
 @app.put("/conversations/{conversation_id}/protagonist")
 def save_protagonist(conversation_id: int, pc: Protagonist):
     if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien, pc.edad,
-                                       pc.personalidad):
+                                       pc.personalidad, pc.criatura):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
@@ -494,6 +496,7 @@ def index():
         attrs += ' data-side="hidden"'
     html = html.replace("{/*elementos*/}", json.dumps(elements.NAMES, ensure_ascii=False), 1)  # una sola lista
     html = html.replace("[/*personajes*/]", json.dumps(list(elements.CHARACTERS)), 1)  # los de personaje, aparte
+    html = html.replace("{/*criaturas*/}", json.dumps(creatures.NAMES, ensure_ascii=False), 1)
     html = html.replace("{/*tarot*/}", json.dumps(tarot.glossary(), ensure_ascii=False), 1)
     html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
     for name in ("fabula.css", "fabula.js"):  # con su fecha: tras actualizar, la ventana no se queda con el viejo

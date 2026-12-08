@@ -22,6 +22,7 @@ import sys
 import urllib.request
 
 from fabula.models.characters import LOOKS, PRONOUNS, ROLE, SEEMS, Character, same_person
+from fabula.models import creatures
 from fabula.models.world import COZY_WORDS, DARK_WORDS, is_minor, realistic, story_text
 
 # El prompt va en INGLÉS: el modelo (Z-Image Turbo, con Qwen como lector del texto) entiende mucho mejor el inglés, y
@@ -351,6 +352,9 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
         expression, variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, ""), posed=bool(mind)),
         setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
+        # una criatura (creatures.py): el detalle que la delata; tú, si lo eres, aunque tu ficha no lo diga
+        creatures.look(setup, f"{looks} {who} {character.sections.get(ROLE, '')}",
+                       setup.get("criatura", "") if setup.get("nombre") and same_person(character.name, setup["nombre"]) else ""),
         f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS,
         GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]))  # el género, otra vez al final: si no, se perdía
 
@@ -447,7 +451,7 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
     el aspecto en inglés; si no hay o falla, va el aspecto tal cual (en castellano, recortado)."""
     n = seed_value
     romantic = "interés romántico" in character.sections.get(ROLE, "") and setup.get("intensidad") == "intensa"
-    head = " ".join([art_style_en(setup), TINTS_EN[tint(setup)],
+    head = " ".join(filter(None, [art_style_en(setup), TINTS_EN[tint(setup)],
                      f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
                      f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.",
                      (f"World: {_cut(own_world(setup), 90)}." if own_world(setup) else
@@ -455,7 +459,10 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
                      (ROMANTIC_EN if romantic else CLOTHES_EN).replace(  # con mundo propio, su ropa
                          "buttoned shirt, high neckline, jacket or coat", "clothes of that world, high neckline")
                      if own_world(setup) else ROMANTIC_EN if romantic else CLOTHES_EN,
-                     GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]).strip()
+                     _cut(creatures.look(setup, f"{character.description} {character.sections.get(LOOKS, '')} "
+                                         f"{character.sections.get(ROLE, '')}", setup.get("criatura", "")
+                                         if setup.get("nombre") and same_person(character.name, setup["nombre"]) else ""), 160),
+                     GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")])).strip()
     room = API_PROMPT_MAX - len(head) - 1
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
     who = personality(character, looks)

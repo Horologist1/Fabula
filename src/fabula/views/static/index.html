@@ -144,6 +144,8 @@
           <div id="elements" class="elements-groups">
             <small>Personajes</small><div class="genres" id="elementsPeople"></div>
             <small>Giros</small><div class="genres" id="elementsTwists"></div>
+            <!-- criaturas (Miguel, 8 dic): con cualquier trama y ambientación; son del mundo, no ocupan hueco de carta -->
+            <small title="Existen en tu mundo con sus reglas, sus bandos y quién sabe de ellas. No ocupan hueco de carta">Criaturas <span class="free-slot">(no ocupan hueco)</span></small><div class="genres" id="creatures"></div>
             <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
             <small title="Escrito por ti: llega en una misión concreta, con su carta">El tuyo</small>
             <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
@@ -246,6 +248,7 @@
         <div class="row">
           <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
           <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
+          <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
           <label><span>Edad</span><select id="pcAge" disabled title="La elegiste en el formulario"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
         </div>
         <div class="name-roll">
@@ -379,7 +382,7 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/], TAROT = {/*tarot*/};
-  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/];
+  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/], CREATURES = {/*criaturas*/};
 </script>
 <script src="/static/fabula.js"></script>
 </body>

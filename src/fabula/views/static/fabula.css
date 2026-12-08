@@ -751,6 +751,7 @@ body.sharing #log .msg.picked { opacity: 1; outline: 2px solid var(--accent); }
 body.sharing #form { display: none; }
 #shareBar { display: grid; gap: 8px; padding: 10px 16px 12px; margin: 6px auto 12px; width: calc(100% - 24px); max-width: calc(860px * var(--fs, 1)); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; background: var(--bot); box-shadow: 0 -4px 16px color-mix(in srgb, var(--fg) 8%, transparent); }
 #shareBar[hidden] { display: none; }
+.elements-groups .free-slot { font-weight: 400; text-transform: none; color: var(--muted); }
 #shareBar .share-head { display: flex; align-items: center; justify-content: space-between; }
 #shareBar .share-head b { font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }
 #shareCancel { background: none; color: var(--muted); font-size: 1.3rem; padding: 0 6px; }

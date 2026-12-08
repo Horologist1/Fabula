@@ -431,7 +431,17 @@ chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], 
 // servir la página (elements.NAMES), así solo se escribe en un sitio
 chips($("elementsPeople"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => ELEMENT_PEOPLE.includes(k)), []);
 chips($("elementsTwists"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => !ELEMENT_PEOPLE.includes(k)), []);
-$("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
+chips($("creatures"), "checkbox", "creature", Object.keys(CREATURES), []);
+$("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value] || CREATURES[l.firstChild.value]; });
+const pickedCreatures = () => [...storyForm.querySelectorAll('input[name="creature"]:checked')].map((i) => i.value);
+// «Qué eres» en «Tu personaje» (Miguel, 9 dic): humano o una criatura; primero las que marcaste en el formulario
+function showPcCreatures() {
+  const box = inWorld("pcCreature"), now = box.value, marked = lastSetup?.criaturas || [];
+  const keys = [...marked, ...Object.keys(CREATURES).filter((k) => !marked.includes(k))];
+  box.replaceChildren(el("option", null, "Humano"), ...keys.map((k) => { const o = el("option", null, CREATURES[k]); o.value = k; return o; }));
+  box.firstChild.value = "";
+  box.value = keys.includes(now) ? now : "";
+}
 chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
 // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
@@ -528,6 +538,7 @@ storyForm.addEventListener("submit", async (e) => {
     elementos_modo: "tirada",
     elementos: isFree() ? [] : [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     elemento_propio: ownElement(),
+    criaturas: pickedCreatures(),
     concepto: $("concept").value.trim(),
     ideas: $("ownIdeas").value.trim(),
     ...formStory,
@@ -894,7 +905,7 @@ const storyPresets = presetBar("mundo", { what: "esta configuración", collect: 
 function collectPlayer() {
   const sheet = inWorld("playerSheet"), pc = {
     nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
-    personalidad: pcPersona,
+    personalidad: pcPersona, criatura: inWorld("pcCreature").value,
   };
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
   if (!sheet.hidden) {
@@ -907,6 +918,8 @@ function applyPlayer(pc) {
   const sheet = inWorld("playerSheet");
   if (pc.nombre) inWorld("pcName").value = pc.nombre;
   if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
+  showPcCreatures();
+  inWorld("pcCreature").value = pc.criatura || "";
   inWorld("pcWho").value = pc.quien || "";
   if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
@@ -1175,6 +1188,7 @@ function applyWorld(result) {
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
     if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
+    showPcCreatures();
     if (result.world) {
       lastSpread = result.tirada || [];
       lastStory = result.historia || null;
@@ -1268,6 +1282,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                        ["Cómo empiezas", lastStart || "Sorpresa"], ["Evitar", s.evitar]]),
     panel("Reglas y elementos", [["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
                                  ["Elementos", s.libre === "sí" ? "" : marked.join(", ") || "Sorpresa (de tu tirada)"],
+                                 ["Criaturas", (s.criaturas || []).map((k) => CREATURES[k] || k).join(", ")],
                                  ["Obsesión secreta", s.romance === "no" ? "" : cap(s.obsesion)]]),
     panel("Romance", [["Romance", s.romance === "no" ? "Sin romance" : s.interes || "Sí, según la historia"],
                       ["Sus pronombres", s.romance === "no" ? "" : s.interes_pronombres],
@@ -1413,13 +1428,14 @@ function playerSoFar() {
   if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
   if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
   if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
+  if (inWorld("pcCreature").value) pc.criatura = inWorld("pcCreature").value;
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
   return pc;
 }
 
 async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
   const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
-               edad: inWorld("pcAge").value, personalidad: pcPersona };
+               edad: inWorld("pcAge").value, personalidad: pcPersona, criatura: inWorld("pcCreature").value };
   if (lastWorld) {
     await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
     await savePlayerSheet();

@@ -39,7 +39,7 @@ SETUP_FIELDS = {
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
-    "elemento_propio": (STORY, "Elemento propio"),
+    "elemento_propio": (STORY, "Elemento propio"), "criaturas": (STORY, "Criaturas"),
     "ideas": (STORY, "Otras ideas del jugador"), "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "libre": (STORY, "Modo libre"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
@@ -69,7 +69,7 @@ SETUP_FIELDS = {
     "comienzo": (STORY, "Cómo empiezas"),  # starts.TYPES o «sorpresa»: el arranque que pidió el jugador  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
-    "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"),
+    "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"), "criatura": (PLAYER, "Qué eres"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
 }
 # los papeles de los rostros sorteados para esta partida (plots.deal_roles): setup["papeles"] = {clave: papel}
@@ -79,7 +79,7 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "amenaza_acecho": "Amenaza al acecho", "estilo_nombres": "Estilo de nombres",
                 "objetivo": "Objetivo inicial", "motivo": "Motivo", "ubicacion": "Ubicación inicial",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
-                "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "idea_central": "Idea central", "gancho": "De qué va tu historia", "objetivo_final": "Objetivo final", "resumen": "Resumen",
+                "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "criaturas": "Las criaturas de este mundo", "idea_central": "Idea central", "gancho": "De qué va tu historia", "objetivo_final": "Objetivo final", "resumen": "Resumen",
                 "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
                 "def_buscas": "Lo que buscas (propuesto)",
                 # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)
@@ -156,7 +156,7 @@ class Story:
         empty = {"fields": {}, "items": []}
         setup = {key: sections.get(sec, empty)["fields"].get(label.lower(), "")
                  for key, (sec, label) in SETUP_FIELDS.items()}
-        for key in ("generos", "ambientacion", "trama", "elementos"):
+        for key in ("generos", "ambientacion", "trama", "elementos", "criaturas"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
         for key in ("romance_tipo", "trama_tipo", "comienzo"):  # solo en las partidas con tipo (romance.py, plot_types.py, starts.py)
             if not setup[key]:

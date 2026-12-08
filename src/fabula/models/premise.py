@@ -55,6 +55,9 @@ def choices(setup: dict, spread: list[dict], seeded: list[str]) -> str:
     if wants_romance(setup):
         kind = romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre", "")
         lines.append(("Romance" + (f" ({kind})" if kind else "") + (": " + romance_wish(setup) if romance_wish(setup) else "")).rstrip(".") + ".")
+    from fabula.models import creatures
+    if beings := creatures.line(setup):
+        lines.append(beings)
     named = [elements.ELEMENTS[k][0] for k in seeded if k in elements.ELEMENTS]
     if named:
         lines.append("Elementos de la historia: " + ", ".join(named) + ".")
