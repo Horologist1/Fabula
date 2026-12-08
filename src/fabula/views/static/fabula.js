@@ -48,7 +48,7 @@ async function refreshList() {
   }));
   if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
   $("deleteAll").hidden = !items.length;
-  $("folder").hidden = $("shareBtn").hidden = !items.some((c) => c.id === currentId);
+  $("clear").hidden = $("folder").hidden = $("shareBtn").hidden = !items.some((c) => c.id === currentId);
 }
 
 // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
@@ -3002,12 +3002,7 @@ function voiceCards(now) {
     log.querySelectorAll(".msg.assistant").forEach(markNames);
   };
   marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón para un resumen; haz clic para abrir su ficha)");
-  // «Reiniciar partida», aquí y no en la barra de arriba (Miguel, 9 dic): a mano, pero fuera de la vista
-  const restart = el("button", "ghost danger", "Reiniciar partida");
-  restart.type = "button";
-  restart.onclick = clearConversation;
-  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks),
-          card(el("h3", null, "La partida"), el("p", "empty-sheet", "Vuelve a empezar desde el prólogo, con el mismo mundo, el mismo personaje y la misma configuración."), restart)];
+  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
 }
 
 // Lo que tarda y gasta cada llamada a la IA en esta partida (media de las últimas), para saber qué recortar
@@ -3201,6 +3196,7 @@ text.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
 });
 $("new").onclick = newConversation;
+$("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
 
 // --- Compartir (Miguel, 7 dic): un turno, una escena o toda la partida, como texto o como página con retratos ---

@@ -18,17 +18,21 @@
 </aside>
 <main>
   <header>
-    <button class="ghost" id="menu" aria-label="Mostrar u ocultar las partidas" title="Mostrar u ocultar las partidas">☰</button>
+    <!-- a la izquierda, lo de la partida entera; a la derecha, lo que se consulta jugando (Miguel, 9 dic) -->
+    <div class="actions left-actions">
+      <button class="ghost" id="menu" aria-label="Mostrar u ocultar las partidas" title="Mostrar u ocultar las partidas">☰</button>
+      <!-- un solo botón (Miguel, 7 dic): abre arriba el panel con guardar, cargar, exportar e importar -->
+      <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar la configuración de lo que tienes delante: el formulario, «Tu personaje» o la partida">Configuraciones</button>
+      <button class="ghost" id="shareBtn" title="Elige qué mensajes compartir (un turno, una escena o toda la partida) y cópialos o guárdalos como página" hidden>Compartir</button>
+      <button class="ghost danger" id="clear" title="Vuelve a empezar desde el prólogo, con el mismo mundo, personaje y configuración (pide confirmación)" aria-label="Reiniciar partida" hidden>↺</button>
+    </div>
     <div class="brand"><img src="/static/logo.png" alt=""><h1>Fábula</h1></div>
     <div class="actions">
       <button class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button>
       <button class="ghost size" id="bigger" title="Texto más grande" aria-label="Texto más grande">A+</button>
       <button class="ghost" id="theme" aria-label="Cambiar de tema" title="Cambiar de tema"></button>
-      <!-- un solo botón (Miguel, 7 dic): abre arriba el panel con guardar, cargar, exportar e importar -->
-      <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar la configuración de lo que tienes delante: el formulario, «Tu personaje» o la partida">Configuraciones</button>
       <button class="ghost" id="stageToggle" title="Mostrar u esconder los personajes que están en escena" hidden>En escena</button>
       <button class="ghost" id="folder" title="Personajes, lugares, mundo, diario y ajustes de la partida" hidden>Fichas</button>
-      <button class="ghost" id="shareBtn" title="Elige qué mensajes compartir (un turno, una escena o toda la partida) y cópialos o guárdalos como página" hidden>Compartir</button>
     </div>
   </header>
   <section id="presetPanel" hidden aria-label="Configuraciones guardadas">
