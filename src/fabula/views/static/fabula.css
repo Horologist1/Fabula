@@ -749,9 +749,18 @@ body.sharing #log .msg { cursor: pointer; outline: 2px dashed transparent; outli
 body.sharing #log .msg:hover { outline-color: var(--line); }
 body.sharing #log .msg.picked { opacity: 1; outline: 2px solid var(--accent); }
 body.sharing #form { display: none; }
-#shareBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; margin: 6px auto 12px; width: calc(100% - 24px); max-width: calc(860px * var(--fs, 1)); border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--bot)); }
+#shareBar { display: grid; gap: 8px; padding: 10px 16px 12px; margin: 6px auto 12px; width: calc(100% - 24px); max-width: calc(860px * var(--fs, 1)); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; background: var(--bot); box-shadow: 0 -4px 16px color-mix(in srgb, var(--fg) 8%, transparent); }
 #shareBar[hidden] { display: none; }
-#shareBar #shareCount { font-weight: 700; }
+#shareBar .share-head { display: flex; align-items: center; justify-content: space-between; }
+#shareBar .share-head b { font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }
+#shareCancel { background: none; color: var(--muted); font-size: 1.3rem; padding: 0 6px; }
+#shareBar .share-help { margin: 0; color: var(--muted); font-size: .875rem; }
+#shareBar .share-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#shareBar .share-count { padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--bot)); color: var(--accent); font: 700 .8125rem system-ui; }
+#shareBar .share-pick { display: inline-flex; }
+#shareBar .share-pick button { border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; }
+#shareBar .share-pick button:first-child { border-radius: 8px 0 0 8px; }
+#shareBar .share-pick button:last-child { border-radius: 0 8px 8px 0; border-left: none; }
 #shareBar .spacer { flex: 1; }
-#shareBar button:not(.link) { padding: 8px 14px; }
-#shareBar #shareSave { background: var(--accent); color: var(--bg); }
+#shareBar .share-row > button { padding: 8px 14px; }
+#shareSave { background: var(--accent); color: var(--bg); }

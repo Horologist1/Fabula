@@ -3111,7 +3111,7 @@ function shareText(m) {  // lo que se ve, sin el botón de compartir
 function pickedMessages() { return shareables().filter((m) => m.classList.contains("picked")).map((m) => ({ rol: roleOf(m), texto: shareText(m).trim() })).filter((m) => m.texto); }
 function shareCount() {
   const n = log.querySelectorAll(".msg.picked").length;
-  $("shareCount").textContent = n ? n + (n === 1 ? " mensaje elegido" : " mensajes elegidos") : "Pulsa los mensajes que quieras compartir";
+  $("shareCount").textContent = n ? n + (n === 1 ? " mensaje elegido" : " mensajes elegidos") : "Ningún mensaje elegido";
   $("shareCopy").disabled = $("shareSave").disabled = !n;
 }
 function startSharing(picked) {

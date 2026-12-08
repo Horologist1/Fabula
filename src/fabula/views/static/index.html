@@ -297,14 +297,17 @@
   </form>
   <div id="trial" hidden aria-live="polite"></div>
   <!-- «Compartir»: pulsa los mensajes que quieras (Mayús+clic, un tramo) y cópialos o guárdalos como página -->
+  <!-- como el panel de Configuraciones (Miguel, 8 dic): título y ×, una línea de ayuda, y abajo elegir | guardar -->
   <div id="shareBar" hidden role="toolbar" aria-label="Compartir">
-    <span id="shareCount">Nada elegido</span>
-    <button type="button" class="link" id="shareAll">Todo</button>
-    <button type="button" class="link" id="shareNone">Nada</button>
-    <span class="spacer"></span>
-    <button type="button" class="ghost" id="shareCancel">Cancelar</button>
-    <button type="button" class="ghost" id="shareCopy">Copiar texto</button>
-    <button type="button" id="shareSave">Guardar página</button>
+    <div class="share-head"><b>Compartir</b><button type="button" id="shareCancel" aria-label="Cerrar sin compartir" title="Cerrar">×</button></div>
+    <p class="share-help">Pulsa los mensajes que quieras llevarte. Con Mayús+clic eliges todo un tramo.</p>
+    <div class="share-row">
+      <span id="shareCount" class="share-count">Nada elegido</span>
+      <span class="share-pick"><button type="button" class="ghost" id="shareAll">Todo</button><button type="button" class="ghost" id="shareNone">Nada</button></span>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="shareCopy" title="Copia los mensajes elegidos como texto, para pegarlos en un mensaje">Copiar texto</button>
+      <button type="button" class="go" id="shareSave" title="Guarda una página con los mensajes y los retratos en tu carpeta de Descargas">Guardar página</button>
+    </div>
   </div>
 </main>
 <section id="stage" hidden aria-label="Personajes en escena">
