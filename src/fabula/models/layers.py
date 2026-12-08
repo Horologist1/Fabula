@@ -10,6 +10,8 @@ LAYERS = {
     "mientras": "«Mientras tanto»: un rostro mueve ficha fuera de escena al cambiar de misión",
     "pretendientes": "otros pretendientes que coquetean en escenas tranquilas",
     "raro": "«lo extraño» de la trama al final del acto I",
+    # tanda del 8 dic: Gemma pensando sube de 8,1 a 8,9 (contradicciones, diálogos, ritmo); ~42 s por turno frente a ~30
+    "piensa": "el narrador local piensa antes de escribir cada turno (más lento)",
 }
 
 
@@ -24,7 +26,6 @@ def on(name: str) -> bool:
 # Pruebas opcionales, apagadas salvo que se pidan: FABULA_CON=borrador (bench --con borrador)
 EXTRAS = {
     "borrador": "segundo borrador de los diálogos: otra pasada que reescribe las réplicas que no se entienden",
-    "piensa": "el narrador local piensa antes de escribir cada turno (más lento)",
 }
 
 

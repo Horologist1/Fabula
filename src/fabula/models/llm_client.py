@@ -99,8 +99,8 @@ class OllamaClient:
             "model": self.model,
             "messages": [asdict(m) for m in messages],
             "stream": True,
-            # el razonamiento no se enseña; en la prueba «piensa» el narrador piensa antes de escribir
-            "think": layers.extra("piensa"),
+            # el razonamiento no se enseña; el narrador piensa antes de escribir (salvo FABULA_SIN=piensa)
+            "think": layers.on("piensa"),
             "keep_alive": KEEP_ALIVE,
             "options": {"num_ctx": self.context_tokens},  # tamaño de contexto fijo y conocido
         }).encode()

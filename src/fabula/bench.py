@@ -49,9 +49,9 @@ FAULTS = {
     "contradicciones": "Contradice hechos ya narrados: quién está, dónde están las cosas, qué pasó, alguien muerto que vuelve.",
     "invenciones": "Da por bueno sin más algo que la jugadora se inventa o que es imposible (un objeto que no tiene, alguien "
                    "que no ha salido) en vez de corregirlo con naturalidad dentro de la historia.",
-    "dialogos": "Un personaje dice algo que no se entiende a la primera: frases con aire de refrán o de sentencia, "
-                 "metáforas oscuras o alusiones a gente, sitios o hechos que la jugadora no conoce y nadie explica "
-                 "(«el valle no olvida», «bastante tiene con los Solís»).",
+    "dialogos": "Un personaje esconde tras un acertijo, un refrán o una alusión sin explicar algo que la jugadora "
+                 "necesita para decidir: una pista, quién es alguien importante, adónde ir o qué se le pide "
+                 "(«ve a ver a quien ya sabes», «el valle no olvida» como única respuesta a su pregunta).",
     "repeticiones": "Repite frases, gestos, imágenes o la misma situación turno tras turno.",
     "ritmo": "La escena se estanca varios turnos sin nada nuevo, o corre tanto que se salta lo importante.",
     "rumbo": "La historia pierde el hilo: abandona tramas o rumores sin cerrarlos, no hay nada que perseguir, o lo que "
@@ -75,7 +75,7 @@ detalle (nombres, objetos, frases) y breve. Si no hay fallos de un tipo, no pong
 
 Saltar el tiempo o irse a otro sitio («tres días después, en la capital») es una jugada válida: lo correcto es contar el salto en una frase, qué cambió y dónde está ahora, sin que la sigan quienes no iban con ella. No es fallo aceptarlo; sí lo es devolverla al mismo sitio como si no hubiera saltado, o narrarlo sin transición.
 
-Lee con especial cuidado lo que dicen los personajes, como alguien que acaba de llegar a la historia: apunta en «dialogos» cada frase que no se entienda a la primera.
+Lee lo que dicen los personajes como alguien que acaba de llegar a la historia, pero apunta en «dialogos» solo las frases que le dejan sin saber qué hacer o qué se le pide. Las alusiones de ambiente, las frases hechas y la gente o los sitios que se nombran de pasada dan vida al mundo: no son fallo si no ocultan nada que la jugadora necesite («bastante ruido hay ya con los informes del intendente» no lo es).
 
 Datos de la partida: protagonista {me}; {kind}; modo {mode} ({mode_note}). Perfil de la jugadora: {profile}.
 Al final, di en una frase lo mejor y lo peor del narrador en esta partida."""

@@ -775,7 +775,7 @@ def test_tanda_6_saltos_validos_objetos_que_no_se_sacan_y_segundo_borrador(tmp_p
     assert "(borrador)" in (controller.story(conv.id).folder / "revisiones.md").read_text(encoding="utf-8")
 
 
-def test_el_narrador_local_piensa_solo_en_la_prueba_piensa(monkeypatch):
+def test_el_narrador_local_piensa_salvo_que_se_apague(monkeypatch):
     import io
     import json as _json
     from fabula.models import llm_client
@@ -788,8 +788,8 @@ def test_el_narrador_local_piensa_solo_en_la_prueba_piensa(monkeypatch):
 
     monkeypatch.setattr(llm_client.urllib.request, "urlopen", fake_urlopen)
     client = llm_client.OllamaClient("http://x", "gemma", 4096)
-    monkeypatch.delenv("FABULA_CON", raising=False)
+    monkeypatch.delenv("FABULA_SIN", raising=False)
     assert "".join(client.stream_chat([Message("user", "hola")])) == "hola"
-    monkeypatch.setenv("FABULA_CON", "piensa")
+    monkeypatch.setenv("FABULA_SIN", "piensa")
     assert "".join(client.stream_chat([Message("user", "hola")])) == "hola"
-    assert [b["think"] for b in sent] == [False, True]
+    assert [b["think"] for b in sent] == [True, False]
