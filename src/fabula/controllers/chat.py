@@ -1418,8 +1418,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "tejer": state.get("tejer") is not None, "pista": self._hint_ready(setup, state),
                 "mision": self._mission(setup), "mejora": self.improvement(conversation_id),
                 # parte nueva: la página pide al narrador que abra la escena (OPENING_ASK) sin esperar al jugador
+                # (no al salir del prólogo, Miguel 8 dic: tras un solo turno, «Termina esta parte» no tenía sentido;
+                # sigues respondiendo y el narrador plantea la primera misión en el turno siguiente)
                 "cerrado": closed, "logrado": bool(won),
-                "abrir": (now != step and now < len(kinds_now) and kinds_now[now] in OPENING_KINDS and not free
+                "abrir": (now != step and step > 0 and now < len(kinds_now) and kinds_now[now] in OPENING_KINDS and not free
                           and not state.get("fin_aventura") and not state.get("final"))}
 
     # --- la pausa entre partes: leer toda la memoria y planear lo que viene ---

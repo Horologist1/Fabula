@@ -725,8 +725,8 @@ def test_al_cerrar_una_escena_el_narrador_abre_la_siguiente(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
-    first = play(controller, conv.id, "Empieza")  # del prólogo a la primera misión: también se abre
-    assert first["abrir"] and first["cerrado"] == ""
+    first = play(controller, conv.id, "Empieza")  # del prólogo a la primera misión: sin aviso, sigues jugando
+    assert not first["abrir"] and first["cerrado"] == ""
     result = play(controller, conv.id, "Toco la campana")
     assert result["abrir"] and result["logrado"] and result["cerrado"].startswith("Conseguido: ")
     "".join(controller.send(conv.id, "lo que sea", opening=True))
