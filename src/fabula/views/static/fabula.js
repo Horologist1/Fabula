@@ -48,7 +48,7 @@ async function refreshList() {
   }));
   if (!items.length) list.innerHTML = '<li class="empty">Aún no hay partidas guardadas.</li>';
   $("deleteAll").hidden = !items.length;
-  $("clear").hidden = $("folder").hidden = $("shareBtn").hidden = !items.some((c) => c.id === currentId);
+  $("folder").hidden = $("shareBtn").hidden = !items.some((c) => c.id === currentId);
 }
 
 // --- nueva historia: tipo, tono, protagonista → mundo (vista previa) → primer turno ---
@@ -1522,7 +1522,7 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   if (sharing) stopSharing();  // lo elegido era de la otra partida
   const conv = await (await api("GET", "/conversations/" + id)).json();
   currentId = id;
-  $("sheets").hidden = true;  // las fichas, cerradas al entrar: se abren con «Información», arriba (Miguel)
+  $("sheets").hidden = true;  // las fichas, cerradas al entrar: se abren con «Fichas», arriba (Miguel)
   log.replaceChildren();
   hideTrial();
   document.body.classList.remove("creating");
@@ -2240,7 +2240,7 @@ async function paintPortraits() {
     if (r.protagonista) showPcPortrait(r.protagonista);
     portraitsPending = (r.faltan || 0) > 0;  // el narrador cortó la tanda: el resto, tras el próximo turno
     if (r.error) note.textContent = r.error;
-    else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Información).";
+    else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
     else note.remove();
     renderSheets();
   } catch (err) {
@@ -3002,7 +3002,12 @@ function voiceCards(now) {
     log.querySelectorAll(".msg.assistant").forEach(markNames);
   };
   marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón para un resumen; haz clic para abrir su ficha)");
-  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
+  // «Reiniciar partida», aquí y no en la barra de arriba (Miguel, 9 dic): a mano, pero fuera de la vista
+  const restart = el("button", "ghost danger", "Reiniciar partida");
+  restart.type = "button";
+  restart.onclick = clearConversation;
+  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks),
+          card(el("h3", null, "La partida"), el("p", "empty-sheet", "Vuelve a empezar desde el prólogo, con el mismo mundo, el mismo personaje y la misma configuración."), restart)];
 }
 
 // Lo que tarda y gasta cada llamada a la IA en esta partida (media de las últimas), para saber qué recortar
@@ -3196,7 +3201,6 @@ text.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
 });
 $("new").onclick = newConversation;
-$("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
 
 // --- Compartir (Miguel, 7 dic): un turno, una escena o toda la partida, como texto o como página con retratos ---
@@ -3256,14 +3260,7 @@ log.addEventListener("click", (e) => {
   lastPicked = m;
   shareCount();
 });
-log.addEventListener("mouseover", (e) => {  // el botón aparece al pasar por un mensaje del narrador ya terminado
-  const m = e.target.closest(".msg.assistant");
-  if (!m || sharing || m.querySelector(".share-one") || send.disabled && m === log.lastElementChild) return;
-  const b = el("button", "share-one", "Compartir");
-  b.type = "button";
-  b.title = "Compartir este mensaje (después puedes añadir más pulsándolos)";
-  m.append(b);
-});
+// (sin botón «Compartir» en cada mensaje, Miguel 9 dic: se comparte desde el de arriba)
 async function copyText(textToCopy) {
   try { await navigator.clipboard.writeText(textToCopy); return true; }
   catch {  // la ventana de la app a veces no deja usar el portapapeles moderno
