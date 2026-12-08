@@ -99,11 +99,11 @@ PROSE_LEVELS = {
 # un ejemplo que una descripción
 STYLE_EXAMPLES = {
     # la misma escena en cada voz (alguien te espera en tu puerta: vale para cualquier época y lugar)
-    "noir": "Lluvia. Una figura en tu puerta, con una mano a la espalda. Nadie espera tanto para dar buenas noticias.",
-    "bardo": "Llovía, amigo mío, como llueve solo cuando algo va a empezar. Alguien te esperaba en tu misma puerta, con una mano escondida y una sonrisa que no acababa de llegar.",
-    "cronista": "La lluvia no ha parado en todo el día. En tu puerta espera alguien, con la ropa empapada y la mano derecha a la espalda desde que te ha visto.",
-    "acogedor": "La lluvia repiquetea en el alero y, en tu puerta, alguien te espera con el pelo pegado a la frente y algo escondido a la espalda. —Por fin. Entra, que te calas —dice, y ya te está quitando la capa mojada—. Lo que traigo puede esperar a que haya algo caliente en la mesa.",
-    "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no se aparta, y la mano que esconde a la espalda tiembla un poco.",
+    "noir": "Llueve, como siempre que alguien viene a pedir algo. En tu puerta hay una figura con una mano a la espalda. Nadie esconde así las buenas noticias.",
+    "bardo": "Llovía aquella tarde como llueve cuando algo va a empezar, y en tu misma puerta te esperaba alguien con una mano escondida a la espalda. Tardó en sonreír, y bien que hizo: lo que traía no era para recibirlo con prisas.",
+    "cronista": "Lleva lloviendo desde las seis. En tu puerta espera alguien con el abrigo empapado y la mano derecha a la espalda desde que te ha visto doblar la esquina.",
+    "acogedor": "Llueve con ganas, y en tu puerta te espera alguien con el pelo pegado a la frente y algo escondido a la espalda. —¡Por fin! Te traigo una cosa —dice, y se le escapa la risa—. Pero entra, que te calas. Lo encontré en el camino y solo brilla cuando llueve.",
+    "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no da un paso atrás, y no sabes si tiembla por el frío o por lo que esconde a la espalda.",
 }
 
 

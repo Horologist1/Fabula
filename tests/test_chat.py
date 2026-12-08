@@ -1472,7 +1472,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     from fabula.models.narrator_prompt import CLASSIC_SHAPES, voice_block, turn_shape
     import random as r
     noir = voice_block("noir", "elaborada", "", "", r.Random(0))
-    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie espera tanto para dar buenas noticias" in noir
+    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie esconde así las buenas noticias" in noir
     assert "Frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
     assert "Mantenla aunque" in noir
     assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
