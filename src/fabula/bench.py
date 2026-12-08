@@ -125,7 +125,7 @@ def transcript(game: dict) -> str:
     return "\n\n".join(parts)
 
 
-def judge(client, game: dict) -> dict:
+def judge(client, game: dict, temperature: float = 0) -> dict:
     """Los fallos de la lista fija que ve el juez en la partida. Lanza OSError/ValueError si el juez falla."""
     o = game["opciones"]
     system = JUDGE_PROMPT.format(
@@ -136,7 +136,7 @@ def judge(client, game: dict) -> dict:
                   "con una misión y pasos que avanzan",
         profile=PROFILE_NOTES.get(o.get("perfil", "ronda"), ""))
     verdict = client.chat_json([Message("system", system), Message("user", transcript(game))], SCHEMA,
-                               temperature=0, max_tokens=3000)
+                               temperature=temperature, max_tokens=3000)
     faults = [f for f in verdict.get("fallos", []) if isinstance(f, dict) and f.get("tipo") in FAULTS]
     return {"fallos": faults, "lo_mejor": verdict.get("lo_mejor", ""), "lo_peor": verdict.get("lo_peor", "")}
 
@@ -257,7 +257,7 @@ def judge_client():
     """El juez: la API elegida en Fábula (el mismo para todas las partidas); si no hay, el narrador."""
     from fabula.views import web
     if not playtest._API:
-        playtest._API.append(getattr(web.client, "remote", None))
+        playtest._API.append(playtest.saved_api(web.client))
     return playtest._API[0] or web.client
 
 
@@ -267,9 +267,9 @@ def judge_all(folder: Path, results: list[dict]) -> None:
         if r.get("error") and not r.get("informe"):
             continue
         game = json.loads(Path(r["informe"]).with_suffix(".json").read_text(encoding="utf-8"))
-        for attempt in range(2):
+        for attempt in range(3):  # a 0 repite el mismo JSON roto: los reintentos varían un poco
             try:
-                r["juicio"] = judge(client, game)
+                r["juicio"] = judge(client, game, 0.3 * attempt)
                 r["notas"] = scores(r["juicio"]["fallos"])
                 r.pop("error", None)
                 break

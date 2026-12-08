@@ -180,11 +180,23 @@ def parser() -> argparse.ArgumentParser:
 _API = []  # la API elegida en Fábula, guardada la primera vez: --modelo la quita solo durante esa partida
 
 
+def saved_api(client):
+    """La API guardada en Fábula aunque ahora se juegue en local (las pruebas la usan de jugador y juez)."""
+    if getattr(client, "remote", None):
+        return client.remote
+    from fabula.views import web
+    api = web.settings.get("api")
+    if not api or not api.get("key"):
+        return None
+    from fabula.controllers.ai_model import API_CONTEXT_TOKENS
+    return web.ai_model_controller.make_api(api["url"], api["key"], api["model"], API_CONTEXT_TOKENS)
+
+
 def _pick_model(client, ollama, model: str):
     """Pone el narrador de esta partida: el modelo local pedido o lo elegido en Fábula. Devuelve quién hace de
     jugador: la API si la hay (el mismo jugador para todos los narradores, y así se comparan), si no, el narrador."""
     if not _API:
-        _API.append(getattr(client, "remote", None))
+        _API.append(saved_api(client))
     api = _API[0]
     if hasattr(client, "remote"):
         client.remote = None if model else api
