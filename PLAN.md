@@ -1,7 +1,7 @@
 # Plan de Fábula: mecánicas de juego
 
 > Lo que estamos planeando y aún no está hecho. Lo ya construido está en [`NOTAS_DEV.md`](NOTAS_DEV.md).
-> Última revisión: 7 de diciembre de 2026. Lo que ha quedado viejo no se borra: va marcado con ⚠️ **Obsoleto** y qué lo sustituye. Lo añadido estos días va marcado con 🆕.
+> Última revisión: 9 de diciembre de 2026. Lo que ha quedado viejo no se borra: va marcado con ⚠️ **Obsoleto** y qué lo sustituye. Lo añadido va marcado con 🆕; lo del 8 y el 9 de diciembre lleva además la fecha («🆕 9 dic»).
 >
 > **Inspiración:** los juegos de rol en solitario y los que usan cartas de tarot.
 
@@ -53,7 +53,13 @@ Cada apartado indica su estado:
 
 ⚠️ **Obsoleto (6 dic):** ya no hay tirada aparte para el mundo, ni la tabla de 9 posiciones de abajo. El mundo sale de **tu tirada** del formulario, según la duración: corta, tres cartas (Pasado, Presente, Futuro); media, la cruz (5); larga, la cruz celta (10) (`omens.SPREADS`). Cada carta es una mini-misión y la que abre cada acto trae un elemento (`elements.py`). La tirada es obligatoria.
 
-🆕 **Nueva estructura (9 dic):** los huecos se llaman por la pieza de historia que crean (corta: El detonante, El obstáculo, Lo que está en juego; media: El aliado, El antagonista, La llave, El precio, El corazón; larga: El detonante, El antagonista, El secreto, La herida, La promesa, La amenaza, Tu carga, Tu gente, La tentación, El desenlace). **Cada carta** se convierte en un elemento de esta historia (persona, lugar, objeto, suceso o dilema) que inventa la IA al crear el mundo (`world.cards_block`, `mundo["elementos"]`); del derecho va a favor, invertida en contra. La carta N debuta en la misión N, el esqueleto escribe una línea por misión (`spine.py`, «plan»), el juego empuja los que no han salido (`elements.pending`) y los destapa cuando el relato los saca. El clímax vuelve a leer la última carta. La lista fija (mentor, rival…) queda solo para lo que marca el jugador. El modo libre aún no usa elementos.
+🆕 **Nueva estructura (9 dic):** los huecos se llaman por la pieza de historia que crean (⚠️ **Obsoleto** en los nombres de la corta y la media: corta: El detonante, El obstáculo, Lo que está en juego; media: El aliado, El antagonista, La llave, El precio, El corazón; los sustituyen las tiradas anidadas, abajo; larga: El detonante, El antagonista, El secreto, La herida, La promesa, La amenaza, Tu carga, Tu gente, La tentación, El desenlace). **Cada carta** se convierte en un elemento de esta historia (persona, lugar, objeto, suceso o dilema) que inventa la IA al crear el mundo (`world.cards_block`, `mundo["elementos"]`); del derecho va a favor, invertida en contra. La carta N debuta en la misión N, el esqueleto escribe una línea por misión (`spine.py`, «plan»), el juego empuja los que no han salido (`elements.pending`) y los destapa cuando el relato los saca. El clímax vuelve a leer la última carta. La lista fija (mentor, rival…) queda solo para lo que marca el jugador. El modo libre aún no usa elementos.
+
+🆕 9 dic **Tiradas anidadas** (`omens.NESTED`): la corta y la media son trozos de la larga, con los mismos nombres y en el mismo orden, para que una carta signifique lo mismo en cualquier duración. Corta: El detonante, El antagonista, El desenlace. Media: El detonante, El antagonista, El secreto, La promesa, El desenlace. La orientación **matiza** el hueco en vez de darle la vuelta (`omens.SLOT_SIDES`: «El antagonista» del derecho es un rival con un punto débil, no un aliado).
+
+🆕 9 dic **Arranque y prólogo:** el tipo de arranque se sortea con peso según la trama, la ambientación, los elementos marcados y la primera carta (`starts.py`); «Despiertas sin saber dónde» solo sale donde encaja. El prólogo juega la carta 1 (el detonante) y cuenta de dónde partes, qué hacías y por qué estás ahí (`arranque.partida`); el clímax responde al arranque.
+
+🆕 8 dic **El mundo sigue la idea central** (`premise.check`) y la cuenta en «De qué va tu historia». Los nombres de lugar varían (formas sorteadas, palabras gastadas prohibidas) y los de la gente salen de la ambientación.
 
 ✅ Al pulsar «Crear mundo», Fábula hace un **ritual de tirada** con el mazo de Visiones y Gemma interpreta cada carta en su posición. **Sustituye a los «ingredientes al azar»**, porque cumple su misma función con más riqueza.
 
@@ -105,6 +111,9 @@ Cada apartado indica su estado:
 
 - ✅ **Aspecto físico:** un campo corto y opcional, solo descriptivo, para que el narrador pueda aludir a él («Pelo rapado y una cicatriz en la ceja»). No tiene efecto en las mecánicas.
 - ✅ **Todo es opcional:** si dejas los Definidores vacíos, los propone la IA a partir del tipo de historia; el aspecto, si lo dejas vacío, no se inventa.
+- 🆕 9 dic Quién eres / Tu pasado / Qué quieres salen **vacíos por defecto**, con la propuesta en gris: lo que dejas vacío se queda vacío.
+- 🆕 9 dic **Edad editable** sin rehacer el mundo: los rostros se mueven contigo de franja y tu retrato se repinta. De 14 a 17 años, **romance inocente** y solo con alguien de su edad (nada sexual, ningún adulto); al cruzar los 18, tu interés romántico pasa contigo a la franja nueva.
+- 🆕 8 dic **Qué eres** (plegado, «¿No eres humano?»): puedes ser una criatura (`models/creatures.py`); el narrador lo sabe y los demás no, salvo que se lo cuentes.
 - **Para qué sirven los Definidores:**
   - A favor: si uno encaja con lo que intentas, puedes **gastar Influencia** para tener ventaja (ver 3.4).
   - En contra: Fábula puede proponerte que uno **te complique** las cosas, sobre todo «Lo que te pesa». Si lo aceptas, recuperas Influencia (ver 3.4).
@@ -141,7 +150,8 @@ Dos tipos:
 
 ### 3.4 bis 🆕 Progreso del personaje (hecho, 7 dic)
 - **Un punto de aptitud por misión cumplida** (no si se cierra por tiempo): Fábula sugiere la aptitud que más usaste y eliges tú. Tope 5 (`world.APTITUDE_TOP`).
-- **Objetos especiales** (`models/relics.py`): algo único que consigues por tu cuenta y da **una carta más** en las pruebas donde sirve. Como mucho 3. Solo con mecánicas.
+- ⚠️ **Obsoleto (9 dic):** lo sustituyen los objetos clave, abajo. **Objetos especiales** (`models/relics.py`): algo único que consigues por tu cuenta y da **una carta más** en las pruebas donde sirve. Como mucho 3. Solo con mecánicas.
+- 🆕 9 dic **Objetos clave** (`models/relics.py`, como mucho 3): lo único que llevas que pesa en el juego (único e importante en la historia, también los objetos de la tirada). Llevan aviso, salen en En escena y en tu ficha, el narrador los recibe para que la historia pueda pedirlos y se llevan también sin mecánicas; con mecánicas dan una carta más si encajan con una aptitud. Lo demás que consigues solo se apunta en «Lo que llevas», sin aviso.
 - **Tu forma de ser:** una carta de los Arcanos Mayores, obligatoria, en «Tu personaje» (`models/persona.py`).
 
 ### 3.5 Las fichas del resto de personajes: aspecto y carácter
@@ -168,7 +178,7 @@ Dos tipos:
 - ✅ **Con cartas en lugar de dados**, para que todo el azar de Fábula salga del tarot.
 
 ### 4.1 Cómo es una prueba
-1. **Escribes lo que intentas** y pulsas **«Arriesgar»** (🆕 ahora se llama **«Tirar»**), o el árbitro te lo sugiere (ver 4.4).
+1. **Escribes lo que intentas** y pulsas **«Arriesgar»** (🆕 ahora se llama **«Tirar»**; ⚠️ **Obsoleto (9 dic):** vuelve a llamarse **«Arriesgar»**), o el árbitro te lo sugiere (ver 4.4).
 2. **El árbitro** (una llamada corta a la IA, unos 3 segundos) decide:
    - el **palo de triunfo** según cómo lo intentas: abrirte paso a golpes es Espadas; convencerle con dulzura, Copas;
    - la **dificultad**: fácil, media o difícil. El mundo roba 1, 2 o 3 cartas;
@@ -239,6 +249,8 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 ## 7. Relojes y «el mundo cambia»
 
 - 🆕 **Reloj de amenaza: hecho el 5 dic** (`models/offscreen.py`, state «amenaza»), aunque no adelanta el giro como se planeó. Plan original: la amenaza al acecho tiene un reloj de 6 casillas visible en el panel. Avanza con el tiempo (un paso de la aventura sin enfrentarla) y con tus fallos. Al llenarse, estalla: se adelanta el paso «La amenaza despierta».
+- 🆕 9 dic **Cada trama con su ritmo y su carácter** (`plots.py`, `plots_more.py`), con las mismas piezas para todas: **dilema** (la decisión dura de cada misión), **plazos** propios (cuatro por trama), **escena** (qué charla la hace avanzar), **mueve** (en venganza, golpe, intriga y competición, el rostro de la trama se mueve fuera de escena una vez sí y otra no), **amenaza** rápida o lenta (`offscreen.pace`) y **eco** (cómo vuelven las decisiones). «Lo que sabes» en la ficha en todas las tramas.
+- ⚠️ **Obsoleto (9 dic): Provisiones** (`supplies.py`, 7 dic), el contador propio de Supervivencia. Se quitó porque Miguel no quiere subsistemas de una sola trama; lo sustituye el dilema de cada trama, arriba.
 - ✅ **El clímax como reloj** (hecho en la B3): un reloj de 4 casillas; un éxito total marca 2, «conseguirlo a un precio» 1 (y deja una consecuencia) y un fallo 0.
 - ✅ **Tras el clímax, eliges** (salvo que hayas muerto):
   - **«Otra aventura»:** una carta de Visión decide algo que **cambia en el mundo** como consecuencia de la aventura, y se hace una **nueva tirada** para la siguiente: misión, lugares y cartas de los pasos nuevos; las amenazas continúan, evolucionan o se sustituyen según lo que resolvió la aventura, y el secreto sigue mientras no se descubra, en el **mismo mundo y con los mismos personajes** (que recuerdan lo que pasó). Como temporadas de una serie.
@@ -250,9 +262,10 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 ## 8. Cómo se verá
 
 - **Las cartas en el chat**, en el mismo estilo discreto que los pensamientos: nombre, orientación y sentido. Por ejemplo: «La Luna, invertida — un engaño que se disipa».
+- 🆕 9 dic **Las cartas se juegan:** un aviso por escena («Entra en juego tu carta N», con el elemento que trae, a tu favor o en contra), en morado; tu tirada en «Tú y el mundo» (jugadas boca arriba, la actual destacada, las que faltan boca abajo) y «Tu carta, X, se ha cumplido» al cerrar la escena.
 - **Pruebas:** tu mano de cartas para elegir, la carta del mundo y el resultado.
 - **En el panel:**
-  - una pestaña **«Tirada»** con todas las cartas de la partida (⚠️ **Obsoleto:** se quitó el 5 dic porque daba spoilers);
+  - una pestaña **«Tirada»** con todas las cartas de la partida (⚠️ **Obsoleto:** se quitó el 5 dic porque daba spoilers; 🆕 9 dic: tu tirada vuelve dentro de «Tú y el mundo», con las que faltan boca abajo);
   - en la tarjeta de tu personaje: aptitudes, Definidores, Ases, Influencia, Consecuencias y Visión;
   - el reloj de la amenaza.
 - ✅ **Hechas:** las cartas de `views/static/cartas/`. Plan original: **Ilustraciones clásicas del tarot** (1909, dominio público), en una fase posterior. Al principio, solo texto con el símbolo del palo.
@@ -265,7 +278,7 @@ Además del botón «Arriesgar», el árbitro **te avisa** cuando detecta riesgo
 |---|---|---|
 | **A. Baraja y adivinación** | Los dos mazos, la adivinación del mundo (sustituye a los ingredientes), la frase resumen, la carta de cada paso, cartas visibles y pestaña «Tirada» | ✅ Hecha (ver `NOTAS_DEV.md`) |
 | **B. Ficha y pruebas** | **B1** ✅ aptitudes por palo (Ingenio, Vigor, Empatía, Saber), los tres Definidores y el aspecto (sustituyen a «¿Quién eres?»). **B2** ✅ el botón «Arriesgar» con mano de cartas y el árbitro. **B3** ✅ consecuencias, muerte opcional, clímax con reloj y otra aventura | ✅ Hecha |
-| **C. Influencia y Ases** | Influencia (ventaja con un Definidor, añadir un hecho, recuperarla con complicaciones de «Lo que te pesa»; «salvar una prueba» ya está), Ases de tipo A y B. 🆕 Hecho: ganar Influencia jugando bien, punto por misión y objetos especiales. ⚠️ Recuperarla con complicaciones de «Lo que te pesa» ha quedado obsoleto (ya no se pone a prueba) | 🔨 En parte |
+| **C. Influencia y Ases** | Influencia (ventaja con un Definidor, añadir un hecho, recuperarla con complicaciones de «Lo que te pesa»; «salvar una prueba» ya está), Ases de tipo A y B. 🆕 Hecho: ganar Influencia jugando bien, punto por misión y objetos especiales (⚠️ **Obsoleto (9 dic):** ahora objetos clave, ver 3.4 bis). ⚠️ Recuperarla con complicaciones de «Lo que te pesa» ha quedado obsoleto (ya no se pone a prueba) | 🔨 En parte |
 | **D. El destino responde** | Momentos de visión, tu visión, preguntar al destino, personajes nuevos con carta, cartas cuando la historia se estanca. 🆕 Hecho: secundarios con carta y la escena atascada (de otra forma) | 🔨 En parte |
 | **E. Relojes y cambios** | Reloj de amenaza, clímax con reloj, «el mundo cambia». 🆕 Hecho: reloj de amenaza (sin adelantar el giro), clímax con reloj, otra aventura y plazo por misión | ✅ Hecha |
 | **F. Ilustraciones** | Cartas clásicas de 1909 | ✅ Hecha |
@@ -276,7 +289,10 @@ Cada fase se puede jugar por sí sola, se prueba con Gemma y se publica como ver
 - **Longitud de la narración:** con el mundo rico, el narrador pasa de las 150 palabras. ⚠️ **Obsoleto (7 dic):** la longitud exacta no importa mucho; no es prioridad.
 - **Lazos y tensión entre personajes** (no solo hacia el protagonista). 🆕 Hecho: el esqueleto de la aventura (`spine.py`) los escribe al empezar («## Lazos»).
 - **Probar el modelo «Ligero»** (`gemma4:e4b`). 🆕 Probado el 6 dic: jugable (~16 s por turno), más abstracto que DeepSeek.
-- 🆕 **Pendiente:** probar con Gemma los cambios del 7 dic (voz propia de los personajes, revisión de diálogos).
+- 🆕 **Pendiente:** probar con Gemma los cambios del 7 dic (voz propia de los personajes, revisión de diálogos). 🆕 8 dic: **Hecho** en la tanda del 8 dic; con Gemma pensando antes de narrar la nota sube de 8,1 a 8,9.
+- 🆕 9 dic **Pendiente:** jugar partidas enteras con Gemma sobre lo del 9 dic (tramas con dilema y plazos, objetos clave, tiradas anidadas, arranques) y ver si las historias llegan a acabar.
+- 🆕 9 dic **Velocidad, hecho:** Gemma se carga al abrir Fábula, revisión y analista a la vez, árbitro adelantado mientras escribes, retratos en las pausas y jugada en cola mientras el analista trabaja.
+- 🆕 9 dic 💡 **Aparcado:** ambientación *solarpunk* (conflicto por dilemas, escasez y comunidades enfrentadas; se gana con ingenio y acuerdos). No se hace hasta que Miguel lo pida.
 
 ---
 
@@ -312,7 +328,7 @@ Imágenes de **personajes y lugares** generadas en local, y un **modo novela vis
 | Fase | Qué incluye |
 |---|---|
 | **I1. Ilustraciones del tarot** | Las cartas clásicas de 1909 (dominio público). No necesita IA: es la fase F de las mecánicas. |
-| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. **✅ Retratos hechos** (sd-server + Z-Image Turbo, estilo de carta de tarot), con descarga del motor desde Fábula, pintados por Infomaniak o con imágenes propias. Faltan los fondos. |
+| **I2. Retratos y fondos** | Una imagen por personaje y por lugar, generada una vez y guardada; se ven en el panel de Fichas. Con esto ya se consigue la mayor parte del efecto. **✅ Retratos hechos** (sd-server + Z-Image Turbo, estilo de carta de tarot), con descarga del motor desde Fábula, pintados por Infomaniak o con imágenes propias. 🆕 8-9 dic: según el carácter (expresión, gesto, postura), con técnicas propias (óleo, acuarela, manga, cómic, fotorrealista, libro infantil y el nuevo tinta y grabado en blanco y negro) y pintados en las pausas. Faltan los fondos. |
 | **I3. Modo novela visual** | Fondo del lugar, el personaje que habla delante y la narración en una caja. Es casi todo CSS, más la emoción y quién habla del analista. |
 | **I4. Expresiones y acabado** | Expresiones por personaje, quitar el fondo de los retratos (*rembg*) y, quizá, un estilo propio entrenado. |
 

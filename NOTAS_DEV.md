@@ -965,3 +965,107 @@ corto de dónde vive cada cosa; el porqué de cada una está en el docstring de 
 ### IA en internet
 - Con una API, la ventana es de 32.768 tokens (`api_client.API_CONTEXT_TOKENS`). Anthropic (Claude) se añadió y se
   quitó el mismo 7 dic (1234c57): Fábula no necesita la librería `anthropic`.
+
+
+## Lo que se añadió el 8 y el 9 de diciembre (resumen para ponerse al día)
+
+Como en el resumen anterior, el detalle está en los mensajes de los commits y en el docstring de cada módulo. Aquí va
+qué cambió y dónde vive. Lo que sustituye a algo del resumen del 5 al 7 de diciembre lo dice.
+
+### Crear la partida
+- **Tu tirada, nueva estructura** (`omens.py`, `world.cards_block`): cada hueco se llama por la pieza de historia que
+  crea y **cada carta se convierte en un elemento** de esta historia (persona, lugar, objeto, suceso o dilema), que la
+  IA inventa al crear el mundo (`mundo["elementos"]`). La orientación matiza el hueco (`omens.SLOT_SIDES`), no le da la
+  vuelta. La carta N debuta en la misión N; el esqueleto (`spine.py`) escribe una línea de plan por misión. Sustituye a
+  «cada carta es una mini-misión y las de acto traen un elemento». La lista fija (`elements.py`) queda para lo que
+  marca el jugador.
+- **Tiradas anidadas** (`omens.NESTED`): la corta (El detonante, El antagonista, El desenlace) y la media (más El
+  secreto y La promesa) son trozos de la larga (cruz celta, 10 huecos). Los huecos de antes siguen en `SLOT_SIDES` para
+  las partidas empezadas.
+- **Arranques por trama** (`starts.py`): favoritos y «no van» por trama (principal ×3, segunda ×1,5) y ambientación
+  (×2); los elementos marcados y la primera carta (el detonante, por palo, arcano y orientación) empujan ×1,5.
+  «Despiertas sin saber dónde» es un tipo aparte que solo sale donde encaja. Sin repetir los últimos.
+- **Prólogo con punto de partida**: el mundo escribe `arranque.partida` (de dónde partes, qué hacías, por qué estás
+  ahí); el prólogo juega la carta 1 de tu tirada y el clímax responde al tipo de arranque (`starts.TYPES` «cierre»).
+  La siguiente aventura no sortea forastero ni despertar.
+- **El mundo sigue la idea central** (`premise.check`): si no la sigue, reescribe situación, amenazas, arranque,
+  misión, meta y resumen, y escribe el gancho «De qué va tu historia».
+- **Nombres**: los de la gente salen del lugar, la época y la cultura de la ambientación, sin decir orígenes. Los de
+  lugar llevan una forma sorteada (`ideas.SETTING_PLACE_FORMS`), prohíben palabras gastadas (`ideas.PLACE_WORN`,
+  `world.worn_words`) y se renombran si comparten palabra (`rename_repeated`).
+- **Texto propio en «¿Otra?»** (`premise.py`, `story.py`): con el máximo de tramas o ambientaciones marcado, lo escrito
+  va como matiz (`trama_matiz`, `ambientacion_matiz`), con aviso y botones para que ocupe el sitio de una opción.
+- **Criaturas** (`creatures.py`): tercer grupo de «sí o sí» (vampiros, hombres lobo, zombis, fantasmas, brujas, hadas,
+  demonios, cambiaformas); el mundo escribe sus reglas y bandos. «¿No eres humano?» en «Tu personaje», plegado.
+- **Edad**: se cambia sin rehacer el mundo (`ChatController._set_age`, `world.shift_face_ages`: los rostros se mueven
+  tantas franjas como tú y tu retrato se repinta). Pasar a menor quita la muerte y el romance adulto. **Romance
+  inocente de 14 a 17 años**, solo con alguien de su edad, nada sexual, sin adultos ni otros pretendientes; al cruzar
+  los 18, tu interés romántico pasa contigo a la franja nueva.
+- **Quién eres / Tu pasado / Qué quieres** vacíos por defecto, con la propuesta en gris (un clic la usa).
+- **Narradores**: el acogedor tiene voz propia (aventura amable, charlas y maravillas pequeñas) y los ejemplos de todas
+  las voces se rehicieron con la misma escena.
+- **Configuración de una partida empezada**: guardarla en «Configuraciones» o exportarla para recrearla
+  (`GET /conversations/{id}/configuracion`, sin el mundo ni sus secretos).
+
+### Cada trama con su carácter (sin subsistemas de una sola trama)
+Miguel (9 dic): «no quiero que haya subsistemas condicionales; quiero que la estructura funcione en cualquier escena
+generada». Todas las plantillas (`plots.py`, `plots_more.py`) tienen las mismas claves, cada una con sus datos:
+- **dilema**: la decisión dura de cada misión (antes solo en Supervivencia, como `steps.HARD_CHOICE`, que ya no existe).
+- **plazos**: cuatro por trama; la lista general queda de reserva.
+- **escena**: qué charla hace avanzar la trama (sustituye a `TALK_PLOTS` y `CORE_LINES`).
+- **mueve**: en venganza, golpe, intriga y competición, el rostro de la trama se mueve fuera de escena una vez sí y
+  otra no (`offscreen.py`).
+- **amenaza**: rápida o lenta (sustituye a `amenaza_rapida`; `offscreen.pace`).
+- **eco**: cómo vuelven las decisiones (`decisions.py`).
+- **«Lo que sabes»** en la ficha en todas las tramas (antes solo en misterio).
+- **Fuera Provisiones**: se quitó `supplies.py` (contador, aviso, línea al narrador, «Hambre y sed» y campo de la
+  ficha). Sustituye a «Supervivencia con provisiones» del resumen anterior.
+
+### Jugar
+- **Objetos clave** (`relics.py`, como mucho 3): lo único que llevas que pesa en el juego (único e importante, también
+  los de la tirada); llevan aviso, salen en En escena y en la ficha, el narrador los recibe y, con mecánicas, dan una
+  carta más si encajan con una aptitud. Lo demás solo se apunta en «Lo que llevas» (Diario), sin aviso. Sustituye a
+  «objetos especiales». Solo cuenta lo que consigues de verdad en el turno, no lo que te enseñan o te piden arreglar.
+- **Las cartas se juegan**: un aviso por escena («Entra en juego tu carta N»), tu tirada en «Tú y el mundo» (jugadas
+  boca arriba, la actual destacada, las que faltan boca abajo) y «Tu carta, X, se ha cumplido» al cerrar la escena. El
+  elemento se destapa cuando el relato lo saca; si no sale en su misión, entra en la siguiente con prioridad.
+- **Fin de escena**: «¡Misión cumplida!» o «Termina esta parte» con «Continuar la historia ›»; el narrador abre la
+  escena siguiente con un «Hasta ahora…». No sale al salir del prólogo.
+- **Objetivos que se comprueban** con un sí o un no (`RESULT_RULE`, `world.process_goal`); el analista mira solo la
+  condición (`steps.condition`).
+- **Pensamientos** (`thoughts.py`): piensa quien importa (a quien hablas, quien más sale), con su voz, no siempre sobre
+  ti; en turnos de charla puede no pensar nadie. Borde rosa si le agradas, morado si no.
+- **Botones**: «Arriesgar» vuelve en lugar de «Tirar». «Información» pasa a llamarse **Fichas**. Barra de arriba: la
+  partida a la izquierda (partidas, Configuraciones, Compartir, Reiniciar) y lo que consultas a la derecha
+  (Visualización, En escena, Fichas).
+- **Visualización** (sustituye a A−, A+ y el sol): letra del relato (libro, clásica, sencilla por defecto o
+  OpenDyslexic), tamaño, interlineado, tema y nombres resaltados.
+- **Estética**: avisos de cartas en morado (sin dorado), cielo del tema oscuro con pocas estrellas intencionadas.
+
+### Retratos
+- Según el **carácter** (expresión, gesto y postura) y aspectos variados (`world.looks_rule`); del sorteo, solo el
+  ángulo. Una mujer sin pelo descrito ya no sale de chico.
+- **Técnicas** (`portraits.py`): cada una con material, línea, sombreado, color y cara. Óleo sin terciopelos ni joyas;
+  nuevo **tinta y grabado** (blanco y negro, `MONOCHROME`); fuera «dibujos animados» del formulario (sigue para
+  partidas viejas).
+- **Se pintan en las pausas** (al cerrar escena, al acabar una parte o cuando esperan 2), con un aviso fijo mientras
+  tanto. Al acabar, Gemma vuelve a la tarjeta en segundo plano; con Infomaniak no se la saca.
+
+### Velocidad
+- Gemma se **precarga** al abrir Fábula (`__main__.preload`) con el mismo `num_ctx` que la partida.
+- **Gemma piensa antes de narrar** (sube la nota de la tanda de 8,1 a 8,9; `FABULA_SIN=piensa` lo apaga), con una
+  guía corta para pensar (`turn_prompt.THINK_GUIDE`) y un tope (`NARRATOR_MAX_TOKENS = 3000`, 300 s sin recibir nada).
+- **Revisión y analista a la vez también con Ollama** (`OLLAMA_NUM_PARALLEL=2`); `usage.record` con cerrojo.
+- **Árbitro adelantado**: `POST /prejudge` al dejar de escribir 1,5 s.
+- El resumen de los turnos viejos va en segundo plano; la jugada queda «En cola…» mientras el analista trabaja.
+- `consumo.json` apunta carga, lectura, escritura y tokens de pensamiento.
+
+### Auditoría (9 dic)
+- **Guardado seguro** (`files.write_text`): temporal y cambio de una vez; un cierre a mitad ya no rompe `estado.json`.
+- Un elemento o momento que no sale tras `MUST_TELL_TRIES` se deja (no bloquea a los siguientes).
+- `elements.is_face` compara nombres propios y solo personas; las 16 figuras tienen voz propia (`cast.VOICES`); una
+  sola longitud por turno; «a el» y «de el» se contraen (`steps.contract`); el analista puede apuntar dos cosas más por
+  turno («tambien»).
+- **Tests**: `tests/test_comprobaciones.py` corre las comprobaciones de los 16 módulos con `__main__`;
+  `tests/fakes.py` reúne los clientes falsos; `test_cartas_pagina.py` compara `cardOutcome` (JS) con `trial.resolve`;
+  `test_web_partida.py` prueba un turno por la web. `.github/workflows/tests.yml` pasa los tests en cada subida y PR.
