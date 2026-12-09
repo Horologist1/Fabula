@@ -690,8 +690,8 @@ body:not(.creating):not(.in-game) #presetsBtn, body:not(.creating):not(.in-game)
 #worldBack:hover, #worldAgain:hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
 /* «Reglas y elementos»: las dos casillas en una línea; elementos plegados, en caja como «Diseña tú el mundo» */
 .story .rules-checks { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-#elementsFold { border-style: solid; background: var(--bot); }
-#elementsFold fieldset > legend { margin-bottom: 8px; }
+details#elementsFold { border-style: solid; background: var(--bot); }  /* ya no es plegable (9 dic): sin recuadro */
+details#elementsFold fieldset > legend { margin-bottom: 8px; }
 /* la edad: un selector corto en línea, no una barra a lo ancho */
 .story label.inline-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .story label.inline-field > span { margin: 0; }

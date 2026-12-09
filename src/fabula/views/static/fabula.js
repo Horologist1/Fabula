@@ -551,8 +551,7 @@ $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent
 const supernaturalOn = () => picked("fantasy", "contenida") !== "ninguna" && $("supernatural").checked;
 function showSupernatural() {
   const none = picked("fantasy", "contenida") === "ninguna";
-  $("supernatural").disabled = none;
-  $("supernaturalNote").hidden = !none;
+  $("supernaturalBox").hidden = none;  // junto a la fantasía: con «ninguna», ni se ve
   $("supernaturalWhichRow").hidden = !supernaturalOn();
   $("supernaturalOwnRow").hidden = $("supernaturalAll").checked;
 }
