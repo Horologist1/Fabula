@@ -21,12 +21,27 @@ async function api(method, url, body) {
   return resp;
 }
 
+// Avisos de cartas y objetos (Miguel, 9 dic): lo que consigues se distingue, y cada carta dice para qué sale
+const TAROT_WHY = [
+  [/^\*\*Escena: /, "La carta de esta escena: el narrador la usa para decidir lo que te vas a encontrar."],
+  [/^\*\*Elemento: [^*]+\*\* · [^—]*, invertida —/, "Entra en la historia y juega en tu contra (la carta ha salido invertida)."],
+  [/^\*\*Elemento: /, "Entra en la historia y juega a tu favor (la carta ha salido del derecho)."],
+  [/^\*\*Mientras tanto\*\*/, "Hace algo lejos de ti: la carta dice cómo, y lo notarás más adelante."],
+  [/^\*\*Prueba de /, "Tu carta contra la del mundo: la del palo de la prueba gana a las demás; si no, cuenta el número."],
+];
+function tarotKind(div, content) {
+  if (/^\*\*(Consigues|Has conseguido)/.test(content)) return div.classList.add("item");
+  if (/^Ya no tienes/.test(content)) return div.classList.add("item", "gone");
+  const why = TAROT_WHY.find(([re]) => re.test(content));
+  if (why) div.append(el("small", "why", why[1]));
+}
 function bubble(role, content) {
   const div = document.createElement("div");
   div.className = "msg " + role;
   if (role === "user") div.textContent = content;  // textContent, nunca innerHTML: evita inyectar HTML
   else div.innerHTML = render(content);
   if (role === "assistant") markNames(div);  // nombres de personajes, lugares y objetos conocidos, con su globo
+  if (role === "tarot") tarotKind(div, content);
   log.append(div);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -3036,7 +3051,10 @@ function renderStage(data) {
   const me = data.protagonista?.nombre ? [{ ...data.protagonista, tu: true }] : [];
   const present = (data.personajes || []).filter((c) => c.en_escena);
   const here = (data.lugares || []).find((p) => p.aqui);  // dónde estáis ahora (Miguel); su ficha, al pulsarlo
-  $("stagePlace").hidden = !here && !data.plazo;
+  // lo que llevas (Miguel, 9 dic), con los especiales marcados
+  const carried = (data.diario?.llevas || []).map((r) => r.texto);
+  const specials = (data.protagonista?.especiales || []).map((s) => (s.objeto || "").toLowerCase());
+  $("stagePlace").hidden = !here && !data.plazo && !carried.length;
   $("stagePlace").replaceChildren();
   if (here) {
     const name = el("span", "kw l", here.nombre);
@@ -3045,7 +3063,17 @@ function renderStage(data) {
     $("stagePlace").append(el("span", "pin", "Estáis en"), name);
   }
   if (data.plazo) $("stagePlace").append(el("span", "pin deadline", "Plazo"), el("span", "deadline-text", data.plazo));
-  $("stageToggle").hidden = !present.length && !here && !data.plazo;
+  if (carried.length) {
+    const list = el("ul", "carried");
+    for (const item of carried) {
+      const special = specials.includes(item.toLowerCase());
+      const li = el("li", special ? "special" : null, item);
+      if (special) li.title = "Objeto especial: una carta más en sus pruebas";
+      list.append(li);
+    }
+    $("stagePlace").append(el("span", "pin carried-pin", "Llevas"), list);
+  }
+  $("stageToggle").hidden = !present.length && !here && !data.plazo && !carried.length;
   $("stageToggle").textContent = "En escena (" + present.length + ")";
   showStage(stageChoice ?? hasImages(data));
   $("stageCards").replaceChildren(...[...me, ...present].map((c) => {

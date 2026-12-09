@@ -786,3 +786,14 @@ header .actions button#clear.ghost.danger { border-color: transparent; color: va
 header .actions button#clear.ghost.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
 /* con la ventana estrecha, la marca solo con su logo: si no, los botones de los lados no caben */
 @media (max-width: 1180px) { .brand h1 { display: none; } }
+/* lo que consigues, distinto de las cartas: recuadro del color de la app (Miguel, 9 dic) */
+.tarot.item { border: 1px solid var(--accent); border-style: solid; background: color-mix(in srgb, var(--accent) 12%, var(--bot)); color: var(--fg); font-size: 0.95rem; }
+.tarot.item p::before { content: none; }
+.tarot.item.gone { border-color: var(--line); background: transparent; color: var(--muted); }
+/* para qué sale cada carta, debajo y en pequeño */
+.tarot small.why { display: block; margin-top: 2px; font-size: 0.8rem; font-style: italic; }
+/* En escena: lo que llevas */
+#stagePlace .carried-pin { margin-top: 8px; }
+#stagePlace ul.carried { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; line-height: 1.35; }
+#stagePlace ul.carried li.special { color: var(--accent); font-weight: 600; }
+#stagePlace ul.carried li.special::after { content: " ★"; }

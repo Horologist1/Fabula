@@ -1224,10 +1224,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             messages.append(("tarot", f"Provisiones: {supplies.view(state)}"))
         gained = analysis.gained + ([special[0]] if special and not any(
             facts.same_item(special[0], g) for g in analysis.gained) else [])
+        had = list(facts.load(state)["llevas"])  # para anunciar lo que consigues (Miguel, 9 dic)
         state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
                                        analysis.place or state.get("lugar", ""),
                                        [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead],
                                        [(o, canon(h)) for o, h in analysis.moved], setup.get("nombre", ""))
+        # lo que consigues, en su propio aviso (el especial ya tiene el suyo, en relics.update)
+        messages += [("tarot", f"**Consigues:** {item}") for item in state["hechos"]["llevas"]
+                     if not any(facts.same_item(item, h) for h in had)
+                     and not (special and facts.same_item(item, special[0]))]
         if special or state.get("especiales"):
             state["especiales"], notes = relics.update(state.get("especiales", []), special,
                                                        state["hechos"]["llevas"])
@@ -1347,7 +1352,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 cards = state.get("cartas_pasos", [])
                 if step + 1 < len(cards):  # se revela la carta del paso al que se llega
                     c = cards[step + 1]
-                    messages.append(("tarot", f"**{steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
+                    messages.append(("tarot", f"**Escena: {steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
                 messages += [("tarot", elements.reveal_line(e)) for e in state.get("elementos", [])
                              if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
             state["turnos_en_paso"] = in_step
