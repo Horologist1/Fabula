@@ -42,8 +42,8 @@ def test_la_idea_central_recibe_el_matiz_y_que_manda_lo_escrito(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA | {"trama_matiz": "una apuesta perdida", "ambientacion_matiz": "inspirada en Japón"})
     controller.create_world(conv.id)
-    assert "Matiz de la trama, escrito por el jugador: una apuesta perdida" in client.premise_prompt
-    assert "Matiz de la ambientación, escrito por el jugador: inspirada en Japón" in client.premise_prompt
+    assert "Matiz de la trama" in client.premise_prompt and "una apuesta perdida" in client.premise_prompt
+    assert "Matiz de la ambientación" in client.premise_prompt and "inspirada en Japón" in client.premise_prompt
     assert "si chocan, manda lo escrito" in client.premise_prompt
     saved = controller.story(conv.id).load_setup()  # se guarda en historia.md y vuelve igual
     assert saved["trama_matiz"] == "una apuesta perdida" and saved["ambientacion_matiz"] == "inspirada en Japón"

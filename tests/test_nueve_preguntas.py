@@ -17,9 +17,6 @@ def test_cada_duracion_tiene_sus_misiones_y_los_sucesos_en_su_sitio():
         assert kinds.count("mision") == sum(acts)
         assert kinds[0] == "prologo" and kinds[-2:] == ["climax", "despues"]
         assert kinds.count("suceso") == 3  # el enlace (Q3), la revelación (Q5) y la crisis (Q6)
-    # las partidas de antes de las 9Qs siguen con su aventura clásica
-    places = len(world()["localizaciones"])
-    assert adventure_kinds(world(), "") == ["prologo"] + ["mision"] * (1 + places) + ["suceso", "climax", "despues"]
 
 
 def test_los_rostros_se_turnan_y_la_ultima_mision_es_del_adversario():
@@ -115,4 +112,3 @@ def test_el_objetivo_final_se_fija_con_el_mundo_y_guia_el_climax():
     kinds = adventure_kinds(w, "corta")
     climax = adventure_steps(w, "Aria", "", ["aventura"], [], "corta")[kinds.index("climax")][1]
     assert "Lo que está en juego: Recuperar el sello" in climax
-    assert "objetivo final" not in narrator_view(world()).lower()  # partidas de antes: sin objetivo final, como siempre

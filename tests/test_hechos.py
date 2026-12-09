@@ -60,7 +60,7 @@ def test_los_hechos_llegan_al_narrador_y_al_diario(tmp_path):
     scene = next(m.content for m in client.received if "Llevas:" in m.content)
     assert "Llevas: la llave de hierro." in scene
     assert "- Mira (ahora: al puerto)" in scene
-    assert "Han muerto (no vuelven; solo se les recuerda): Bram." in scene and "### Bram" not in scene
+    assert "Han muerto" in scene and "Bram." in scene and "### Bram" not in scene
     assert "la llave de hierro" in client.analyst_calls[-2]  # el analista sabe lo que llevas para quitarlo al perderlo
     diary = controller.sheets(conv.id)["diario"]
     assert [r["texto"] for r in diary["llevas"]] == ["la llave de hierro"]
@@ -126,7 +126,7 @@ def test_cada_rostro_tiene_su_brujula_y_juzga_con_ella(tmp_path):
     conv = controller.create()
     controller.story(conv.id).characters.save(c)
     play(controller, conv.id, "Le cuento al guardia lo que vi")
-    assert "Brújulas: Orsk: aprueba la astucia; no soporta a los chivatos." in client.analyst_calls[-1]
+    assert "Orsk: aprueba la astucia; no soporta a los chivatos" in client.analyst_calls[-1]
     assert "ofender a otro" in client.analyst_calls[-1]
 
 

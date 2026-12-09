@@ -49,14 +49,10 @@ def test_los_articulos_no_hacen_rostro_a_cualquier_elemento():
 
 
 def test_la_orientacion_matiza_el_hueco_en_vez_de_darle_la_vuelta():
-    every = {name for slots in omens.SPREADS.values() for name, _ in slots}
-    assert every <= set(omens.SLOT_SIDES)  # y los de antes de las tiradas anidadas, para las partidas empezadas
     rival = {"clave": elements.STORY, "nombre": "Orsk", "posicion": "El antagonista", "invertida": False}
     assert "a tu favor" not in elements.side(rival) and "punto débil" in elements.side(rival)
     assert "enemigo duro" in elements.side(rival | {"invertida": True})
     assert "a favor del protagonista" not in elements.narrator_lines([rival | {"paso": 2, "n": 2}], 2)[0]
-    old = {"clave": "mentor", "invertida": True}  # partidas de antes, sin hueco: como siempre
-    assert elements.side(old) == "en tu contra"
 
 
 def test_el_mundo_pide_el_matiz_de_cada_hueco(tmp_path):

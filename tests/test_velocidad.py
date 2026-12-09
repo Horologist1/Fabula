@@ -5,7 +5,7 @@ import json
 
 from fabula.models import usage
 from fabula.models.llm_client import NARRATOR_MAX_TOKENS, OllamaClient
-from tests.fakes import ARIA, WorldClient, analysis, make
+from tests.fakes import ARIA, StoryClient, WorldClient, analysis, make, play
 
 
 def _ollama(monkeypatch, lines):
@@ -36,6 +36,21 @@ def test_cargar_gemma_usa_el_mismo_contexto_que_la_partida(monkeypatch):
     sent = _ollama(monkeypatch, [])
     OllamaClient("http://x", "gemma4:e4b", 8192).load()
     assert sent[0]["options"]["num_ctx"] == 8192  # con otro, Ollama la volvería a cargar en la primera jugada
+
+
+def test_cada_llamada_a_la_ia_apunta_lo_que_tarda_y_gasta(tmp_path):
+    client = StoryClient([analysis()])
+    client.last_usage = {"contexto": 3000, "respuesta": 200}
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    play(controller, conv.id, "Hola")
+    rows = {r["nombre"]: r for r in controller.usage(conv.id)}
+    assert set(rows) == {"Narrador", "Analista", "Revisión del texto"}
+    assert rows["Analista"]["veces"] == 1 and rows["Analista"]["contexto"] == 3000 and rows["Narrador"]["segundos"] >= 0
+    path = controller.story(conv.id).folder / "consumo.json"
+    for _ in range(usage.KEPT + 5):
+        usage.record(path, "analista", 1.0, None)
+    assert usage.view(path)[1]["veces"] == usage.KEPT  # solo las últimas
 
 
 def test_consumo_guarda_los_segundos_de_cada_fase(tmp_path):

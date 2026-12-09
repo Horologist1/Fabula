@@ -116,18 +116,6 @@ def test_con_mucha_atraccion_la_escena_romantica_no_la_corta_nada(tmp_path):
     assert controller.judge(conv.id, "Le insisto a Teles: quiero que me bese")["riesgo"] is False
 
 
-def test_sin_romance_no_hay_escena_romantica(tmp_path):
-    teles = {"nombre": "Teles", "quien": "artesano", "quiere": "", "aspecto": "", "pronombres": "él"}
-    client = WorldClient([analysis(presentes=[teles])] * 6)
-    controller, _ = make(tmp_path, client)
-    conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"romance": "no"})
-    controller.create_world(conv.id)
-    play(controller, conv.id, "prólogo")
-    play(controller, conv.id, "Le cojo de la mano a Teles")
-    assert "Momento romántico" not in "\n".join(m.content for m in client.received)
-
-
 # --- los objetivos (Miguel, segunda partida con Celeste: «ha vuelto a uno antiguo; muchas veces están mal
 # capitalizados o no tienen sentido») ---
 

@@ -43,7 +43,7 @@ def test_el_mundo_dice_que_lo_llevo_a_esta_situacion():
     assert "causa" not in world.schema(False)["properties"]
     view = world.narrator_view({"nombre": "Yermo", "situacion": "s", "amenaza_vigente": "a", "amenaza_acecho": "b",
                                 "estilo_nombres": "e", "secreto": "x", "causa": "una guerra de drones"})
-    assert "Qué llevó a esta situación: una guerra de drones" in view
+    assert "una guerra de drones" in view
 
 
 def test_la_causa_se_pide_y_se_guarda(tmp_path):

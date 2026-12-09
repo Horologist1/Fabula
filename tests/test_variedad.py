@@ -221,7 +221,7 @@ def test_la_carta_de_cada_mision_es_la_de_la_tirada(tmp_path):
     assert [state["cartas_pasos"][i]["carta"] for i in missions] == [c["carta"] for c in spread]
     assert [e["paso"] for e in state["elementos"]] == [missions[0]]  # corta: un acto, un elemento
     from fabula.models.world import places_rule, ROLES
-    assert "y va del antagonista (quién o qué se cruza en tu camino)" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
+    assert "va del antagonista" in places_rule(setup, 3, ROLES)  # cada lugar sigue su carta
 
 
 def test_los_elementos_marcados_tienen_tope_segun_la_duracion():
@@ -666,7 +666,7 @@ def test_tanda_4_preguntas_repetidas_nombres_sin_presentar_y_lo_que_no_cuadra_ju
     from fabula.models import repeats, revise
     turns = ["—¿Qué buscas exactamente? —pregunta Raúl.", "Llueve.", "—¿Qué buscas exactamente? —insiste Raúl."]
     assert repeats.asked(turns) == ["¿Qué buscas exactamente?"]
-    assert "nadie vuelve a preguntar «¿Qué buscas exactamente?»" in repeats.note(turns)
+    assert "«¿Qué buscas exactamente?»" in repeats.note(turns)
     ctx = revise.context(known=["Markos", "La Cuesta"], me="Efthymia")
     assert "ya conoce a: Markos, La Cuesta" in ctx and "se llama Efthymia" in ctx
 

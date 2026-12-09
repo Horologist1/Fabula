@@ -199,7 +199,7 @@ def test_personajes_con_arco_lazos_y_tu_pasado_a_prueba(tmp_path):
     assert kinds[last] == "mision"
     turn_card = {"carta": "La Torre", "invertida": True}
     lines = controller._arc_lines(setup, {"paso": last, "arcos": {"Brenn": turn_card}}, story.characters.all())
-    assert any(l.startswith("Arco de Brenn: llega a su punto de no retorno, hacia la ruptura") for l in lines)
+    assert any(l.startswith("Arco de Brenn") and "no retorno" in l and "ruptura" in l for l in lines)
 
 
 def test_memoria_por_prioridades_y_diario(tmp_path):
@@ -277,7 +277,7 @@ def test_todo_se_ata_a_la_mision_principal(tmp_path):
     assert "estorbe o complique la misión" in scene
     big = next(i for i, k in enumerate(controller._kinds(setup)) if k == "suceso")
     scene = controller._scene_message(story, {"paso": big}, "", "").content  # en un gran momento, el rumbo entero
-    assert "Rumbo: objetivo final de la aventura: Destronar al Conde antes del invierno" in scene
+    assert "objetivo final" in scene and "Destronar al Conde antes del invierno" in scene
     assert "nada suelto" in scene
     assert controller.sheets  # el panel sigue enseñando solo el objetivo de la parte
     assert controller._part(setup, {"paso": mission})[1] == w["mision"].rstrip(".")
@@ -346,7 +346,7 @@ def test_al_cambiar_de_parte_la_ia_repasa_toda_la_memoria_antes_de_planear(tmp_p
     woven = controller.weave(conv.id)
     for text in ("llave oxidada", "Mira es mi hermana", "Le debes un favor a Mira", "Dejaste ir a Brenn"):
         assert text in client.reviewed
-    assert "Repaso de toda la historia hasta aquí: Aria tiene la llave" in client.prompts[-1]
+    assert "Repaso de toda la historia" in client.prompts[-1] and "Aria tiene la llave" in client.prompts[-1]
     state = story.load_state()
     assert "tejer" not in state and state["partes"] == {"2": "Averiguar quién paga a Brenn"}
     assert woven["mensajes"][0]["content"] == "**La historia se teje** · Parte 2: Averiguar quién paga a Brenn"

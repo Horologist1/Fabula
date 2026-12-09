@@ -1,6 +1,8 @@
 """Pensamientos de los personajes (models/thoughts.py): quién piensa y qué se le pide al analista."""
 import random
 
+import pytest
+
 from fabula.models import thoughts
 from fabula.models.characters import HIDES, VOICE, Character
 
@@ -9,16 +11,14 @@ def _c(name, **sections):
     return Character(name, "", {"Pensamientos": "", "Recuerdos": "", "Quiere": ""} | sections)
 
 
-def test_piensa_a_quien_hablas_aunque_haya_pensado_hace_poco():
+@pytest.mark.parametrize("player, scene, who", [
+    ("Le pregunto a Iria qué ha visto.", "Iria duda. Bruno mira.", "Iria"),  # piensa a quien hablas, aunque pensara hace poco
+    ("Miro alrededor.", "Iria y Bruno callan.", "Bruno"),  # sin que le hables, desempata el tiempo sin pensar
+])
+def test_quien_piensa(player, scene, who):
     iria, bruno = _c("Iria"), _c("Bruno")
     state = {"pensado": {"Iria": 9, "Bruno": 2}}
-    assert thoughts.choose([iria, bruno], "Le pregunto a Iria qué ha visto.", "Iria duda. Bruno mira.", state, 10) is iria
-
-
-def test_sin_que_le_hables_el_tiempo_sin_pensar_desempata():
-    iria, bruno = _c("Iria"), _c("Bruno")
-    state = {"pensado": {"Iria": 9, "Bruno": 2}}
-    assert thoughts.choose([iria, bruno], "Miro alrededor.", "Iria y Bruno callan.", state, 10) is bruno
+    assert thoughts.choose([iria, bruno], player, scene, state, 10).name == who
 
 
 def test_la_instruccion_lleva_su_voz_lo_ultimo_que_penso_y_el_porque_del_cambio():
