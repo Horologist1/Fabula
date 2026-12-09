@@ -554,8 +554,16 @@ function showSupernatural() {
   $("supernatural").disabled = none;
   $("supernaturalNote").hidden = !none;
   $("supernaturalWhichRow").hidden = !supernaturalOn();
+  $("supernaturalOwnRow").hidden = $("supernaturalAll").checked;
 }
-$("supernatural").addEventListener("change", showSupernatural);
+$("supernatural").addEventListener("change", () => {  // al marcarla, «Todas» (Miguel, 9 dic)
+  if ($("supernatural").checked && !$("supernaturalWhich").value.trim()) $("supernaturalAll").checked = true;
+  showSupernatural();
+});
+$("supernaturalAll").addEventListener("change", () => {
+  if (!$("supernaturalAll").checked) setTimeout(() => $("supernaturalWhich").focus());
+  showSupernatural();
+});
 $("fantasy").addEventListener("change", showSupernatural);
 // las partidas del primer día guardaron una lista de tipos: en palabras (sus claves son las de creatures.KINDS)
 const KIND_NAMES = { monstruos: "monstruos y bestias", espiritus: "dioses y espíritus", pueblos: "otros pueblos" };
@@ -666,7 +674,7 @@ storyForm.addEventListener("submit", async (e) => {
     intensidad: picked("intensity", "media"),
     fantasia: picked("fantasy", "contenida"),
     sobrenatural: supernaturalOn() ? "sí" : "no",
-    sobrenatural_cuales: supernaturalOn() ? $("supernaturalWhich").value.trim() : "",
+    sobrenatural_cuales: supernaturalOn() && !$("supernaturalAll").checked ? $("supernaturalWhich").value.trim() : "",
     ritmo: picked("rhythm", "equilibrado"),
     comienzo: "sorpresa",
     narrador: picked("narrator", "clásico"),
@@ -1036,6 +1044,7 @@ function applyStoryForm(data) {
   if (data.campos && !("supernatural" in data.campos)) $("supernatural").checked = true;
   const kinds = data.opciones?.supernaturalKind;  // las del primer día, con la lista de tipos: en palabras
   if (kinds && !("supernaturalWhich" in (data.campos || {}))) $("supernaturalWhich").value = oldKinds({ sobrenatural_tipos: kinds });
+  if (!("supernaturalAll" in (data.campos || {}))) $("supernaturalAll").checked = !$("supernaturalWhich").value.trim();
   for (const [id, value] of Object.entries(data.campos || {})) {
     const e = storyForm.querySelector("#" + CSS.escape(id));
     if (!e || e.type === "file" || PRESET_SKIP.includes(id)) continue;
@@ -1187,6 +1196,7 @@ function setupToStoryPreset(h) {
     mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
     supernatural: h.sobrenatural !== "no",  // las partidas de antes de la casilla (vacío): todas
     supernaturalWhich: h.sobrenatural_cuales || oldKinds(h),
+    supernaturalAll: !(h.sobrenatural_cuales || oldKinds(h)),
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
     suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
     obsession: (h.obsesion || "nunca") !== "nunca",  // las de antes con «a veces», marcada
