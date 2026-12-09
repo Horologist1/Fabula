@@ -27,7 +27,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 - `src/fabula/models/conversation_store.py`: Guarda las conversaciones en un archivo SQLite (sqlite3 viene con Python).
   - Clases: `ConversationStore`
 - `src/fabula/models/creatures.py`: Criaturas (Miguel, 8 dic): vampiros, hombres lobo, zombis… como tercer grupo de «lo que quieres sí o sí», junto a personajes y giros. Se combinan con cualquier trama y ambientación (romance con vampiros,…
-  - Funciones: `allowed()`, `limit()`, `other_peoples()`, `wanted()`, `rule()`, `line()`
+  - Funciones: `wanted()`, `rule()`, `line()`, `clean()`, `player()`, `player_rule()`
 - `src/fabula/models/decisions.py`: Las decisiones del protagonista: lo que elige con un coste (perdonar, traicionar, prometer, elegir bando, mentir, sacrificar algo) no se queda en ese turno. Vuelve unos turnos después, a favor o en contra según una…
   - Funciones: `add()`, `due()`, `narrator_line()`, `reveal_line()`, `story_line()`, `panel()`
 - `src/fabula/models/elements.py`: Los elementos de la historia: piezas sueltas (un mentor, una traición, una cuenta atrás…) que se reparten por los pasos de la aventura, cada una con su carta de Visión. Así cada partida se siente distinta aunque la…
@@ -51,7 +51,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 - `src/fabula/models/model_catalog.py`: Los modelos de IA que se ofrecen al usuario: uno ligero, uno potente y uno muy potente.
   - Clases: `ModelOption`
 - `src/fabula/models/narrator_prompt.py`: Instrucciones del narrador. Es la "personalidad" de Fábula: cambiar este texto cambia cómo cuenta. Se envía con cada turno, así que está escrito corto: cada palabra cuenta (y gasta).
-  - Funciones: `shapes()`, `deal_shape()`, `turn_shape()`, `beat_intensity()`, `voice_block()`
+  - Funciones: `prose_of()`, `shapes()`, `deal_shape()`, `turn_shape()`, `beat_intensity()`, `voice_block()`
 - `src/fabula/models/offscreen.py`: El mundo se mueve aunque el protagonista no mire: los rostros avanzan sus planes fuera de escena, la amenaza al acecho se acerca y el secreto deja pistas antes de desvelarse. Python lleva las cuentas; la IA lo cuenta.
   - Funciones: `threat_line()`, `oppose_line()`, `pace()`, `advance()`, `pick_mover()`, `move()`
 - `src/fabula/models/omens.py`: Las tiradas del principio: la historia sale de las cartas, no de opciones predefinidas.
@@ -137,7 +137,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 
 - `src/fabula/__main__.py`: Punto de entrada: `python -m fabula` (o Fabula.exe).
   - Funciones: `message()`, `ask()`, `error()`, `already_running()`, `wait_for_ollama()`, `ensure_ollama()`
-- `src/fabula/bench.py`: Tanda de pruebas: `python -m fabula.bench` juega varias partidas de prueba (playtest.py) en configuraciones repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas y perfil de jugador), las juzga…
+- `src/fabula/bench.py`: Tanda de pruebas: `python -m fabula.bench` juega varias partidas de prueba (playtest.py) en configuraciones repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas y perfil de jugador), las juzga con una…
   - Funciones: `config_of()`, `args_for()`, `transcript()`, `judge()`, `scores()`, `metrics()`
 - `src/fabula/config.py`: Configuración leída de variables de entorno (así Docker puede cambiarla sin tocar código).
 - `src/fabula/image_setup.py`: El motor de imágenes: sd-server (stable-diffusion.cpp) con Z-Image Turbo, instalado en <datos>/imagenes/.

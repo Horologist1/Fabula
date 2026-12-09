@@ -76,20 +76,17 @@ POSITIONS = {
 #   Acto II (Q4): ganas terreno; a mitad, Q5 «revelación»: la verdadera cara del adversario.
 #   Q6 «crisis»: estalla la amenaza al acecho (el giro de la trama).
 #   Acto III (Q7): preparas el golpe final. Q8 clímax. Q9: «Después» y «El mundo cambia».
-# Duración → mini-misiones de cada acto. Las partidas sin duración (anteriores a las 9Qs) siguen como antes.
-DURATIONS = {"corta": (1, 1, 1), "media": (2, 2, 1), "larga": (3, 5, 2)}  # mundos de antes (forma 1 y 2)
-# Forma 3 (Miguel, 7 dic): tantos actos como pide la duración. Corta, un acto (2 misiones, el giro, 1 misión); media,
-# dos (2, el giro, 3); larga, tres (3, el enlace, 5 con una revelación, el giro, 2). Sin subtrama ni segunda revelación:
-# manda el objetivo final. (misiones antes del enlace, entre el enlace y el giro, después del giro)
-ACTS = {"corta": (2, 0, 1), "media": (2, 0, 3), "larga": (3, 5, 2)}
+# Duración → mini-misiones de cada tramo (forma 3, Miguel, 7 dic): tantos actos como pide la duración. Corta, un acto
+# (2 misiones, el giro, 1 misión); media, dos (2, el giro, 3); larga, tres (3, el enlace, 5 con una revelación, el
+# giro, 2). Sin subtrama ni segunda revelación: manda el objetivo final. (misiones antes del enlace, entre el enlace y
+# el giro, después del giro)
+DURATIONS = {"corta": (2, 0, 1), "media": (2, 0, 3), "larga": (3, 5, 2)}
+DEFAULT_DURATION = "media"  # la del formulario
 
 
 def act_sizes(duration: str, world: dict | None = None) -> tuple[int, int, int]:
-    """Las misiones de cada tramo para este mundo: los de forma 3 (o sin mundo aún, al crearlo), ACTS; los de antes,
-    DURATIONS (no se pueden mover a mitad de partida)."""
-    if world is not None and world.get("forma") != SHAPE_VERSION:
-        return DURATIONS.get(duration, (0, 0, 0))
-    return ACTS.get(duration, (0, 0, 0))
+    """Las misiones de cada tramo (ver DURATIONS). `world` ya no cuenta: todos los mundos son de forma 3."""
+    return DURATIONS.get(duration, (0, 0, 0))
 # el rostro que protagoniza cada mini-misión, por turnos (la última, siempre el adversario)
 FACE_ROTATION = ("rostro_cambia", "rostro_acecho", "rostro_aprovecha")
 
@@ -105,14 +102,13 @@ REVELATIONS = {
 
 
 # La forma depende también de lo elegido (Miguel: «que se sientan más distintivas»): la duración da los actos (ACTS) y
-# la ambientación un momento propio que siempre llega con el giro. Forma 2 (6 dic) añadía subtrama y segunda
-# revelación; la 3 (7 dic) las quita: manda el objetivo final. Los mundos de antes siguen con sus pasos
+# la ambientación un momento propio que siempre llega con el giro. Forma 3 (7 dic): sin subtrama ni segunda revelación
 SHAPE_VERSION = "3"
 
 
 def new_shape(duration: str, rng=random, setup: dict | None = None) -> dict[str, str]:
     """La forma de la aventura de este mundo: {"rotacion": "rostro_…,…", "revelacion_en": "1", "revelacion": clave,
-    "forma": "2", y, según lo elegido, "segunda_en"/"segunda_revelacion", "subtrama", "momento_ambiente"}.
+    "forma": "3", y, según lo elegido, "momento_ambiente" y "estructura_ambiente"}.
     «trama» es la revelación de la plantilla (la verdadera cara del adversario, en la mayoría)."""
     setup = setup or {}
     pick = lambda items: items[rng.randrange(len(items))]  # randrange: el sorteo de los rostros usa choice
@@ -1165,12 +1161,6 @@ def scale_rule(setup: dict) -> str:
     if cozy and (dark or setup.get("intensidad") == "intensa"):
         return SCALE["cuento oscuro"]
     return SCALE["cozy" if cozy else "drama"]
-
-
-def spread_positions(setup: dict) -> list[str]:
-    """Las posiciones que sacan carta: las que el jugador ya respondió no la sacan, y sin romance no hay interés romántico."""
-    return [key for key in POSITIONS
-            if not setup.get(key) and (key != ROMANCE_ROLE[0] or wants_romance(setup))]
 
 
 CARDS_RULE = ("Cartas del tarot que inspiran cada parte. Interpreta su sentido de forma concreta y humana, "

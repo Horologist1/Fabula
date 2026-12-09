@@ -205,7 +205,9 @@ class Adventure:
         event = steps[step] if state is not None and step < len(steps) else ()
         if not missing and not event:
             return setup
-        moment = {0: "enlace", 1: "revelacion"}.get(kinds[:step].count("suceso"), "crisis")
+        # el último suceso es siempre la crisis (el giro): en la corta y la media es el único (antes salía «enlace»)
+        before = kinds[:step].count("suceso")
+        moment = "crisis" if before >= kinds.count("suceso") - 1 else ("enlace", "revelacion")[before]
         told = story.load_log()[-LOG_SENT:] + story.load_chronicle()[-6:]
         if summary:  # el repaso de toda la memoria (la pausa entre partes): va primero, es lo que más pesa
             told.insert(0, f"Repaso de toda la historia hasta aquí: {summary}")
@@ -401,7 +403,6 @@ class Adventure:
         decks = state.get("mazos") or new_decks(self.rng)
         change = draw_vision(decks, self.rng)
         # una tirada de la historia nueva: con las mismas cartas, la segunda aventura repetía el rumbo de la primera
-        setup = {k: v for k, v in setup.items() if not k.startswith(omens.SETUP_KEY.format("acto"))}
         setup |= omens.draw_story({"duracion": setup.get("duracion", ""), "intensidad": setup.get("intensidad", "")}, self.rng)
         spread = omens.world_spread(setup)  # una sola tirada: la nueva de la historia
         characters = story.characters.all()

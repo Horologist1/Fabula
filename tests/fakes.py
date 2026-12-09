@@ -61,9 +61,9 @@ def play(controller, conv_id, text):
     return controller.analyze_last(conv_id)
 
 
-ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "criaturas": [], "criatura": "", "def_mios": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",
+ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "criaturas": [], "criatura": "", "def_mios": "",
         **{f"carta_{i}": "" for i in range(1, 11)}, "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "pretendientes": "", "pretendientes_quien": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "duracion": "media", "elementos_modo": "", "elementos": [], "elemento_propio": "",
+        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "pretendientes": "", "pretendientes_quien": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "duracion": "media", "elementos_modo": "tirada", "elementos": [], "elemento_propio": "",
         "ambientacion": [], "registro": "", "tramas_libres": {},
         "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
         "aspecto": "pelo rapado", "quien": "", "estilo_retratos": ""}

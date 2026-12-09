@@ -349,13 +349,12 @@ def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
     controller.start_story(conv.id, ARIA | {"amenaza_vigente": "la niebla"})
     result = controller.create_world(conv.id)
     positions = [c["posicion"] for c in result["tirada"]]
-    assert "amenaza_vigente" not in positions  # la respondió el jugador: no saca carta
-    assert "interes_romantico" in positions and len(positions) == 8  # Dark romance → interés romántico
-    assert "Cartas del tarot" in client.world_prompt and result["tirada"][0]["carta"].split(" —")[0] in client.world_prompt
+    assert positions == ["acto1", "t2", "acto2", "t4", "t5"]  # la tirada de la historia (media: 5 cartas)
+    assert "La tirada de la historia" in client.world_prompt and result["tirada"][0]["carta"].split(" —")[0] in client.world_prompt
     story = controller.story(conv.id)
     state = story.load_state()
     assert len(state["cartas_pasos"]) == 8 and result["prologo"]  # una por paso menos «Después» (media: 9 pasos)
-    assert len(story.load_setup()["mundo"]["tirada"]) == 8  # también en historia.md, legible
+    assert len(story.load_setup()["mundo"]["tirada"]) == 5  # también en historia.md, legible
 
     panel = controller.sheets(conv.id)["cartas_pasos"]
     assert panel[0]["carta"] and not panel[1]["carta"]  # solo el prólogo está boca arriba
@@ -600,7 +599,8 @@ def test_sentimientos_iniciales_cambios_obsesivo_secreto_y_subtexto(tmp_path):
     bram = {"nombre": "Bram", "quien": "", "quiere": "", "hacia_ti": {"afinidad": "-"}}
     client = FeelingsClient([analysis(presentes=[nela, bram]), analysis(presentes=[nela, bram])])
     controller, _ = make(tmp_path, client)
-    controller.rng.choice = lambda faces: next(f for f in faces if f["nombre"] == "Nela")  # el azar elige a Nela
+    controller.rng.choice = lambda items: next((f for f in items if isinstance(f, dict) and f.get("nombre") == "Nela"),
+                                               items[0])  # el azar elige a Nela (y la primera en lo demás)
     conv = controller.create()
     controller.start_story(conv.id, ARIA | {"obsesion": "siempre"})  # «siempre»: hay un obsesivo secreto seguro
     controller.create_world(conv.id)
@@ -1074,13 +1074,12 @@ def test_la_trama_pone_los_pasos_el_camino_y_el_fallo():
     from fabula.models.steps import adventure_steps
     world, _ = parse(WORLD_JSON)
     cards = [{"carta": "As de Oros", "invertida": False}] * 2 + [{"carta": "Dos de Copas", "invertida": False},
+                                                                  {"carta": "As de Oros", "invertida": False},
                                                                   {"carta": "Rey de Espadas", "invertida": True}]
-    steps = adventure_steps(world, "Aria", "Nela", ["misterio", "romance"], cards)
-    assert [t for t, _ in steps][1] == "El caso" and steps[-3][0] == "El giro" and steps[-2][0] == "La revelación"
+    steps = adventure_steps(world, "Aria", "Nela", ["misterio", "romance"], cards, "media")
+    assert steps[3][0] == "El giro" and steps[-2][0] == "La revelación"  # los títulos, de la trama principal
     assert "un testigo que se abre" in steps[2][1] and "un momento con Nela" in steps[2][1]  # Copas del derecho + hilo
-    assert "una pista contradictoria" in steps[3][1]  # Espadas invertida
-    old = adventure_steps(world, "Aria")  # partidas de antes de las tramas: como siempre
-    assert old[1][0] == "La misión" and "un peligro físico" in old[2][1]
+    assert "una pista contradictoria" in steps[4][1]  # Espadas invertida
     fail = {"palo": "Copas", "dificultad": "media", "resultado": "fallo"}
     told = ChatController._trial_message(fail, "", "", {"trama": ["romance"]}).content
     assert "se enfría" in told and "amenaza" not in told
@@ -2026,7 +2025,8 @@ def test_los_rostros_del_mundo_llevan_su_edad():
 
 def test_la_partida_avisa_de_que_carta_de_acto_toma_el_relevo():
     from fabula.models import omens
-    setup = {"carta_acto1": "El Loco", "carta_acto2": "La Luna, invertida", "carta_acto3": "El Sol"}
+    setup = {"duracion": "larga"} | {f"carta_{i}": "El Mago" for i in range(1, 11)}  # la larga abre actos en la 1, 4 y 9
+    setup |= {"carta_1": "El Loco", "carta_4": "La Luna, invertida", "carta_9": "El Sol"}
     assert omens.act_start(setup, 1) == "" and omens.act_start(setup, 3) == ""
     assert omens.act_start(setup, 2) == "Acto II · Nudo, con La Luna, invertida"
     assert omens.act_start(setup, 4) == "Acto III · Desenlace, con El Sol" and omens.act_start({}, 2) == ""

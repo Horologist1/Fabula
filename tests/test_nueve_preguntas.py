@@ -16,7 +16,8 @@ def test_cada_duracion_tiene_sus_misiones_y_los_sucesos_en_su_sitio():
         kinds = adventure_kinds(world(), duration)
         assert kinds.count("mision") == sum(acts)
         assert kinds[0] == "prologo" and kinds[-2:] == ["climax", "despues"]
-        assert kinds.count("suceso") == 3  # el enlace (Q3), la revelación (Q5) y la crisis (Q6)
+        # la larga: el enlace (Q3), la revelación (Q5) y la crisis (Q6); la corta y la media, solo la crisis
+        assert kinds.count("suceso") == (3 if duration == "larga" else 1)
 
 
 def test_los_rostros_se_turnan_y_la_ultima_mision_es_del_adversario():
@@ -32,10 +33,10 @@ def test_las_misiones_sin_preparar_se_improvisan_y_la_primera_propone_la_mision(
     one_place = world() | {"localizaciones": world()["localizaciones"][:1]}
     steps = adventure_steps(one_place, "Aria", "", ["aventura"], [], "corta")
     titles = [t for t, _ in steps]
-    assert titles[2] == plots.PLOTS["aventura"]["enlace"][0]
+    assert titles[3] == plots.PLOTS["aventura"]["pasos"][1]  # la corta: dos misiones y el giro
     first = steps[1][1]
     assert "proponga o provoque la misión" in first and "extraño" not in first  # lo añade el narrador al llegar
-    assert "Misión 2" in titles  # el acto II aún no tiene lugar: se prepara al llegar
+    assert titles[2] == "Misión 2"  # aún no tiene lugar: se prepara al llegar
 
 
 def test_en_romance_la_tension_es_emocional_y_una_prueba_con_la_tension_al_tope_no_complica(tmp_path):
@@ -46,7 +47,7 @@ def test_en_romance_la_tension_es_emocional_y_una_prueba_con_la_tension_al_tope_
     assert controller._pulse(setup, {"paso": 1, "turnos_en_paso": 1}) == "tension"
     assert controller._pulse(setup, {"paso": 1, "prueba": {"resultado": "fallo"}, "pulso": ["tension", 1]}) == "prueba_suave"
     assert controller._pulse(setup, {"paso": 1, "prueba": {"resultado": "fallo"}}) == ""
-    assert controller._pulse(setup, {"paso": 2}) == ""  # el enlace (Q3) trae su propio pulso
+    assert controller._pulse(setup, {"paso": 3}) == ""  # la crisis (Q6) trae su propio pulso
     assert "nada de peligro físico" in plots.PLOTS["romance"]["tension"]
 
 
@@ -58,11 +59,11 @@ def test_cada_paso_terminado_queda_en_el_registro_y_lo_recibe_el_narrador(tmp_pa
     setup = ARIA | {"mundo": world(), "duracion": "corta"}
     kinds, steps = controller._kinds(setup), controller._steps(setup)
     controller._log_step(story, {"inicio_paso": 2}, setup, steps, kinds, 1, 2)
-    assert story.load_log()[-1] == f"- Acto I · {steps[1][0]}: Aria consigue la llave."
+    assert story.load_log()[-1] == f"- {steps[1][0]}: Aria consigue la llave."  # la corta es un solo acto
     assert "Aria consigue la llave" in controller._log_message(story).content
 
 
-def test_al_llegar_al_enlace_se_preparan_las_misiones_del_acto_siguiente(tmp_path):
+def test_al_llegar_al_giro_se_preparan_las_misiones_que_faltan(tmp_path):
     class MissionsClient(StoryClient):
         def chat_json(self, messages, schema, temperature=0, max_tokens=500):
             self.prompt = messages[0].content
@@ -73,11 +74,11 @@ def test_al_llegar_al_enlace_se_preparan_las_misiones_del_acto_siguiente(tmp_pat
     story = Story(tmp_path / "p")
     setup = ARIA | {"mundo": world() | {"localizaciones": world()["localizaciones"][:1]}, "duracion": "corta"}
     story.save_setup(setup)
-    setup = controller._prepare_missions(story, setup, 2)  # paso 2: el enlace; detrás, la misión 2
+    setup = controller._prepare_missions(story, setup, 3)  # paso 3: el giro; faltan la misión 2 y la 3
     assert setup["mundo"]["localizaciones"][1].startswith("Faro Roto")
     assert story.load_setup()["mundo"]["localizaciones"][1].startswith("Faro Roto")
-    assert "llevar la lucha al adversario" in client.prompt
-    assert controller._steps(setup)[3][0] == "Faro Roto"
+    assert "preparar el golpe final" in client.prompt  # en la corta, el único suceso es la crisis
+    assert controller._steps(setup)[2][0] == "Faro Roto"
 
 
 def test_los_grandes_momentos_se_escriben_al_llegar_con_lo_vivido(tmp_path):

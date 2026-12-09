@@ -107,18 +107,10 @@ SLOT_TYPES = {length: [LONG_TYPES[i] for i in keep] for length, keep in NESTED.i
 # (auditoría, 9 dic) Del derecho o invertida no le da la vuelta al hueco: lo matiza. Antes, «El antagonista» del
 # derecho se pedía «a favor del protagonista» (y con intensidad suave salen del derecho 3 de cada 4 cartas).
 # hueco → (del derecho, invertida), en pocas palabras y sin persona: valen para el narrador y para la página.
-# Los de antes de las tiradas anidadas (obstáculo, lo que está en juego, aliado, llave, precio, corazón) siguen aquí
-# para las partidas ya empezadas
 SLOT_SIDES = {
     "El detonante": ("abre una oportunidad", "llega como una desgracia que obliga a moverse"),
-    "El obstáculo": ("tiene una grieta que se puede aprovechar", "es duro y solo cae pagando un precio"),
-    "Lo que está en juego": ("se puede ganar algo valioso", "se puede perder algo querido"),
-    "El aliado": ("ayuda de verdad", "ayuda, pero a medias, con un precio o por su propio interés"),
     "El antagonista": ("un rival con un punto débil, con quien se puede negociar",
                        "un enemigo duro, sin escrúpulos, que va un paso por delante"),
-    "La llave": ("se encuentra si se busca bien", "está escondida, rota o en manos de quien no la quiere dar"),
-    "El precio": ("asumible: se paga con algo que se puede recuperar", "alto: duele y no tiene vuelta atrás"),
-    "El corazón": ("deja una salida que salva lo importante", "obliga a renunciar a algo querido"),
     "El secreto": ("descubrirlo da ventaja", "descubrirlo pone en peligro o salpica"),
     "La herida": ("deja una lección o fuerzas para seguir", "sigue abierta y estorba"),
     "La promesa": ("la recompensa es real y alcanzable", "la recompensa es engañosa o tiene trampa"),
@@ -151,7 +143,6 @@ STORY_CARDS = {
 }
 # qué acto empieza en cada parte de la aventura (las partes las separan el enlace, la revelación y la crisis)
 PART_ACTS = {1: "acto1", 2: "acto2", 3: "acto2", 4: "acto3"}
-SETUP_KEY = "carta_{}"  # partidas de antes: «Carta del acto I: La Luna, invertida» (carta_acto1…)
 
 
 def positions(setup: dict) -> list[tuple[str, str]]:
@@ -176,14 +167,11 @@ def spread(setup: dict) -> list[dict]:
 
 def stored(setup: dict) -> list[dict]:
     """Las cartas que abren los actos, como en una tirada: [{"posicion": "acto1", "carta", "invertida"}]. Salen de la
-    tirada de la historia; en las partidas de antes, de carta_acto1…3."""
+    tirada de la historia."""
     cards = spread(setup)
-    if cards:
-        acts = ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT])
-        return [{"posicion": key, "carta": cards[i]["carta"], "invertida": cards[i]["invertida"]}
-                for key, i in zip(STORY_CARDS, acts) if i < len(cards)]
-    return [{"posicion": key} | _parse(setup[SETUP_KEY.format(key)])
-            for key in STORY_CARDS if setup.get(SETUP_KEY.format(key))]
+    acts = ACT_CARDS.get(setup.get("duracion", ""), ACT_CARDS[SPREAD_DEFAULT])
+    return [{"posicion": key, "carta": cards[i]["carta"], "invertida": cards[i]["invertida"]}
+            for key, i in zip(STORY_CARDS, acts) if i < len(cards)]
 
 
 # cuántas cartas de la tirada salen invertidas (en contra) según la intensidad (Miguel, 7 dic): antes, la mitad siempre,
@@ -270,7 +258,7 @@ def slot_types(setup: dict) -> list[str]:
 
 
 def final_card(setup: dict) -> dict | None:
-    """La última carta de la tirada (El desenlace; en partidas de antes, Lo que está en juego o El corazón): da forma al objetivo final y
+    """La última carta de la tirada (El desenlace): da forma al objetivo final y
     vuelve en el clímax. None sin tirada."""
     cards = spread(setup)
     return cards[-1] if cards else None

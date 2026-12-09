@@ -6,7 +6,7 @@ import zlib
 from fabula.models.conversation import Message
 from fabula.models import plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models.world import (_stems, RESULT_RULE, process_goal, BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
+from fabula.models.world import (_stems, RESULT_RULE, process_goal, BANNED_NAMES, BANNED_WORDS, DEFAULT_DURATION, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
 
 # Cómo empieza el prólogo. Antes era siempre «vida diaria → cómo le afecta la amenaza → arranque», y todas las
@@ -112,8 +112,7 @@ FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo qu
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
                     cards: list[dict] = (), duration: str = "", style: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
-    Con duración, las 9Qs (ver DURATIONS); sin ella (partidas de antes), la aventura clásica:
-    Prólogo → rostro y misión → una escena por lugar → el giro → clímax → después.
+    Las 9Qs por actos según la duración (ver world.DURATIONS; sin duración, la media).
     La trama principal pone los títulos y los giros; la segunda, un hilo en cada escena; la tercera, en el giro y el
     clímax (ver plots.py). `cards`: las cartas de los pasos; la de cada lugar decide qué pasa por el camino."""
     return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration, style)]
@@ -140,9 +139,10 @@ def adventure_kinds(world: dict, duration: str = "") -> list[str]:
 
 
 def step_faces(world: dict, duration: str = "") -> dict[int, str]:
-    """{paso: clave del rostro que protagoniza esa mini-misión} (ver mission_faces); vacío en la aventura clásica."""
-    if duration not in DURATIONS:
+    """{paso: clave del rostro que protagoniza esa mini-misión} (ver mission_faces); sin duración, los de la media."""
+    if not world:
         return {}
+    duration = duration if duration in DURATIONS else DEFAULT_DURATION
     missions = [i for i, kind in enumerate(adventure_kinds(world, duration)) if kind == "mision"]
     return dict(zip(missions, mission_faces(duration, world.get("rotacion", ""))))
 
@@ -195,21 +195,13 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
         card = cards[card_index] if card_index < len(cards) else None
         return fill(plots.road(main, card))
 
-    if duration not in DURATIONS:  # la aventura clásica
-        steps.append((main["pasos"][0], propose, "mision"))
-        for entry in places:
-            name, _, rest = entry.partition(":")
-            goal = rest.partition("| Objetivo:")[2].strip()
-            steps.append((name.strip(), f"Viaje hasta {name.strip()}; por el camino, {road(len(steps))}. Luego, escena "
-                                        "allí." + (f" Objetivo: {goal}." if goal else "") + scene_thread
-                          + bond(len(steps) - 2, len(places)) + hard, "mision"))
-        return steps + [(main["pasos"][1], fill(main["giro"]) + end_thread, "suceso"), climax, after]
-
-    act1, act2, act3 = act_sizes(duration, world)
+    if duration not in DURATIONS:  # sin duración (comprobaciones, mundos a medio hacer): la del formulario
+        duration = DEFAULT_DURATION
+    act1, act2, act3 = act_sizes(duration)
     faces = mission_faces(duration, world.get("rotacion", ""))
     count = 0  # mini-misiones ya puestas
 
-    def missions(n: int, extra_last: str = "", extra_all: str = "") -> None:
+    def missions(n: int, extra_last: str = "") -> None:
         nonlocal count
         for k in range(n):
             i, key = count, faces[count]
@@ -224,7 +216,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
                 title = f"Misión {i + 1}"
                 guide = (f"Una nueva parte de la misión, en un lugar nuevo y con un objetivo que acerque al final; por "
                          f"el camino, {road(len(steps))}.")
-            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + extra_all + bond(i, act1 + act2)
+            guide = (propose + " Después: " if i == 0 else "") + guide + focus + scene_thread + bond(i, act1 + act2)
             guide += hard
             if k == n - 1 and extra_last:
                 guide += " " + extra_last
@@ -232,48 +224,19 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
             count += 1
 
     missions(act1)  # lo extraño del final del acto I lo añade el narrador al llegar (ChatController._odd_event)
-    v3 = world.get("forma") == SHAPE_VERSION
-    if v3:  # forma 3: un acto (corta), dos (media) o tres (larga); sin subtrama ni segunda revelación
-        frame = (f" Que empuje la forma de esta historia: {world['estructura_ambiente']}."
-                 if world.get("estructura_ambiente") else "")
-        if act2:  # tres actos: el enlace, y la revelación a mitad del acto II
-            steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))
-            spot = min(int(world["revelacion_en"]), act2) if str(world.get("revelacion_en", "")).isdigit() else (act2 + 1) // 2
-            for n in range(act2 + 1):
-                if n == spot:
-                    title, text = REVELATIONS.get(world.get("revelacion", ""), main["revelacion"])
-                    steps.append((title, fill(text), "suceso"))
-                if n < act2:
-                    missions(1)
-        moment = (f" En esta ambientación, con el giro llega además: {world['momento_ambiente']}."
-                  if world.get("momento_ambiente") else "")
-        steps.append((main["pasos"][1], fill(main["giro"]) + moment + frame + end_thread, "suceso"))
-        missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
-                       f"{adversary or 'su adversario'}.")
-        return steps + [climax, after]
-    v2 = world.get("forma") == "2"
     frame = (f" Que empuje la forma de esta historia: {world['estructura_ambiente']}."
-             if v2 and world.get("estructura_ambiente") else "")
-    steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))
-    spot = lambda key, default: min(int(world[key]), act2) if str(world.get(key, "")).isdigit() else default
-    reveals = {}  # misiones del acto II que van antes → revelaciones que llegan ahí
-    if not (v2 and duration == "corta"):  # la corta, lineal: sin revelación (forma 2)
-        reveals.setdefault(spot("revelacion_en", (act2 + 1) // 2), []).append(  # mundos de antes: a la mitad
-            REVELATIONS.get(world.get("revelacion", ""), main["revelacion"]))
-    if v2 and world.get("segunda_revelacion"):
-        second = REVELATIONS.get(world["segunda_revelacion"], main["revelacion"])
-        if second in [r for rs in reveals.values() for r in rs]:
-            second = main["revelacion"]
-        reveals.setdefault(spot("segunda_en", act2), []).append((second[0] + " (II)", second[1]))
-    subplot = (f" Subtrama de esta aventura (hilo propio, que avance aquí): {world['subtrama']}."
-               if v2 and world.get("subtrama") else "")
-    for n in range(act2 + 1):
-        for title, text in reveals.get(n, []):
-            steps.append((title, fill(text), "suceso"))
-        if n < act2:
-            missions(1, "Cierra la subtrama antes del giro." if subplot and n == act2 - 1 else "", subplot)
+             if world.get("estructura_ambiente") else "")
+    if act2:  # tres actos: el enlace, y la revelación a mitad del acto II
+        steps.append((main["enlace"][0], fill(main["enlace"][1]) + frame, "suceso"))
+        spot = min(int(world["revelacion_en"]), act2) if str(world.get("revelacion_en", "")).isdigit() else (act2 + 1) // 2
+        for n in range(act2 + 1):
+            if n == spot:
+                title, text = REVELATIONS.get(world.get("revelacion", ""), main["revelacion"])
+                steps.append((title, fill(text), "suceso"))
+            if n < act2:
+                missions(1)
     moment = (f" En esta ambientación, con el giro llega además: {world['momento_ambiente']}."
-              if v2 and world.get("momento_ambiente") else "")
+              if world.get("momento_ambiente") else "")
     steps.append((main["pasos"][1], fill(main["giro"]) + moment + frame + end_thread, "suceso"))
     missions(act3, f"Es la preparación del golpe final: que el protagonista elija cómo y dónde enfrentarse a "
                    f"{adversary or 'su adversario'}.")

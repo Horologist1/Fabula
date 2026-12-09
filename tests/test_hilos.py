@@ -143,7 +143,7 @@ def test_el_mundo_se_mueve_fuera_de_escena(tmp_path):
     setup = ARIA | {"mundo": world(), "duracion": "corta"}
     kinds = controller._kinds(setup)
     reveal, twist = controller._landmarks(setup)
-    assert kinds[reveal] == kinds[twist] == "suceso" and reveal < twist
+    assert kinds[reveal] == kinds[twist] == "suceso" and reveal == twist  # la corta: un solo suceso, el giro
     mission = kinds.index("mision")
     move = {"nombre": "Brenn", "paso": mission, "carta": "El Sol", "invertida": True}
     state = {"paso": mission, "amenaza": 3, "movimientos": [move]}
@@ -290,7 +290,7 @@ def test_lo_extrano_del_acto_i_varia_de_partida_en_partida(tmp_path):
     seen_forms, seen_turns = set(), set()
     for name in ["Velmora", "Ardana", "Coruxe", "Trevia", "Lumbre", "Osaria", "Pelaya", "Quiro", "Rasca", "Sabín"]:
         setup = ARIA | {"mundo": world() | {"nombre": name}, "duracion": "corta"}
-        mission = controller._kinds(setup).index("mision")
+        mission = controller._kinds(setup).index("suceso") - 1  # la última misión antes del giro
         first = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 0})
         second = controller._step_line(setup, {"paso": mission, "turnos_en_paso": 1})
         assert ("algo extraño" in first) != ("algo extraño" in second)  # en uno solo de los dos primeros turnos

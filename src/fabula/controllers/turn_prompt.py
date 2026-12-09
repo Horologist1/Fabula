@@ -19,7 +19,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, goal_title, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors
 
@@ -724,7 +724,7 @@ class TurnPrompt:
         if not layers.on("raro"):
             return ""
         kinds = self._kinds(setup)
-        if setup.get("duracion") not in DURATIONS or "suceso" not in kinds or i != kinds.index("suceso") - 1:
+        if "suceso" not in kinds or i != kinds.index("suceso") - 1:
             return ""
         world = setup.get("mundo") or {}
         seed = zlib.crc32(f"{world.get('nombre', '')}|{state.get('aventura', 1)}".encode())

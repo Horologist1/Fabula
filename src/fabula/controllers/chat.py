@@ -11,7 +11,7 @@ from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
-from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
+from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import condense, creatures, layers, rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
@@ -31,7 +31,7 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
-from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
 
@@ -239,8 +239,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         «menor»: con protagonista menor, la intensidad no pasa de media."""
         setup = self.story(conversation_id).load_setup() or {}
         now = {k: setup.get(k) or v for k, v in self.VOICE_DEFAULTS.items()}
-        if now["narrador"] not in NARRATOR_STYLES:  # un estilo ya quitado (el cronista, 9 dic)
-            now["narrador"] = "clásico"
         return now | {"menor": is_minor(setup)}
 
     @staticmethod
@@ -371,8 +369,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # una sola tirada (Miguel): el mundo, las amenazas y los rostros salen de la de la historia, que ya ha visto
         spread = omens.world_spread(setup)
         decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in spread}]
-        if not spread:  # partidas de antes de la tirada de la historia: la tirada del mundo de siempre
-            spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         self.world_progress[conversation_id] = 0
         try:
             # ideas largas (pegadas de otro sitio): una llamada corta las resume sin perder nada; el texto entero se guarda
@@ -637,44 +633,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             else:
                 shutil.copy2(path, start / path.name)
 
-    def _restart_old(self, story: Story) -> None:
-        """Partidas de antes de la copia del inicio: se conserva lo creado (mundo, rostros, tirada) y se olvida
-        lo jugado (turnos, hilos, diario, consecuencias, secundarios, lo que sienten y recuerdan los rostros)."""
-        setup = story.load_setup() or {}
-        state = story.load_state()
-        keep = ("mazos", "tirada", "cartas_pasos", "elementos", "obsesivos", "pretendientes", "tirada_personaje",
-                "cartas_rumor")
-        fresh = {k: state[k] for k in keep if k in state} | {"influencia": [], "consecuencias": conseq.empty()}
-        faces = []
-        for c in story.characters.all():
-            role = c.sections.get(ROLE, "")
-            if not role:  # secundario: nació jugando
-                continue
-            loved = role.endswith(ROMANCE_ROLE[1])
-            start = dict(feel.ROMANCE_START if loved else feel.START)
-            if loved and romance.is_main(setup):
-                start["atracción"] = romance.MAIN_START
-            if c.name in fresh.get("pretendientes", []):
-                start["atracción"] = suitors.START
-            if c.name in fresh.get("obsesivos", []):
-                start["obsesión"] = 1.0
-            custom = custom_feelings(setup.get("mundo") or {})
-            sections = {k: v for k, v in c.sections.items() if k not in (THOUGHTS, MEMORIES)}
-            fresh_c = Character(c.name, c.description, sections | {THOUGHTS: "", MEMORIES: ""})
-            fresh_c.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
-            faces.append(fresh_c)
-        plots_saved = story.plots_path.read_text(encoding="utf-8") if story.plots_path.exists() else None
-        for path in story.folder.iterdir():
-            if path.name in self.RESTART_KEEP or path == story.setup_path or path == story.plots_path:
-                continue
-            shutil.rmtree(path) if path.is_dir() else path.unlink()
-        for c in faces:
-            story.characters.save(c)
-        if plots_saved is not None:
-            story.plots_path.write_text(plots_saved, encoding="utf-8")
-        threads.save(story.threads_path, {threads.OPEN: [], threads.CLOSED: []})
-        story.save_state(fresh)
-
     def has_world(self, conversation_id: int) -> bool:
         return bool((self.story(conversation_id).load_setup() or {}).get("mundo"))
 
@@ -690,17 +648,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             story.delete()
             return self.store.clear_messages(conversation_id)
         start = story.folder / self.START_DIR
-        if start.is_dir():
-            for path in story.folder.iterdir():
-                if path.name not in self.RESTART_KEEP:
-                    shutil.rmtree(path) if path.is_dir() else path.unlink()
-            for path in start.iterdir():
-                if path.is_dir():
-                    shutil.copytree(path, story.folder / path.name)
-                else:
-                    shutil.copy2(path, story.folder / path.name)
-        else:
-            self._restart_old(story)
+        if not start.is_dir():  # la copia se guarda justo antes del primer turno: sin ella, aún no se ha jugado nada
+            return self.store.clear_messages(conversation_id, keep_title=True)
+        for path in story.folder.iterdir():
+            if path.name not in self.RESTART_KEEP:
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+        for path in start.iterdir():
+            if path.is_dir():
+                shutil.copytree(path, story.folder / path.name)
+            else:
+                shutil.copy2(path, story.folder / path.name)
         return self.store.clear_messages(conversation_id, keep_title=True)
 
     def delete_all(self) -> None:

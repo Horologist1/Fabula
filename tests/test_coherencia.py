@@ -105,7 +105,10 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # de 9.409 a 9.126 con estas semillas; el tope baja de 9.750 a 9.500.
 # Voz de cada personaje (7 dic): el que está en escena trae su «Habla» y una frase suya: 9.432.
 # Prosa unida al narrador (9 dic): se mide con el bardo (prosa elaborada), el más largo ahora.
-FIXED_CHARS_MAX = 9500
+# Ortografía (9 dic, hilo de misiones y clímax): diálogos con raya y dos americanismos más, ~95 caracteres: 9.588.
+# Sin partidas de antes (9 dic): el personaje de prueba hace la tirada de la historia, como todas las partidas; con
+# eso cambia el azar de cada semilla (otros papeles, plazos y voces), no lo que se envía: 9.883.
+FIXED_CHARS_MAX = 9900
 SEEDS = range(6)
 
 
