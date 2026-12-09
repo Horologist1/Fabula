@@ -67,7 +67,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 - `src/fabula/models/portraits.py`: Retratos de los personajes (PLAN.md, apartado 10). Python construye el prompt a partir de la ficha y de la historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
   - Clases: `ImageClient`, `CloudPainter`
 - `src/fabula/models/premise.py`: La idea central, antes de crear el mundo (Miguel, 7 dic: «antes de generar el mundo y la quest, debería coger los elementos y darle una pasada a ver si la propuesta es coherente»).
-  - Funciones: `choices()`, `generate()`, `rule()`, `check()`
+  - Funciones: `choices()`, `generate()`, `base()`, `save_base()`, `load_base()`, `view()`
 - `src/fabula/models/presets.py`: Configuraciones guardadas (Miguel, 7 dic): lo elegido en el formulario («mundo») o en «Tu personaje» («personaje»), con un nombre, para cargarlo en otra partida. Un fichero JSON por configuración, en…
   - Clases: `Presets`
 - `src/fabula/models/relics.py`: Objetos clave (Miguel, 9 dic: «solo objetos clave y Recursos»): lo único que llevas que pesa en el juego. Lo demás que consigues solo se apunta en «Lo que llevas» (facts.py) para que el relato no se contradiga, sin…
@@ -263,6 +263,7 @@ flowchart LR
   n29 --> n52
   n29 --> n7
   n29 --> n1
+  n30 --> n15
   n30 --> n7
   n30 --> n21
   n30 --> n11
@@ -398,6 +399,7 @@ flowchart LR
   n55 --> n50
   n55 --> n48
   n55 --> n51
+  n55 --> n30
   n55 --> n53
   n55 --> n56
   n55 --> n57
