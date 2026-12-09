@@ -40,17 +40,12 @@ CREATURES = {
 }
 NAMES = {key: value[0] for key, value in CREATURES.items()}  # para el formulario (lo inyecta web.index)
 
-# «Criaturas sobrenaturales» en las reglas del juego (Miguel, 9 dic): una casilla, desmarcada por defecto, y al
-# marcarla un hueco «¿Cuáles?». Vacío: caben todas. Escrito: solo esas, y salen sí o sí (rule). Desmarcada: ninguna.
-# Lo que el jugador nombre en su idea o su elemento cuenta igual (manda lo escrito). La fantasía «ninguna» ya lo
-# prohíbe todo. Las partidas del primer día guardaron una lista de tipos (sobrenatural_tipos): siguen valiendo.
-KINDS = NAMES | {"monstruos": "Monstruos y bestias", "espiritus": "Dioses y espíritus", "pueblos": "Otros pueblos"}
-KIND_TEXT = {"monstruos": "monstruos, dragones y bestias mágicas", "espiritus": "dioses, espíritus y ángeles",
-             "pueblos": "pueblos no humanos (elfos, enanos, orcos…)"}
+# «Criaturas sobrenaturales» (Miguel, 9 dic), junto a la fantasía: una casilla, desmarcada por defecto; al marcarla,
+# «Todas» o lo escrito en «¿Cuáles?» (solo esas, y salen sí o sí: rule). Desmarcada: ninguna. Lo que el jugador nombre
+# en su idea o su elemento cuenta igual (manda lo escrito). La fantasía «ninguna» ya lo prohíbe todo.
 NONE_RULE = ("Sin criaturas sobrenaturales: ni monstruos, fantasmas, no muertos, espíritus, dioses ni pueblos no "
              "humanos.")  # corta: va en casi todas las partidas, cada turno (por defecto, desmarcada)
 ONLY_RULE = "Criaturas sobrenaturales: solo {names}; ninguna otra."
-SOME_RULE = "No existen en este mundo (regla del jugador): {names}. Nadie lo es, tampoco una amenaza."  # las de tipos
 
 
 def which(setup: dict) -> str:
@@ -58,18 +53,9 @@ def which(setup: dict) -> str:
     return " ".join(str(setup.get("sobrenatural_cuales", "")).split())[:120] if setup.get("sobrenatural") == "sí" else ""
 
 
-def allowed(setup: dict) -> list[str]:
-    """Los tipos de criatura que pueden existir: todos, salvo con la casilla desmarcada (ninguno) o en las partidas
-    que guardaron una lista de tipos. Lo escrito en «¿Cuáles?» lo limita limit(), en palabras."""
-    if setup.get("sobrenatural") == "no":
-        return []
-    if setup.get("sobrenatural") != "sí" or not setup.get("sobrenatural_tipos"):
-        return list(KINDS)
-    return [k for k in setup["sobrenatural_tipos"] if k in KINDS]
-
-
-def _kind_text(key: str) -> str:
-    return KIND_TEXT.get(key) or KINDS[key].lower()
+def allowed(setup: dict) -> bool:
+    """Si caben criaturas sobrenaturales: con la casilla marcada (las partidas sin el campo, también)."""
+    return setup.get("sobrenatural") != "no"
 
 
 def _named(setup: dict) -> list[str]:
@@ -86,17 +72,15 @@ def limit(setup: dict) -> str:
         return ""
     if own := which(setup):
         return ONLY_RULE.format(names=", ".join([own, *_named(setup)]))
-    if setup.get("sobrenatural") == "no":
+    if not allowed(setup):
         named = _named(setup)
         return ONLY_RULE.format(names=", ".join(named)) if named else NONE_RULE
-    keep = set(allowed(setup)) | set(wanted(setup)) | {player(setup)}
-    gone = [k for k in KINDS if k not in keep]
-    return SOME_RULE.format(names=", ".join(_kind_text(k) for k in gone)) if gone else ""
+    return ""
 
 
 def other_peoples(setup: dict) -> bool:
     """Si caben otros pueblos (elfos, enanos…) entre los personajes cuando el jugador los pida (world.race_rule)."""
-    return "pueblos" in allowed(setup)
+    return allowed(setup)
 
 
 RULE = ("CRIATURAS que el jugador quiere sí o sí: {names}. Existen en este mundo, sea cual sea la fantasía elegida, y "
@@ -119,9 +103,7 @@ def wanted(setup: dict) -> list[str]:
     for key, (_, words, _, _) in CREATURES.items():
         if key not in chosen and any(re.search(r"\b" + re.escape(_fold(w)), text) for w in words):
             chosen.append(key)
-    # las marcadas «sí o sí», solo si las reglas las permiten (el formulario ya lo impide); las escritas, siempre
-    marked, ok = set(setup.get("criaturas") or []), set(allowed(setup))
-    return [k for k in chosen if k in ok or k not in marked]
+    return chosen
 
 
 def _which_keys(setup: dict) -> list[str]:
