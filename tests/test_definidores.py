@@ -6,8 +6,8 @@ from fabula.models.world import DEFINERS, aptitudes
 from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 
-def test_solo_dos_frases():
-    assert DEFINERS == {"eres": "Quién eres", "pesa": "Tu pasado"}
+def test_los_tres_definidores_de_paloma():
+    assert DEFINERS == {"eres": "Lo que eres", "pesa": "Lo que te pesa", "busca": "Lo que buscas"}
 
 
 def test_quien_eres_da_una_carta_mas_si_la_accion_se_apoya_en_ello(tmp_path):

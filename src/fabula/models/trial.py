@@ -91,7 +91,7 @@ def resolve(mine: str, world: str, trump: str) -> str:
     return "fallo"
 
 
-# «Quién eres» en la prueba: tiene que apoyarse de verdad en ello, no basta con que tenga algo que ver
+# «Lo que eres» en la prueba: tiene que apoyarse de verdad en ello, no basta con que tenga algo que ver
 WHO_RULE = ("oficio: true si lo que intenta se apoya de verdad en quién es el protagonista («{who}»): lo hace "
             "gracias a su oficio, su saber, su fama, su vínculo o su rasgo. Si solo tiene algo que ver, false. "
             "Casi siempre false.")
@@ -102,7 +102,7 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
           specials: list[str] = (), who: str = "") -> dict:
     """El árbitro: {"riesgo", "aptitud", "palo", "dificultad", "motivo", "estorba"}.
     `burdens`: las consecuencias del protagonista; si una le estorba, robará una carta menos.
-    `who`: su «Quién eres» (world.DEFINERS); si la acción se apoya en ello, "oficio" y robará una carta más.
+    `who`: su «Lo que eres» (world.DEFINERS); si la acción se apoya en ello, "oficio" y robará una carta más.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     notes = [f"{a['nombre']}: {a['descripcion']}" for a in aptitudes if a.get("descripcion")]
     player = f"Especialidades del protagonista: {'; '.join(notes)}.\n" if notes else ""
@@ -123,7 +123,7 @@ def judge(client, text: str, scene: str = "", aptitudes: list[dict] = (), burden
                            "required": schema["required"] + ["objeto"]}
         system = system.replace("Devuelve solo JSON.", "- " + relics.ARBITER_RULE.format(items="; ".join(specials))
                                 + "\nDevuelve solo JSON.")
-    if who:  # «Quién eres» pesa en el juego (Miguel, 9 dic): si lo que intenta se apoya en ello, una carta más
+    if who:  # «Lo que eres» pesa en el juego (Miguel, 9 dic): si lo que intenta se apoya en ello, una carta más
         schema = schema | {"properties": schema["properties"] | {"oficio": {"type": "boolean"}},
                            "required": schema["required"] + ["oficio"]}
         system = system.replace("Devuelve solo JSON.", "- " + WHO_RULE.format(who=who) + "\nDevuelve solo JSON.")

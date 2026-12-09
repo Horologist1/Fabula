@@ -45,9 +45,11 @@ RISE = 0.3               # cuánto sube la probabilidad de tensión del principi
 DEADLINE_TURNS = 6       # turnos desde que se fija un plazo hasta que llega (en las pruebas, nunca llegaba)
 CHALLENGE_AFTER = 1      # turnos de una misión antes de que aparezca su reto (con mecánicas, una vez por misión)
 CHALLENGE_FRESH = 3      # turnos en que se le recuerda al narrador que el obstáculo solo cae si el jugador lo supera
-PAST_FIRST = 4           # «Tu pasado» (world.DEFINERS) no vuelve antes de este turno…
+PAST_FIRST = 4           # «Lo que te pesa» (world.DEFINERS) no vuelve antes de este turno…
 PAST_EVERY = 10          # …ni más a menudo que esto; si lo afrontas, Influencia (ChatController._face_past)
 PAST_WINDOW = 2          # turnos tras volver en los que afrontarlo cuenta
+SEEK_FIRST = 6           # «Lo que buscas» (Paloma, PLAN 3.2): su tentación, no antes de este turno…
+SEEK_FREE_PART = 15      # …y una por parte (sin partes, en el modo libre, una cada tantos turnos)
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
 STUCK_TURNS = THEME_TURNS + 3  # si ni así cambia, un suceso forzado
@@ -810,7 +812,7 @@ class TurnPrompt:
 
     @staticmethod
     def _past_line(setup: dict, state: dict) -> str:
-        """«Tu pasado» (world.DEFINERS) alcanza al protagonista: desde el turno PAST_FIRST, una vez cada PAST_EVERY
+        """«Lo que te pesa» (world.DEFINERS) alcanza al protagonista: desde el turno PAST_FIRST, una vez cada PAST_EVERY
         turnos como mucho, y no mientras siga abierto el anterior. "" si no toca o no tiene pasado escrito."""
         past = definers(setup).get("pesa", "")
         turn = state.get("turno", 0) + 1
@@ -822,13 +824,29 @@ class TurnPrompt:
                 "recuerdo que se hace real. Que pese y le complique, pero no lo resuelvas: deja al jugador decidir "
                 "si lo afronta o lo esquiva.")
 
+    def _seek_part(self, setup: dict, state: dict) -> int:
+        """La parte de la aventura para «Lo que buscas» (una tentación en cada una); sin partes, bloques de turnos."""
+        part, _ = self._part(setup, state)
+        return part or 1 + (state.get("turno", 0) + 1) // SEEK_FREE_PART
+
+    def _seek_line(self, setup: dict, state: dict) -> str:
+        """«Lo que buscas» a prueba (Paloma, PLAN 3.2: «dilemas y tentaciones: el narrador lo pone a prueba»): una vez
+        por parte, desde el turno SEEK_FIRST, algo que acerca al protagonista a lo que busca a cambio de un coste. Si lo
+        paga, el analista lo apunta como decisión con coste y vuelve unos turnos después (decisions.py). "" si no toca."""
+        seek = definers(setup).get("busca", "")
+        if not seek or state.get("turno", 0) + 1 < SEEK_FIRST or state.get("tentado") == self._seek_part(setup, state):
+            return ""
+        return (f"Suceso de este turno: una tentación. Aparece algo que acerca al protagonista a lo que busca («{seek}»), "
+                "pero tiene un coste claro: algo que pierde, alguien a quien falla o una regla que rompe. Que se vea "
+                "lo que gana y lo que cuesta, y no lo decidas tú: deja al jugador aceptar o rechazar.")
+
     def _event(self, story: Story, setup: dict, state: dict, pulse: str) -> tuple[str, str]:
         """El director del turno: de todo lo que quiere entrar en la escena, elige UNO y el resto espera a otro
         turno. Antes podían llegar hasta 9 encargos juntos (la decisión que vuelve, el rostro que mueve ficha, la
         amenaza, una pista, lo que se avecina…) mientras NARRATOR_PROMPT pedía «una sola cosa nueva por turno», y
         Gemma elegía al azar qué obedecer. Devuelve (clave, línea para el narrador); ("", "") si no toca nada.
         Por prioridad: la prueba de cartas y lo extraño del acto I (ya traen lo suyo), la decisión que vuelve, el rostro que ha movido ficha
-        fuera de escena, el pasado del protagonista que vuelve («Tu pasado») y, solo en turnos de tensión, una pista del secreto,
+        fuera de escena, el pasado del protagonista que vuelve («Lo que te pesa») y, solo en turnos de tensión, una pista del secreto,
         lo cerca que está lo que acecha o una señal de lo que se avecina. Los pulsos «retomar» y «empuje» ya son el
         suceso del turno: con ellos solo pasan la decisión y el movimiento (que llegan como noticia)."""
         if "resultado" in state.get("prueba", {}) or state.get("final"):
@@ -854,8 +872,10 @@ class TurnPrompt:
             return "rumor", rumors.hear_line(rumor)
         if self._challenge_due(setup, state, pulse):  # el reto de la misión: el paso clave se consigue tirando
             return "reto", challenge_line(state.get("objetivo", ""))
-        if line := self._past_line(setup, state):  # «Tu pasado» vuelve de vez en cuando (Miguel, 9 dic)
+        if line := self._past_line(setup, state):  # «Lo que te pesa» vuelve de vez en cuando (Miguel, 9 dic)
             return "pasado", line
+        if line := self._seek_line(setup, state):  # «Lo que buscas», a prueba una vez por parte (Paloma)
+            return "tentacion", line
         if pulse != "tension":  # «retomar» y «empuje» ya son el suceso del turno; un respiro no trae nada
             return "", ""
         reveal, twist = self._landmarks(setup)

@@ -443,7 +443,7 @@ class Adventure:
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
         if setup.get("intensidad") == "suave":  # en suave, ni las graves se quedan para siempre (Miguel)
             healed += conseq.heal(state.get("consecuencias") or [], "grave")
-        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado",
+        for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado", "tentado",
                     "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace",
                     "objetivo_oculto", "contado", "insistido", "logrado_hace", "objetivos_hechos"):
             state.pop(key, None)

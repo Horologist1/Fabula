@@ -71,7 +71,7 @@ SETUP_FIELDS = {
     "romance_tipo": (STORY, "Tipo de romance"),
     "comienzo": (STORY, "Cómo empiezas"),  # starts.TYPES o «sorpresa»: el arranque que pidió el jugador  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
-    "eres": (PLAYER, "Quién eres"), "pesa": (PLAYER, "Tu pasado"),
+    "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "busca": (PLAYER, "Lo que buscas"),
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"), "criatura": (PLAYER, "Qué eres"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
     # tus puntos, repartidos en «Tu personaje» antes que el mundo (world.player_aptitudes), separados por « | »

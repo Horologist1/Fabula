@@ -198,6 +198,7 @@ class PlayerSheet(BaseModel):
     descripciones: list[Annotated[str, Field(max_length=100)]] = Field(min_length=4, max_length=4)
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
+    busca: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=400)
 
 
@@ -261,6 +262,7 @@ class Written(BaseModel):
     """Los definidores que el jugador ya ha escrito: la tirada solo saca carta para los vacíos."""
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
+    busca: str = Field(default="", max_length=200)
 
 
 @app.post("/conversations/{conversation_id}/definidores")
@@ -354,7 +356,7 @@ def save_player(conversation_id: int, sheet: PlayerSheet):
     if sum(sheet.puntos) != 4:
         raise HTTPException(422, "Las aptitudes deben sumar 4 puntos")
     if not controller.save_player(conversation_id, sheet.puntos, sheet.descripciones,
-                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "aspecto")}):
+                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "busca", "aspecto")}):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 

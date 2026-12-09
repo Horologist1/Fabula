@@ -44,7 +44,7 @@ class Trials:
         state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
         state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
         state["con_objeto"] = verdict.pop("objeto", "")  # un objeto clave que usa (relics.py): una carta más
-        state["con_oficio"] = verdict.get("oficio", False)  # se apoya en «Quién eres» (world.DEFINERS): otra más
+        state["con_oficio"] = verdict.get("oficio", False)  # se apoya en «Lo que eres» (world.DEFINERS): otra más
         story.save_state(state)
         return verdict
 
@@ -163,7 +163,7 @@ class Trials:
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
         item = relics.used(state.get("especiales", []), state.pop("con_objeto", ""), suit)
-        who = state.pop("con_oficio", False) and not perception  # «Quién eres»: una carta más
+        who = state.pop("con_oficio", False) and not perception  # «Lo que eres»: una carta más
         state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0) + (1 if item else 0)
                                      + (1 if who else 0), difficulty)
         if item:

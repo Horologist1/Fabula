@@ -880,10 +880,11 @@ function withSuit(className, suit, text) {  // «[icono] texto»
   node.append(suitIcon(suit), " " + text);
   return node;
 }
-const DEFINERS = { eres: "Quién eres", pesa: "Tu pasado" };
+const DEFINERS = { eres: "Lo que eres", pesa: "Lo que te pesa", busca: "Lo que buscas" };  // los de Paloma (PLAN 3.2)
 const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
-  eres: "A qué te dedicas o en qué eres bueno: soy pescadora en el puerto",
-  pesa: "Algo de tu pasado que puede volver, y qué quieres por ello: dejé a mi hermano atrás y quiero encontrarlo",
+  eres: "Tu oficio o tu don (y qué eres, si no eres humano): contrabandista de los muelles",
+  pesa: "Algo que pasó y puede volver: delaté a mi hermano para salvarme",
+  busca: "Lo que quieres conseguir: comprar mi libertad antes del invierno",
   aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
 };
 const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador
@@ -956,8 +957,9 @@ function showPlayerSheet(sheet) {
   // dos cajas separadas (Miguel): tu forma de ser (carta y las dos frases) y tu ficha de juego (puntos y aspecto)
   const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
   const nd = Object.keys(DEFINERS).length;  // qué hacen tus dos frases en el juego (world.DEFINERS)
-  const how = el("small", "hint", "Si lo que intentas se apoya en quién eres, robas una carta más. Tu pasado puede "
-                 + "volver en la historia: si lo afrontas, ganas una carta de Influencia.");
+  const how = el("small", "hint", "Si lo que intentas se apoya en lo que eres, robas una carta más. Lo que te pesa "
+                 + "volverá en la historia: si lo afrontas, ganas una carta de Influencia. Lo que buscas te traerá "
+                 + "tentaciones con un precio.");
   being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, nd), how);  // sin las cartas de tus frases (Miguel, 9 dic)
   stats.append(el("h4", null, "Tu ficha"), grid, left);
   box.replaceChildren(being, stats);
@@ -1082,7 +1084,7 @@ const storyPresets = presetBar("mundo", { what: "esta configuración", collect: 
 // Personaje: nombre, pronombres, cómo es, la carta, las dos frases, el aspecto y los puntos (la edad va con el mundo)
 function collectPlayer() {
   const sheet = inWorld("playerSheet"), pc = {
-    nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
+    nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value,
     personalidad: pcPersona,
   };
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
@@ -1096,7 +1098,6 @@ function applyPlayer(pc) {
   const sheet = inWorld("playerSheet");
   if (pc.nombre) inWorld("pcName").value = pc.nombre;
   if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
-  inWorld("pcWho").value = pc.quien || "";
   if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
   const points = [...sheet.querySelectorAll('input[type="number"]')];
@@ -1397,8 +1398,7 @@ let phase = "personaje", lastSetup = {}, lastWorld = "", lastStart = "", lastPar
 // lo de tu personaje que el mundo usa (como ChatController.WORLD_PLAYER_KEYS): si cambia, hace falta otro mundo
 function worldKey() {
   const val = (k) => inWorld("pcStep").querySelector('[data-definer="' + k + '"]')?.value.trim() || "";
-  return JSON.stringify([inWorld("pcPron").value, inWorld("pcAge").value, inWorld("pcWho").value.trim(),
-                         val("eres"), val("pesa")]);
+  return JSON.stringify([inWorld("pcPron").value, inWorld("pcAge").value, ...Object.keys(DEFINERS).map(val)]);
 }
 function showPhase(next) {
   phase = next;
@@ -1481,8 +1481,8 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const me = panel("Tu personaje", [
     ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
     ["De dónde partes", lastPartida],
-    ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
-    [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")],
+    ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""],
+    ...Object.keys(DEFINERS).map((k) => [DEFINERS[k], val(k)]),
     ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
   grid.prepend(world, me);
   inWorld("recap").replaceChildren(grid);
@@ -1622,7 +1622,6 @@ inWorld("pcOwn").onchange = async (e) => {  // o pones tú la imagen
 function playerSoFar() {
   const pc = {}, name = inWorld("pcName").value.trim();
   if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
-  if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
   if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
   return pc;
@@ -1655,7 +1654,7 @@ inWorld("pcAge").addEventListener("change", () => {
 });
 
 async function savePlayer() {  // nombre, pronombres, edad, cómo es y tu ficha (no hace falta mundo: va antes)
-  const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
+  const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value,
                edad: inWorld("pcAge").value, personalidad: pcPersona };
   await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
   await savePlayerSheet();
@@ -1711,7 +1710,7 @@ function resetCreator() {
   $("stage").hidden = $("stageToggle").hidden = true;
   $("stageCards").replaceChildren();
   stageChoice = null;  // otra partida: el panel de escena vuelve a decidir solo
-  inWorld("pcName").value = inWorld("pcWho").value = "";
+  inWorld("pcName").value = "";
   inWorld("pcAge").value = "25 a 30 años";
   showPersona(randomPersona());  // cada partida nueva empieza en una carta distinta
   personaPicked = false;

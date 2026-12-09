@@ -672,7 +672,7 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
     assert [a["palo"] for a in sheet["aptitudes"]] == ["Espadas", "Bastos", "Copas", "Oros"]
     assert [a["nombre"] for a in sheet["aptitudes"]] == ["Ingenio", "Vigor", "Empatía", "Saber"]  # nombres fijos
     assert [a["puntos"] for a in sheet["aptitudes"]] == [1, 1, 1, 1]
-    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": ""}  # nadie inventa lo vacío
+    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": "", "busca": ""}  # nadie inventa lo vacío
     assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "", "", ""], {"eres": "ladrona", "pesa": "", "aspecto": ""})
     assert definers(controller.story(conv.id).load_setup())["pesa"] == ""
 
@@ -690,7 +690,7 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
         (0, ""), (1, "sobre todo con las manos"), (3, ""), (0, "")]
     play(controller, conv.id, "Empieza")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Tu pasado: Vendí a mi hermano y quiero irme al sur" in setup_msg and "Aspecto: pelo rapado" in setup_msg
+    assert "Lo que te pesa: Vendí a mi hermano y quiero irme al sur" in setup_msg and "Aspecto: pelo rapado" in setup_msg
     assert "Vigor" not in setup_msg  # las aptitudes son números: al narrador no le llegan
 
 
@@ -1327,10 +1327,10 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
     assert controller.roll_definers(99, {}) is None  # sin partida
     assert controller.start_story(conv.id, ARIA | {"concepto": "un mapa que miente"})
     story = controller.story(conv.id)
-    result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})  # sin mundo: va antes
+    result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa", "busca": "un mapa de verdad"})  # sin mundo: va antes
     assert [c["posicion"] for c in result["tirada"]] == ["pesa"]  # lo escrito no saca carta
-    assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa"}
-    assert result["tirada"][0]["titulo"] == "Tu pasado" and result["tirada"][0]["lectura"] == "lectura de pesa"
+    assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa", "busca": "un mapa de verdad"}
+    assert result["tirada"][0]["titulo"] == "Lo que te pesa" and result["tirada"][0]["lectura"] == "lectura de pesa"
     assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0] and "un mapa que miente" in client.prompts[0]
     assert len(story.load_state()["tirada_personaje"]) == 1  # se guarda para el resumen
 

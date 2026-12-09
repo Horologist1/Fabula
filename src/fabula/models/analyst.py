@@ -53,7 +53,7 @@ SCHEMA = {
         "caracter": {"type": "string"},
         "pista_secreto": {"type": "boolean"},
         "contado": {"type": "boolean"},
-        "pasado": {"type": "boolean"},  # afronta su pasado, que acaba de volver (world.DEFINERS, «Tu pasado»)
+        "pasado": {"type": "boolean"},  # afronta su pasado, que acaba de volver (world.DEFINERS, «Lo que te pesa»)
         "tambien": {"type": "array", "items": {"type": "integer"}},  # opcional: más cosas contadas (also_tell)
         "lazos": {"type": "array", "items": {"type": "object", "properties": {
             "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},

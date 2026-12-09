@@ -244,8 +244,8 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
         "haces de guía por la zona", "trabajas de lo que salga", "eres aprendiz de alguien con oficio",
         "eres comerciante de viaje", "trabajas en una mina o una fábrica", "eres escribano o escribana",
     ],
-    # «Tu pasado» sale de una bolsa universal, sin atarse al mundo (Miguel, 7 dic): lo que te pesa vale en cualquier
-    # historia; solo «Quién eres» se adapta a la ambientación
+    # «Lo que te pesa» sale de una bolsa universal, sin atarse al mundo (Miguel, 7 dic): lo que te pesa vale en cualquier
+    # historia; solo «Lo que eres» se adapta a la ambientación
     "pesa": [
         "dejaste una deuda sin pagar", "perdiste a alguien y nunca supiste qué le pasó", "rompiste una promesa importante",
         "te fuiste de casa tras una pelea", "te criaron tus abuelos", "llegaste de lejos hace años", "creciste en la calle",
@@ -257,16 +257,26 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
         "aprendiste el oficio de tu madre o tu padre", "volviste hace poco a tu tierra", "trabajas desde muy joven",
         "nadie esperaba nada de ti", "le debes un favor grande a alguien", "tu padre o tu madre se fue cuando eras pequeño",
     ],
+    # «Lo que buscas» (Paloma, PLAN 3.2: tu deseo; el narrador lo pone a prueba con tentaciones): algo concreto que
+    # se puede conseguir o perder, para cualquier historia
+    "busca": [
+        "pagar la deuda de tu familia", "encontrar a tu hermano", "que tu taller sea el mejor del pueblo",
+        "volver a casa", "limpiar tu nombre", "ganarte un sitio en el gremio", "comprar tu libertad",
+        "saber qué le pasó a tu padre", "que te perdone alguien", "salir de este lugar", "proteger a los tuyos",
+        "ver el mar por primera vez", "recuperar lo que te quitaron", "casarte con quien quieres", "ser respetado",
+        "abrir tu propio negocio", "cumplir la promesa que hiciste", "olvidar a alguien", "tener una casa propia",
+        "ganar el concurso del pueblo", "aprender el oficio de tu maestra",
+    ],
 }
 
-# «Quién eres» no es solo el oficio (Miguel, 7 dic; el pasado ya va en «Tu pasado»): el dado sortea un tipo y da ideas de él.
+# «Lo que eres» no es solo el oficio (Miguel, 7 dic; el pasado ya va en «Lo que te pesa»): el dado sortea un tipo y da ideas de él.
 # Como siempre, inspiración: la IA lo adapta al mundo y al género, puede variarlo o mezclarlo con el oficio
 EGO_KINDS = {"oficio": "tu oficio", "familia": "tu lugar en la familia o en el pueblo", "fama": "tu fama",
-             "vinculo": "un vínculo", "rasgo": "un rasgo que te define"}  # el pasado va en «Tu pasado»
+             "vinculo": "un vínculo", "rasgo": "un rasgo que te define"}  # el pasado va en «Lo que te pesa»
 
 # Cada tono trae SUS ideas (Miguel, 7 dic: «creen que eres gafe» encaja en acogedor, no en drama; el pasado
-# tampoco es el mismo): para cada tipo de «Quién eres» (salvo el oficio, que es universal y solo suma alguno del
-# tono) y para «Tu pasado». «neutro» es un poco de todo. Siempre inspiración
+# tampoco es el mismo): para cada tipo de «Lo que eres» (salvo el oficio, que es universal y solo suma alguno del
+# tono) y para «Lo que te pesa». «neutro» es un poco de todo. Siempre inspiración
 DEFINER_TONES = {
     "neutro": {
         "regla": "",

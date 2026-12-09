@@ -45,13 +45,10 @@ ROLES = {
 }
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
-# Los Definidores del protagonista: clave → etiqueta. Frases sencillas y concretas (las de «dos caras» salían
-# rarísimas, Miguel). Dos, y cada uno pesa en el juego (Miguel, 9 dic, eligió «mecánica con dos campos»):
-# - «Quién eres»: si lo que intentas se apoya en ello, el árbitro te da una carta más (trial.judge, campo «oficio»).
-# - «Tu pasado» (con lo que quieres por ello): de vez en cuando te alcanza en la historia (TurnPrompt._event,
-#   «pasado»); si lo afrontas en vez de esquivarlo, ganas una carta de Influencia (analyst, campo «pasado»).
-# «Qué quieres» iba aparte y no hacía nada: va dentro de «Tu pasado».
-DEFINERS = {"eres": "Quién eres", "pesa": "Tu pasado"}
+# Los tres Definidores de Paloma (PLAN 3.2), con sus nombres; frases cortas y llanas (Miguel, 9 dic). Cada uno hace
+# algo: «eres» da una carta más si la jugada se apoya en él (trial.judge), «pesa» vuelve como complicación y
+# afrontarlo da Influencia (TurnPrompt._past_line), «busca» trae una tentación con coste una vez por parte (_seek_line)
+DEFINERS = {"eres": "Lo que eres", "pesa": "Lo que te pesa", "busca": "Lo que buscas"}
 # Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
 # una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
 APTITUDE_POINTS, APTITUDE_MAX = 4, 3
@@ -1935,15 +1932,15 @@ def describe_protagonist(client, setup: dict, rng=random) -> str:
 
 
 DEFINERS_PROMPT = """\
-Escribe el contexto del protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada \
-una de sus dos frases. Contexto personal, no trama: nada de secretos, traiciones ni giros. Frases \
-sencillas en primera persona, de 4 a 14 palabras, como las diría alguien normal: concretas, sin metáforas ni \
-frases de póster, sin describir su aspecto ni nombrar las cartas. La carta inspira el contenido, no el tono:
-- eres: quién es en este mundo, con detalles propios de él: su oficio, su lugar en la familia o el pueblo, su \
-fama, un vínculo o un rasgo que le define; algo que le sirva al actuar («soy pescadora en el puerto», «nunca \
+Escribe los Definidores del protagonista de una historia de rol a partir de una tirada de tarot: una carta para \
+cada frase. Contexto personal, no trama: nada de secretos, traiciones ni giros. Frases cortas y llanas (Miguel, \
+9 dic: «algo más básico»), de 3 a 10 palabras, como las diría alguien normal: concretas, sin metáforas, sin «dos \
+caras» ni frases de póster, sin describir su aspecto ni nombrar las cartas. La carta inspira el contenido, no el tono:
+- eres: lo que es: su oficio o su don, algo que le sirva al actuar («contrabandista de los muelles», «nunca \
 olvido una cara»).
-- pesa: algo de su vida hasta ahora que aún le importa, con alguien o algo de entonces que aún existe y puede \
-volver, y lo que quiere por ello («dejé a mi hermano atrás y quiero encontrarlo»).
+- pesa: algo que pasó y que puede volver, con alguien o algo de entonces que aún existe («delaté a mi hermano para \
+salvarme»). Solo lo que pasó, sin lo que quiere ahora.
+- busca: lo que quiere conseguir, algo concreto que puede ganar o perder («comprar mi libertad antes del invierno»).
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
 {cards}{keep}{seeds}{language}"""
@@ -1951,7 +1948,7 @@ Protagonista: {player}.
 
 def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
     """Ideas para las frases que se tiran, con las del tono elegido (DEFINER_TONES; sin tono, «neutro»):
-    «Quién eres» de un tipo sorteado (EGO_KINDS; el oficio es universal y suma una idea del tono) y «Tu pasado» con
+    «Lo que eres» de un tipo sorteado (EGO_KINDS; el oficio es universal y suma una idea del tono) y «Lo que te pesa» con
     3 del tono y 1 de la bolsa universal. Solo inspiración."""
     tone = DEFINER_TONES.get(setup.get("registro", ""), DEFINER_TONES["neutro"])
     lines = [f"Escríbelas en {tone['regla']}.\n"] if tone["regla"] else []
@@ -1961,8 +1958,8 @@ def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
             head = f"Para eres, esta vez {EGO_KINDS[kind]}"
             own, common, n_own = ((tone["oficio"], DEFINER_SEEDS["eres"], 1) if kind == "oficio"
                                   else (tone[kind], [], 4))
-        else:
-            head, own, common, n_own = f"Ideas para {k}", tone[k], DEFINER_SEEDS[k], 3
+        else:  # «busca» no tiene ideas por tono: solo la bolsa universal
+            head, own, common, n_own = f"Ideas para {k}", tone.get(k, []), DEFINER_SEEDS[k], 3
         picked = rng.sample(own, min(n_own, len(own)))
         picked += rng.sample(common, min(4 - len(picked), len(common)))
         lines.append(f"{head}: {', '.join(picked)} (solo ideas: varíalas, mézclalas, inventa otras y ajusta el género).\n")
@@ -1993,7 +1990,7 @@ def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], 
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     pick = lambda key, words: {k: _text(str((data.get(key) or {}).get(k, "")), words) for k in keys}
-    return pick("definidores", 25), pick("lecturas", 30)
+    return pick("definidores", 14), pick("lecturas", 30)
 
 
 CONCEPTS_PROMPT = """\

@@ -152,8 +152,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     # «Tu personaje» (Miguel, 9 dic: va antes que el mundo). Si cambia algo de lo que el mundo usa, hay que crearlo
     # otra vez; el aspecto, la carta de personalidad y los puntos, no (save_protagonist, save_player)
-    PLAYER_KEYS = ("nombre", "pronombres", "edad", "quien", "criatura", "personalidad", *DEFINERS, "aspecto", "aptitudes")
-    WORLD_PLAYER_KEYS = ("pronombres", "edad", "quien", "criatura", *DEFINERS)
+    PLAYER_KEYS = ("nombre", "pronombres", "edad", "criatura", "personalidad", *DEFINERS, "aspecto", "aptitudes")
+    WORLD_PLAYER_KEYS = ("pronombres", "edad", "criatura", *DEFINERS)
     MINOR_STORY_KEYS = ("generos", "trama_matiz", "registro")  # lo que minor_safe cambia y la base ya usó
 
     # Lo que se puede cambiar en el formulario sin crear otro mundo: cómo se cuenta y cómo se juega, no de qué va
@@ -564,7 +564,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     @staticmethod
     def _spread_view(spread: list[dict], setup: dict) -> list[dict]:
-        names = titles(setup) | DEFINERS  # la tirada del personaje: «Quién eres» y «Tu pasado»
+        names = titles(setup) | DEFINERS  # la tirada del personaje: «Lo que eres» y «Lo que te pesa»
         return [{"posicion": c["posicion"], "titulo": names.get(c["posicion"], c["posicion"]),
                  "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
                  # la tirada de la historia: su elemento no se enseña aquí, se destapa al entrar en el relato
@@ -1051,8 +1051,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if event == "reto":  # el obstáculo de la misión ya está en escena: el árbitro lo sabe (trials.judge)
             state["reto"] = {"paso": state.get("paso", 0), "texto": state.get("objetivo", ""), "superado": False,
                             "turno": state.get("turno", 0) + 1}
-        if event == "pasado":  # «Tu pasado» ya ha vuelto: afrontarlo en los próximos turnos da Influencia
+        if event == "pasado":  # «Lo que te pesa» ya ha vuelto: afrontarlo en los próximos turnos da Influencia
             state["pasado"] = {"turno": state.get("turno", 0) + 1, "abierto": True}
+        if event == "tentacion":  # «Lo que buscas» ya se ha puesto a prueba en esta parte
+            state["tentado"] = self._seek_part(setup_now, state)
         if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
             state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
@@ -1067,7 +1069,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     @staticmethod
     def _past_open(setup: dict, state: dict, turn: int) -> str:
-        """«Tu pasado» si acaba de volver (TurnPrompt._past_line) y aún cuenta afrontarlo en `turn`; si no, ""."""
+        """«Lo que te pesa» si acaba de volver (TurnPrompt._past_line) y aún cuenta afrontarlo en `turn`; si no, ""."""
         past = state.get("pasado") or {}
         if not past.get("abierto") or not 1 <= turn - past.get("turno", turn) <= PAST_WINDOW:
             return ""
