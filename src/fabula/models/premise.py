@@ -61,8 +61,6 @@ def choices(setup: dict, spread: list[dict], seeded: list[str]) -> str:
     from fabula.models import creatures
     if beings := creatures.line(setup):
         lines.append(beings)
-    if gone := creatures.limit(setup):  # las que quitó en las reglas
-        lines.append(gone)
     named = [elements.ELEMENTS[k][0] for k in seeded if k in elements.ELEMENTS]
     if named:
         lines.append("Elementos de la historia: " + ", ".join(named) + ".")

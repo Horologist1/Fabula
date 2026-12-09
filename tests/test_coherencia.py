@@ -52,7 +52,7 @@ def test_la_voz_va_una_sola_vez_por_turno(tmp_path):
     client = StoryClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"sobrenatural": "no", "narrador": "noir", "prosa": "elaborada", "intensidad": "intensa"})
+    controller.start_story(conv.id, ARIA | {"narrador": "noir", "prosa": "elaborada", "intensidad": "intensa"})
     play(controller, conv.id, "Empieza la historia")
     sent = "\n".join(m.content for m in client.received)
     assert sent.count(STYLE_EXAMPLES["noir"]) == 1
@@ -103,7 +103,6 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # Limpieza de la tarde del 7 dic (prompt del narrador en frases cortas, idioma, edad, fantasía, clave de la misión):
 # de 9.409 a 9.126 con estas semillas; el tope baja de 9.750 a 9.500.
 # Voz de cada personaje (7 dic): el que está en escena trae su «Habla» y una frase suya: 9.432.
-# Criaturas sobrenaturales desmarcadas por defecto (9 dic): su regla va cada turno; con ella, 9.488.
 FIXED_CHARS_MAX = 9500
 SEEDS = range(6)
 
@@ -121,7 +120,7 @@ def test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta(tmp_path):
                                     max_context_tokens=8192, stories_dir=tmp_path / f"p{seed}")
         controller.rng = random.Random(seed)
         conv = controller.create()
-        controller.start_story(conv.id, ARIA | {"sobrenatural": "no", "narrador": "noir", "prosa": "elaborada", "duracion": "larga"})
+        controller.start_story(conv.id, ARIA | {"narrador": "noir", "prosa": "elaborada", "duracion": "larga"})
         controller.create_world(conv.id)
         for i in range(10):
             play(controller, conv.id, f"Hago algo {i}")

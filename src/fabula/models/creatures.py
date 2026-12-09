@@ -6,7 +6,11 @@ El mundo las crea con sus reglas (qué pueden y qué no, sus debilidades, cómo 
 existen) y sus bandos, y lo guarda en world["criaturas"], que el narrador recibe cada turno. Los rostros que lo sean
 llevan en su aspecto lo que lo delata, y el retrato lo pinta (CREATURE_LOOKS). Si el jugador las nombra en su idea
 («una historia de vampiros»), cuentan aunque no las marque.
-Todo es inspiración: cada mundo da su versión."""
+Todo es inspiración: cada mundo da su versión.
+
+Miguel, 9 dic: sin controles de criaturas en el formulario. Si existen lo decide la fantasía (world.FANTASY) y lo que
+escriba el jugador (su idea, «¿Qué más quieres ver?», su elemento), que cuenta aquí como «sí o sí». En «Tu personaje»,
+«Qué eres» se escribe (clean)."""
 import re
 import unicodedata
 
@@ -40,49 +44,6 @@ CREATURES = {
 }
 NAMES = {key: value[0] for key, value in CREATURES.items()}  # para el formulario (lo inyecta web.index)
 
-# «Criaturas sobrenaturales» (Miguel, 9 dic), junto a la fantasía: una casilla, desmarcada por defecto; al marcarla,
-# «Todas» o lo escrito en «¿Cuáles?» (solo esas, y salen sí o sí: rule). Desmarcada: ninguna. Lo que el jugador nombre
-# en su idea o su elemento cuenta igual (manda lo escrito). La fantasía «ninguna» ya lo prohíbe todo.
-NONE_RULE = ("Sin criaturas sobrenaturales: ni monstruos, fantasmas, no muertos, espíritus, dioses ni pueblos no "
-             "humanos.")  # corta: va en casi todas las partidas, cada turno (por defecto, desmarcada)
-ONLY_RULE = "Criaturas sobrenaturales: solo {names}; ninguna otra."
-
-
-def which(setup: dict) -> str:
-    """Lo escrito en «¿Cuáles?», con la casilla marcada; "" si nada (caben todas)."""
-    return " ".join(str(setup.get("sobrenatural_cuales", "")).split())[:120] if setup.get("sobrenatural") == "sí" else ""
-
-
-def allowed(setup: dict) -> bool:
-    """Si caben criaturas sobrenaturales: con la casilla marcada (las partidas sin el campo, también)."""
-    return setup.get("sobrenatural") != "no"
-
-
-def _named(setup: dict) -> list[str]:
-    """Lo que el jugador pidió por su cuenta (en su idea, su elemento o como su personaje), en palabras."""
-    own = [CREATURES[k][0].lower() for k in wanted(setup) if k not in _which_keys(setup)]
-    you = player(setup)
-    return own + ([SINGULAR.get(you, you)] if you else [])
-
-
-def limit(setup: dict) -> str:
-    """La regla de lo sobrenatural que no existe, para el mundo y cada turno; "" si cabe todo (o la fantasía
-    «ninguna» ya lo dice). Lo que pidió el jugador por su cuenta (wanted, su personaje) sigue: manda lo escrito."""
-    if setup.get("fantasia") == "ninguna":
-        return ""
-    if own := which(setup):
-        return ONLY_RULE.format(names=", ".join([own, *_named(setup)]))
-    if not allowed(setup):
-        named = _named(setup)
-        return ONLY_RULE.format(names=", ".join(named)) if named else NONE_RULE
-    return ""
-
-
-def other_peoples(setup: dict) -> bool:
-    """Si caben otros pueblos (elfos, enanos…) entre los personajes cuando el jugador los pida (world.race_rule)."""
-    return allowed(setup)
-
-
 RULE = ("CRIATURAS que el jugador quiere sí o sí: {names}. Existen en este mundo, sea cual sea la fantasía elegida, y "
         "pesan en la trama, en las amenazas y en al menos uno de los rostros (que puede serlo, o cazarlas, o "
         "protegerlas). En criaturas, sus reglas aquí, en 2 o 3 frases: qué pueden y qué no, su debilidad, cómo se "
@@ -97,7 +58,7 @@ def _fold(text: str) -> str:
 def wanted(setup: dict) -> list[str]:
     """Las criaturas de la partida: las marcadas y las que el jugador nombra en su idea, concepto o mundo."""
     chosen = [k for k in setup.get("criaturas") or [] if k in CREATURES]
-    text = _fold(which(setup) + " " + " ".join(str(setup.get(k, "")) for k in ("concepto", "ideas", "situacion", "amenaza_vigente",
+    text = _fold(" ".join(str(setup.get(k, "")) for k in ("concepto", "ideas", "situacion", "amenaza_vigente",
                                                            "interes", "elemento_propio", "concepto_jugador",
                                                            "ideas_jugador", "situacion_jugador")))
     for key, (_, words, _, _) in CREATURES.items():
@@ -106,29 +67,19 @@ def wanted(setup: dict) -> list[str]:
     return chosen
 
 
-def _which_keys(setup: dict) -> list[str]:
-    """Las de la lista que salen en lo escrito en «¿Cuáles?»."""
-    text = _fold(which(setup))
-    return [k for k, (_, words, _, _) in CREATURES.items()
-            if text and any(re.search(r"\b" + re.escape(_fold(w)), text) for w in words)]
-
-
 def rule(setup: dict) -> str:
-    """La regla para el creador del mundo; "" sin criaturas pedidas. Lo escrito en «¿Cuáles?» va tal cual (también lo
-    que no está en la lista: dragones, sirenas…), con las ideas de las que sí están."""
-    keys, own = wanted(setup), which(setup)
-    if not keys and not own:
+    """La regla para el creador del mundo; "" sin criaturas."""
+    keys = wanted(setup)
+    if not keys:
         return ""
-    names = ([own] if own else []) + [CREATURES[k][0].lower() for k in keys if k not in _which_keys(setup)]
-    ideas = "; ".join(f"{CREATURES[k][0].lower()}: {CREATURES[k][2]}" for k in keys) or "invéntalas para este mundo"
-    return RULE.format(names=", ".join(names), ideas=ideas) + "\n"
+    return RULE.format(names=", ".join(CREATURES[k][0].lower() for k in keys),
+                       ideas="; ".join(f"{CREATURES[k][0].lower()}: {CREATURES[k][2]}" for k in keys)) + "\n"
 
 
 def line(setup: dict) -> str:
     """Para la idea central (premise.py): qué criaturas pidió el jugador."""
-    own, keys = which(setup), [k for k in wanted(setup) if k not in _which_keys(setup)]
-    names = ([own] if own else []) + [CREATURES[k][0].lower() for k in keys]
-    return ("Criaturas que quiere sí o sí: " + ", ".join(names) + ".") if names else ""
+    keys = wanted(setup)
+    return ("Criaturas que quiere sí o sí: " + ", ".join(CREATURES[k][0].lower() for k in keys) + ".") if keys else ""
 
 
 PLAYER_RULE = ("El protagonista es {what} ({ideas}; en este mundo, con sus reglas). Lo vive desde dentro: sus "
