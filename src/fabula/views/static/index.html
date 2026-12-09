@@ -165,13 +165,16 @@
         <label class="check" id="deathRow"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
-        <!-- Miguel, 9 dic: si caben y cuáles; la casilla, desmarcada por defecto, y al marcarla, todas. Lo desmarcado no
-             existe en tu mundo (creatures.allowed) -->
+        <!-- Miguel, 9 dic: desmarcada por defecto; al marcarla, «¿Cuáles?» escrito (vacío: todas). creatures.py -->
         <label class="check" id="supernaturalRow"><input type="checkbox" id="supernatural">
-          <span>Criaturas sobrenaturales <small>(pueden existir en tu mundo; desmarca las que no quieras · sin ninguna, todo es humano o natural)</small></span>
+          <span>Criaturas sobrenaturales <small>(sin marcar, todo es humano o natural; si la marcas, puedes escribir cuáles)</small></span>
         </label>
       </div>
-      <div class="genres" id="supernaturalKinds"></div>
+      <div class="row" id="supernaturalWhichRow" hidden>
+        <label><span>¿Cuáles?</span>
+          <input type="text" id="supernaturalWhich" maxlength="120" placeholder="Vacío: todas. Si escribes alguna, solo esas, y saldrán seguro (vampiros, fantasmas, un dragón…)">
+        </label>
+      </div>
       <p id="supernaturalNote" class="minor-note" hidden>Con la fantasía en «ninguna» no hay criaturas sobrenaturales.</p>
       <details class="machine" id="elementsFold">
         <summary>Elementos de la historia <small>(sorpresa: te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
@@ -180,8 +183,7 @@
           <div id="elements" class="elements-groups">
             <small>Personajes</small><div class="genres" id="elementsPeople"></div>
             <small>Giros</small><div class="genres" id="elementsTwists"></div>
-            <!-- criaturas (Miguel, 8 dic): con cualquier trama y ambientación; son del mundo, no ocupan hueco de carta -->
-            <small title="Existen en tu mundo con sus reglas, sus bandos y quién sabe de ellas. No ocupan hueco de carta">Criaturas <span class="free-slot">(no ocupan hueco)</span></small><div class="genres" id="creatures"></div>
+            <!-- las criaturas «sí o sí» (8 dic) se piden ahora en «¿Cuáles?», en las reglas (Miguel, 9 dic) -->
             <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
             <small title="Escrito por ti: llega en una misión concreta, con su carta">El tuyo</small>
             <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
@@ -299,9 +301,7 @@
         <!-- opcional y escondido (Miguel, 9 dic): por defecto, humano -->
         <details class="pc-creature" id="pcCreatureBox">
           <summary>¿No eres humano?</summary>
-          <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
-          <!-- «Otra» (Miguel, 9 dic): un hueco para escribirla (un elfo, una sirena…) -->
-          <label id="pcCreatureOtherRow" hidden><span>Escríbela</span><input type="text" id="pcCreatureOther" maxlength="60" placeholder="Por ejemplo: una sirena, un elfo, un gólem…"></label>
+          <label title="Lo que quieras: el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><input type="text" id="pcCreature" maxlength="60" placeholder="Vacío: humano. Por ejemplo: un vampiro, una sirena, un elfo…"></label>
         </details>
       </section>
       <div class="persona-pick" id="personaPick">
@@ -430,7 +430,7 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/], TAROT = {/*tarot*/};
-  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/], CREATURES = {/*criaturas*/}, SUPERNATURAL = {/*sobrenaturales*/};
+  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/], CREATURES = {/*criaturas*/};
 </script>
 <script src="/static/fabula.js"></script>
 </body>

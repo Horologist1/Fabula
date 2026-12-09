@@ -134,9 +134,11 @@ class StorySetup(BaseModel):
     tono: str = Field(default="", max_length=condense.LONG)  # detalles y estilo, con sus palabras
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
-    # «Criaturas sobrenaturales» en las reglas (creatures.allowed): si caben (no por defecto, Miguel 9 dic) y cuáles
+    # «Criaturas sobrenaturales» en las reglas (creatures.py): si caben (no por defecto, Miguel 9 dic) y, escrito,
+    # cuáles (vacío: todas). La lista de tipos solo la mandaban las versiones del primer día
     sobrenatural: Literal["sí", "no"] = "no"
-    sobrenatural_tipos: list[Literal[tuple(creatures.KINDS)]] = Field(default=list(creatures.KINDS), max_length=len(creatures.KINDS))
+    sobrenatural_cuales: str = Field(default="", max_length=120)
+    sobrenatural_tipos: list[Literal[tuple(creatures.KINDS)]] = Field(default=[], max_length=len(creatures.KINDS))
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     narrador: Literal["clásico", "noir", "bardo", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
     prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
@@ -511,7 +513,6 @@ def index():
     html = html.replace("{/*elementos*/}", json.dumps(elements.NAMES, ensure_ascii=False), 1)  # una sola lista
     html = html.replace("[/*personajes*/]", json.dumps(list(elements.CHARACTERS)), 1)  # los de personaje, aparte
     html = html.replace("{/*criaturas*/}", json.dumps(creatures.NAMES, ensure_ascii=False), 1)
-    html = html.replace("{/*sobrenaturales*/}", json.dumps(creatures.KINDS, ensure_ascii=False), 1)
     html = html.replace("{/*tarot*/}", json.dumps(tarot.glossary(), ensure_ascii=False), 1)
     html = html.replace("[/*personalidades*/]", json.dumps(persona.options(), ensure_ascii=False), 1)
     for name in ("fabula.css", "fabula.js"):  # con su fecha: tras actualizar, la ventana no se queda con el viejo

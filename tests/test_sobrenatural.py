@@ -59,7 +59,7 @@ def test_la_regla_llega_a_cada_turno_y_se_guarda(tmp_path):
 def test_el_formulario_viene_sin_criaturas_y_las_partidas_de_antes_con_todas():
     from fabula.views.web import StorySetup
     s = StorySetup()  # Miguel, 9 dic: «por defecto off»; al marcarla, todas
-    assert s.sobrenatural == "no" and s.sobrenatural_tipos == ALL
+    assert s.sobrenatural == "no" and s.sobrenatural_cuales == "" and s.sobrenatural_tipos == []
     assert creatures.allowed(s.model_dump()) == [] and creatures.limit(s.model_dump()) == creatures.NONE_RULE
     assert creatures.allowed({"sobrenatural": ""}) == ALL  # historia.md de antes de la casilla
 
@@ -68,3 +68,30 @@ def test_el_retrato_y_el_narrador_entienden_una_criatura_escrita():
     assert "a selkie" in creatures.look({}, "", "a selkie")
     assert "un gólem" in creatures.player_rule({"criatura": "un gólem"})
     assert creatures.clean("  Otra ") == "" and creatures.clean("Humano") == ""
+
+
+def test_cuales_escrito_solo_esas_y_salen_si_o_si():
+    setup = {"sobrenatural": "sí", "sobrenatural_cuales": "vampiros y dragones"}
+    assert creatures.limit(setup) == "Criaturas sobrenaturales: solo vampiros y dragones; ninguna otra."
+    assert "vampiros y dragones" in creatures.rule(setup) and "beben sangre" in creatures.rule(setup)
+    assert creatures.line(setup) == "Criaturas que quiere sí o sí: vampiros y dragones."
+    assert creatures.limit({"sobrenatural": "sí"}) == "" and creatures.rule({"sobrenatural": "sí"}) == ""  # vacío: todas
+    assert creatures.which({"sobrenatural": "no", "sobrenatural_cuales": "hadas"}) == ""  # desmarcada: no cuenta
+
+
+def test_desmarcada_pero_lo_escrito_en_la_idea_manda():
+    setup = {"sobrenatural": "no", "concepto": "una historia de fantasmas"}
+    assert creatures.limit(setup) == "Criaturas sobrenaturales: solo fantasmas; ninguna otra."
+
+
+def test_que_eres_escrito_reconoce_las_de_la_lista():
+    assert creatures.clean("un vampiro") == "vampiros" and creatures.clean("Hadas") == "hadas"
+    assert creatures.clean("una sirena") == "una sirena"
+
+
+def test_cuales_se_guarda(tmp_path):
+    controller, _ = make(tmp_path, StoryClient([]))
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"sobrenatural": "sí", "sobrenatural_cuales": "brujas"})
+    loaded = controller.story(conv.id).load_setup()
+    assert loaded["sobrenatural_cuales"] == "brujas" and "solo brujas" in creatures.limit(loaded)

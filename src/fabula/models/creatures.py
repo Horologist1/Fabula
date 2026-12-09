@@ -40,48 +40,64 @@ CREATURES = {
 }
 NAMES = {key: value[0] for key, value in CREATURES.items()}  # para el formulario (lo inyecta web.index)
 
-# «Criaturas sobrenaturales» en las reglas del juego (Miguel, 9 dic): una casilla y, si está marcada, cuáles pueden
-# existir (la casilla, desmarcada por defecto; al marcarla, todas). Es un permiso, no un «sí o sí»: lo desmarcado no sale ni como amenaza ni como rostro.
-# Son las de arriba más tres grupos amplios, para que la regla cubra todo lo sobrenatural. Lo escrito por el jugador
-# (su idea, su elemento) manda, como en el resto del formulario. La fantasía «ninguna» ya lo prohíbe todo.
+# «Criaturas sobrenaturales» en las reglas del juego (Miguel, 9 dic): una casilla, desmarcada por defecto, y al
+# marcarla un hueco «¿Cuáles?». Vacío: caben todas. Escrito: solo esas, y salen sí o sí (rule). Desmarcada: ninguna.
+# Lo que el jugador nombre en su idea o su elemento cuenta igual (manda lo escrito). La fantasía «ninguna» ya lo
+# prohíbe todo. Las partidas del primer día guardaron una lista de tipos (sobrenatural_tipos): siguen valiendo.
 KINDS = NAMES | {"monstruos": "Monstruos y bestias", "espiritus": "Dioses y espíritus", "pueblos": "Otros pueblos"}
 KIND_TEXT = {"monstruos": "monstruos, dragones y bestias mágicas", "espiritus": "dioses, espíritus y ángeles",
              "pueblos": "pueblos no humanos (elfos, enanos, orcos…)"}
 NONE_RULE = ("Sin criaturas sobrenaturales: ni monstruos, fantasmas, no muertos, espíritus, dioses ni pueblos no "
-             "humanos.")  # corta: ahora va en casi todas las partidas, cada turno (por defecto, desmarcada)
-SOME_RULE = "No existen en este mundo (regla del jugador): {names}. Nadie lo es, tampoco una amenaza."
+             "humanos.")  # corta: va en casi todas las partidas, cada turno (por defecto, desmarcada)
+ONLY_RULE = "Criaturas sobrenaturales: solo {names}; ninguna otra."
+SOME_RULE = "No existen en este mundo (regla del jugador): {names}. Nadie lo es, tampoco una amenaza."  # las de tipos
+
+
+def which(setup: dict) -> str:
+    """Lo escrito en «¿Cuáles?», con la casilla marcada; "" si nada (caben todas)."""
+    return " ".join(str(setup.get("sobrenatural_cuales", "")).split())[:120] if setup.get("sobrenatural") == "sí" else ""
 
 
 def allowed(setup: dict) -> list[str]:
-    """Las criaturas sobrenaturales que pueden existir. Partidas de antes de la casilla («sobrenatural» vacío): todas."""
+    """Los tipos de criatura que pueden existir: todos, salvo con la casilla desmarcada (ninguno) o en las partidas
+    que guardaron una lista de tipos. Lo escrito en «¿Cuáles?» lo limita limit(), en palabras."""
     if setup.get("sobrenatural") == "no":
         return []
-    if setup.get("sobrenatural") != "sí":
+    if setup.get("sobrenatural") != "sí" or not setup.get("sobrenatural_tipos"):
         return list(KINDS)
-    return [k for k in setup.get("sobrenatural_tipos") or [] if k in KINDS]
+    return [k for k in setup["sobrenatural_tipos"] if k in KINDS]
 
 
 def _kind_text(key: str) -> str:
     return KIND_TEXT.get(key) or KINDS[key].lower()
 
 
+def _named(setup: dict) -> list[str]:
+    """Lo que el jugador pidió por su cuenta (en su idea, su elemento o como su personaje), en palabras."""
+    own = [CREATURES[k][0].lower() for k in wanted(setup) if k not in _which_keys(setup)]
+    you = player(setup)
+    return own + ([SINGULAR.get(you, you)] if you else [])
+
+
 def limit(setup: dict) -> str:
-    """La regla de las criaturas que no existen, para el mundo y cada turno; "" si no se ha quitado ninguna (o la
-    fantasía «ninguna» ya lo dice). Las que el jugador pidió (wanted) siguen: lo escrito manda."""
+    """La regla de lo sobrenatural que no existe, para el mundo y cada turno; "" si cabe todo (o la fantasía
+    «ninguna» ya lo dice). Lo que pidió el jugador por su cuenta (wanted, su personaje) sigue: manda lo escrito."""
     if setup.get("fantasia") == "ninguna":
         return ""
+    if own := which(setup):
+        return ONLY_RULE.format(names=", ".join([own, *_named(setup)]))
+    if setup.get("sobrenatural") == "no":
+        named = _named(setup)
+        return ONLY_RULE.format(names=", ".join(named)) if named else NONE_RULE
     keep = set(allowed(setup)) | set(wanted(setup)) | {player(setup)}
     gone = [k for k in KINDS if k not in keep]
-    if not gone:
-        return ""
-    if len(gone) == len(KINDS):
-        return NONE_RULE
-    return SOME_RULE.format(names=", ".join(_kind_text(k) for k in gone))
+    return SOME_RULE.format(names=", ".join(_kind_text(k) for k in gone)) if gone else ""
 
 
 def other_peoples(setup: dict) -> bool:
     """Si caben otros pueblos (elfos, enanos…) entre los personajes cuando el jugador los pida (world.race_rule)."""
     return "pueblos" in allowed(setup)
+
 
 RULE = ("CRIATURAS que el jugador quiere sí o sí: {names}. Existen en este mundo, sea cual sea la fantasía elegida, y "
         "pesan en la trama, en las amenazas y en al menos uno de los rostros (que puede serlo, o cazarlas, o "
@@ -97,7 +113,7 @@ def _fold(text: str) -> str:
 def wanted(setup: dict) -> list[str]:
     """Las criaturas de la partida: las marcadas y las que el jugador nombra en su idea, concepto o mundo."""
     chosen = [k for k in setup.get("criaturas") or [] if k in CREATURES]
-    text = _fold(" ".join(str(setup.get(k, "")) for k in ("concepto", "ideas", "situacion", "amenaza_vigente",
+    text = _fold(which(setup) + " " + " ".join(str(setup.get(k, "")) for k in ("concepto", "ideas", "situacion", "amenaza_vigente",
                                                            "interes", "elemento_propio", "concepto_jugador",
                                                            "ideas_jugador", "situacion_jugador")))
     for key, (_, words, _, _) in CREATURES.items():
@@ -108,19 +124,29 @@ def wanted(setup: dict) -> list[str]:
     return [k for k in chosen if k in ok or k not in marked]
 
 
+def _which_keys(setup: dict) -> list[str]:
+    """Las de la lista que salen en lo escrito en «¿Cuáles?»."""
+    text = _fold(which(setup))
+    return [k for k, (_, words, _, _) in CREATURES.items()
+            if text and any(re.search(r"\b" + re.escape(_fold(w)), text) for w in words)]
+
+
 def rule(setup: dict) -> str:
-    """La regla para el creador del mundo; "" sin criaturas."""
-    keys = wanted(setup)
-    if not keys:
+    """La regla para el creador del mundo; "" sin criaturas pedidas. Lo escrito en «¿Cuáles?» va tal cual (también lo
+    que no está en la lista: dragones, sirenas…), con las ideas de las que sí están."""
+    keys, own = wanted(setup), which(setup)
+    if not keys and not own:
         return ""
-    return RULE.format(names=", ".join(CREATURES[k][0].lower() for k in keys),
-                       ideas="; ".join(f"{CREATURES[k][0].lower()}: {CREATURES[k][2]}" for k in keys)) + "\n"
+    names = ([own] if own else []) + [CREATURES[k][0].lower() for k in keys if k not in _which_keys(setup)]
+    ideas = "; ".join(f"{CREATURES[k][0].lower()}: {CREATURES[k][2]}" for k in keys) or "invéntalas para este mundo"
+    return RULE.format(names=", ".join(names), ideas=ideas) + "\n"
 
 
 def line(setup: dict) -> str:
     """Para la idea central (premise.py): qué criaturas pidió el jugador."""
-    keys = wanted(setup)
-    return ("Criaturas que quiere sí o sí: " + ", ".join(CREATURES[k][0].lower() for k in keys) + ".") if keys else ""
+    own, keys = which(setup), [k for k in wanted(setup) if k not in _which_keys(setup)]
+    names = ([own] if own else []) + [CREATURES[k][0].lower() for k in keys]
+    return ("Criaturas que quiere sí o sí: " + ", ".join(names) + ".") if names else ""
 
 
 PLAYER_RULE = ("El protagonista es {what} ({ideas}; en este mundo, con sus reglas). Lo vive desde dentro: sus "
@@ -137,7 +163,13 @@ OWN_IDEAS = "lo que sea en este mundo: sus poderes, sus límites y lo que la del
 def clean(text: str) -> str:
     """Lo que eres, tal cual se guarda: la clave de una de la lista o lo escrito en «Otra», en una línea."""
     text = " ".join(str(text or "").split())[:60]
-    return "" if _fold(text) in ("", "humano", "humana", "otra") else text
+    if _fold(text) in ("", "humano", "humana", "otra"):
+        return ""
+    # el nombre de una de la lista («Vampiros», «un vampiro»): su clave, con sus ideas y su aspecto en el retrato
+    for key in CREATURES:
+        if _fold(text) in (key, _fold(NAMES[key]), _fold(SINGULAR[key])):
+            return key
+    return text
 
 
 def player(setup: dict) -> str:

@@ -545,77 +545,34 @@ chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], 
 // servir la página (elements.NAMES), así solo se escribe en un sitio
 chips($("elementsPeople"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => ELEMENT_PEOPLE.includes(k)), []);
 chips($("elementsTwists"), "checkbox", "element", Object.keys(ELEMENTS).filter((k) => !ELEMENT_PEOPLE.includes(k)), []);
-chips($("creatures"), "checkbox", "creature", Object.keys(CREATURES), []);
-$("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value] || CREATURES[l.firstChild.value]; });
-const pickedCreatures = () => [...storyForm.querySelectorAll('input[name="creature"]:checked')].map((i) => i.value);
-// «Criaturas sobrenaturales» en las reglas (Miguel, 9 dic): la casilla (desmarcada por defecto) y cuáles, todas al marcarla. Lo desmarcado
-// no se puede pedir «sí o sí» ni ser en «Tu personaje»; con la fantasía en «ninguna», no hay ninguna (creatures.py)
-chips($("supernaturalKinds"), "checkbox", "supernaturalKind", Object.keys(SUPERNATURAL), Object.keys(SUPERNATURAL));
-$("supernaturalKinds").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = SUPERNATURAL[l.firstChild.value]; });
-{  // «Todas» delante, con otro color: marca o quita todas de una vez
-  const label = el("label", "all-chip"), input = document.createElement("input");
-  input.type = "checkbox"; input.id = "supernaturalAll"; input.defaultChecked = true;
-  label.append(input, "Todas");
-  $("supernaturalKinds").prepend(label);
-}
-const kindBoxes = () => [...storyForm.querySelectorAll('input[name="supernaturalKind"]')];
-const allowedKinds = () => (picked("fantasy", "contenida") === "ninguna" || !$("supernatural").checked) ? []
-  : kindBoxes().filter((i) => i.checked).map((i) => i.value);
+$("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value]; });
+// «Criaturas sobrenaturales» en las reglas (Miguel, 9 dic): desmarcada por defecto; al marcarla, «¿Cuáles?» escrito
+// (vacío: todas; escritas: solo esas, y salen sí o sí). Con la fantasía en «ninguna», no hay ninguna (creatures.py)
+const supernaturalOn = () => picked("fantasy", "contenida") !== "ninguna" && $("supernatural").checked;
 function showSupernatural() {
   const none = picked("fantasy", "contenida") === "ninguna";
   $("supernatural").disabled = none;
   $("supernaturalNote").hidden = !none;
-  $("supernaturalKinds").hidden = none || !$("supernatural").checked;
-  $("supernaturalAll").checked = kindBoxes().every((i) => i.checked);
-  const ok = allowedKinds();
-  storyForm.querySelectorAll('input[name="creature"]').forEach((i) => {
-    i.disabled = !ok.includes(i.value);
-    if (i.disabled) i.checked = false;
-  });
+  $("supernaturalWhichRow").hidden = !supernaturalOn();
 }
-$("supernatural").addEventListener("change", () => {  // al volver a marcarla sin ninguna, todas otra vez
-  if ($("supernatural").checked && !kindBoxes().some((i) => i.checked)) kindBoxes().forEach((i) => { i.checked = true; });
-  showSupernatural();
-});
-$("supernaturalKinds").addEventListener("change", (e) => {  // sin ninguna marcada, es lo mismo que desmarcar la casilla
-  if (e.target.id === "supernaturalAll") kindBoxes().forEach((i) => { i.checked = e.target.checked; });
-  if (!kindBoxes().some((i) => i.checked)) $("supernatural").checked = false;
-  showSupernatural();
-});
+$("supernatural").addEventListener("change", showSupernatural);
 $("fantasy").addEventListener("change", showSupernatural);
-// «Qué eres» en «Tu personaje» (Miguel, 9 dic): humano o una criatura; primero las que marcaste en el formulario
-const supernaturalLabel = (s) => {  // para el resumen: «Todas», «No» o cuáles
-  const ok = supernaturalOf(s);
-  return !ok.length ? "No" : ok.length === Object.keys(SUPERNATURAL).length ? "Todas" : ok.map((k) => SUPERNATURAL[k]).join(", ");
-};
-// como creatures.allowed: las partidas de antes de la casilla, todas
-const supernaturalOf = (setup) => setup?.fantasia === "ninguna" || setup?.sobrenatural === "no" ? []
-  : setup?.sobrenatural === "sí" ? setup.sobrenatural_tipos || [] : Object.keys(SUPERNATURAL);
+// las partidas del primer día guardaron una lista de tipos: en palabras (sus claves son las de creatures.KINDS)
+const KIND_NAMES = { monstruos: "monstruos y bestias", espiritus: "dioses y espíritus", pueblos: "otros pueblos" };
+const oldKinds = (s) => (s.sobrenatural_tipos || []).length && s.sobrenatural_tipos.length < 11
+  ? s.sobrenatural_tipos.map((k) => (CREATURES[k] || KIND_NAMES[k] || k).toLowerCase()).join(", ") : "";
+const supernaturalLabel = (s) => s.fantasia === "ninguna" || s.sobrenatural === "no" ? "No"  // para el resumen
+  : s.sobrenatural_cuales || oldKinds(s) || "Todas";
+// «Qué eres» en «Tu personaje» (Miguel, 9 dic): escrito, y solo si caben criaturas (las partidas de antes, sí)
 function showPcCreatures() {
-  const box = inWorld("pcCreature"), now = pcCreatureValue(), marked = lastSetup?.criaturas || [];
-  const ok = supernaturalOf(lastSetup);  // solo las que permiten las reglas, y las que pidió «sí o sí»
-  // sin criaturas sobrenaturales (Miguel, 9 dic), ni se ofrece: eres humano
-  inWorld("pcCreatureBox").hidden = !ok.length && !marked.length;
-  const keys = [...marked, ...Object.keys(CREATURES).filter((k) => !marked.includes(k) && ok.includes(k))];
-  const option = (value, text) => { const o = el("option", null, text); o.value = value; return o; };
-  box.replaceChildren(option("", "Humano"), ...keys.map((k) => option(k, CREATURES[k])), option("otra", "Otra (escríbela)"));
-  setPcCreature(CREATURES[now] && !keys.includes(now) ? "" : now);  // una que ya no está permitida: humano
+  const off = lastSetup?.fantasia === "ninguna" || lastSetup?.sobrenatural === "no";
+  inWorld("pcCreatureBox").hidden = off && !(lastSetup?.criaturas || []).length;
 }
-// lo que eres: una de la lista o lo escrito en «Otra»; humano ("") si no se ofrece
-function pcCreatureValue() {
-  if (inWorld("pcCreatureBox").hidden) return "";
-  const v = inWorld("pcCreature").value;
-  return v === "otra" ? inWorld("pcCreatureOther").value.trim() : v;
+const pcCreatureValue = () => inWorld("pcCreatureBox").hidden ? "" : inWorld("pcCreature").value.trim();
+function setPcCreature(value) {  // las de la lista se guardan por su clave («vampiros»): se ve su nombre
+  inWorld("pcCreature").value = CREATURES[value] || value || "";
+  if (value) inWorld("pcCreature").closest("details").open = true;  // si ya eres otra cosa, que se vea
 }
-function setPcCreature(value) {
-  const box = inWorld("pcCreature"), listed = [...box.options].some((o) => o.value === value && value !== "otra");
-  box.value = listed ? value : value ? "otra" : "";
-  inWorld("pcCreatureOther").value = listed ? "" : value;
-  showPcCreatureOther();
-  if (value) box.closest("details").open = true;  // si ya eres otra cosa, que se vea
-}
-function showPcCreatureOther() { inWorld("pcCreatureOtherRow").hidden = inWorld("pcCreature").value !== "otra"; }
-inWorld("pcCreature").addEventListener("change", showPcCreatureOther);
 
 // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
 let genreOrder = [];
@@ -708,8 +665,8 @@ storyForm.addEventListener("submit", async (e) => {
     registro: pickedRegister(), tono: $("tone").value.trim(),
     intensidad: picked("intensity", "media"),
     fantasia: picked("fantasy", "contenida"),
-    sobrenatural: allowedKinds().length ? "sí" : "no",
-    sobrenatural_tipos: allowedKinds(),
+    sobrenatural: supernaturalOn() ? "sí" : "no",
+    sobrenatural_cuales: supernaturalOn() ? $("supernaturalWhich").value.trim() : "",
     ritmo: picked("rhythm", "equilibrado"),
     comienzo: "sorpresa",
     narrador: picked("narrator", "clásico"),
@@ -719,7 +676,7 @@ storyForm.addEventListener("submit", async (e) => {
     elementos_modo: "tirada",
     elementos: isFree() ? [] : [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     elemento_propio: ownElement(),
-    criaturas: pickedCreatures(),
+    criaturas: [],  // las «sí o sí» van ahora en «¿Cuáles?»
     concepto: $("concept").value.trim(),
     ideas: $("ownIdeas").value.trim(),
     ...formStory,
@@ -1076,10 +1033,9 @@ function collectStoryForm() {
 }
 function applyStoryForm(data) {
   // configuraciones guardadas antes de la casilla: entonces cabían todas (como creatures.allowed con las partidas)
-  if (data.campos && !("supernatural" in data.campos)) {
-    $("supernatural").checked = true;
-    kindBoxes().forEach((i) => { i.checked = true; });
-  }
+  if (data.campos && !("supernatural" in data.campos)) $("supernatural").checked = true;
+  const kinds = data.opciones?.supernaturalKind;  // las del primer día, con la lista de tipos: en palabras
+  if (kinds && !("supernaturalWhich" in (data.campos || {}))) $("supernaturalWhich").value = oldKinds({ sobrenatural_tipos: kinds });
   for (const [id, value] of Object.entries(data.campos || {})) {
     const e = storyForm.querySelector("#" + CSS.escape(id));
     if (!e || e.type === "file" || PRESET_SKIP.includes(id)) continue;
@@ -1097,7 +1053,7 @@ function applyStoryForm(data) {
     if ([...d.querySelectorAll("input, textarea")].some((i) => (i.type === "checkbox" ? i.checked  // las de opción siempre traen una
                                                                 : i.type !== "radio" && i.value.trim()))) d.open = true;
   });
-  showSupernatural();  // la casilla y sus tipos, y qué criaturas «sí o sí» se pueden marcar
+  showSupernatural();  // la casilla y «¿Cuáles?»
   formStory = { ...(data.tirada || {}) }; formSpread = [];  // la tirada solo viene en la de una partida empezada; si no, huecos vacíos
   showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance(); showCounts();
   drawStory(false);
@@ -1230,6 +1186,7 @@ function setupToStoryPreset(h) {
     wSituation: h.situacion || "", wThreat: h.amenaza_vigente || "", ownIdeas: h.ideas || "", ownElement: h.elemento_propio || "",
     mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
     supernatural: h.sobrenatural !== "no",  // las partidas de antes de la casilla (vacío): todas
+    supernaturalWhich: h.sobrenatural_cuales || oldKinds(h),
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
     suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
     obsession: (h.obsesion || "nunca") !== "nunca",  // las de antes con «a veces», marcada
@@ -1240,7 +1197,6 @@ function setupToStoryPreset(h) {
     narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"], prose: [h.prosa || "equilibrada"],
     intensity: [h.intensidad || "media"], fantasy: [h.fantasia || "contenida"], rhythm: [h.ritmo || "equilibrado"],
     duration: [yes(h.libre) ? "libre" : h.duracion || "media"], 
-    supernaturalKind: h.sobrenatural === "sí" ? h.sobrenatural_tipos || [] : Object.keys(SUPERNATURAL),
     genre: known, setting: places.filter((g) => SETTINGS.includes(g)), element: h.elementos || [],
   };
   const tirada = Object.fromEntries(Object.entries(h).filter(([k, v]) => /^carta_\d+$/.test(k) && v));
