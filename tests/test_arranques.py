@@ -128,3 +128,14 @@ def test_el_prologo_juega_tu_primera_carta():
          mock.patch.object(elements, "from_spread", lambda *a, **k: []):
         steps, _ = TurnPrompt._deal_steps(fake, {"mundo": {}}, new_decks(random.Random(2)), [])
     assert steps[0]["carta"] == "La Torre" and steps[1]["carta"] == "La Torre"  # el detonante abre y lanza la 1.ª misión
+
+
+def test_el_detonante_empuja_el_arranque():
+    """Miguel, 9 dic: la primera carta de tu tirada pesa un poco en el sorteo (no decide)."""
+    assert starts.card_favorites({"carta": "El Loco", "invertida": False}) >= {"forastero", "encargo"}
+    assert starts.card_favorites({"carta": "Tres de Bastos", "invertida": True}) >= {"accion", "grupo", "solo"}
+    assert starts.card_favorites(None) == set()
+    plain = starts.weights({}, "aventura")
+    assert starts.weights({}, "aventura", card={"carta": "El Loco", "invertida": False})["forastero"] > plain["forastero"]
+    # La Luna no trae despertar donde no va (acogedor)
+    assert "despertar" not in starts.weights({}, "cozy", card={"carta": "La Luna", "invertida": True})

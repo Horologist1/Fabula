@@ -203,6 +203,28 @@ ELEMENT_FAVORITES = {
     "rival": ("publico",), "objeto": ("encargo",), "aliado": ("forastero",), "traicion": ("grupo",),
     "mentor": ("rutina", "grupo"), "profecia": ("publico", "regreso"),
 }
+# la primera carta de tu tirada, el detonante, empuja un poco (Miguel, 9 dic): x1.5 a lo que sugiere su palo o su
+# arcano y su orientación (del derecho, una oportunidad; invertida, una desgracia). No decide: sigue siendo un sorteo
+SUIT_FAVORITES = {"Bastos": ("accion", "grupo"), "Copas": ("rutina", "grupo", "regreso"),
+                  "Espadas": ("encargo", "publico", "solo"), "Oros": ("encargo", "rutina", "forastero")}
+MAJOR_FAVORITES = {"El Loco": ("forastero",), "El Carro": ("accion",), "El Ermitaño": ("solo",),
+                   "La Luna": ("despertar",), "El Juicio": ("publico",), "La Rueda de la Fortuna": ("regreso",),
+                   "La Torre": ("accion", "solo"), "Los Enamorados": ("rutina",), "El Sol": ("grupo",),
+                   "El Emperador": ("encargo",), "El Mundo": ("regreso",)}
+UPRIGHT_FAVORITES = ("encargo", "forastero", "regreso")
+REVERSED_FAVORITES = ("solo", "accion", "despertar")
+
+
+def card_favorites(card: dict | None) -> set[str]:
+    """Los arranques que sugiere la carta del detonante (ver SUIT_FAVORITES); vacío sin carta."""
+    if not card or not card.get("carta"):
+        return set()
+    name = card["carta"]
+    found = set(MAJOR_FAVORITES.get(name, ()))
+    found |= {k for suit, keys in SUIT_FAVORITES.items() if name.endswith(" de " + suit) for k in keys}
+    return found | set(REVERSED_FAVORITES if card.get("invertida") else UPRIGHT_FAVORITES)
+
+
 # solo salen al azar si la trama o la ambientación los tiene de favoritos: desorientan, no le van a cualquiera
 ONLY_FAVORITE = ("despertar",)
 RECENT_KEEP = 3   # arranques guardados de las últimas partidas
@@ -231,11 +253,12 @@ def settings_of(setup: dict) -> list[str]:
     return found
 
 
-def weights(setup: dict, plot: str, elements=(), following: bool = False) -> dict[str, float]:
+def weights(setup: dict, plot: str, elements=(), following: bool = False, card: dict | None = None) -> dict[str, float]:
     """Lo que pesa cada arranque en el sorteo (ver FAVORITES): {clave: peso}, sin los que no van. `following`: la
-    siguiente aventura en el mismo mundo (sin NEXT_BANNED; NEXT_FAVORITES pesan x1.5)."""
+    siguiente aventura en el mismo mundo (sin NEXT_BANNED; NEXT_FAVORITES pesan x1.5). `card`: el detonante."""
     second = [p for p in setup.get("trama") or [] if p != plot][:1]
     settings = settings_of(setup)
+    drawn = card_favorites(card)
     liked = set(FAVORITES.get(plot, ())) | {k for s in settings for k in SETTING_FAVORITES[s]}
     banned = set(CLASHES.get(plot, ())) | {k for s in settings for k in SETTING_CLASHES.get(s, ())}
     banned |= set(NEXT_BANNED) if following else set()
@@ -248,17 +271,19 @@ def weights(setup: dict, plot: str, elements=(), following: bool = False) -> dic
         w *= 2 if any(key in SETTING_FAVORITES[s] for s in settings) else 1
         w *= 1.5 if any(key in ELEMENT_FAVORITES.get(e, ()) for e in elements) else 1
         w *= 1.5 if following and key in NEXT_FAVORITES else 1
+        w *= 1.5 if key in drawn else 1
         found[key] = w
     # una trama y una ambientación que no dejan nada: mejor sin prohibiciones que sin arranque
     return {k: w for k, w in found.items() if k not in banned} or found
 
 
-def choose(setup: dict, plot: str, rng=random, avoid=(), elements=(), following: bool = False) -> str:
+def choose(setup: dict, plot: str, rng=random, avoid=(), elements=(), following: bool = False,
+           card: dict | None = None) -> str:
     """El arranque de este mundo: el que se pidió (setup "comienzo") o uno sorteado según la trama, la ambientación y
     los elementos marcados (ver weights), sin los de `avoid` (los últimos) salvo que no quede otro."""
     if setup.get("comienzo") in TYPES:
         return setup["comienzo"]
-    found = weights(setup, plot, elements, following)
+    found = weights(setup, plot, elements, following, card)
     avoid = list(avoid)
     liked = [k for k in FAVORITES.get(plot, ()) if k in found]
     if liked and all(k in avoid for k in liked):  # sin repetir, pero sin quedarse sin los de la trama (acogedor:
