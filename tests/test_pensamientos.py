@@ -57,3 +57,16 @@ def test_deja_asomar_lo_que_oculta_solo_tras_varias_escenas_y_no_seguido():
     thoughts.done(state, a, 10)
     assert not thoughts.ask(c, state, 12, 4, False, Always()).hides  # hace poco que dejó asomar algo
     assert state["pensado"]["Iria"] == 10 and state["ultimo_pensamiento"] == 10
+
+
+def test_el_pensamiento_se_lee_entero_aunque_se_alargue():
+    """Miguel, 9 dic: «no se llegan a leer todos los pensamientos». Se cortaban a 25 palabras con «…»."""
+    from fabula.models import analyst
+    largo = ("No sé por qué ha vuelto a mirarme así, como si supiera lo que guardo en el cajón de la cocina "
+             "desde que murió mi hermano, y eso me asusta más que cualquier lobo del bosque.")
+    assert len(largo.split()) > 25
+    got = analyst.parse({"pensamiento": {"tono": "-", "texto": largo}}, "Mira").thought
+    assert got == ("-", largo)
+    enorme = " ".join(["Tengo miedo de lo que dirá mañana."] * 12)
+    text = analyst.parse({"pensamiento": {"tono": "=", "texto": enorme}}, "Mira").thought[1]
+    assert text.endswith(".") and "…" not in text and len(text.split()) <= analyst.THOUGHT_WORDS

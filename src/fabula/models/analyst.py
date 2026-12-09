@@ -11,7 +11,7 @@ from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import relics
 from fabula.models.thoughts import ThoughtAsk, rule as thought_rule
 
-THOUGHT_WORDS = 25
+THOUGHT_WORDS = 45   # tope de seguridad: se pide menos de 20, pero si se pasa se corta en frase entera, sin «…»
 CHRONICLE_WORDS = 20
 GOAL_WORDS = 18
 THEME_WORDS = 14
@@ -226,7 +226,7 @@ def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
                             "hacia_ti": {k.lower(): v for k, v in towards.items() if v in ("+", "-")}})
     thought = None
     raw = data.get("pensamiento") or {}
-    if thinker and isinstance(raw, dict) and (text := _cut(raw.get("texto", ""), THOUGHT_WORDS)):
+    if thinker and isinstance(raw, dict) and (text := _whole_cut(raw.get("texto", ""), THOUGHT_WORDS)):
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
     return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
