@@ -2279,6 +2279,7 @@ let portraitsOn = false, painting = false, portraitsPending = false;
 async function paintPortraits() {
   if (!portraitsOn || painting || currentId === null) return;
   painting = true;
+  $("paintNotice").hidden = false;
   const busy = "Pintando retratos… Aparecerán en «En escena» y en las fichas cuando estén listos; mientras, puedes seguir.";
   const note = bubble("note", busy);
   const started = Date.now();
@@ -2298,6 +2299,7 @@ async function paintPortraits() {
   } finally {
     clearInterval(timer);
     painting = false;
+    $("paintNotice").hidden = true;
   }
 }
 

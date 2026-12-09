@@ -880,3 +880,10 @@ aside #deleteAll:hover { color: #9b2c1f; }
 #log .assistant.waiting { font-style: italic; color: var(--muted); animation: narrator-wait 2.4s ease-in-out infinite; }
 @keyframes narrator-wait { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { #log .assistant.waiting { animation: none; } }
+/* aviso fijo encima de la caja de escribir mientras se pintan retratos */
+.paint-notice { width: 100%; max-width: calc(860px * var(--fs, 1) - 32px); margin: 6px auto 0; padding: 6px 14px; box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--alt) 55%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--alt) 6%, transparent); color: var(--muted); font-size: .8125rem; font-style: italic;
+  animation: narrator-wait 2.4s ease-in-out infinite; }
+.paint-notice[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .paint-notice { animation: none; } }
