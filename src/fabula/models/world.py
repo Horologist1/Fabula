@@ -217,6 +217,15 @@ def needs_cause(setup: dict) -> bool:
             or any("postapocal" in _fold(str(a)) for a in setup.get("ambientacion") or []))
 
 
+START_KEYS = ("objetivo", "motivo", "ubicacion", "partida")
+# De dónde parte el protagonista (Miguel, 9 dic: «que el prólogo te dé algo más de contexto; si eres un recién llegado,
+# si vives aquí, qué estabas haciendo»). El tipo de arranque (starts.py) dice qué tiene que contar sobre todo
+PARTIDA_RULE = ("partida: de dónde parte el protagonista, hablándole de tú, en 1 o 2 frases (menos de 35 palabras) y "
+                "sin adjetivos que marquen su género: qué relación tiene con ese lugar (vive allí, está de paso, acaba "
+                "de llegar, vuelve…), qué estaba haciendo justo antes y por qué está ahí")
+PARTIDA_WORDS = 45
+
+
 def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings: bool = False,
            story: bool = False) -> dict:
     """Forma exacta del JSON. Con romance, se pide además el interés romántico; con tirada, una lectura por carta."""
@@ -224,8 +233,8 @@ def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings
         "nombre": _TEXT, "situacion": _TEXT, "amenaza_vigente": _TEXT, "amenaza_acecho": _TEXT,
         "estilo_nombres": _TEXT,
         **{key: _PERSON for key in ROLES},
-        "arranque": {"type": "object", "properties": {k: _TEXT for k in ("objetivo", "motivo", "ubicacion")},
-                     "required": ["objetivo", "motivo", "ubicacion"]},
+        "arranque": {"type": "object", "properties": {k: _TEXT for k in START_KEYS},
+                     "required": list(START_KEYS)},
         "mision": {"type": "object", "properties": {"descripcion": _TEXT, "rostro": _TEXT},
                    "required": ["descripcion", "rostro"]},
         "localizaciones": {"type": "array", "items": {"type": "object", "properties": {
@@ -292,7 +301,7 @@ aparenta (lo que muestra a los demás, su fachada, que no tiene por qué coincid
 quiere; oculta (un secreto suyo o una intención que no confiesa); brujula (lo que aprueba y lo que no soporta en \
 los demás, menos de 15 palabras: «aprueba la lealtad y el trabajo duro; no soporta la crueldad ni la cobardía»; \
 distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
-- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista.{start}
+- arranque: objetivo, motivo, ubicacion y partida con los que empieza el protagonista. {partida}.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase). Por ejemplo, del tipo: {secrets}.
@@ -1401,7 +1410,7 @@ def idea_kept(data: dict, setup: dict) -> bool:
     return hits >= max(1, round(len(wanted) / 3))
 
 
-IDEA_PROMPT = """En este mundo de una historia interactiva, lo que pidió el jugador se ha quedado de decorado. Reescribe solo el conflicto para que gire en torno a ello: amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion), mision (descripcion y rostro), objetivo_final, resumen (dos frases, la misma forma) y los objetivos de las localizaciones (mismos nombres y mismo número). La misión, a la altura de ese mundo: nada de recados menores.
+IDEA_PROMPT = """En este mundo de una historia interactiva, lo que pidió el jugador se ha quedado de decorado. Reescribe solo el conflicto para que gire en torno a ello: amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion y partida, la misma relación con el lugar), mision (descripcion y rostro), objetivo_final, resumen (dos frases, la misma forma) y los objetivos de las localizaciones (mismos nombres y mismo número). La misión, a la altura de ese mundo: nada de recados menores.
 Lo que pidió el jugador: «{wish}»
 Conserva los nombres de los rostros y de los lugares, la situación y el secreto; usa solo los nombres que ya existen.
 El mundo ahora:
@@ -1498,6 +1507,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "objetivo": _text(start.get("objetivo", ""), 25),
         "motivo": _text(start.get("motivo", ""), 25),
         "ubicacion": _text(start.get("ubicacion", ""), 25),
+        "partida": _text(start.get("partida", ""), PARTIDA_WORDS),
         "mision": _text(mission.get("descripcion", ""), 35),
         "rostro_mision": _text(mission.get("rostro", ""), 4),
         "secreto": _text(data.get("secreto", ""), 30),
@@ -1564,6 +1574,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         core=central.rule(idea) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else "")
         + creatures.rule(setup),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
+        partida=PARTIDA_RULE[0].upper() + PARTIDA_RULE[1:],
         cards=cards_block(setup, spread),
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
                                     side=ROMANCE_SIDE, age=age_of(setup)) if romance else "",
@@ -1642,7 +1653,8 @@ por otra si quedó resuelta. Si continúa o evoluciona, que se note lo que ha ca
 nuevos (nombre con este estilo y de su género: {names}). De cada uno: nombre, quien (quién es y su carácter, menos de 20 palabras; \
 si ya existe, cópialo), habla (cómo habla; si ya existe, cópialo), {looks_rule}; si ya existe, cópialo, aparenta, quiere, oculta, brujula (lo que aprueba y lo que no soporta, menos de 15 \
 palabras; si ya existe, la suya) y pronombres (solo «ella», «él» o «elle»; si ya existe, los suyos). {ages}
-- arranque: objetivo, motivo y ubicacion con los que empieza el protagonista esta aventura.{start}
+- arranque: objetivo, motivo, ubicacion y partida con los que empieza el protagonista esta aventura. {partida}, \
+tras lo que pasó en la aventura anterior.{start}
 - mision: descripcion de {mision}, y rostro (su nombre).
 - localizaciones: {places}
 - secreto: el mismo secreto si el protagonista aún no lo ha descubierto (cópialo); si ya se reveló, una verdad \
@@ -1653,7 +1665,7 @@ oculta nueva que descubrirá poco a poco (1 frase).
 {language}
 """
 # lo que se renueva en cada aventura; el nombre del mundo, su estilo, las aptitudes y demás se conservan
-NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "motivo", "ubicacion", "mision",
+NEXT_FIELDS = ["situacion", "amenaza_vigente", "amenaza_acecho", "objetivo", "motivo", "ubicacion", "partida", "mision",
                "rostro_mision", "secreto", "objetivo_final", "resumen", "localizaciones"]
 
 
@@ -1687,6 +1699,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         cliches=(cliches(setup, seeded) + "\n" + elements.seed_line(list(seeded))).strip(),
         premise=premise(setup), looks_rule=looks_rule(),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
+        partida=PARTIDA_RULE[0].upper() + PARTIDA_RULE[1:],
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         finished=finished_line(old, here),
@@ -1965,7 +1978,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),
             "motivo": world.get("motivo", "").rstrip(". "), "quien_propone": "" if world.get("comienzo") == "solo" else world.get("rostro_mision", ""), "causa": world.get("causa", ""),
-            "comienzo": starts.name(world.get("comienzo", "")),
+            "comienzo": starts.name(world.get("comienzo", "")), "partida": world.get("partida", ""),
             "objetivo_final": world.get("objetivo_final", ""), "lugares": _place_names(world),
             "forma": world.get("forma", ""),  # la página explica los actos solo en la forma 3
             "gancho": world.get("gancho", "")}
@@ -1982,6 +1995,7 @@ def narrator_view(world: dict, names: dict[str, str] = POSITIONS) -> str:
         f"{names['amenaza_vigente']}: {world['amenaza_vigente']}",
         f"{names['amenaza_acecho']} (aún no ha estallado; anúncialo con señales): {world['amenaza_acecho']}",
         f"Estilo de nombres (úsalo para cualquier personaje nuevo): {world['estilo_nombres']}",
+        *([f"De dónde parte el protagonista: {world['partida']}"] if world.get("partida") else []),
         *([f"Misión: {world['mision']}"] if world.get("mision") else []),  # en el modo libre, sin misión
         *([f"Objetivo final de la aventura (fijo: todo el camino lleva hacia él): {world['objetivo_final']}"]
           if world.get("objetivo_final") else []),

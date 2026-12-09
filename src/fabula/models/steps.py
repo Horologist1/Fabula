@@ -94,7 +94,11 @@ def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
     who = player or "el protagonista"
     fill = lambda text: contract(text.format(player=who, place=world["ubicacion"], people=people_detail(style),
                                              threat=world["amenaza_vigente"]))
-    return (f"Abre {fill(opening(world, style))}; {place_detail(style, prose)}. "
+    # de dónde parte (world "partida", Miguel, 9 dic): que el jugador sepa pronto si vive allí, qué hacía y por qué está
+    # ahí; los mundos de antes no lo tienen
+    where = (f" Que quede claro en las primeras frases, contado dentro de la escena y no como ficha, de dónde parte "
+             f"{who}: {world['partida'].rstrip('. ')}." if world.get("partida") else "")
+    return (f"Abre {fill(opening(world, style))}; {place_detail(style, prose)}.{where} "
             f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 

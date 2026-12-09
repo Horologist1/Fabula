@@ -104,7 +104,7 @@ de tú: qué está en juego y por qué le toca. Sin desvelar el secreto, lo que 
 2. encaja: ¿la situación, las amenazas, la misión y la meta cuentan esa idea? true si sí; false si la idea se ha quedado \
 fuera o de decorado.
 3. Solo si encaja es false, reescribe en torno a la idea: situacion (2 frases: cómo está el mundo y qué está en juego), \
-amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion), mision (descripcion y \
+amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion y partida), mision (descripcion y \
 rostro), objetivo_final y resumen (2 frases). Conserva los nombres de los rostros y de los lugares y el secreto; usa \
 solo nombres que ya existen. Si encaja es true, no los escribas.
 Devuelve solo JSON.

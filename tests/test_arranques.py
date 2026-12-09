@@ -44,3 +44,27 @@ def test_el_mundo_sabe_como_empieza_y_se_recuerdan_los_ultimos(tmp_path):
         starts.remember(path, key)
     assert starts.recent(path) == ["grupo", "encargo", "publico"]
     assert starts.options()[0]["clave"] == "sorpresa" and len(starts.options()) == len(starts.TYPES) + 1
+
+
+def test_el_prologo_cuenta_de_donde_partes():
+    """Miguel, 9 dic: «que el prólogo te dé algo más de contexto; si eres un recién llegado, si vives aquí, qué
+    estabas haciendo». El mundo escribe "partida" y el prólogo pide contarla al principio."""
+    world = WORLD | {"comienzo": "forastero", "partida": "Llegaste anoche a Grisal para buscar trabajo en el faro."}
+    text = prologue(world, "Mira")
+    assert "de dónde parte Mira: Llegaste anoche a Grisal para buscar trabajo en el faro." in text
+    assert text.index("de dónde parte") < text.index("acaba de llegar")  # primero el contexto, luego la receta
+    assert "de dónde parte" not in prologue(WORLD, "Mira")  # los mundos de antes, igual
+    for key, start in starts.TYPES.items():  # cada tipo dice qué contar, y va al prompt del mundo
+        assert start["partida"] and start["partida"] in starts.world_line(key)
+
+
+def test_el_mundo_guarda_y_ensena_la_partida():
+    from fabula.models import world as w
+    assert "partida" in w.schema(False)["properties"]["arranque"]["required"]
+    world, _ = w.parse({"arranque": {"objetivo": "subir al faro", "motivo": "no hay luz", "ubicacion": "el muelle",
+                                     "partida": "Vives en el muelle desde niña y hoy remendabas redes."}})
+    assert world["partida"].startswith("Vives en el muelle")
+    assert "partida" in w.NEXT_FIELDS
+    assert "De dónde parte el protagonista: Vives" in w.narrator_view(world | {
+        k: "x" for k in ("situacion", "amenaza_vigente", "amenaza_acecho", "estilo_nombres")})
+    assert w.world_card(world, [])["partida"].startswith("Vives")

@@ -1154,7 +1154,7 @@ function worldView(m, acts = [], story = null) {
   const [where, ...firstGoal] = (m.inicio || "").split(": ");
   const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
   const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Tu historia", m.tipo], ["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", m.comienzo], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
+  for (const [k, v] of [["Tu historia", m.tipo], ["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", startLine(m)], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
                         ["Por qué", up(m.motivo)],
                         ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")]])
     if (v) list.append(el("dt", null, k), el("dd", null, v));  // la meta final, a la vista y la primera: todo va hacia ella (Miguel)
@@ -1216,11 +1216,18 @@ async function createWorld() {
   }
 }
 
+const up1 = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
+// «Cómo empiezas» con el punto de partida (Miguel, 9 dic): «Forastero. Llegaste anoche a… para…»
+const startLine = (m) => m.partida ? (m.comienzo ? m.comienzo + ". " : "") + up1(m.partida) : m.comienzo;
+
 // Lo que se genera sigue aunque cambies de partida: el servidor lo termina y lo guarda, y la página lo enseña al volver
 const pending = {}, creatorCache = {};
 function applyWorld(result) {
     lastWorld = result.world || "";
     lastStart = result.mundo?.comienzo || "";
+    lastPartida = up1(result.mundo?.partida || "");
+    inWorld("pcStart").textContent = lastPartida && "De dónde partes: " + lastPartida;
+    inWorld("pcStart").hidden = !lastPartida;
     if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
@@ -1254,7 +1261,7 @@ inWorld("worldAgain").onclick = async () => {
   createWorld();
 };
 // Crear partida en cuatro pasos: el formulario (narrador e historia) → el mundo → tu personaje → el resumen
-let phase = "mundo", lastSetup = {}, lastWorld = "", lastStart = "";
+let phase = "mundo", lastSetup = {}, lastWorld = "", lastStart = "", lastPartida = "";
 function showPhase(next) {
   phase = next;
   inWorld("worldStep").hidden = next !== "mundo";
@@ -1331,6 +1338,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   } else world.append(el("p", null, "Sin mundo."));
   const me = panel("Tu personaje", [
     ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
+    ["De dónde partes", lastPartida],
     ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
     [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")], [DEFINERS.buscas, val("buscas")],
     ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
@@ -2822,7 +2830,7 @@ function worldCards(data) {
     cards.push(card(playerPortrait(p), el("span", "label", "Tu personaje"), h,
       p.quien && el("p", null, p.quien),
       ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
-      field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
+      field("De dónde partes", up1(w?.partida || "")), field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
       shortField("Aspecto", p.aspecto), apt,
       field("Objetos especiales", (p.especiales || []).map((o) => o.objeto + " (+1 carta en " + o.aptitud + ")").join("; ")),
       field("Tu Influencia", (p.influencia || []).join(" · ")), field("Provisiones", p.provisiones), consequenceSlots(p.consecuencias),

@@ -19,11 +19,14 @@ SURPRISE = "sorpresa"
 DEFAULT = "rutina"  # el de siempre: los mundos de antes de los tipos de arranque
 
 # nombre y ayuda: lo que ve el jugador · mundo: cómo es el arranque (va al prompt del mundo) ·
+# partida: lo que el punto de partida del protagonista tiene que contar en este tipo (world "partida": Miguel, 9 dic:
+# «que el prólogo te dé contexto: si eres un recién llegado, si vives aquí, qué estabas haciendo») ·
 # prologo: la guía del primer turno ({player}, {place}, {people}, {threat}) · aperturas: cómo puede abrir
 # (si no tiene, las de siempre: steps.OPENINGS) · gente: si se pueden sumar las aperturas del estilo del narrador
 TYPES = {
     "rutina": {
         "nombre": "Tu rutina se rompe",
+        "partida": "cuánto lleva viviendo allí, de qué vive y qué estaba haciendo cuando empieza todo",
         "ayuda": "un día normal en tu casa o tu trabajo, hasta que algo lo rompe",
         "mundo": "empieza en su casa o su trabajo, en un día normal que la amenaza rompe; la ubicacion es ese sitio de siempre",
         "prologo": "Que se vea la vida de {player} en {place}, con alguien de su vida diaria (con nombre: {people}), "
@@ -33,6 +36,7 @@ TYPES = {
     },
     "solo": {
         "nombre": "Solo y en apuros",
+        "partida": "cómo ha acabado así: qué estaba haciendo antes y qué salió mal",
         "ayuda": "perdido, herido, escondido o encerrado, sin nadie a tu lado; la primera persona llega después",
         "mundo": "empieza solo y en apuros (perdido, herido, escondido, encerrado o huyendo) por culpa de la amenaza; "
                  "la ubicacion es ese sitio difícil, no su casa",
@@ -44,6 +48,7 @@ TYPES = {
     },
     "accion": {
         "nombre": "En plena acción",
+        "partida": "qué estaba haciendo y por qué se ha metido en esto",
         "ayuda": "a mitad de una huida, una pelea o un robo; lo que ha pasado se entiende sobre la marcha",
         "mundo": "empieza en mitad de algo que ya está pasando (una huida, una pelea, un robo, un rescate) por culpa de la "
                  "amenaza; la ubicacion es donde ocurre",
@@ -56,6 +61,7 @@ TYPES = {
     },
     "grupo": {
         "nombre": "Con tu grupo",
+        "partida": "qué es el grupo, qué hacen juntos y qué pinta el protagonista en él",
         "ayuda": "ya vas con otros (una caravana, una tripulación, tu banda, tu clase) desde la primera línea",
         "mundo": "empieza con su grupo (una caravana, una tripulación, su banda, su clase o su cuadrilla); uno de los "
                  "rostros puede ser del grupo; la ubicacion es donde está el grupo ahora",
@@ -67,6 +73,7 @@ TYPES = {
     },
     "forastero": {
         "nombre": "Forastero",
+        "partida": "de dónde viene, a qué ha venido (de paso, por trabajo, huyendo, buscando a alguien o para quedarse) y cuándo llegó",
         "ayuda": "acabas de llegar a un sitio donde nadie te conoce",
         "mundo": "acaba de llegar a un sitio donde nadie le conoce (de paso, por trabajo, huyendo o buscando a alguien); "
                  "ningún rostro le conoce aún, y su «contigo» dice cómo se cruzará con él",
@@ -78,6 +85,7 @@ TYPES = {
     },
     "encargo": {
         "nombre": "El encargo",
+        "partida": "a qué se dedica y por qué le buscan precisamente a él",
         "ayuda": "alguien que no conoces, o alguien con poder, te cita y te ofrece un trato",
         "mundo": "alguien que no conoce bien, o alguien con poder, le ha citado para ofrecerle un trato o un trabajo; la "
                  "ubicacion es donde se ven; el objetivo, aceptar, negociar o averiguar más",
@@ -89,6 +97,7 @@ TYPES = {
     },
     "regreso": {
         "nombre": "El regreso",
+        "partida": "por qué se fue, cuánto tiempo ha pasado y por qué vuelve ahora (o, si despierta allí, lo último que recuerda)",
         "ayuda": "vuelves a un sitio de tu pasado después de años, o despiertas allí sin saber cómo has llegado",
         "mundo": "vuelve a casa o a un lugar de su pasado después de mucho tiempo, o despierta allí sin saber cómo llegó; "
                  "la ubicacion es ese lugar",
@@ -101,6 +110,7 @@ TYPES = {
     },
     "publico": {
         "nombre": "En público",
+        "partida": "por qué está delante de toda esa gente y qué se juega ahí",
         "ayuda": "delante de mucha gente: un juicio, un examen, una competición o un mercado",
         "mundo": "empieza delante de mucha gente (un juicio, un examen, una competición, un mercado o una asamblea; nada "
                  "de fiestas ni festivales); la ubicacion es ese sitio lleno de gente",
@@ -176,7 +186,8 @@ def world_line(key: str, festive: bool = False) -> str:
     t = TYPES.get(key)
     if not t:
         return ""
-    return f" Cómo empieza: {t['mundo'].replace(FESTIVE_BAN, '') if festive else t['mundo']}."
+    return (f" Cómo empieza: {t['mundo'].replace(FESTIVE_BAN, '') if festive else t['mundo']}. "
+            f"En la partida, sobre todo: {t['partida']}.")
 
 
 def recent(path: Path) -> list[str]:
