@@ -431,9 +431,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tm-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; }
 .tm-panel dt { color: var(--muted); }
 .tm-panel dd { margin: 0; }
-.tm-inline { display: grid; grid-template-columns: max-content auto; justify-content: start; align-items: center; gap: 12px; }
-.tm-inline > span { color: var(--muted); }
-.tm-select { font: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 .tm-note { color: var(--muted); font-size: .78rem; font-style: italic; }
 .tm-world-name { margin: 0; font: 600 1.5rem "Fraunces", Georgia, serif; }
 .tm-lead { margin: 0; font-style: italic; color: var(--muted); }

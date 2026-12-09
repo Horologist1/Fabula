@@ -1397,29 +1397,6 @@ function tmList(rows) {
   }
   return list;
 }
-function narratorPicker() {  // el narrador se cambia aquí mismo, sin rehacer el mundo
-  const select = el("select", "tm-select");
-  select.setAttribute("aria-label", "Narrador");
-  storyForm.querySelectorAll('input[name="narrator"]').forEach((i) => {
-    const o = el("option", null, i.parentElement.textContent.trim());
-    o.value = i.value;
-    select.append(o);
-  });
-  select.value = lastSetup.narrador || "clásico";
-  select.onchange = async () => {
-    const before = lastSetup.narrador;
-    try {
-      await api("PUT", "/conversations/" + currentId + "/ajustes", { narrador: select.value });
-      lastSetup = { ...lastSetup, narrador: select.value };
-      const radio = storyForm.querySelector('input[name="narrator"][value="' + select.value + '"]');
-      if (radio) radio.checked = true;
-    } catch (err) {
-      select.value = before;
-      alert("No se pudo cambiar el narrador (" + err.message + ").");
-    }
-  };
-  return select;
-}
 function showTuMundo() {
   const s = lastSetup, m = lastMundo, cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
   const yesNo = (v) => v === "sí" ? "Sí" : "No";
@@ -1427,10 +1404,8 @@ function showTuMundo() {
   // 1-4: cómo se juega
   const how = el("div", "tm-grid");
   const p1 = tmPanel(1, "Narrador y tono", { change: () => backToForm(1) });
-  const narrator = el("div", "tm-inline");
-  narrator.append(el("span", null, "Narrador"), narratorPicker());
-  p1.append(narrator, tmList([["Tono", cap(pickedLabel("register"))], ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
-            el("small", "tm-note", "El narrador se cambia aquí sin rehacer el mundo."));
+  p1.append(tmList([["Narrador", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))], ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
+            el("small", "tm-note", "En mitad de la partida, el narrador, la intensidad y el ritmo se cambian en Fichas › Ajustes."));
   const p2 = tmPanel(2, "Historia", { change: () => backToForm(2) });
   p2.append(tmList([["Tu idea", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
                     ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
