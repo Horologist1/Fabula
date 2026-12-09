@@ -829,3 +829,39 @@ aside #deleteAll { width: auto; padding: 0; background: none; border: none; colo
 aside #deleteAll:hover { color: #9b2c1f; }
 /* los nombres repetidos, con un subrayado más suave */
 .msg .kw.again { border-bottom-color: color-mix(in srgb, var(--muted) 30%, transparent); }
+
+/* --- Visualización (9 dic): letra y espacio entre líneas del relato; «dislexia» cambia toda la página --- */
+@font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-700-normal.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+:root { --story-font: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --story-lh: 1.6; }
+:root[data-font="clasica"] { --story-font: Georgia, Cambria, "Times New Roman", serif; }
+:root[data-font="sencilla"] { --story-font: "Segoe UI", system-ui, sans-serif; }
+:root[data-font="dislexia"] { --story-font: "OpenDyslexic", "Comic Sans MS", sans-serif; --story-lh: 1.75; }
+:root[data-leading="compacto"] { --story-lh: 1.45; }
+:root[data-leading="amplio"] { --story-lh: 1.9; }
+#log .assistant, .view-sample { font-family: var(--story-font); line-height: var(--story-lh); }
+/* para dislexia, toda la página (botones, fichas, formulario) con la misma letra, algo más espaciada */
+:root[data-font="dislexia"] body, :root[data-font="dislexia"] button, :root[data-font="dislexia"] input,
+:root[data-font="dislexia"] select, :root[data-font="dislexia"] textarea, :root[data-font="dislexia"] #log .assistant .rate,
+:root[data-font="dislexia"] .brand h1, :root[data-font="dislexia"] h2, :root[data-font="dislexia"] h3 { font-family: "OpenDyslexic", "Comic Sans MS", sans-serif; }
+:root[data-font="dislexia"] body { word-spacing: .08em; }
+#viewBtn.on { background: var(--accent); border-color: var(--accent); color: var(--bot); }
+#viewPanel { display: grid; gap: 10px; padding: 10px 16px 14px; border-bottom: 1px solid var(--line); background: var(--bot); box-shadow: 0 6px 16px #0001; }
+#viewPanel[hidden] { display: none; }
+#viewPanel > * { width: 100%; max-width: calc(828px * var(--fs, 1)); margin: 0 auto; box-sizing: border-box; }
+#viewPanel .preset-head { display: flex; align-items: center; justify-content: space-between; }
+#viewPanel .preset-head b { font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }
+#viewClose { background: none; color: var(--muted); font-size: 1.3rem; padding: 0 6px; }
+.view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.view-row > .label { min-width: 11rem; font-size: .875rem; color: var(--muted); }
+#viewFont .f-libro { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
+#viewFont .f-clasica { font-family: Georgia, Cambria, "Times New Roman", serif; }
+#viewFont .f-sencilla { font-family: "Segoe UI", system-ui, sans-serif; }
+#viewFont .f-dislexia { font-family: "OpenDyslexic", "Comic Sans MS", sans-serif; }
+.view-size { display: inline-flex; align-items: center; gap: 8px; }
+#sizeNow { min-width: 3.5rem; text-align: center; font-size: .875rem; }
+#viewPanel label.check small { color: var(--muted); }
+.view-sample { margin: 2px auto 0; padding: 10px 14px; border-left: 3px solid var(--alt); border-radius: 6px;
+               background: color-mix(in srgb, var(--alt) 6%, transparent); font-size: 1.0625rem; }
+

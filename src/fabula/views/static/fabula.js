@@ -988,6 +988,7 @@ function showPresetPanel() {  // el panel enseña la barra de lo que tienes dela
                                    partida: "Configuración de esta partida" }[kind] || "Configuraciones";
 }
 function togglePresets(open = $("presetPanel").hidden) {
+  if (open && !$("viewPanel").hidden) toggleView(false);  // un panel arriba cada vez
   $("presetPanel").hidden = !open;
   $("presetsBtn").setAttribute("aria-expanded", String(open));
   $("presetsBtn").classList.toggle("on", open);
@@ -3038,17 +3039,8 @@ function voiceCards(now) {
     });
     return [el("span", "label", title), box, key === "narrador" && example];
   });
-  const marks = el("label", "check");
-  const toggle = el("input");
-  toggle.type = "checkbox";
-  toggle.checked = namesOn;
-  toggle.onchange = () => {
-    namesOn = toggle.checked;
-    localStorage.setItem("fabula-nombres", namesOn ? "1" : "0");
-    log.querySelectorAll(".msg.assistant, .msg.thought").forEach(markNames);
-  };
-  marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón para un resumen; haz clic para abrir su ficha)");
-  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
+  // resaltar nombres se cambia ahora en «Visualización», arriba (Miguel, 9 dic)
+  return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status)];
 }
 
 // Lo que tarda y gasta cada llamada a la IA en esta partida (media de las últimas), para saber qué recortar
@@ -3360,24 +3352,42 @@ $("changeModel").onclick = () => openSetup(true);
 $("setupCancel").onclick = () => { $("setup").hidden = true; };
 $("setupGo").onclick = chooseModel;
 
-// --- tema claro (rosa) / oscuro (noche estrellada): un clic para cambiar, y Fábula lo recuerda ---
-const ICONS = {  // dibujos sencillos en SVG (sin emojis): luna para ir a oscuro, sol para ir a claro
-  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
-  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+// --- Visualización (Miguel, 9 dic): letra, tamaño, espacio entre líneas, tema y nombres, en un panel bajo la
+// cabecera. Fábula lo recuerda (PUT /preferences) y lo pone ya en la página que sirve, sin parpadeo. ---
+const root = document.documentElement;
+const isDark = () => (root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+const VIEW_SAVE = {  // lo que se guarda de cada grupo, con el nombre que usa Fábula
+  viewFont: (v) => ({ letra: v }), viewLeading: (v) => ({ interlineado: v }),
+  viewTheme: (v) => ({ tema: v === "dark" ? "oscuro" : "claro" }),
 };
-const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
-function showThemeButton() {
-  const dark = isDark();
-  $("theme").innerHTML = dark ? ICONS.sun : ICONS.moon;  // SVG fijo escrito aquí, no texto de fuera
-  $("theme").title = $("theme").ariaLabel = dark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+function showView() {
+  const now = { viewFont: root.dataset.font || "libro", viewLeading: root.dataset.leading || "normal",
+                viewTheme: isDark() ? "dark" : "light" };
+  for (const [name, value] of Object.entries(now))
+    document.querySelectorAll(`input[name="${name}"]`).forEach((i) => { i.checked = i.value === value; });
+  $("viewNames").checked = localStorage.getItem("fabula-nombres") !== "0";
+  showSizeButtons();
 }
-$("theme").onclick = () => {
-  const dark = !isDark();
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  showThemeButton();
-  api("PUT", "/preferences", { tema: dark ? "oscuro" : "claro" }).catch(() => {});  // si falla, solo no se recuerda
-};
-showThemeButton();
+for (const name of Object.keys(VIEW_SAVE)) {
+  $(name).addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (name === "viewFont") root.dataset.font = v;
+    if (name === "viewLeading") root.dataset.leading = v;
+    if (name === "viewTheme") root.dataset.theme = v;
+    api("PUT", "/preferences", VIEW_SAVE[name](v)).catch(() => {});  // si falla, solo no se recuerda
+  });
+}
+$("viewNames").onchange = () => setNamesOn($("viewNames").checked);
+function toggleView(open = $("viewPanel").hidden) {
+  if (open && !$("presetPanel").hidden) togglePresets(false);  // un panel arriba cada vez
+  $("viewPanel").hidden = !open;
+  $("viewBtn").setAttribute("aria-expanded", String(open));
+  $("viewBtn").classList.toggle("on", open);
+  if (open) showView();
+}
+$("viewBtn").onclick = () => toggleView();
+$("viewClose").onclick = () => toggleView(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewPanel").hidden) toggleView(false); });
 
 // --- tamaño del texto: del 85 % al triple; Fábula lo recuerda como el tema ---
 const SIZES = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3];
@@ -3391,6 +3401,7 @@ function setTextSize(step) {
 }
 function showSizeButtons() {
   const percent = Math.round(textSize() * 100) + " %";
+  $("sizeNow").textContent = percent;
   $("smaller").title = "Texto más pequeño (ahora " + percent + ")";
   $("bigger").title = "Texto más grande (ahora " + percent + ")";
   $("smaller").disabled = textSize() <= SIZES[0];
@@ -3481,9 +3492,14 @@ loadModel().catch(() => {});  // también mira los retratos (loadImages)
 // Nombres resaltados en el relato: personajes que ya conoces y lugares, solo la primera vez que salen en cada turno.
 // Al pasar el ratón, un globo con lo que ya pone en tus fichas (nunca secretos: se leen siempre las fichas sin
 // «Ver secretos»). Sin IA: sale de las fichas de la partida, y se vuelve a marcar el relato cuando cambian.
-// Se apaga en la pestaña Narrador de las fichas (localStorage fabula-nombres).
+// Se apaga en «Visualización», arriba (localStorage fabula-nombres).
 let names = { exact: null, info: {} };
 let namesOn = localStorage.getItem("fabula-nombres") !== "0";
+function setNamesOn(on) {
+  namesOn = on;
+  localStorage.setItem("fabula-nombres", on ? "1" : "0");
+  log.querySelectorAll(".msg.assistant, .msg.thought").forEach(markNames);
+}
 const ARTICLE = /^(el|la|los|las|un|una|unos|unas|lo|tu|tus|su|sus|mi|mis)\s+/i;
 // nombres que también son órdenes («Mira», «Toma»): solo el nombre de pila, a principio de frase, no se marca
 const VERB_NAMES = new Set(["Mira", "Toma", "Anda", "Para", "Ven", "Oye", "Espera", "Calla", "Corre", "Sal", "Cuidado", "Vale"]);

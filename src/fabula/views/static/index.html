@@ -28,9 +28,8 @@
     </div>
     <div class="brand"><img src="/static/logo.png" alt=""><h1>Fábula</h1></div>
     <div class="actions">
-      <button class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button>
-      <button class="ghost size" id="bigger" title="Texto más grande" aria-label="Texto más grande">A+</button>
-      <button class="ghost" id="theme" aria-label="Cambiar de tema" title="Cambiar de tema"></button>
+      <!-- letra, tamaño, tema y nombres en un panel (Miguel, 9 dic); Configuraciones sigue aparte -->
+      <button class="ghost" id="viewBtn" aria-expanded="false" aria-controls="viewPanel" title="Letra, tamaño del texto, tema claro u oscuro y nombres resaltados">Visualización</button>
       <button class="ghost" id="stageToggle" title="Mostrar u esconder los personajes que están en escena" hidden>En escena</button>
       <button class="ghost" id="folder" title="Personajes, lugares, mundo, diario y ajustes de la partida" hidden>Fichas</button>
     </div>
@@ -47,6 +46,31 @@
       <button type="button" class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar a un fichero</button>
       <label class="ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar un fichero<input type="file" id="importFile" accept=".json,application/json" hidden></label>
     </div>
+  </section>
+  <section id="viewPanel" class="top-panel" hidden aria-label="Visualización">
+    <div class="preset-head"><b>Visualización</b><button type="button" id="viewClose" aria-label="Cerrar" title="Cerrar">×</button></div>
+    <div class="view-row"><span class="label">Letra del relato</span>
+      <div class="genres" id="viewFont">
+        <label class="f-libro" title="La de siempre: de libro, con remates"><input type="radio" name="viewFont" value="libro">Libro</label>
+        <label class="f-clasica" title="Más redonda y abierta, también con remates"><input type="radio" name="viewFont" value="clasica">Clásica</label>
+        <label class="f-sencilla" title="Sin remates, como la de los botones"><input type="radio" name="viewFont" value="sencilla">Sencilla</label>
+        <label class="f-dislexia" title="OpenDyslexic, pensada para leer mejor con dislexia: se usa en toda la página"><input type="radio" name="viewFont" value="dislexia">Para dislexia</label>
+      </div></div>
+    <div class="view-row"><span class="label">Tamaño del texto</span>
+      <div class="view-size"><button type="button" class="ghost size" id="smaller" title="Texto más pequeño" aria-label="Texto más pequeño">A−</button><span id="sizeNow">100 %</span><button type="button" class="ghost size" id="bigger" title="Texto más grande" aria-label="Texto más grande">A+</button></div></div>
+    <div class="view-row"><span class="label">Espacio entre líneas</span>
+      <div class="genres" id="viewLeading">
+        <label><input type="radio" name="viewLeading" value="compacto">Compacto</label>
+        <label><input type="radio" name="viewLeading" value="normal">Normal</label>
+        <label><input type="radio" name="viewLeading" value="amplio">Amplio</label>
+      </div></div>
+    <div class="view-row"><span class="label">Tema</span>
+      <div class="genres" id="viewTheme">
+        <label><input type="radio" name="viewTheme" value="light">Claro</label>
+        <label><input type="radio" name="viewTheme" value="dark">Oscuro</label>
+      </div></div>
+    <label class="check"><input type="checkbox" id="viewNames"><span>Resaltar nombres en el relato <small>(pasa el ratón para un resumen; haz clic para abrir su ficha)</small></span></label>
+    <p class="view-sample">Alguien te espera en tu puerta bajo la lluvia. No llama: solo mira la ventana, como si supiera que estás despierta, y en la mano lleva algo envuelto en un paño.</p>
   </section>
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden autocomplete="off">

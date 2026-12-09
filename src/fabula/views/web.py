@@ -489,6 +489,10 @@ def index():
     theme = {"claro": "light", "oscuro": "dark"}.get(settings.get("tema"))
     if theme:
         attrs += f' data-theme="{theme}"'
+    if settings.get("letra") in FONTS:
+        attrs += f' data-font="{settings.get("letra")}"'
+    if settings.get("interlineado") in LEADINGS:
+        attrs += f' data-leading="{settings.get("interlineado")}"'
     size = settings.get("texto")
     if isinstance(size, (int, float)) and TEXT_MIN <= size <= TEXT_MAX:
         attrs += f' style="--fs: {size}"'
@@ -505,6 +509,8 @@ def index():
 
 
 TEXT_MIN, TEXT_MAX = 0.85, 3.0  # tamaño del texto: del 85 % al triple
+FONTS = ("libro", "clasica", "sencilla", "dislexia")  # letra del relato («dislexia» va en toda la página)
+LEADINGS = ("compacto", "normal", "amplio")  # espacio entre líneas del relato
 
 
 class Preferences(BaseModel):
@@ -513,6 +519,8 @@ class Preferences(BaseModel):
     tema: Literal["claro", "oscuro"] | None = None
     texto: float | None = Field(default=None, ge=TEXT_MIN, le=TEXT_MAX)
     lateral: Literal["visible", "oculta"] | None = None  # la barra lateral de partidas
+    letra: Literal[FONTS] | None = None
+    interlineado: Literal[LEADINGS] | None = None
 
 
 @app.put("/preferences")
