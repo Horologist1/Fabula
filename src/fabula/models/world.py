@@ -2153,6 +2153,7 @@ def world_card(world: dict, faces: list[dict], names: dict[str, str] = POSITIONS
             # de los rostros, quién es (lo mismo que su ficha): su papel, sus motivos y lo que oculta se descubren jugando
             # (Miguel: en el resumen, solo su lugar en el mundo; ni manías ni carácter)
             "rostros": [{"nombre": p["nombre"], "quien": role_line(p), "contigo": p.get("contigo", ""), "edad": face_age(p),
+                         "aparenta": p.get("aparenta", ""),  # su fachada (Miguel, 9 dic: «Parece» en «Tu mundo»)
                          "romance": p["papel"].endswith(ROMANCE_ROLE[1])} for p in faces],
             "inicio": f"{world['ubicacion'].rstrip('. ')}: {world['objetivo']}", "mision": world["mision"],
             "donde": world["ubicacion"].rstrip(". "), "primero": world["objetivo"].rstrip(". "),

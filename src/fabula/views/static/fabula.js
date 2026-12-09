@@ -136,7 +136,8 @@ storyForm.querySelectorAll("legend > small, label.check span > small").forEach((
 // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
 // nombres de Miguel, 7 dic; tu personaje antes que el mundo (Miguel, 9 dic: el mundo te daba un oficio y luego
 // escribías otro): el mundo se crea ya con él
-const CREATE_STEPS = ["Tu historia", "Tu personaje", "Tu mundo", "Antes de empezar"];
+// «Tu mundo» y «Antes de empezar», ya juntos en una sola pantalla (Miguel, 9 dic)
+const CREATE_STEPS = ["Tu historia", "Tu personaje", "Tu mundo"];
 function showSteps(nav, current, go) {
   const ol = el("ol");
   CREATE_STEPS.forEach((name, n) => {
@@ -693,7 +694,7 @@ storyForm.addEventListener("submit", async (e) => {
       }
       storyForm.remove();
       log.replaceChildren(worldCard);
-      return showPhase("personaje");
+      return showPhase(lastWorld && worldKey() === lastWorldKey ? "mundo" : "personaje");  // vuelves a «Tu mundo»
     }
     if (!confirm("Has realizado cambios: se va a regenerar el mundo.")) return restoreForm();  // cancelar: como estaba
   }
@@ -1252,80 +1253,6 @@ function actsView(cards) {
   return list;
 }
 
-function worldView(m, acts = [], story = null) {
-  const box = el("div", "world-view");
-  // tres paneles numerados (Miguel): 1 el mundo, 2 quién importa, 3 tu aventura
-  let panels = 0;
-  const section = (title, hint, ...children) => {
-    const s = el("section", "wv-block wv-panel-" + ++panels), head = el("h4");
-    head.append(el("span", "wv-num", String(panels)), title);
-    s.append(head, hint && el("small", "wv-hint", hint), ...children.filter(Boolean));
-    return s;
-  };
-  box.append(el("p", "wv-intro", "Este es el mundo de tu historia, creado a partir de tu tirada y de lo que elegiste. "
-    + "Léelo con calma: si te gusta, acéptalo y crearás a tu personaje; si no, pide otro."));
-  box.append(el("h3", "wv-name", m.nombre));
-  const threats = el("div", "wv-threats");
-  m.amenazas.slice(0, 1).forEach((a) => {
-    const t = el("div", "wv-threat");
-    t.append(el("b", null, "⚠ " + a.titulo), el("small", "wv-hint", "Ya está pasando."), el("span", null, a.texto));
-    threats.append(t);
-  });
-  // lo que acecha, ni su nombre (Miguel, 7 dic): solo que hay algo más, sin pistas
-  const later = el("div", "wv-threat later");
-  later.append(el("b", null, "⏳ Algo más acecha"), el("small", "wv-hint", "Aún no ha estallado: lo descubrirás jugando."));
-  threats.append(later);
-  // primero el mundo; tu historia (el resumen), en «Tu aventura», cuando ya sabes quién es cada uno (Miguel)
-  // qué llevó al mundo a esta situación (supervivencia y postapocalíptico, Miguel)
-  // de qué va, sin secretos (Miguel, 8 dic: el mundo no parecía tener que ver con la trama)
-  const hook = m.gancho && el("p", "wv-hook");
-  if (hook) hook.append(el("b", null, "De qué va tu historia"), el("span", null, m.gancho));
-  box.append(section("El mundo", "", hook, el("p", null, m.situacion), m.causa ? el("p", null, "Qué pasó: " + m.causa) : "", threats));
-  const faces = el("div", "wv-faces");
-  for (const f of m.rostros) {
-    const card = el("div", "wv-face" + (f.romance ? " romance" : ""));
-    // quién es, como en su ficha: su papel, sus motivos y lo que oculta se descubren jugando
-    card.append(el("b", null, f.nombre + (f.romance ? " ♥" : "") + (f.edad ? " · " + f.edad + " años" : "")),
-                f.quien ? el("span", null, f.quien) : "",
-                f.contigo ? el("small", "wv-with", "Contigo: " + f.contigo) : "");  // qué pinta en tu vida, sin secretos
-    faces.append(card);
-  }
-  const loved = m.rostros.some((f) => f.romance);
-  box.append(section("Quién importa", "Las personas clave de tu historia. Lo que quieren y lo que ocultan lo irás "
-    + "descubriendo jugando." + (loved ? " ♥: tu interés romántico." : ""), faces));
-  const [where, ...firstGoal] = (m.inicio || "").split(": ");
-  const up = (t) => (t || "").replace(/^./, (c) => c.toUpperCase());
-  const list = el("dl", "wv-adventure");
-  for (const [k, v] of [["Tu historia", m.tipo], ["Tu meta final", up(m.objetivo_final)], ["Cómo empiezas", startLine(m)], ["Empiezas en", m.donde || where], ["Lo primero", up(m.primero || firstGoal.join(": "))],
-                        ["Por qué", up(m.motivo)],
-                        ["Luego, la misión", up(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "")]])
-    if (v) list.append(el("dt", null, k), el("dd", null, v));  // la meta final, a la vista y la primera: todo va hacia ella (Miguel)
-  // cómo va la historia (forma 3, Miguel): los actos según la duración, y qué son los elementos
-  const shape = m.forma === "3" && !m.rumores && STORY_SHAPES[lastSetup.duracion];
-  const how = shape && el("div", "wv-shape");
-  if (how) how.append(el("b", null, shape[0]), el("span", null, shape[1]),
-                      el("small", "wv-hint", "Cada misión es un paso hacia tu meta final. Los elementos de la historia "
-                        + "(un mentor, un rival, un aliado…) son personas o cosas que puedes usar, o que se te "
-                        + "interponen, no historias aparte. Los que tengas los verás en «Lo que tienes»."));
-  // modo libre: en vez de misión y meta, los rumores que corren (cada uno, de una carta de tu tirada)
-  const heard = m.rumores && el("ul", "wv-rumors");
-  for (const r of m.rumores || []) heard.append(el("li", null, r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : "")));
-  // sin «Lugares que visitarás» (Miguel: le sobraba); el resumen va aquí, cuando ya sabes quién es cada uno
-  box.append(section("Tu aventura", m.rumores ? "Así arranca. No hay misión ni final: la historia va donde la lleves."
-                                              : "Así arranca y hacia dónde va.", m.resumen && el("p", "wv-lead", m.resumen), list, how,
-                     heard && el("b", "wv-rumors-title", "Rumores que corren"), heard));
-  // tu tirada y lo que hace cada carta, juntas (Miguel): las cartas con su elemento y, debajo, las que abren los actos
-  if (story?.tirada?.length || acts.length) {
-    const table = story?.tirada?.length
-      ? [spreadOnly(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media")] : [];
-    box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta se ha convertido en una pieza de tu historia: las descubrirás jugando.", ...table,
-                       acts.length && actsView(acts)));
-  }
-  box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
-  return box;
-}
-
 // Un texto tapado hasta que lo pidas: lo que se descubre jugando (Miguel)
 function spoiler(text) {
   const hidden = el("button", "link wv-spoiler", "Ver (spoiler)");
@@ -1351,6 +1278,7 @@ async function createWorld() {
     lastWorld = "";
     inWorld("worldText").innerHTML = render("*No se pudo crear el mundo (" + err.message + ").*");
     inWorld("worldGo").textContent = "Seguir sin mundo";
+    inWorld("worldSum").textContent = "";
   } finally {
     clearInterval(timer);
     if (currentId === id) buttons.forEach((b) => { b.disabled = false; });
@@ -1367,17 +1295,19 @@ function applyWorld(result) {
     lastWorld = result.world || "";
     lastStart = result.mundo?.comienzo || "";
     lastPartida = up1(result.mundo?.partida || "");
-    if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
-      result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
-    else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+    lastMundo = result.mundo || null;
+    lastActs = result.mundo?.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion));  // libre: sin actos
     if (result.world) {
       lastWorldKey = worldKey();  // el personaje con el que se creó: si cambia, hace falta otro
       lastSpread = result.tirada || [];
       lastStory = result.historia || null;
-      portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
+      portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan ya en «Tu mundo»
       if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
     }
-    inWorld("worldGo").textContent = result.world ? "Aceptar mundo" : "Seguir sin mundo";
+    if (result.mundo) showTuMundo();
+    else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
+    inWorld("worldGo").textContent = result.world ? "Empezar historia" : "Seguir sin mundo";
+    if (result.world) paintBeforeStart();  // con retratos, se pintan ya: al empezar estarán (o casi)
 }
 function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mientras estabas en otra
   const cached = creatorCache[id];
@@ -1393,7 +1323,7 @@ function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mi
 }
 
 inWorld("worldAgain").onclick = () => createWorld();
-// Crear partida en cuatro pasos: el formulario (narrador e historia) → tu personaje → el mundo → el resumen
+// Crear partida en tres pasos: el formulario (narrador e historia) → tu personaje → tu mundo (con todo lo elegido)
 let phase = "personaje", lastSetup = {}, lastWorld = "", lastStart = "", lastPartida = "", lastWorldKey = "";
 // lo de tu personaje que el mundo usa (como ChatController.WORLD_PLAYER_KEYS): si cambia, hace falta otro mundo
 function worldKey() {
@@ -1406,19 +1336,19 @@ function showPhase(next) {
   inWorld("pcStep").hidden = next !== "personaje";
   if (next === "personaje") playerPresets.refresh(playerPresets.querySelector("select").value);
   if (!$("presetPanel").hidden) showPresetPanel();
-  inWorld("recapStep").hidden = next !== "resumen";
-  inWorld("worldAgain").hidden = next !== "mundo";
-  inWorld("worldBack").textContent = { personaje: "Cambiar historia", mundo: "Cambiar personaje", resumen: "Volver al mundo" }[next];
+  inWorld("worldAgain").hidden = inWorld("worldSum").hidden = next !== "mundo";
+  worldCard.classList.toggle("tu-mundo-on", next === "mundo");  // la barra de abajo, fija
+  inWorld("worldBack").textContent = { personaje: "Cambiar historia", mundo: "Cambiar personaje" }[next];
   inWorld("worldBack").title = next === "personaje" ? "Vuelve a tus opciones (narrador, historia…) para cambiarlas" : "";
   inWorld("worldAgain").title = "Otro mundo distinto, con la misma historia y el mismo personaje";
   inWorld("worldGo").title = next === "personaje" ? "El mundo se crea con tu personaje" : "";
   inWorld("worldGo").textContent = { personaje: lastWorld ? "Ver mundo" : "Crear mundo",
-                                     mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", resumen: "Empezar historia" }[next];
+                                     mundo: lastWorld ? "Empezar historia" : "Seguir sin mundo" }[next];
   inWorld("worldGo").disabled = false;
-  const at = { personaje: 1, mundo: 2, resumen: 3 }[next];
+  const at = { personaje: 1, mundo: 2 }[next];
   showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
                                       : n === 1 && at > 1 ? () => showPhase("personaje")
-                                      : n === 2 && at > 2 ? () => showPhase("mundo") : null);
+                                      : n === 2 && at < 2 && lastWorld && worldKey() === lastWorldKey ? () => showPhase("mundo") : null);
   if (next === "personaje") {
     if (!inWorld("playerSheet").children.length) loadPlayerSheet();  // la primera vez; al volver, como la dejaste
     // pintar tu retrato, solo si marcaste «Con retratos» al principio (Miguel); poner una imagen tuya, siempre
@@ -1430,92 +1360,180 @@ function showPhase(next) {
     pcAgeShown();
     inWorld("pcName").focus();
   }
-  if (next === "resumen") paintBeforeStart();
+  if (next === "mundo" && lastMundo) showTuMundo();  // al volver: con lo que hayas cambiado (narrador, retratos…)
   worldCard.scrollIntoView({ block: "start" });
 }
 
 const pickedLabel = (name) => storyForm.querySelector('input[name="' + name + '"]:checked')?.parentElement.textContent.trim() || "";
 // «Misterio, Romance (matiz: una venganza)»: lo escrito con el máximo ya marcado
 const withNuance = (names, nuance) => (names || []).join(", ") + (nuance ? ((names || []).length ? " (matiz: " + nuance + ")" : nuance) : "");
-function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
-  const s = lastSetup, sheet = inWorld("playerSheet");
-  const val = (key) => sheet.querySelector('input[data-definer="' + key + '"]')?.value.trim() || "";
+// «Tu mundo» (Miguel, 9 dic): «Tu mundo» y «Antes de empezar» en una sola pantalla, todo seguido punto por punto.
+// Arriba, «Cómo se juega» (1-4, lo que elegiste, en cuadrícula); debajo, «Tu historia» (5-8, lo que ha salido)
+let lastMundo = null, lastActs = [];
+const FORM_BOXES = { 1: 1, 2: 2, 3: 3, 4: 4 };  // panel → apartado del formulario (0 es «Tu idea»)
+function backToForm(panel) {  // «Cambiar»: al formulario, en su apartado; si tocas el mundo, se avisa al seguir
+  worldCard.remove();
+  showStorySetup(true);
+  storySteps[FORM_BOXES[panel]]?.scrollIntoView({ block: "start" });
+}
+function tmPanel(n, title, { tag = "", change = null, changeText = "Cambiar", alt = false } = {}) {
+  const box = el("section", "tm-panel" + (alt ? " alt" : "")), head = el("h4");
+  head.append(el("span", "tm-num", String(n)), title);
+  if (tag) head.append(el("small", "tm-tag", tag));
+  if (change) {
+    const b = el("button", "link tm-change", changeText);
+    b.type = "button";
+    b.onclick = change;
+    head.append(b);
+  }
+  box.append(head);
+  return box;
+}
+function tmList(rows) {
+  const list = el("dl");
+  for (const [label, value] of rows) {
+    if (!value) continue;
+    list.append(el("dt", null, label), el("dd", null, value));
+  }
+  return list;
+}
+function narratorPicker() {  // el narrador se cambia aquí mismo, sin rehacer el mundo
+  const select = el("select", "tm-select");
+  select.setAttribute("aria-label", "Narrador");
+  storyForm.querySelectorAll('input[name="narrator"]').forEach((i) => {
+    const o = el("option", null, i.parentElement.textContent.trim());
+    o.value = i.value;
+    select.append(o);
+  });
+  select.value = lastSetup.narrador || "clásico";
+  select.onchange = async () => {
+    const before = lastSetup.narrador;
+    try {
+      await api("PUT", "/conversations/" + currentId + "/ajustes", { narrador: select.value });
+      lastSetup = { ...lastSetup, narrador: select.value };
+      const radio = storyForm.querySelector('input[name="narrator"][value="' + select.value + '"]');
+      if (radio) radio.checked = true;
+    } catch (err) {
+      select.value = before;
+      alert("No se pudo cambiar el narrador (" + err.message + ").");
+    }
+  };
+  return select;
+}
+function showTuMundo() {
+  const s = lastSetup, m = lastMundo, cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
+  const yesNo = (v) => v === "sí" ? "Sí" : "No";
+  const view = el("div", "tu-mundo");
+  // 1-4: cómo se juega
+  const how = el("div", "tm-grid");
+  const p1 = tmPanel(1, "Narrador y tono", { change: () => backToForm(1) });
+  const narrator = el("div", "tm-inline");
+  narrator.append(el("span", null, "Narrador"), narratorPicker());
+  p1.append(narrator, tmList([["Tono", cap(pickedLabel("register"))], ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
+            el("small", "tm-note", "El narrador se cambia aquí sin rehacer el mundo."));
+  const p2 = tmPanel(2, "Historia", { change: () => backToForm(2) });
+  p2.append(tmList([["Tu idea", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
+                    ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
+                    ["Ritmo", cap(s.ritmo)], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)], ["Evitar", s.evitar]]),
+            el("small", "tm-note", "Cambiar esto vuelve a «Tu historia» y rehace el mundo."));
+  const p3 = tmPanel(3, "Reglas y elementos", { change: () => backToForm(3) });
+  p3.append(tmList([["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
+                    ["Elemento tuyo", s.libre === "sí" ? "" : s.elemento_propio],
+                    ["Criaturas", (s.criaturas || []).join(", ")]]));
+  const p4 = tmPanel(4, "Romance e imágenes", { change: () => backToForm(4) });
+  const pictures = s.imagenes === "sí" ? cap(s.estilo_retratos || "óleo") + ", pintados aquí"
+                 : s.imagenes === "propias" ? "Las pones tú" : "Sin retratos";
+  p4.append(tmList([["Romance", s.romance === "no" ? "Sin romance" : s.interes || "Sí, según la historia"],
+                    ["Sus pronombres", s.romance === "no" ? "" : s.interes_pronombres],
+                    ["Otros intereses", s.pretendientes === "sí" ? s.pretendientes_quien || "Sí" : ""],
+                    ["Obsesión secreta", s.romance === "no" ? "" : yesNo(s.obsesion && s.obsesion !== "nunca" ? "sí" : "no")],
+                    ["Retratos", pictures]]));
+  how.append(p1, p2, p3, p4);
+  const head = (title, hint) => { const h = el("h3", "tm-head"); h.append(title, el("small", null, " · " + hint)); return h; };
+  view.append(head("Cómo se juega", "lo que elegiste"), how, head("Tu historia", "lo que ha salido"));
+  // 5: tu mundo
+  const p5 = tmPanel(5, "Tu mundo", { change: () => createWorld(), changeText: "Regenerar" });
+  if (m) {
+    p5.append(el("p", "tm-world-name", m.nombre));
+    if (m.resumen) p5.append(el("p", "tm-lead", m.resumen));
+    if (m.gancho) { const h = el("p", "tm-hook"); h.append(el("b", null, "De qué va tu historia"), el("span", null, m.gancho)); p5.append(h); }
+    if (m.objetivo_final) { const h = el("p", "tm-hook"); h.append(el("b", null, "Tu meta final"), el("span", null, up1(m.objetivo_final))); p5.append(h); }
+    // el contexto de arranque (Miguel, 9 dic): dónde estás, de dónde partes, qué pasa y lo primero
+    const start = el("div", "tm-start");
+    start.append(el("b", null, "Así empieza"), el("p", "tm-situation", m.situacion),
+                 tmList([["Dónde estás", up1(m.donde)], ["De dónde partes", startLine(m)], ["Qué pasa", up1(m.motivo)],
+                         ["Lo primero", up1(m.primero)],
+                         ["Luego, la misión", m.mision ? up1(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "") : ""]]));
+    p5.append(start);
+    if (m.rumores?.length) {
+      const heard = el("ul", "wv-rumors");
+      for (const r of m.rumores) heard.append(el("li", null, r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : "")));
+      p5.append(el("b", "wv-rumors-title", "Rumores que corren"), heard);
+    }
+    p5.append(el("small", "tm-note", "Algo más acecha, y el narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
+  } else p5.append(el("p", null, lastWorld ? "" : "Sin mundo."));
+  view.append(p5);
+  // 6: tu tirada (y, en las largas, las cartas que abren los actos)
+  if (lastStory?.tirada?.length || lastActs.length) {
+    const p6 = tmPanel(6, "Tu tirada", { tag: lastStory?.nombre || "" });
+    if (lastStory?.tirada?.length) p6.append(spreadOnly(lastStory.tirada.map(spreadCard), lastStory.huecos, s.duracion || "media"));
+    if (lastActs.length) p6.append(actsView(lastActs));
+    const shape = m?.forma === "3" && !m.rumores && STORY_SHAPES[s.duracion];  // cómo va la historia (forma 3)
+    if (shape) { const h = el("p", "wv-shape"); h.append(el("b", null, shape[0] + ": "), shape[1]); p6.append(h); }
+    p6.append(el("small", "tm-note", m?.rumores ? "Cada carta se ha convertido en un rumor."
+                                                : "Cada carta es una pieza de tu historia: la descubrirás jugando."));
+    view.append(p6);
+  }
+  // 7: tu personaje (Miguel, 9 dic): la carta de personalidad a la izquierda; tu retrato a su lado solo si ya está
+  // pintado (si no, nada: ni hueco ni «generándose»)
+  const p7 = tmPanel(7, "Tu personaje", { change: () => showPhase("personaje"), changeText: "Cambiar personaje", alt: true });
+  const val = (key) => inWorld("pcStep").querySelector('[data-definer="' + key + '"]')?.value.trim() || "";
+  const sheet = inWorld("playerSheet");
   const points = [...sheet.querySelectorAll(".aptitudes > .label")].map((t, n) =>
     t.textContent.trim() + " " + (sheet.querySelectorAll('input[type="number"]')[n]?.value || 0));
-  const [worldTitle, worldSummary] = lastWorld.split("\n").filter((l) => l.trim());
-  // cuatro paneles (Narrador, Historia, Mundo, Tu personaje) con etiqueta arriba y valor debajo; los vacíos no salen
-  const panel = (title, rows, wide = false) => {
-    const box = el("section", "recap-box" + (wide ? " wide" : "")), list = el("dl");
-    for (const [label, value] of rows) {
-      if (!value) continue;
-      list.append(el("dt", null, label), el("dd", null, value));
-    }
-    box.append(el("h4", null, title), list);
-    return box;
-  };
-  const cap = (v) => v ? v[0].toUpperCase() + v.slice(1) : "";
-  const grid = el("div", "recap-grid");
-  // primero lo importante, el mundo y tu personaje (más abajo); luego tus elecciones, como los apartados del formulario
-  const yesNo = (v) => v === "sí" ? "Sí" : "No";
-  const marked = [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.parentElement.textContent.trim());
-  if (s.elemento_propio) marked.push(s.elemento_propio + " (el tuyo)");
-  grid.append(
-    panel("Narrador y tono", [["Estilo", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))],
-                              ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
-    panel("Historia", [["Concepto", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
-                       ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
-                       ["Ritmo", cap(s.ritmo)], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
-                       ["Cómo empiezas", lastStart || "Sorpresa"], ["Evitar", s.evitar]]),
-    panel("Reglas y elementos", [["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
-                                 ["Elementos", s.libre === "sí" ? "" : marked.join(", ") || "Sorpresa (de tu tirada)"],
-                                 ["Criaturas", (s.criaturas || []).map((k) => CREATURES[k] || k).join(", ")],
-                                 ["Obsesión secreta", s.romance === "no" ? "" : yesNo(s.obsesion && s.obsesion !== "nunca" ? "sí" : "no")]]),
-    panel("Romance", [["Romance", s.romance === "no" ? "Sin romance" : s.interes || "Sí, según la historia"],
-                      ["Sus pronombres", s.romance === "no" ? "" : s.interes_pronombres],
-                      ["Otros intereses", s.pretendientes === "sí" ? s.pretendientes_quien || "Sí" : ""]]));
-  const world = panel("Mundo", [], true);
-  if (lastWorld) {
-    world.append(el("p", "recap-world-name", (worldTitle || "").replace(/^#+\s*/, "")));
-    if (worldSummary) world.append(el("p", "recap-world-sum", worldSummary.replace(/^\*|\*$/g, "")));
-  } else world.append(el("p", null, "Sin mundo."));
-  const me = panel("Tu personaje", [
-    ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
-    ["De dónde partes", lastPartida],
-    ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""],
-    ...Object.keys(DEFINERS).map((k) => [DEFINERS[k], val(k)]),
-    ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
-  grid.prepend(world, me);
-  inWorld("recap").replaceChildren(grid);
-  // en el resumen, como cartas solo lo que salió de una tirada: el mundo y tu personalidad (las cartas de tus frases no se enseñan)
-  // tus cartas en un solo panel: tu personalidad al lado de la tirada de tu historia (antes, dos tapetes grandes)
-  const cards = el("section", "recap-box wide recap-cards");
-  const table = el("div", "recap-table");
-  const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ];
-  const column = (title, ...parts) => { const col = el("div", "recap-col"); col.append(el("small", null, title), ...parts); return col; };
-  if (mine.length) {  // tu carta con su lectura al lado, en el mismo estilo que la tirada
-    const line = el("div", "persona-line");
-    line.append(cardRow(mine));
-    if (pcPersona) {
-      const row = el("div", "reading-row"), head = el("div", "reading-head");
-      head.append(el("b", null, "Tu forma de ser"), el("span", "reading-card", pcPersona));
-      const meaning = personaMeaning(pcPersona);
-      row.append(head, el("p", "reading-meaning", meaning.charAt(0).toUpperCase() + meaning.slice(1) + "."),
-                 el("p", "reading-effect", "Así eres al empezar; irá cambiando con lo que hagas."));
-      line.append(row);
-    }
-    table.append(column("Tu personalidad", line));
+  const pc = el("div", "tm-pc");
+  if (pcPersona) {
+    const fig = el("figure", "tm-persona");
+    fig.append(tarotImg(...cardOf(pcPersona)));
+    const cap2 = el("figcaption");
+    cap2.append(el("b", null, cardOf(pcPersona)[0] + (cardOf(pcPersona)[1] ? " (invertida)" : "")));  // lo que significa, al lado
+    fig.append(cap2);
+    pc.append(fig);
   }
-  if (lastStory?.tirada?.length) table.append(column("Tu tirada" + (lastStory.nombre ? " · " + lastStory.nombre : ""),
-                                                     spreadOnly(lastStory.tirada.map(spreadCard), lastStory.huecos,
-                                                                       lastSetup.duracion || "media")));
-  if (table.children.length) { cards.append(el("h4", null, "Tus cartas"), table); grid.append(cards); }
-  if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting paint-status busy", "Retrato generándose…"));
-  if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
-    const img = el("img", "recap-portrait");
+  if (!inWorld("pcPortrait").hidden && inWorld("pcPortrait").src) {
+    const img = el("img", "tm-portrait");
     img.src = inWorld("pcPortrait").src;
     img.alt = "Tu retrato";
-    me.querySelector("h4").after(img);
+    pc.append(img);
   }
+  pc.append(tmList([["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
+                    ["Personalidad", pcPersona ? cardOf(pcPersona)[0] + ": " + personaMeaning(pcPersona) : ""],
+                    ...Object.keys(DEFINERS).map((k) => [DEFINERS[k], val(k)]),
+                    ["Descripción", val("aspecto")], ["Aptitudes", sheet.hidden ? "" : points.join(" · ")]]));
+  p7.append(pc);
+  view.append(p7);
+  // 8: quién más hay, sin retratos (se ven al entrar en escena) ni spoilers (lo que quieren u ocultan)
+  if (m?.rostros?.length) {
+    const p8 = tmPanel(8, "Quién más hay", { tag: m.rostros.length + " rostros" });
+    const faces = el("div", "tm-faces");
+    for (const f of m.rostros) {
+      const card = el("div", "tm-face" + (f.romance ? " romance" : ""));
+      if (f.romance) card.append(el("small", "tm-romance", "Interés romántico"));
+      const name = el("b", null, f.nombre);
+      if (f.edad) name.append(el("small", null, " · " + f.edad + " años"));
+      card.append(name, f.quien ? el("small", null, up1(f.quien)) : "",
+                  f.aparenta ? el("p", null, "Parece: " + f.aparenta) : "",
+                  f.contigo ? el("p", "tm-with", "Contigo: " + f.contigo) : "");
+      faces.append(card);
+    }
+    p8.append(faces);
+    view.append(p8);
+  }
+  inWorld("worldText").replaceChildren(view);
+  // la línea de la barra de abajo: el mundo, la historia y si tu retrato aún se pinta
+  const story = [cap((s.generos || [])[0]), s.libre === "sí" ? "libre" : s.duracion].filter(Boolean).join(" ");
+  inWorld("worldSum").textContent = [m?.nombre, story,
+    pcPainting ? "tu retrato aún se está pintando: saldrá en la partida" : ""].filter(Boolean).join(" · ");
 }
 
 // El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear (las demás se quedan); su carta no se enseña
@@ -1553,19 +1571,19 @@ async function proposeLooks(button) {  // la IA escribe tu aspecto según la amb
   }
 }
 
-// En el resumen, con retratos activados, se pintan tu retrato y los que falten: al empezar ya están. Si no acaban a
+// En «Tu mundo», con retratos activados, se pintan tu retrato y los que falten: al empezar ya están. Si no acaban a
 // tiempo, la partida empieza igual (el servidor espera a que termine la tanda antes de narrar)
 let pcPainting = false;
 async function paintBeforeStart() {  // una sola tanda: tu retrato y los de los rostros
   if (!portraitsOn || currentId === null || painting) return;
   pcPainting = inWorld("pcPortrait").hidden;
   if (pcPainting) showPcPortrait("", true);
-  if (phase === "resumen") showRecap();
+  if (phase === "mundo" && lastMundo) showTuMundo();
   await paintPortraits();
   if (pcPainting && !inWorld("pcPortrait").hidden) showPcPortrait(inWorld("pcPortrait").src);
   else if (pcPainting) showPcPortrait("");
   pcPainting = false;
-  if (phase === "resumen") showRecap();
+  if (phase === "mundo" && lastMundo) showTuMundo();
 }
 
 // Miguel, 9 dic: sin hueco; mientras se pinta, el botón en gris y al lado «Retrato generándose…», luego «Retrato generado»
@@ -1667,7 +1685,7 @@ async function loadPlayerSheet() {  // «Tu ficha» de esta partida: un punto en
 
 inWorld("worldBack").onclick = () => {
   if (phase === "personaje") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
-  else showPhase({ mundo: "personaje", resumen: "mundo" }[phase]);
+  else showPhase("personaje");
 };
 inWorld("worldGo").onclick = async () => {
   if (phase === "personaje") {
@@ -1684,10 +1702,6 @@ inWorld("worldGo").onclick = async () => {
     if (!same) await createWorld();
     return;
   }
-  if (phase === "mundo") {
-    showRecap();
-    return showPhase("resumen");
-  }
   const withSheet = !inWorld("playerSheet").hidden;
   worldCard.remove();
   document.body.classList.remove("creating");
@@ -1700,11 +1714,11 @@ inWorld("worldGo").onclick = async () => {
 
 // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
 function resetCreator() {
-  lastWorld = ""; lastSetup = {}; lastSpread = []; lastStory = null; lastBase = null; lastWorldKey = "";
+  lastWorld = ""; lastSetup = {}; lastSpread = []; lastStory = null; lastBase = null; lastWorldKey = ""; lastMundo = null; lastActs = [];
   inWorld("pcBaseText").replaceChildren();
   personaHome();  // antes de vaciar la ficha: la carta de personalidad no se puede perder con ella
-  // nada del mundo, la ficha ni el resumen de la creación anterior
-  for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();
+  // nada del mundo ni la ficha de la creación anterior
+  for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "worldSum"]) inWorld(id).replaceChildren();
   for (const id of ["worldSpread", "worldFaces", "playerSheet"]) inWorld(id).hidden = true;
   inWorld("pcAge").value = "25 a 30 años";
   $("stage").hidden = $("stageToggle").hidden = true;

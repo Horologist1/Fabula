@@ -307,14 +307,14 @@
         </div>
       </div>
     </section>
-    <section class="step-box" id="recapStep" hidden>
-      <h3 class="step">Antes de empezar</h3>
-      <div id="recap"></div>
-    </section>
+    <!-- «Antes de empezar» ya va dentro de «Tu mundo» (Miguel, 9 dic); en ese paso, la barra queda fija abajo -->
     <div class="world-actions">
-      <button type="button" class="ghost" id="worldBack">Cambiar mundo</button>
+      <button type="button" class="ghost" id="worldBack">Cambiar historia</button>
       <button type="button" class="ghost" id="worldAgain">Regenerar mundo</button>
-      <button type="button" id="worldGo">Aceptar mundo</button>
+      <span class="world-go">
+        <button type="button" id="worldGo">Crear mundo</button>
+        <small id="worldSum" hidden></small>
+      </span>
     </div>
   </div>
   <!-- mientras se pintan retratos (Miguel, 9 dic): que se sepa por qué va más lento; se quita al acabar -->

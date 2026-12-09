@@ -265,11 +265,6 @@ body.creating #folder, body.creating #stageToggle, body.creating #clear, body.cr
 .persona-now p { margin: 4px 0 0; }
 #personaCount { opacity: .7; }
 /* resumen: tu personalidad al lado de tu tirada, en un solo panel */
-.recap-table { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-.recap-col { display: grid; grid-template-rows: auto 1fr; gap: 6px; }
-.recap-col > small { font-weight: 600; }
-.recap-col .tarot-table { height: 100%; }
-@media (max-width: 700px) { .recap-table { grid-template-columns: 1fr; } }
 .tarot-table .tcard > small { color: #f1e6f5; opacity: 1; font-size: 0.68rem; line-height: 1.2; text-align: center; }
 .tcard.cross { position: absolute; top: 34px; left: 50%; width: 78px; margin-left: -39px; }
 .tcard.cross > .tarot-img { transform: rotate(90deg); }
@@ -397,19 +392,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tag { font-weight: 400; color: var(--muted); font-size: 0.8em; margin-left: 4px; }
 .pc-portrait { display: flex; gap: 14px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); }
 .pc-portrait h4 { margin: 0 0 4px; }
-.pc-portrait img, .recap-portrait { width: 120px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-.recap-portrait { float: right; margin: 0 0 8px 12px; }
-.recap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.recap-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--bot); }
-.recap-box.wide { grid-column: 1 / -1; }
-.recap-box h4 { margin: 0 0 8px; font: 600 1.05rem "Fraunces", Georgia, serif; color: var(--accent); }  /* como los títulos del formulario y del mundo */
-.recap-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
-.recap-box dt { color: var(--muted); }
-.recap-box dd { margin: 0; }
-.recap-painting { float: right; margin: 0; font-style: italic; color: var(--muted); }
-.recap-world-name { margin: 0; font-weight: 600; font-size: 1.1em; }
-.recap-world-sum { margin: 4px 0 0; font-style: italic; color: var(--muted); }
-@media (max-width: 700px) { .recap-grid { grid-template-columns: 1fr; } }
+.pc-portrait img { width: 120px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 .story .ghost-file { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--btn); color: var(--btn-fg); font-weight: 600; font-size: 0.875rem; cursor: pointer; }
 .concept-options button { text-align: left; }
 #worldText > :first-child { margin-top: 0; }
@@ -432,6 +415,58 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .points-left.wrong { color: var(--accent); font-weight: 600; }
 .world-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .world-actions button { padding: 9px 16px; }
+.world-go { display: grid; justify-items: end; gap: 2px; }
+.world-go small { color: var(--muted); font: .75rem system-ui; }
+/* «Tu mundo» (Miguel, 9 dic): «Cómo se juega» (1-4) en cuadrícula arriba, «Tu historia» (5-8) debajo y la barra fija */
+.tu-mundo { display: grid; gap: 12px; }
+.tm-head { margin: 6px 2px 0; font: 600 1.15rem "Fraunces", Georgia, serif; }
+.tm-head small { font: .8rem system-ui; color: var(--muted); }
+.tm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tm-panel { display: grid; gap: 8px; align-content: start; padding: 12px 16px; border: 1px solid var(--line); border-left: 4px solid var(--panel, var(--accent)); border-radius: 12px; background: var(--bot); font-family: system-ui, sans-serif; font-size: .9rem; line-height: 1.45; }
+.tm-panel.alt, .tm-grid .tm-panel:nth-child(even) { --panel: var(--alt); }
+.tm-panel h4 { margin: 0; display: flex; align-items: center; gap: 8px; font: 600 1.05rem "Fraunces", Georgia, serif; }
+.tm-num { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--panel, var(--accent)); color: var(--bot); font: 700 .75rem system-ui; }
+.tm-tag { font: 400 .75rem system-ui; color: var(--muted); }
+.tm-change { margin-left: auto; }
+.tm-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; }
+.tm-panel dt { color: var(--muted); }
+.tm-panel dd { margin: 0; }
+.tm-inline { display: grid; grid-template-columns: max-content auto; justify-content: start; align-items: center; gap: 12px; }
+.tm-inline > span { color: var(--muted); }
+.tm-select { font: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.tm-note { color: var(--muted); font-size: .78rem; font-style: italic; }
+.tm-world-name { margin: 0; font: 600 1.5rem "Fraunces", Georgia, serif; }
+.tm-lead { margin: 0; font-style: italic; color: var(--muted); }
+.tm-hook { margin: 0; border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; }
+.tm-hook b { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.tm-start { display: grid; gap: 6px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--alt); border-radius: 10px; background: var(--bg); }
+.tm-start > b { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--alt); }
+.tm-situation { margin: 0; font-style: italic; }
+.tm-pc { display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: start; }
+.tm-pc:not(:has(.tm-portrait)) { grid-template-columns: auto 1fr; }
+.tm-persona { margin: 0; display: grid; gap: 4px; justify-items: center; width: 110px; text-align: center; font-size: .75rem; line-height: 1.3; }
+.tm-persona .tarot-img { width: 110px; border-radius: 5px; }
+.tm-persona b { display: block; color: var(--accent); }
+.tm-persona span { color: var(--muted); }
+.tm-portrait { width: 110px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.tm-faces { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tm-face { display: grid; gap: 3px; align-content: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.tm-face b small { font-weight: 400; color: var(--muted); }
+.tm-face > small { color: var(--muted); }
+.tm-face p { margin: 2px 0 0; }
+.tm-face .tm-with { color: var(--muted); font-size: .82rem; }
+.tm-face.romance { border-color: var(--accent); }
+.tm-romance { font: 600 .68rem system-ui; color: var(--accent) !important; text-transform: uppercase; letter-spacing: .05em; }
+.tu-mundo-on .world-actions { position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px -16px; padding: 10px 16px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); align-items: center; }
+.tu-mundo-on .world-actions #worldGo { padding: 10px 26px; font-size: 1rem; }
+.tu-mundo-on #worldBack { order: -2; }
+.tu-mundo-on #worldAgain { order: -1; margin-right: auto; }
+@media (max-width: 700px) {
+  .tm-grid, .tm-faces { grid-template-columns: 1fr; }
+  .tm-pc, .tm-pc:not(:has(.tm-portrait)) { grid-template-columns: auto auto; }
+  .tm-pc dl { grid-column: 1 / -1; }
+  .tu-mundo-on .world-go { width: 100%; justify-items: stretch; }
+}
 
 /* ventana estrecha (o móvil): la barra lateral se abre por encima con el botón ☰ */
 @media (max-width: 700px) {
@@ -713,18 +748,17 @@ details#elementsFold fieldset > legend { margin-bottom: 8px; }
 :root[data-theme="dark"] { --alt: #c79ad6; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --alt: #c79ad6; } }
 #story { counter-reset: apartado; }
-#story > .step-box, .wv-block, .recap-box, #pcStep .sheet-box { border-left: 4px solid var(--panel, var(--accent)); }
+#story > .step-box, .wv-block, #pcStep .sheet-box { border-left: 4px solid var(--panel, var(--accent)); }
 #story > .step-box { background: var(--bot); }
-#story > .step-box:nth-of-type(even), .recap-box:nth-child(even), #pcStep .sheet-box.unused { --panel: var(--alt); }
+#story > .step-box:nth-of-type(even), #pcStep .sheet-box.unused { --panel: var(--alt); }
 .wv-panel-2, .wv-panel-4 { --panel: var(--alt); }
 #story > .step-box > h3.step { border-bottom: none; padding-bottom: 0; color: inherit; }
 #story > .step-box > h3.step::before { counter-increment: apartado; content: counter(apartado); display: inline-grid; place-items: center;
   width: 1.6em; height: 1.6em; margin-right: 8px; vertical-align: 3px; border-radius: 50%; background: var(--panel, var(--accent)); color: var(--bot); font: 700 .8rem system-ui; }
 .wv-num { color: var(--bot); }
-.recap-box h4 { color: inherit; }
 /* Tu personaje y el resumen, sin caja por fuera: como el paso Mundo */
-#pcStep, #recapStep { padding: 0; border: none; background: none; }
-#pcStep > h3.step, #recapStep > h3.step { color: inherit; }
+#pcStep { padding: 0; border: none; background: none; }
+#pcStep > h3.step { color: inherit; }
 .reading-row { border-left-color: var(--accent); }
 /* cabecera más ligera: solo con borde; «Configuraciones» destaca */
 header .actions button.ghost:not(#presetsBtn.on) { background: transparent; border-color: var(--btn); color: var(--fg); }
@@ -774,8 +808,6 @@ form.free .reading-num { background: var(--alt); }
 /* la carta de personalidad (carrusel), con el mismo texto que la lectura de las tiradas */
 .persona-now b { color: var(--accent); font-weight: 600; }
 .persona-now p { color: var(--fg); }
-/* en el resumen, tu personalidad arriba y la tirada con su lectura debajo, a todo lo ancho */
-.recap-table { grid-template-columns: 1fr; }
 .persona-line { display: flex; gap: 12px; align-items: center; }
 .persona-line .reading-row { flex: 1; }
 .reading-row p { margin: 0 !important; }

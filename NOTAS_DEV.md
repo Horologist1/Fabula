@@ -912,7 +912,7 @@ Muchos cambios de estos días se hicieron en paralelo y solo quedaron en los men
 corto de dónde vive cada cosa; el porqué de cada una está en el docstring de su módulo y en su commit.
 
 ### Crear la partida
-- **Pasos del creador:** Tu historia → Tu personaje → Tu mundo → Antes de empezar (`static/index.html`, `fabula.js`).
+- **Pasos del creador:** Tu historia → Tu personaje → Tu mundo (`static/index.html`, `fabula.js`). «Antes de empezar» ya va dentro de «Tu mundo» (`showTuMundo`).
   La tirada es obligatoria para seguir. Desde el 9 dic el personaje va ANTES que el mundo (el mundo le daba un oficio
   y luego el jugador escribía otro): al salir del formulario, `POST /base` (`ChatController.prepare_base`) decide la
   trama, los papeles, el arranque y, con `premise.base`, la idea central, el nombre del mundo y su estilo de nombres
@@ -1117,3 +1117,4 @@ hay código para partidas o configuraciones de antes (d7c4591).
   entera.
 - **Pasos**: solo la forma 3 (actos); sin duración, la media.
 - **Los tres Definidores de Paloma** (9 dic, noche): `world.DEFINERS` = eres «Lo que eres», pesa «Lo que te pesa», busca «Lo que buscas». «Lo que buscas»: `TurnPrompt._seek_line`, una tentación por parte (state `tentado`, `_seek_part`), desde el turno `SEEK_FIRST`. Fuera «Cómo es tu personaje» (`pcWho`). Sustituye a «Quién eres y Tu pasado con mecánica».
+- **«Tu mundo» y «Antes de empezar», juntos** (9 dic, noche): una sola pantalla, `showTuMundo` (fuera `worldView`, `showRecap` y la fase «resumen»). Arriba «Cómo se juega» (1-4 en cuadrícula, con «Cambiar» al apartado del formulario y el narrador en un desplegable que guarda con PUT /ajustes); debajo «Tu historia»: 5 el mundo («De qué va», meta final, «Así empieza»), 6 la tirada y los actos, 7 tu personaje (carta de personalidad; el retrato solo si ya está pintado), 8 quién más hay (sin retratos ni spoilers; `world_card` da `aparenta`). Barra fija abajo con Cambiar personaje · Regenerar mundo | Empezar historia. Los retratos se empiezan a pintar al crearse el mundo.
