@@ -39,3 +39,13 @@ def test_tu_retrato_con_tu_caracter_y_tu_carta():
     me = Painting._protagonist({"nombre": "Aria", "quien": "tímida y curiosa", "aspecto": "pelo corto",
                                           "personalidad": card, "pronombres": "ella"})
     assert "tímida y curiosa" in me.description and persona.meaning(persona.clean(card)) in me.description
+
+
+def test_tinta_y_grabado_sin_color():
+    nela = Character("Nela", "cazadora", {LOOKS: "mujer joven, trenza negra"})
+    setup = {"ambientacion": ["Histórica"], "generos": ["Terror"], "estilo_retratos": "tinta y grabado"}
+    text = portraits.prompt(nela, setup, 5)
+    assert "ink engraving" in text and not any(m in text for m in portraits.MOODS.values())
+    short = portraits.short_prompt(nela, setup, 5)
+    assert "ink engraving" in short and not any(t in short for t in portraits.TINTS_EN.values()) and "tones" not in short
+    assert "dominant color" not in text

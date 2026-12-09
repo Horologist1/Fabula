@@ -60,7 +60,12 @@ ART_STYLES = {
     "libro infantil": "A {f}character portrait as a classic storybook illustration: delicate watercolor and fine pen "
                       "lines with naturalist detail, soft countryside colors, gentle hand-painted light like a warm "
                       "animated film, a tender, expressive face and lush painted greenery in the background.",
+    # para terror, noir o histórico (Miguel, 9 dic). En blanco y negro: sin la paleta de la historia (MONOCHROME)
+    "tinta y grabado": "A {f}character portrait as a black and white ink engraving: fine cross-hatching and "
+                       "stippling build the shadows, crisp etched lines, strong contrast, aged paper tone, a carefully "
+                       "engraved face with expressive eyes. Black ink only, no color.",
 }
+MONOCHROME = ("tinta y grabado",)  # estilos sin color: la paleta de la historia (MOODS) los pintaba en color
 DEFAULT_ART = "óleo"
 # Lo que hace atractivo a cualquiera (también a los malos y a los viejos): rasgos armoniosos, buena luz en la cara.
 # Antes nada lo pedía y salían caras toscas o desdibujadas
@@ -197,7 +202,8 @@ def _pick(items: list, n: int, salt: int) -> str:
 ANGLES = POSES[:4]
 
 
-def variation(n: int, looks: str = "", native: bool = False, pron: str = "", posed: bool = False) -> str:
+def variation(n: int, looks: str = "", native: bool = False, pron: str = "", posed: bool = False,
+              colored: bool = True) -> str:
     """Encuadre, pose, luz, color y rasgos de la cara según la semilla `n` (los rasgos, solo los que no diga el
     aspecto). `native`: el jugador describió su mundo; el color de pelo y la piel, los de su gente (no al azar).
     `posed`: su carácter ya dice el gesto y la postura; solo se sortea el ángulo."""
@@ -213,8 +219,8 @@ def variation(n: int, looks: str = "", native: bool = False, pron: str = "", pos
     elif not any(w in low for w in SKIN_WORDS):
         face.append(_pick(SKINS, n, 41))
     features = f" Facial features: {', '.join(face)}." if face else ""
-    return (f"{_pick(SHOTS, n, 5)}, {_pick(ANGLES if posed else POSES, n, 0)}, {_pick(LIGHTS, n, 7)}; dominant color of the clothes: "
-            f"{_pick(COLORS, n, 53)}.{features}")
+    color = f"; dominant color of the clothes: {_pick(COLORS, n, 53)}" if colored else ""  # sin color en blanco y negro
+    return f"{_pick(SHOTS, n, 5)}, {_pick(ANGLES if posed else POSES, n, 0)}, {_pick(LIGHTS, n, 7)}{color}.{features}"
 
 
 def tint(setup: dict) -> str:
@@ -342,7 +348,8 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
     """El prompt del motor local, en inglés: estilo, mundo, ánimo, encuadre y rasgos, quién es y cómo viste."""
     n = seed_value
     looks = dressed(character.sections.get(LOOKS, "") or character.description)
-    custom = (setup.get("estilo_retratos") or "").strip() not in ("", *ART_STYLES)  # su estilo, sin paleta nuestra
+    chosen = (setup.get("estilo_retratos") or "").strip()
+    custom = chosen not in ("", *ART_STYLES) or chosen in MONOCHROME  # su estilo o sin color: sin paleta nuestra
     worlds = setting_looks(setup)
     world = own_world(setup)  # el mundo que escribió el jugador manda sobre el genérico (la fantasía medieval)
     setting = (f"Their world, described by the player in Spanish; their looks, clothes and background belong to it: "
@@ -359,7 +366,8 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
         # sin aspecto en la ficha (tu personaje, si no lo escribiste), lo que es: no es su aspecto
         (f"Appearance (in Spanish), follow it closely: {looks.rstrip('. ')}." if character.sections.get(LOOKS) else
          f"Who they are (in Spanish): {looks.rstrip('. ')}." if looks else ""),
-        expression, variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, ""), posed=bool(mind)),
+        expression, variation(n, looks, native=bool(world), pron=character.sections.get(PRONOUNS, ""), posed=bool(mind),
+                  colored=chosen not in MONOCHROME),
         setting, "" if custom else MOODS[tint(setup)],
         wardrobe(setup, looks, "interés romántico" in character.sections.get(ROLE, "")),
         # una criatura (creatures.py): el detalle que la delata; tú, si lo eres, aunque tu ficha no lo diga
@@ -439,6 +447,8 @@ ART_STYLES_EN = {  # los mismos estilos, cortos y en inglés para FLUX ({f}: «f
     "fotorrealista": "Waist-up {f}portrait, photorealistic cinematic film still, 85mm, natural skin, soft natural light, film grain",
     "libro infantil": "Waist-up {f}portrait, classic storybook illustration, delicate watercolor and pen, naturalist detail, "
                       "soft countryside colors, warm hand-painted animation light",
+    "tinta y grabado": "Waist-up {f}portrait, black and white ink engraving, fine cross-hatching, stippling, strong "
+                       "contrast, aged paper",
 }
 BACKGROUND_EN = ", clean plain single-color background, empty and smooth."
 
@@ -462,9 +472,10 @@ def short_prompt(character: Character, setup: dict, seed_value: int = 0, transla
     el aspecto en inglés; si no hay o falla, va el aspecto tal cual (en castellano, recortado)."""
     n = seed_value
     romantic = "interés romántico" in character.sections.get(ROLE, "") and setup.get("intensidad") == "intensa"
-    head = " ".join(filter(None, [art_style_en(setup), TINTS_EN[tint(setup)],
-                     f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}, "
-                     f"{COLORS_EN[n // 53 % len(COLORS_EN)]} tones.",
+    mono = (setup.get("estilo_retratos") or "").strip() in MONOCHROME
+    head = " ".join(filter(None, [art_style_en(setup), "" if mono else TINTS_EN[tint(setup)],
+                     f"{POSES_EN[n % len(POSES_EN)]}, {LIGHTS_EN[n // 7 % len(LIGHTS_EN)]}"
+                     + ("." if mono else f", {COLORS_EN[n // 53 % len(COLORS_EN)]} tones."),
                      (f"World: {_cut(own_world(setup), 90)}." if own_world(setup) else
                       ", ".join(look.split(":")[0] for look, _ in setting_looks(setup)) + "."),
                      (ROMANTIC_EN if romantic else CLOTHES_EN).replace(  # con mundo propio, su ropa
