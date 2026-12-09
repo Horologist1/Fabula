@@ -244,8 +244,8 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
         "haces de guía por la zona", "trabajas de lo que salga", "eres aprendiz de alguien con oficio",
         "eres comerciante de viaje", "trabajas en una mina o una fábrica", "eres escribano o escribana",
     ],
-    # «Tu pasado» y «Qué quieres» salen de una bolsa universal, sin atarse al mundo (Miguel, 7 dic): lo que te pesa
-    # y lo que te mueve valen en cualquier historia; solo «Quién eres» se adapta a la ambientación
+    # «Tu pasado» sale de una bolsa universal, sin atarse al mundo (Miguel, 7 dic): lo que te pesa vale en cualquier
+    # historia; solo «Quién eres» se adapta a la ambientación
     "pesa": [
         "dejaste una deuda sin pagar", "perdiste a alguien y nunca supiste qué le pasó", "rompiste una promesa importante",
         "te fuiste de casa tras una pelea", "te criaron tus abuelos", "llegaste de lejos hace años", "creciste en la calle",
@@ -257,24 +257,16 @@ DEFINER_SEEDS = {  # contexto general del protagonista, no ganchos de trama (Mig
         "aprendiste el oficio de tu madre o tu padre", "volviste hace poco a tu tierra", "trabajas desde muy joven",
         "nadie esperaba nada de ti", "le debes un favor grande a alguien", "tu padre o tu madre se fue cuando eras pequeño",
     ],
-    "buscas": [
-        "demostrar que vales", "saldar una deuda", "encontrar a alguien que perdiste", "pedir perdón a alguien",
-        "cumplir una promesa", "volver a casa algún día", "una vida tranquila", "tener algo propio", "ver mundo",
-        "que a tu familia no le falte de nada", "ser el mejor en tu oficio", "encontrar tu sitio", "limpiar tu nombre",
-        "ahorrar para cambiar de vida", "que te tomen en serio", "enamorarte", "ayudar a tu gente", "ser libre",
-        "conocer la verdad de las cosas", "dejar algo que se te recuerde", "descubrir de qué eres capaz",
-        "recuperar algo que era tuyo", "que alguien se sienta orgulloso de ti", "empezar de cero", "vivir sin deber nada a nadie",
-    ],
 }
 
-# «Quién eres» no es solo el oficio (Miguel, 7 dic, eligió los seis tipos): el dado sortea un tipo y da ideas de él.
+# «Quién eres» no es solo el oficio (Miguel, 7 dic; el pasado ya va en «Tu pasado»): el dado sortea un tipo y da ideas de él.
 # Como siempre, inspiración: la IA lo adapta al mundo y al género, puede variarlo o mezclarlo con el oficio
 EGO_KINDS = {"oficio": "tu oficio", "familia": "tu lugar en la familia o en el pueblo", "fama": "tu fama",
-             "pasado": "tu pasado", "vinculo": "un vínculo", "rasgo": "un rasgo que te define"}
+             "vinculo": "un vínculo", "rasgo": "un rasgo que te define"}  # el pasado va en «Tu pasado»
 
 # Cada tono trae SUS ideas (Miguel, 7 dic: «creen que eres gafe» encaja en acogedor, no en drama; el pasado
 # tampoco es el mismo): para cada tipo de «Quién eres» (salvo el oficio, que es universal y solo suma alguno del
-# tono) y para «Tu pasado» y «Qué quieres». «neutro» es un poco de todo. Siempre inspiración
+# tono) y para «Tu pasado». «neutro» es un poco de todo. Siempre inspiración
 DEFINER_TONES = {
     "neutro": {
         "regla": "",
@@ -285,15 +277,13 @@ DEFINER_TONES = {
         "fama": ["la que sabe guardar un secreto", "el que arregla cualquier cosa", "la que siempre dice lo que piensa",
                  "el que se mete en todos los líos", "la que todos buscan cuando hay un problema", "el más rápido del barrio",
                  "la que tiene mano con los animales", "el que nadie se toma en serio"],
-        "pasado": ["exsoldado", "la que volvió tras años fuera", "antiguo novicio de un templo", "antiguo ladrón que lo dejó",
-                   "el que fue rico y ya no lo es", "antigua aprendiz que dejó a su maestro", "exmarinero", "la que se escapó de casa"],
         "vinculo": ["la prometida de alguien importante", "el aprendiz de un maestro desaparecido", "la mejor amiga de quien manda",
                     "el hermano gemelo de alguien famoso", "la socia de un negocio a medias", "el criado de una familia rica",
                     "la ahijada de una vieja leyenda", "el confidente de medio pueblo"],
         "rasgo": ["el que no sabe mentir", "la que oye cosas que nadie oye", "el que nunca olvida una cara",
                   "la que lee a la gente con mirarla", "el que habla con todo el mundo", "la que nunca pide ayuda",
                   "la que no soporta una injusticia", "la que siempre tiene un plan"],
-        "pesa": [], "buscas": [],
+        "pesa": [],
     },
     "amable": {
         "regla": "tono amable: frases cálidas y cercanas, con cariño o humor; lo que pesa, sin tragedia",
@@ -302,9 +292,6 @@ DEFINER_TONES = {
                     "el benjamín mimado de la familia", "la vecina que riega las plantas de medio barrio", "el hijo del panadero"],
         "fama": ["el que todos creen gafe", "la que nunca pierde una apuesta", "el peor cocinero del pueblo y el más entusiasta",
                  "la que cuenta las mejores historias", "el que siempre llega tarde", "la que se sabe todos los cotilleos"],
-        "pasado": ["la que ganó el concurso de tartas tres años seguidos", "el que se escapó de casa una tarde y volvió para cenar",
-                   "antigua aprendiz de un mago despistado", "el que dejó la ciudad por una vida más tranquila",
-                   "la que fue pastora de pequeña", "exmúsico de una banda de fiestas"],
         "vinculo": ["la inseparable de una perra vieja y gruñona", "el ahijado del dueño de la posada", "la mejor amiga de la maestra",
                     "el que cuida del jardín de una anciana", "la hermana de un aventurero famoso", "el compañero de juegos de la hija del molinero"],
         "rasgo": ["el que siempre tiene hambre", "la que se pierde en cualquier sitio", "el que cuenta mal todos los chistes",
@@ -313,9 +300,6 @@ DEFINER_TONES = {
                  "no has vuelto a hablar con tu mejor amiga", "suspendiste el examen de tu oficio", "le debes un favor al tendero",
                  "rompiste el jarrón favorito de tu abuela", "perdiste la carrera del pueblo por un tropiezo", "tu primer amor se casó con otro",
                  "nunca terminaste aquella carta", "tu hermano mayor siempre fue el listo"],
-        "buscas": ["abrir tu propia tienda", "reunir a toda la familia en una cena", "hacer las paces con tu hermana",
-                   "que tu pueblo vuelva a celebrar como antes", "ganar el concurso de este año", "tener una casa con huerto",
-                   "que tu abuela esté orgullosa de ti", "hacer un amigo de verdad", "aprender a tocar un instrumento", "devolver aquel favor"],
     },
     "drama": {
         "regla": "tono de drama: algo real en juego, emociones claras, sin truculencia",
@@ -325,8 +309,6 @@ DEFINER_TONES = {
                     "la hermana de alguien que se fue a la guerra", "el hijo adoptivo de quien manda"],
         "fama": ["la que dio la cara por todos y lo pagó", "el que todos creen culpable de algo", "la que nunca se rinde",
                  "el que traicionó a los suyos, según dicen", "la mejor en lo suyo, y lo sabe", "el que siempre cumple su palabra"],
-        "pasado": ["exsoldado de una guerra perdida", "la que estuvo presa por algo que no hizo", "antiguo campeón caído",
-                   "la que se escapó de un matrimonio concertado", "el que fue rico y lo perdió todo", "antigua guardia de alguien que murió"],
         "vinculo": ["la prometida de alguien que no ama", "el aprendiz de un maestro desaparecido", "la que cuida de un hermano enfermo",
                     "el mejor amigo de quien le traicionó", "la socia de un negocio que se hunde", "el testigo de algo que nadie cree"],
         "rasgo": ["el que no sabe mentir", "la que no soporta una injusticia", "el que nunca pide ayuda",
@@ -335,8 +317,6 @@ DEFINER_TONES = {
                  "un error tuyo hirió a quien querías", "dejaste una deuda sin pagar", "te acusaron de algo que no hiciste",
                  "rompiste una promesa importante", "te fuiste de casa tras una pelea", "fallaste a alguien que confiaba en ti",
                  "tu familia lo perdió todo"],
-        "buscas": ["que te perdonen", "sacar a tu familia adelante", "que se haga justicia", "recuperar la confianza de alguien",
-                   "limpiar tu nombre", "saldar una deuda", "demostrar que vales", "cumplir una promesa", "proteger a tu hermano", "empezar de cero"],
     },
     "melancolico": {
         "regla": "tono melancólico: nostalgia, lo que se fue y lo que pudo ser, con ternura",
@@ -345,8 +325,6 @@ DEFINER_TONES = {
                     "el hijo que volvió demasiado tarde", "la viuda joven del barrio", "el que heredó una casa vacía", "la hermana que nadie visita"],
         "fama": ["la que todos recuerdan de niña", "el que antes cantaba en las fiestas", "la que nunca habla de sí misma",
                  "el que siempre está mirando el mar", "la que guarda lo que otros tiran", "el que fue alguien hace años"],
-        "pasado": ["el que fue músico y dejó de tocar", "la que volvió a su tierra tras toda una vida fuera", "antigua bailarina",
-                   "exmarinero que ya no quiere ver el mar", "la que perdió una casa en la riada", "el que escribía poemas de joven"],
         "vinculo": ["la que guarda las cartas de alguien que ya no está", "el amigo de la infancia de alguien que se fue",
                     "la que cuida de un anciano que lo olvida todo", "el que espera un barco que no vuelve",
                     "la hija de un padre que nunca conoció", "el que comparte casa con los recuerdos de su madre"],
@@ -355,9 +333,6 @@ DEFINER_TONES = {
         "pesa": ["un amor que dejaste ir", "la casa de tu infancia ya no existe", "no llegaste a despedirte de tu madre",
                  "los amigos de antes se fueron yendo", "perdiste a alguien y nunca supiste qué le pasó", "dejaste atrás a un amor",
                  "abandonaste un sueño por los tuyos", "un hermano se marchó sin despedirse", "nunca dijiste lo que sentías", "te quedaste cuando todos se fueron"],
-        "buscas": ["volver a ver aquel lugar una vez más", "terminar lo que alguien dejó a medias", "recordar lo que has olvidado",
-                   "decir por fin lo que callaste", "encontrar a alguien que perdiste", "pedir perdón a alguien", "volver a casa",
-                   "que alguien se acuerde de ti", "recuperar algo que era tuyo", "ver el mundo antes de que sea tarde"],
     },
     "oscuro": {
         "regla": "tono oscuro: lo duro se nombra sin rodeos, culpas y heridas reales, sin regodearse",
@@ -366,8 +341,6 @@ DEFINER_TONES = {
                     "el bastardo de alguien poderoso", "la última de un linaje maldito", "el hermano que sobrevivió"],
         "fama": ["la que no se detiene ante nada", "el que todos temen", "la que sabe dónde están enterrados los cuerpos",
                  "el que nunca falla un encargo", "la que sobrevivió a lo que mató a otros", "el que ya no siente nada, dicen"],
-        "pasado": ["exsoldado que vio demasiado", "huida de la justicia", "antiguo matón que quiere dejarlo",
-                   "la que estuvo presa años", "antiguo creyente de una secta", "la que traicionó a su banda"],
         "vinculo": ["la mano derecha de alguien peligroso", "el que debe la vida a quien no debería",
                     "la que protege a un niño que no es suyo", "el último amigo de un condenado", "la prometida de un muerto",
                     "el que sabe lo que hizo su padre"],
@@ -376,8 +349,6 @@ DEFINER_TONES = {
         "pesa": ["sobreviviste cuando otros no", "hiciste algo de lo que no puedes hablar", "te vendieron de niño",
                  "dejaste morir a alguien por miedo", "le debes la vida a quien no debes", "creciste en la calle",
                  "te traicionó quien más querías", "mataste a alguien", "perdiste a toda tu familia", "huiste y dejaste a otros atrás"],
-        "buscas": ["que paguen los que te hicieron daño", "olvidar lo que viste", "redimirte", "proteger a quien queda",
-                   "salir con vida", "saber quién te traicionó", "saldar una deuda de sangre", "desaparecer", "que nadie más sufra lo que tú", "ser libre"],
     },
 }
 

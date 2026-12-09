@@ -911,3 +911,4 @@ aside #deleteAll:hover { color: #9b2c1f; }
 /* contador de los textos largos (condense.py): sale cerca del tope corto */
 .char-count { display: block; opacity: .75; font-size: .85em; margin-top: 2px; }
 .char-count.over { color: var(--accent); opacity: 1; }
+.sheet-box .hint { display: block; margin-top: 6px; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }

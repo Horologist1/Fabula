@@ -19,7 +19,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish)
+from fabula.models.world import (definers, MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, goal_title, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors
 
@@ -45,6 +45,9 @@ RISE = 0.3               # cuánto sube la probabilidad de tensión del principi
 DEADLINE_TURNS = 6       # turnos desde que se fija un plazo hasta que llega (en las pruebas, nunca llegaba)
 CHALLENGE_AFTER = 1      # turnos de una misión antes de que aparezca su reto (con mecánicas, una vez por misión)
 CHALLENGE_FRESH = 3      # turnos en que se le recuerda al narrador que el obstáculo solo cae si el jugador lo supera
+PAST_FIRST = 4           # «Tu pasado» (world.DEFINERS) no vuelve antes de este turno…
+PAST_EVERY = 10          # …ni más a menudo que esto; si lo afrontas, Influencia (ChatController._face_past)
+PAST_WINDOW = 2          # turnos tras volver en los que afrontarlo cuenta
 OPPOSE_AFTER = 2         # turnos de una misión antes de que lo que amenaza actúe en escena (una vez por misión)
 THEME_TURNS = 3          # turnos seguidos con el mismo tema para pedir que algo cambie
 STUCK_TURNS = THEME_TURNS + 3  # si ni así cambia, un suceso forzado
@@ -805,13 +808,27 @@ class TurnPrompt:
             return -1, -1
         return (events[1] if len(events) >= 3 else events[-1]), events[-1]
 
+    @staticmethod
+    def _past_line(setup: dict, state: dict) -> str:
+        """«Tu pasado» (world.DEFINERS) alcanza al protagonista: desde el turno PAST_FIRST, una vez cada PAST_EVERY
+        turnos como mucho, y no mientras siga abierto el anterior. "" si no toca o no tiene pasado escrito."""
+        past = definers(setup).get("pesa", "")
+        turn = state.get("turno", 0) + 1
+        last = (state.get("pasado") or {}).get("turno")
+        if not past or turn < PAST_FIRST or (last is not None and turn - last < PAST_EVERY):
+            return ""
+        return (f"Suceso de este turno: el pasado del protagonista le alcanza («{past}»). Alguien o algo de entonces "
+                "aparece aquí y ahora, y se cruza con lo que está haciendo: una persona, un recado, una deuda, un "
+                "recuerdo que se hace real. Que pese y le complique, pero no lo resuelvas: deja al jugador decidir "
+                "si lo afronta o lo esquiva.")
+
     def _event(self, story: Story, setup: dict, state: dict, pulse: str) -> tuple[str, str]:
         """El director del turno: de todo lo que quiere entrar en la escena, elige UNO y el resto espera a otro
         turno. Antes podían llegar hasta 9 encargos juntos (la decisión que vuelve, el rostro que mueve ficha, la
         amenaza, una pista, lo que se avecina…) mientras NARRATOR_PROMPT pedía «una sola cosa nueva por turno», y
         Gemma elegía al azar qué obedecer. Devuelve (clave, línea para el narrador); ("", "") si no toca nada.
         Por prioridad: la prueba de cartas y lo extraño del acto I (ya traen lo suyo), la decisión que vuelve, el rostro que ha movido ficha
-        fuera de escena, lo que le pesa o busca al protagonista y, solo en turnos de tensión, una pista del secreto,
+        fuera de escena, el pasado del protagonista que vuelve («Tu pasado») y, solo en turnos de tensión, una pista del secreto,
         lo cerca que está lo que acecha o una señal de lo que se avecina. Los pulsos «retomar» y «empuje» ya son el
         suceso del turno: con ellos solo pasan la decisión y el movimiento (que llegan como noticia)."""
         if "resultado" in state.get("prueba", {}) or state.get("final"):
@@ -837,6 +854,8 @@ class TurnPrompt:
             return "rumor", rumors.hear_line(rumor)
         if self._challenge_due(setup, state, pulse):  # el reto de la misión: el paso clave se consigue tirando
             return "reto", challenge_line(state.get("objetivo", ""))
+        if line := self._past_line(setup, state):  # «Tu pasado» vuelve de vez en cuando (Miguel, 9 dic)
+            return "pasado", line
         if pulse != "tension":  # «retomar» y «empuje» ya son el suceso del turno; un respiro no trae nada
             return "", ""
         reveal, twist = self._landmarks(setup)

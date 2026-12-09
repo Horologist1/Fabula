@@ -68,7 +68,7 @@ def test_se_escribe_con_tu_personaje_y_los_lazos_van_a_las_fichas(tmp_path):
     controller._ensure_spine(conversation.id, story)
     assert len(client.prompts) == 1
     # otras frases de «Tu personaje» antes de empezar: se rehace
-    story.save_setup(setup | {"buscas": "comprar una barca"})
+    story.save_setup(setup | {"pesa": "dejé a mi hermano y quiero comprar una barca"})
     controller._ensure_spine(conversation.id, story)
     assert len(client.prompts) == 2
     # otro mundo: el de antes ya no vale

@@ -175,10 +175,9 @@ class StorySetup(BaseModel):
     carta_10: str = Field(default="", max_length=60)
     edad: str = Field(default="", max_length=40)  # aproximada («25 a 35 años»): los demás tienden a una parecida
     personalidad: str = Field(default="", max_length=40)  # la carta de su personalidad (persona.py)
-    # los tres Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
+    # los dos Definidores y el aspecto (opcionales): los Definidores vacíos los propone la IA; el aspecto, no
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
-    buscas: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=400)
     quien: str = Field(default="", max_length=200)  # cómo es, con sus palabras: aspecto, carácter o papel en la trama
 
@@ -199,7 +198,6 @@ class PlayerSheet(BaseModel):
     descripciones: list[Annotated[str, Field(max_length=100)]] = Field(min_length=4, max_length=4)
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
-    buscas: str = Field(default="", max_length=200)
     aspecto: str = Field(default="", max_length=400)
 
 
@@ -263,12 +261,11 @@ class Written(BaseModel):
     """Los definidores que el jugador ya ha escrito: la tirada solo saca carta para los vacíos."""
     eres: str = Field(default="", max_length=200)
     pesa: str = Field(default="", max_length=200)
-    buscas: str = Field(default="", max_length=200)
 
 
 @app.post("/conversations/{conversation_id}/definidores")
 def roll_definers(conversation_id: int, written: Written):
-    """«Tirar cartas»: quién es tu personaje, a partir de una tirada de tres cartas."""
+    """«Tirar cartas»: quién es tu personaje, a partir de una tirada de dos cartas."""
     try:
         result = controller.roll_definers(conversation_id, written.model_dump())
     except OSError as e:
@@ -348,7 +345,7 @@ def save_player(conversation_id: int, sheet: PlayerSheet):
     if sum(sheet.puntos) != 4:
         raise HTTPException(422, "Las aptitudes deben sumar 4 puntos")
     if not controller.save_player(conversation_id, sheet.puntos, sheet.descripciones,
-                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "buscas", "aspecto")}):
+                                  {k: getattr(sheet, k) for k in ("eres", "pesa", "aspecto")}):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True}
 
@@ -417,7 +414,7 @@ def game_preset(conversation_id: int):
     if sum(a["puntos"] for a in sheet) == 4:  # con puntos ganados jugando ya no cabe en el reparto inicial de 4
         player["puntos"] = [a["puntos"] for a in sheet]
     story = {k: v for k, v in setup.items() if k not in ("mundo", "papeles") and k not in ("nombre", "pronombres", "quien",
-                                                                                         "personalidad", "aspecto", "eres", "pesa", "buscas")}
+                                                                                         "personalidad", "aspecto", "eres", "pesa")}
     for key in condense.SHORT:  # lo que escribiste, entero (condense.py): al recrearla se vuelve a resumir
         if whole := story.pop(key + condense.FULL, ""):
             story[key] = whole

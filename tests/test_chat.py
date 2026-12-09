@@ -669,7 +669,7 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
             data = super().chat_json(messages, schema, temperature, max_tokens)
             if "Diseñas el mundo" in messages[0].content:
                 data = data | {"aptitudes": {"ingenio": 3, "empatía": 3},  # faltan dos y se pasa de 4
-                               "definidores": {"eres": "otra cosa", "pesa": "Vendí a mi hermano", "buscas": ""}}
+                               "definidores": {"eres": "otra cosa", "pesa": "Vendí a mi hermano"}}
             return data
     client = Client([analysis()])
     controller, _ = make(tmp_path, client)
@@ -681,31 +681,31 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
     assert [a["nombre"] for a in sheet["aptitudes"]] == ["Ingenio", "Vigor", "Empatía", "Saber"]  # nombres fijos
     assert sum(a["puntos"] for a in sheet["aptitudes"]) == 4 and all(0 <= a["puntos"] <= 3 for a in sheet["aptitudes"])
     # lo que escribió el jugador manda; lo que dejó vacío lo propone la IA
-    assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano", "buscas": ""}
+    assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano"}
     # en «Tu personaje», lo tuyo (vacío por defecto) y la propuesta de la IA aparte, para enseñarla en gris
-    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": "", "buscas": ""}
+    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": ""}
     assert sheet["propuestas"]["pesa"] == "Vendí a mi hermano"
     # lo que dejas vacío al guardar se queda vacío: nadie lo inventa (Miguel, 9 dic)
-    assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "", "", ""], {"eres": "ladrona", "pesa": "", "buscas": "", "aspecto": ""})
+    assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "", "", ""], {"eres": "ladrona", "pesa": "", "aspecto": ""})
     assert definers(controller.story(conv.id).load_setup())["pesa"] == ""
 
     assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
-                                  {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur",
+                                  {"eres": "ladrona", "pesa": "Vendí a mi hermano y quiero irme al sur",
                                    "aspecto": "pelo rapado"})
     setup = controller.story(conv.id).load_setup()
-    assert setup["pesa"] == "Vendí a mi hermano" and setup["buscas"] == "Irme al sur" and setup["def_mios"]
+    assert setup["pesa"] == "Vendí a mi hermano y quiero irme al sur" and setup["def_mios"]
     controller.start_story(conv.id, ARIA | {"eres": "", "aspecto": ""})  # «Cambiar datos» no borra tu personaje
     assert controller.story(conv.id).load_setup()["eres"] == "ladrona"
     controller.create_world(conv.id)
     controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
-                           {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur",
+                           {"eres": "ladrona", "pesa": "Vendí a mi hermano y quiero irme al sur",
                             "aspecto": "pelo rapado"})
     shown = controller.sheets(conv.id)["protagonista"]
     assert [(a["puntos"], a["descripcion"]) for a in shown["aptitudes"]] == [
         (0, ""), (1, "sobre todo con las manos"), (3, ""), (0, "")]
     play(controller, conv.id, "Empieza")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
-    assert "Tu pasado: Vendí a mi hermano" in setup_msg and "Aspecto: pelo rapado" in setup_msg
+    assert "Tu pasado: Vendí a mi hermano y quiero irme al sur" in setup_msg and "Aspecto: pelo rapado" in setup_msg
     assert "Vigor" not in setup_msg  # las aptitudes son números: al narrador no le llegan
 
 
@@ -720,7 +720,8 @@ def test_prueba_arbitro_mano_resultado_y_narracion(tmp_path):
 
     v = controller.judge(conv.id, "Convenzo al guardia de que soy su prima")
     assert v == {"riesgo": True, "aptitud": "Empatía", "palo": "Copas", "dificultad": "difícil",
-                 "motivo": "que el guardia te deje pasar", "estorba": False, "percepcion": False}
+                 "motivo": "que el guardia te deje pasar", "estorba": False, "percepcion": False,
+                 "oficio": False}
     assert "Empatía: mentir con calma" in client.analyst_calls[-1]  # el árbitro conoce tus especialidades
 
     dealt = controller.start_trial(conv.id, "Copas", "difícil")
@@ -1336,11 +1337,11 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
     story = controller.story(conv.id)
     story.save_setup(story.load_setup() | {"mundo": world})
     result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})
-    assert [c["posicion"] for c in result["tirada"]] == ["pesa", "buscas"]  # lo escrito no saca carta
-    assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa", "buscas": "frase de buscas"}
+    assert [c["posicion"] for c in result["tirada"]] == ["pesa"]  # lo escrito no saca carta
+    assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa"}
     assert result["tirada"][0]["titulo"] == "Tu pasado" and result["tirada"][0]["lectura"] == "lectura de pesa"
     assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0]
-    assert len(story.load_state()["tirada_personaje"]) == 2  # se guarda para el resumen
+    assert len(story.load_state()["tirada_personaje"]) == 1  # se guarda para el resumen
 
 
 def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
@@ -1439,7 +1440,7 @@ def test_la_carta_del_acto_llega_al_empezar_su_parte():
                   "Acto II · Nudo: La Torre — un derrumbe")
     assert "Acto II · Nudo: La Torre" in client.prompt and part["objetivo"] == "seguir"
     # lo que escribió el jugador sigue pesando en los momentos y las partes: concepto, protagonista e interés
-    setup = ARIA | {"mundo": world, "concepto": "una ladrona roba su propio recuerdo", "buscas": "volver a casa",
+    setup = ARIA | {"mundo": world, "concepto": "una ladrona roba su propio recuerdo", "pesa": "dejé mi casa y quiero volver a casa",
                     "interes": "un guardia que la persigue"}
     prepare_event(client, setup, "", 0, 0, "enlace", (), ("Enlace", "todo se une"), {}, "")
     assert all(w in client.prompt for w in ("roba su propio recuerdo", "volver a casa", "un guardia que la persigue"))
@@ -1722,7 +1723,7 @@ def test_el_dado_del_personaje_trae_ideas_variadas():
             return {"definidores": {"pesa": "x"}, "lecturas": {"pesa": "y"}}
     c = C()
     roll_definers(c, {"mundo": {"nombre": "M"}}, [{"posicion": "pesa", "carta": "La Torre", "invertida": False}],
-                  {"eres": "cartógrafa", "pesa": "", "buscas": ""}, random.Random(3))
+                  {"eres": "cartógrafa", "pesa": ""}, random.Random(3))
     assert "Ideas para pesa:" in c.prompt and "Ideas para eres" not in c.prompt and "inventa otras" in c.prompt
     assert all(len(v) >= 20 for v in DEFINER_SEEDS.values())
 
@@ -2228,19 +2229,19 @@ def test_el_resumen_no_destripa_al_adversario():
     assert "[rostro_aprovecha]" in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": own}})
     assert "[rostro_aprovecha]" not in plots.summary({"trama": ["venganza"], "papeles": {"rostro_aprovecha": "provocó lo que pasa, aunque nadie lo sabe"}})
 def test_quien_eres_no_es_solo_oficio_y_las_frases_siguen_el_tono():
-    """Miguel (7 dic): «Quién eres» sortea un tipo (oficio, familia, fama, pasado, vínculo, rasgo); pesa y buscas
-    salen de una bolsa universal; las tres se tiñen del tono elegido. Siempre como inspiración."""
+    """Miguel (7 dic): «Quién eres» sortea un tipo (oficio, familia, fama, vínculo, rasgo; el pasado va en «Tu
+    pasado», 9 dic); pesa sale de una bolsa universal; las dos se tiñen del tono elegido. Siempre como inspiración."""
     import random
     from fabula.models.world import definer_seeds
     from fabula.models.ideas import DEFINER_TONES, EGO_KINDS
-    assert len(EGO_KINDS) == 6
+    assert len(EGO_KINDS) == 5 and "pasado" not in EGO_KINDS
     for tone in DEFINER_TONES.values():  # cada tono trae sus propias ideas para cada tipo
         assert all(len(tone[k]) >= 6 for k in EGO_KINDS if k != "oficio")
     assert "gafe" in str(DEFINER_TONES["amable"]["fama"]) and "gafe" not in str(DEFINER_TONES["drama"])
     heads = {definer_seeds({}, ["eres"], random.Random(i)).split(":")[0] for i in range(40)}
     assert len(heads) >= 4 and all(h.startswith("Para eres, esta vez") for h in heads)
-    dark = definer_seeds({"registro": "oscuro"}, ["eres", "pesa", "buscas"], random.Random(2))
-    assert "tono oscuro" in dark and dark.count("inventa otras") == 3
+    dark = definer_seeds({"registro": "oscuro"}, ["eres", "pesa"], random.Random(2))
+    assert "tono oscuro" in dark and dark.count("inventa otras") == 2
     assert any(i in dark for i in DEFINER_TONES["oscuro"]["pesa"])
     assert "tono" not in definer_seeds({"registro": "neutro"}, ["pesa"], random.Random(1))
 

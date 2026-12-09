@@ -835,11 +835,10 @@ function withSuit(className, suit, text) {  // «[icono] texto»
   node.append(suitIcon(suit), " " + text);
   return node;
 }
-const DEFINERS = { eres: "Quién eres", pesa: "Tu pasado", buscas: "Qué quieres" };
+const DEFINERS = { eres: "Quién eres", pesa: "Tu pasado" };
 const PLAYER_HINTS = {  // ejemplos para los campos de «Tu personaje»
-  eres: "A qué te dedicas: soy pescadora en el puerto",
-  pesa: "De dónde vienes, cómo ha sido tu vida: crecí en una granja con mis abuelos",
-  buscas: "Qué quieres en la vida: tener una barca propia algún día",
+  eres: "A qué te dedicas o en qué eres bueno: soy pescadora en el puerto",
+  pesa: "Algo de tu pasado que puede volver, y qué quieres por ello: dejé a mi hermano atrás y quiero encontrarlo",
   aspecto: "Edad, cara, pelo, ropa y un detalle que te distinga (o pulsa «Proponer descripción»). Es la referencia del narrador y de tu retrato",
 };
 const APTITUDE_HINTS = {  // qué abarca cada aptitud; la descripción la escribe el jugador
@@ -878,7 +877,7 @@ function showPlayerSheet(sheet) {
     inWorld("worldGo").disabled = !ok;
   };
   points.forEach((p) => { p.oninput = count; });
-  // tus tres frases empiezan vacías (Miguel, 9 dic): la propuesta de la IA sale en gris y un clic la usa
+  // tus dos frases empiezan vacías (Miguel, 9 dic): la propuesta de la IA sale en gris y un clic la usa
   const values = { ...(sheet.escritos || sheet.definidores), aspecto: sheet.aspecto };
   const proposed = sheet.propuestas || {};
   const defs = Object.entries({ ...DEFINERS, aspecto: "Descripción (lo que Fábula recordará de tu aspecto)" }).map(([key, title]) => {
@@ -909,13 +908,16 @@ function showPlayerSheet(sheet) {
   const describe = el("button", "ghost describe-btn", "Proponer descripción");
   describe.type = "button";
   describe.onclick = () => proposeLooks(describe);
-  // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
+  // dos cajas separadas (Miguel): tu forma de ser (carta y las dos frases) y tu ficha de juego (puntos y aspecto)
   const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
-  being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, 3));  // sin las cartas de tus frases (Miguel, 9 dic)
+  const nd = Object.keys(DEFINERS).length;  // qué hacen tus dos frases en el juego (world.DEFINERS)
+  const how = el("small", "hint", "Si lo que intentas se apoya en quién eres, robas una carta más. Tu pasado puede "
+                 + "volver en la historia: si lo afrontas, ganas una carta de Influencia.");
+  being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, nd), how);  // sin las cartas de tus frases (Miguel, 9 dic)
   stats.append(el("h4", null, "Tu ficha"), grid, left);
   box.replaceChildren(being, stats);
   // tu descripción, arriba en «Lo básico» con «Proponer descripción» (Miguel, 7 dic), lejos del retrato
-  inWorld("pcLooks").replaceChildren(...defs.slice(3), describe);
+  inWorld("pcLooks").replaceChildren(...defs.slice(nd), describe);
   count();
 }
 
@@ -1032,7 +1034,7 @@ showCounts();
 const storyPresets = presetBar("mundo", { what: "esta configuración", collect: collectStoryForm, apply: applyStoryForm });
 
 
-// Personaje: nombre, pronombres, cómo es, la carta, las tres frases, el aspecto y los puntos (la edad va con el mundo)
+// Personaje: nombre, pronombres, cómo es, la carta, las dos frases, el aspecto y los puntos (la edad va con el mundo)
 function collectPlayer() {
   const sheet = inWorld("playerSheet"), pc = {
     nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
@@ -1435,7 +1437,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     ["Nombre", inWorld("pcName").value.trim() + " (" + inWorld("pcPron").value + ")"], ["Edad", inWorld("pcAge").value],
     ["De dónde partes", lastPartida],
     ["Personalidad", pcPersona ? pcPersona + ": " + personaMeaning(pcPersona) : ""], ["Cómo es", inWorld("pcWho").value.trim()],
-    [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")], [DEFINERS.buscas, val("buscas")],
+    [DEFINERS.eres, val("eres")], [DEFINERS.pesa, val("pesa")],
     ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
   grid.prepend(world, me);
   inWorld("recap").replaceChildren(grid);
@@ -2330,7 +2332,8 @@ async function startTrial(question, verdict) {
   header.append(withSuit(null, t.palo, t.palo + ". Elige qué carta juegas:"));
   showTrial(header,
             t.estorba ? el("small", null, "Una de tus consecuencias te estorba: robas una carta menos.") : null,
-            t.objeto ? el("small", null, "Usas " + t.objeto + ": robas una carta más.") : null, row);
+            t.objeto ? el("small", null, "Usas " + t.objeto + ": robas una carta más.") : null,
+            t.oficio ? el("small", null, "Te apoyas en quién eres: robas una carta más.") : null, row);
 }
 
 // «Conseguirlo a un precio» deja una consecuencia leve (y devuelve Influencia); después se narra
@@ -2957,7 +2960,7 @@ function worldCards(data) {
       if ((p.personalidad.cambios || []).length) text.append(el("p", null, "Has cambiado: " + p.personalidad.cambios.join("; ") + "."));
       mine.append(tarotImg(...cardOf(p.personalidad.carta)), text);
     }
-    // quién eres arriba del todo (Miguel: la ficha tiene que decir quién es, no solo su aspecto): tus tres frases,
+    // quién eres arriba del todo (Miguel: la ficha tiene que decir quién es, no solo su aspecto): tus dos frases,
     // por qué estás en esta historia y lo que llevas; luego tus datos de juego. La carta de personalidad, aparte
     // lo que llevas: los objetos clave, con su carta de más (Miguel, 9 dic); lo demás, en el Diario
     const carried = (p.especiales || []).map((o) => o.objeto + (o.aptitud ? " (+1 carta en " + o.aptitud + ")" : "")).join("; ");

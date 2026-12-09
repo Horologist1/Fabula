@@ -45,11 +45,13 @@ ROLES = {
 }
 ROMANCE_ROLE = ("interes_romantico", "interés romántico")
 
-# Los tres Definidores del protagonista (PLAN.md, 3.2): clave → etiqueta. Frases sencillas y concretas (las de «dos
-# caras» salían rarísimas, Miguel).
-# Contexto del protagonista (Miguel: «más general, que simplemente dé contexto a tu personaje»): a qué se dedica, de
-# dónde viene y qué quiere en la vida. Las claves (eres/pesa/buscas) y lo guardado en historia.md no cambian
-DEFINERS = {"eres": "Quién eres", "pesa": "Tu pasado", "buscas": "Qué quieres"}
+# Los Definidores del protagonista: clave → etiqueta. Frases sencillas y concretas (las de «dos caras» salían
+# rarísimas, Miguel). Dos, y cada uno pesa en el juego (Miguel, 9 dic, eligió «mecánica con dos campos»):
+# - «Quién eres»: si lo que intentas se apoya en ello, el árbitro te da una carta más (trial.judge, campo «oficio»).
+# - «Tu pasado» (con lo que quieres por ello): de vez en cuando te alcanza en la historia (TurnPrompt._event,
+#   «pasado»); si lo afrontas en vez de esquivarlo, ganas una carta de Influencia (analyst, campo «pasado»).
+# «Qué quieres» iba aparte y no hacía nada: va dentro de «Tu pasado».
+DEFINERS = {"eres": "Quién eres", "pesa": "Tu pasado"}
 # Aptitudes: una por palo, con nombre fijo, y 4 puntos de reparto (0 a 3 en cada una). El jugador puede añadir
 # una descripción a cada una (su especialidad: «sobre todo con las manos: forzar cerraduras»)
 APTITUDE_POINTS, APTITUDE_MAX = 4, 3
@@ -359,7 +361,7 @@ distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
 - objetivo_final: {final}
 - resumen: dos frases con esta forma: {resumen}
 - aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
-- definidores: tres frases sencillas en primera persona, de 4 a 12 palabras, dichas como las diría alguien normal (sin metáforas, paradojas ni frases de póster), sin describir su aspecto: eres (a qué se dedica o qué sabe hacer: «remiendo redes en el puerto»), pesa (algo concreto de su pasado: «dejé a mi hermano en la cárcel») y buscas (lo que quiere conseguir: «comprar una barca propia»). Si el protagonista ya los tiene, cópialos.
+- definidores: dos frases sencillas en primera persona, de 4 a 14 palabras, dichas como las diría alguien normal (sin metáforas, paradojas ni frases de póster), sin describir su aspecto: eres (a qué se dedica o qué sabe hacer, algo que le sirva al actuar: «remiendo redes en el puerto») y pesa (algo concreto de su pasado, con alguien o algo de entonces que aún existe, y lo que quiere por ello: «dejé a mi hermano en la cárcel y quiero sacarlo»). Si el protagonista ya los tiene, cópialos.
 - nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después, la mitad de mujer y la \
 mitad de hombre, cada uno con su género así: «Nela (ella)», «Bram (él)»; con el estilo de nombres y distintos de \
 todos los demás de este mundo.
@@ -1959,13 +1961,14 @@ def describe_protagonist(client, setup: dict, rng=random) -> str:
 
 DEFINERS_PROMPT = """\
 Escribe el contexto del protagonista de una historia de rol a partir de una tirada de tarot: una carta para cada \
-una de sus tres frases. Contexto personal, no trama: nada de secretos, traiciones ni giros. Frases \
-sencillas en primera persona, de 4 a 12 palabras, como las diría alguien normal: concretas, sin metáforas ni \
+una de sus dos frases. Contexto personal, no trama: nada de secretos, traiciones ni giros. Frases \
+sencillas en primera persona, de 4 a 14 palabras, como las diría alguien normal: concretas, sin metáforas ni \
 frases de póster, sin describir su aspecto ni nombrar las cartas. La carta inspira el contenido, no el tono:
 - eres: quién es en este mundo, con detalles propios de él: su oficio, su lugar en la familia o el pueblo, su \
-fama, su pasado, un vínculo o un rasgo que le define («soy pescadora en el puerto», «soy la hija del alcalde»).
-- pesa: algo de su vida hasta ahora que aún le importa, que valga en cualquier historia («dejé a mi hermano atrás»).
-- buscas: qué quiere de verdad, algo humano y universal («demostrar que valgo tanto como mi madre»).
+fama, un vínculo o un rasgo que le define; algo que le sirva al actuar («soy pescadora en el puerto», «nunca \
+olvido una cara»).
+- pesa: algo de su vida hasta ahora que aún le importa, con alguien o algo de entonces que aún existe y puede \
+volver, y lo que quiere por ello («dejé a mi hermano atrás y quiero encontrarlo»).
 Tipo de historia: {kinds}. Mundo: {world}.
 Protagonista: {player}.
 {cards}{keep}{seeds}{language}"""
@@ -1973,8 +1976,8 @@ Protagonista: {player}.
 
 def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
     """Ideas para las frases que se tiran, con las del tono elegido (DEFINER_TONES; sin tono, «neutro»):
-    «Quién eres» de un tipo sorteado (EGO_KINDS; el oficio es universal y suma una idea del tono), «Tu pasado» y
-    «Qué quieres» con 3 del tono y 1 de la bolsa universal. Solo inspiración."""
+    «Quién eres» de un tipo sorteado (EGO_KINDS; el oficio es universal y suma una idea del tono) y «Tu pasado» con
+    3 del tono y 1 de la bolsa universal. Solo inspiración."""
     tone = DEFINER_TONES.get(setup.get("registro", ""), DEFINER_TONES["neutro"])
     lines = [f"Escríbelas en {tone['regla']}.\n"] if tone["regla"] else []
     for k in (k for k in DEFINERS if k in keys):
@@ -1993,7 +1996,7 @@ def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
 
 def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], rng=random) -> tuple[dict, dict]:
     """La tirada del personaje (el botón «Tirar cartas»): cada definidor sin escribir, a partir de su carta.
-    `cards`: [{"posicion": "eres"|"pesa"|"buscas", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
+    `cards`: [{"posicion": "eres"|"pesa", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
     Devuelve (definidores, lecturas). Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world = setup.get("mundo") or {}
     prompt = DEFINERS_PROMPT.format(

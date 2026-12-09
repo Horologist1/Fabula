@@ -15,7 +15,7 @@ from fabula.models.consequences import LASTS
 from fabula.models import offscreen
 from fabula.models import relics
 from fabula.controllers.turn_prompt import just_talk, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
-from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, can_die, raise_aptitude
+from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, can_die, definers, raise_aptitude
 
 PREJUDGE_WAIT = 120      # segundos que se espera, al enviar, al árbitro adelantado antes de preguntarle de nuevo
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza sin ninguna y se ganan jugando bien, sin pasar de aquí
@@ -44,6 +44,7 @@ class Trials:
         state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
         state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
         state["con_objeto"] = verdict.pop("objeto", "")  # un objeto clave que usa (relics.py): una carta más
+        state["con_oficio"] = verdict.get("oficio", False)  # se apoya en «Quién eres» (world.DEFINERS): otra más
         story.save_state(state)
         return verdict
 
@@ -70,7 +71,7 @@ class Trials:
         challenge = reto.get("texto", "") if reto.get("paso") == now.get("paso", 0) and not reto.get("superado") else ""
         return story, (text, scene, apt, burdens, self._climax_clock(setup, now) is not None,
                        self._facts_text(story, now), now.get("objetivo", ""), challenge,
-                       [s["objeto"] for s in now.get("especiales", []) if s.get("palo")])
+                       [s["objeto"] for s in now.get("especiales", []) if s.get("palo")], definers(setup).get("eres", ""))
 
     # --- el árbitro adelantado: mira la jugada mientras el jugador deja de escribir (auditoría de velocidad, 9 dic) ---
 
@@ -162,10 +163,13 @@ class Trials:
             discard(decks, "numeros", old["mano"] + old["robadas_mundo"])
         points = next((a["puntos"] for a in aptitudes(setup.get("mundo")) if a["palo"] == suit), 0)
         item = relics.used(state.get("especiales", []), state.pop("con_objeto", ""), suit)
-        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0) + (1 if item else 0),
-                                     difficulty)
+        who = state.pop("con_oficio", False) and not perception  # «Quién eres»: una carta más
+        state["prueba"] = trial.deal(decks, self.rng, suit, points - (1 if burdened else 0) + (1 if item else 0)
+                                     + (1 if who else 0), difficulty)
         if item:
             state["prueba"]["objeto"] = item
+        if who:
+            state["prueba"]["oficio"] = True
         if state.pop("contra_reto", False) and not perception:
             state["prueba"]["reto"] = True
         if perception:  # percibir, buscar o recordar: sin consecuencias ni elección, solo cuánto descubres
@@ -175,7 +179,7 @@ class Trials:
         t = state["prueba"]
         return {"mano": t["mano"], "mundo": t["mundo"], "palo": suit, "aptitud": APTITUDES[suit],
                 "dificultad": difficulty, "influencia": state.get("influencia", []), "estorba": burdened,
-                "percepcion": perception, "objeto": t.get("objeto", "")}
+                "percepcion": perception, "objeto": t.get("objeto", ""), "oficio": t.get("oficio", False)}
 
     def play_card(self, conversation_id: int, card: str) -> dict | None:
         """Juega una carta de la mano o de la Influencia (esta se gasta). Devuelve {"resultado", "mensajes",
@@ -201,7 +205,7 @@ class Trials:
         used = state.setdefault("usadas", {})  # qué aptitudes usas en esta misión: la mejora sugiere la que más
         used[t["palo"]] = used.get(t["palo"], 0) + 1
         kind = f"percepción ({APTITUDES[t['palo']]})" if t.get("percepcion") else APTITUDES[t['palo']]
-        with_item = f" con *{t['objeto']}*" if t.get("objeto") else ""
+        with_item = (f" con *{t['objeto']}*" if t.get("objeto") else "") + (" con lo que eres" if t.get("oficio") else "")
         message = (f"**Prueba de {kind}**{with_item} ({t['dificultad']}) · juegas *{card}*{spent} "
                    f"contra *{t['mundo']}* → **{trial.RESULTS[t['resultado']]}**")
         self.store.add_message(conversation_id, "tarot", message)

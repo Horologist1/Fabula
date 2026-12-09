@@ -53,6 +53,7 @@ SCHEMA = {
         "caracter": {"type": "string"},
         "pista_secreto": {"type": "boolean"},
         "contado": {"type": "boolean"},
+        "pasado": {"type": "boolean"},  # afronta su pasado, que acaba de volver (world.DEFINERS, «Tu pasado»)
         "tambien": {"type": "array", "items": {"type": "integer"}},  # opcional: más cosas contadas (also_tell)
         "lazos": {"type": "array", "items": {"type": "object", "properties": {
             "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},
@@ -73,7 +74,7 @@ SCHEMA = {
             "nombre": {"type": "string"}, "dicho": {"type": "string"}}, "required": ["nombre", "dicho"]}},
     },
     "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
-                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto", "contado",
+                 "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto", "contado", "pasado",
                  "lazos", "consigues", "especial", "pierdes", "en_manos", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
 
@@ -113,6 +114,7 @@ segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hab
 una decisión: "".
 - pista_secreto: {secret}
 - contado: {to_tell}{also}
+- pasado: {past}
 - lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 - consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
@@ -189,6 +191,7 @@ class Analysis:
     moved: list[tuple[str, str]] = field(default_factory=list)  # (objeto, quién lo tiene ahora) (facts.update)
     told: bool = False                   # ha salido en el relato lo que el paso tenía que contar (TurnPrompt._to_tell)
     also_told: list[int] = field(default_factory=list)  # cuáles de `also_tell` también han salido (desde 1)
+    faced: bool = False                  # afronta su pasado, que acaba de volver (Influencia: ChatController)
 
 
 def _clean_name(value) -> str:
@@ -257,7 +260,7 @@ def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
                      and (o := _cut(m.get("objeto", ""), 8).rstrip(".")) and (h := _cut(m.get("lo_tiene", ""), 8).rstrip("."))]
                     if isinstance(data.get("en_manos"), list) else [], data.get("contado") is True,
                     sorted({n for n in (data.get("tambien") or []) if isinstance(n, int) and 1 <= n <= also})
-                    if isinstance(data.get("tambien"), list) else [])
+                    if isinstance(data.get("tambien"), list) else [], data.get("pasado") is True)
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -274,7 +277,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
             moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "",
             also_tell: list[str] = (), thought: "ThoughtAsk | None" = None,
-            story_items: list[str] = ()) -> Analysis:
+            story_items: list[str] = (), past: str = "") -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -314,6 +317,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            to_tell=(f"true si en este turno ha ocurrido o ha salido en la narración, de forma clara y no "
                                     f"solo como algo que se dice de pasada: «{to_tell}». Si no, false."
                                     if to_tell else "false."),
+                           past=(f"acaba de volver algo de su pasado («{past}»). true solo si en este turno el "
+                                 "jugador lo afronta: le planta cara, lo enfrenta, lo asume o intenta arreglarlo. Si "
+                                 "lo esquiva, huye, lo ignora o no ha salido, false." if past else "false."),
                            also=(("\n- tambien: los números de estos que también han ocurrido o salido así en este "
                                   "turno: " + "; ".join(f"{k}) «{w}»" for k, w in enumerate(also_tell, 1))
                                   + ". Si ninguno, [].") if also_tell else ""),

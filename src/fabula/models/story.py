@@ -71,7 +71,7 @@ SETUP_FIELDS = {
     "romance_tipo": (STORY, "Tipo de romance"),
     "comienzo": (STORY, "Cómo empiezas"),  # starts.TYPES o «sorpresa»: el arranque que pidió el jugador  # romance.TYPES: de lo que escribe en «interés romántico» o al azar
     "nombre": (PLAYER, "Nombre"), "pronombres": (PLAYER, "Pronombres"), "edad": (PLAYER, "Edad"),
-    "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
+    "eres": (PLAYER, "Quién eres"), "pesa": (PLAYER, "Tu pasado"),
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"), "criatura": (PLAYER, "Qué eres"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
     "def_mios": (PLAYER, "Frases solo tuyas"),  # «sí»: lo vacío se queda vacío (world.definers)
@@ -85,8 +85,7 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "partida": "De dónde partes",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
                 "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "criaturas": "Las criaturas de este mundo", "idea_central": "Idea central", "gancho": "De qué va tu historia", "objetivo_final": "Objetivo final", "resumen": "Resumen",
-                "def_eres": "Lo que eres (propuesto)", "def_pesa": "Lo que te pesa (propuesto)",
-                "def_buscas": "Lo que buscas (propuesto)",
+                "def_eres": "Quién eres (propuesto)", "def_pesa": "Tu pasado (propuesto)",
                 # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)
                 "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
                 "revelacion": "Tipo de revelación", "forma": "Forma",

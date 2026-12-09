@@ -100,6 +100,7 @@ Cada apartado indica su estado:
 - ~~Nombres según la historia~~: se probó, pero Gemma mezclaba los palos y los nombres eran confusos.
 
 ### 3.2 Definidores y aspecto
+- 🆕 **(9 dic) Ahora son dos y los dos hacen algo:** «Quién eres» da una carta más en la prueba si lo que intentas se apoya en ello (lo dice el árbitro en su misma llamada); «Tu pasado» (con lo que quieres por ello) vuelve en la historia como suceso del director, como mucho una vez cada 10 turnos desde el 4.º, y si lo afrontas en los 2 turnos siguientes (lo dice el analista) ganas una carta de Influencia. «Qué quieres» ya no va aparte. Lo de abajo (Influencia para comprar ventaja, Ases) ⚠️ Obsoleto.
 - ⚠️ **Obsoleto en parte (6 dic):** ahora se llaman **Quién eres**, **Tu pasado** y **Qué quieres**; son frases sencillas, sin «dos caras», y dan **contexto, no trama**: ya no se pone a prueba «lo que te pesa». El dado sortea ideas según el tono (`ideas.DEFINER_TONES`).
 - ✅ **Tres Definidores**, frases cortas con dos caras, que **sustituyen al campo «¿Quién eres?»**. No van en el formulario: la IA los propone con el mundo y se cambian en la vista previa («Tu personaje»):
 

@@ -29,7 +29,7 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
+from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
 from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
@@ -543,7 +543,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     @staticmethod
     def _spread_view(spread: list[dict], setup: dict) -> list[dict]:
-        names = titles(setup) | DEFINERS  # la tirada del personaje: «Lo que eres», «Lo que te pesa», «Lo que buscas»
+        names = titles(setup) | DEFINERS  # la tirada del personaje: «Quién eres» y «Tu pasado»
         return [{"posicion": c["posicion"], "titulo": names.get(c["posicion"], c["posicion"]),
                  "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
                  # la tirada de la historia: su elemento no se enseña aquí, se destapa al entrar en el relato
@@ -1030,6 +1030,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if event == "reto":  # el obstáculo de la misión ya está en escena: el árbitro lo sabe (trials.judge)
             state["reto"] = {"paso": state.get("paso", 0), "texto": state.get("objetivo", ""), "superado": False,
                             "turno": state.get("turno", 0) + 1}
+        if event == "pasado":  # «Tu pasado» ya ha vuelto: afrontarlo en los próximos turnos da Influencia
+            state["pasado"] = {"turno": state.get("turno", 0) + 1, "abierto": True}
         if event == "oposicion":  # lo que amenaza ya ha actuado en esta misión
             state["opuesto"] = state.get("paso", 0)
         if event == "movimiento":  # el narrador ya ha contado que el rostro movió ficha
@@ -1041,6 +1043,28 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if measured := self._calibrate(window):
             state["car_token"] = measured
         story.save_state(state)
+
+    @staticmethod
+    def _past_open(setup: dict, state: dict, turn: int) -> str:
+        """«Tu pasado» si acaba de volver (TurnPrompt._past_line) y aún cuenta afrontarlo en `turn`; si no, ""."""
+        past = state.get("pasado") or {}
+        if not past.get("abierto") or not 1 <= turn - past.get("turno", turn) <= PAST_WINDOW:
+            return ""
+        return definers(setup).get("pesa", "")
+
+    def _face_past(self, setup: dict, state: dict, turn: int, faced: bool) -> str:
+        """Si el jugador afronta su pasado cuando vuelve, gana una carta de Influencia (con mecánicas). Se cierra al
+        afrontarlo o al pasar PAST_WINDOW turnos. Devuelve el aviso del chat o ""."""
+        past = state.get("pasado") or {}
+        if not self._past_open(setup, state, turn):
+            if past.get("abierto") and turn - past.get("turno", turn) > PAST_WINDOW:
+                past["abierto"] = False
+            return ""
+        if not faced:
+            return ""
+        past["abierto"] = False
+        gained = self._gain_influence(state) if setup.get("mecanicas") != "no" else ""
+        return gained.replace("Ganas", "Afrontas tu pasado: ganas", 1) if gained else ""
 
     def _calibrate(self, window: list[Message]) -> float | None:
         """Caracteres por token del último envío al narrador, según lo que contó la IA (Ollama o la API), entre
@@ -1256,11 +1280,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    thought=thought_ask,
                                    story_items=self._story_items(state),
                                    to_tell=(telling := ((queue := self._tell_queue(state)) or [("", "")])[0])[1],
+                                   past=self._past_open(setup, state, turn),
                                    also_tell=[what for _, what in queue[1:1 + ALSO_TELL]])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
         messages, changed = [], set()
+        if gained := self._face_past(setup, state, turn, analysis.faced):
+            messages.append(("tarot", gained))
         pending = state.pop("consecuencia_pendiente", None)
         slots = state.get("consecuencias") or []
         if pending is not None and pending < len(slots) and slots[pending]:
