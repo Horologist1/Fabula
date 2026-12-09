@@ -18,6 +18,7 @@ from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
 from fabula.models.tarot import draw, draw_vision, label, new_decks
 from fabula.models import facts
+from fabula.models.tarot import is_card_name
 from fabula.models import repeats
 from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
@@ -28,7 +29,7 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (ALSO_TELL, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
+from fabula.controllers.turn_prompt import (ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
 from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
@@ -67,7 +68,6 @@ Lo último que ha pasado:
 {last}
 {language}"""
 OBSESSION_CHANCE = {"nunca": 0.0, "a veces": 0.25, "siempre": 1.0}  # de que haya un obsesivo secreto
-CLIMAX_TURN_LIMIT = 10   # si en estos turnos no se llena el reloj, el clímax termina igualmente (que nunca se atasque)
 APPEARANCES_TO_CREATE = 2  # turnos distintos en que debe salir un nombre para crearle ficha (evita figurantes)
 PENDING_FORGET = 20      # turnos sin volver a salir tras los que se olvida un nombre pendiente
 MENTIONED_MAX = 30  # nombrados de pasada que se recuerdan (los últimos)
@@ -1043,12 +1043,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 else pulse or ("tension" if "resultado" in state.get("prueba", {}) else ""))
         # un turno de charla no cuenta para el tope del paso; en una historia de amor, la escena romántica sí
         state["turno_rol"] = pulse == "rol" and not self._core_scene(setup_now, pulse, text)
-        if pulse == "desenlace":  # el juego ya ha escrito cómo se cierra la misión: tras este turno, se pasa
+        if pulse in ("desenlace", "decide"):  # el juego ya ha escrito cómo se cierra el paso: tras este turno, se pasa
             state["desenlace"] = state.get("paso", 0)
+        if "resultado" in state.get("prueba", {}):  # una misión no se cumple en el turno de una prueba fallada (9 dic)
+            state["fallo_en"] = (state.get("turno", 0) + 1) if state["prueba"]["resultado"] == "fallo" else None
         last, streak = state.get("pulso") or ["", 0]
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
         if pulse == "retomar":
             state["retomado"] = state.get("turno", 0) + 1
+        if pulse == "dilema":  # una vez por misión
+            state["dilema_paso"] = [state.get("aventura", 1), state.get("paso", 0)]
         if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
@@ -1205,6 +1209,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 before: str = "") -> str:
         """La revisión rápida del turno (revise.py): arregla frases sin sentido o mal construidas y guarda el texto
         corregido. Si falla, el turno se queda como estaba."""
+        # antes, lo que se arregla sin IA: rayas en los diálogos, «a el», erratas fijas (partidas completas, 9 dic)
+        narration = self._apply_fixes(conversation_id, story, narration, revise.polish_fixes(narration), label + " (fijo)")
         try:
             with self._measure(story, "revision"):
                 setup, state = story.load_setup() or {}, story.load_state()
@@ -1413,7 +1419,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             state["nombrados"] = dict(list(said.items())[-MENTIONED_MAX:])
         if analysis.clues:
             state["halladas"] = facts.add_clues(state.get("halladas", []), analysis.clues)
-        if analysis.deadline and not state.get("plazo") and main_plot(setup) != "cozy":  # el plazo del arranque, que antes se evaporaba (en lo amable, sin prisas)
+        if analysis.deadline and facts.is_deadline(analysis.deadline) and not state.get("plazo") \
+                and main_plot(setup) != "cozy":  # el plazo del arranque, que antes se evaporaba (en lo amable, sin prisas)
             state["plazo"] = {"texto": analysis.deadline, "turno": turn}
         if analysis.moment and analysis.moment.lower() not in ("sin datos", "-"):  # el día y la hora: el narrador los recibe y solo avanzan (facts.later_moment)
             state["momento"] = facts.later_moment(state.get("momento", ""), analysis.moment)
@@ -1447,7 +1454,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             achieved = False
             if self._climax_clock(setup, state) is not None:  # con reloj, el clímax acaba al llenarse
                 won = bool(state.pop("climax_resuelto", False))
-                done = won or in_step >= CLIMAX_TURN_LIMIT
+                closed = state.pop("desenlace", None) == step  # o cuando el juego lo ha decidido (pulso «decide»)
+                done = won or closed or in_step >= CLIMAX_TURN_LIMIT
             else:
                 # charlar no gasta, pero tampoco puede atascar el paso para siempre (en las pruebas, una partida de
                 # mucha charla no avanzaba nunca): contados todos los turnos, se pasa igualmente un poco después
@@ -1456,9 +1464,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # tranquilo, el mínimo de 3 turnos dejaba el objetivo colgado después de convencer a Haruki); el
                 # mínimo sigue frenando los sucesos y el prólogo
                 achieved = (analysis.step_done or beaten) and (in_step >= least or kind == "mision" and in_step >= 1)
+                # con la prueba de este turno fallada no se cumple (partidas completas, 9 dic: tres fallos de Empatía
+                # y «Conseguido»); superar el reto sí cuenta, que eso es la prueba ganada
+                if state.get("fallo_en") == turn and not beaten:
+                    achieved = False
                 closed = state.pop("desenlace", None) == step  # el desenlace escrito por el juego ya se narró
                 done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
-                won = bool(achieved or closed)
+                # «Conseguido» solo si se ha conseguido: el cierre forzado no lo es si el analista no lo ve hecho
+                # (partidas completas, 9 dic: «Conseguido: Localizar a Sara» sin Sara; en el clímax, el cierre vale)
+                won = bool(achieved or closed and kind == "climax")
                 if kind == "mision" and asks_done(player_text):  # «¿qué falta?, ¿ya está?»: a la segunda, hecho
                     asked = state.get("pide_cierre") or {}
                     times = (asked.get("veces", 0) if asked.get("paso") == step else 0) + 1
@@ -1491,7 +1505,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                      first):
                         if not state.get("mazos"):
                             state["mazos"] = new_decks(self.rng)
-                        entry = offscreen.move(mover, step + 1, state["mazos"], self.rng)
+                        entry = offscreen.move(mover, step + 1, state["mazos"], self.rng,
+                                               hidden=mover in [c.name for c in present])
                         if mover == first and how:
                             entry["como"] = how
                         state.setdefault("movimientos", []).append(entry)
@@ -1541,10 +1556,20 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                             before if now != step else "")
             state["objetivo_revisado"] = mark
         step_now = self._step_goal(setup, state, steps, now) if now < len(steps) else ""
-        if now < len(kinds_now) and kinds_now[now] == "mision" and (" (en " in step_now or self._mission(setup)):
-            # sin objetivo propio (el encuentro con quien la propone), el objetivo es la misión misma
+        done_goals = state.get("objetivos_hechos", [])
+        first_mission = now < len(kinds_now) and mission_index(kinds_now, now) == 0
+        if now < len(kinds_now) and kinds_now[now] == "mision" and (
+                " (en " in step_now or (self._mission(setup) and first_mission)
+                or (self._mission(setup) and not repeats_goal(self._mission(setup), done_goals))):
+            # sin objetivo propio (el encuentro con quien la propone), el objetivo es la misión misma; pero solo si
+            # no se ha hecho ya (partidas completas, 9 dic: la misión del mundo volvía en la 3.ª misión y el diagrama
+            # de Jorvin salió cinco veces)
             goal = step_now.partition(" (en ")[0] if " (en " in step_now else self._mission(setup)
             state["objetivo"] = tidy_goal(goal, self._names(story, setup))
+        elif now < len(kinds_now) and kinds_now[now] == "climax":
+            # el clímax persigue la meta final, siempre la misma: el analista no la reescribe (partidas completas,
+            # 9 dic: «averiguar cómo presentar la evidencia / el fraude / la verdad al Conde», un objetivo por turno)
+            state["objetivo"] = tidy_goal(self._stage_goal(setup, state, now), self._names(story, setup))
         else:
             new = tidy_goal(analysis.goal, self._names(story, setup))  # lo que no es una frase de objetivo no entra
             if now != step and (not goal_ok(new) or (before and facts.same_item(new, before))):
@@ -1650,7 +1675,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             with self._measure(story, "objetivo"):
                 fresh = refresh_goal(self.client, self._mission(setup), steps[i][0], planned, told,
                                      facts.summary(facts.load(state), state.get("presentes", [])), done,
-                                     self._names(story, setup), toward=toward) or {}
+                                     self._names(story, setup), toward=toward,
+                                     kinds=plots.main(setup).get("objetivos", "")) or {}
         except (OSError, ValueError):
             fresh = {}
         goal = fresh.get("objetivo", "") if isinstance(fresh, dict) else ""
@@ -1779,6 +1805,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         for seen in analysis.present:
             name = seen["nombre"]
             character = book.find(name, characters)
+            if character is None and is_card_name(name):  # una carta no es una persona (partidas completas, 9 dic)
+                continue
             if character is None:
                 entry = pending.setdefault(slug(name), {"nombre": name, "quien": "", "quiere": "", "turnos": []})
                 if not entry.get("perfil"):  # la figura que esperaba es suya; la siguiente persona nueva, otra

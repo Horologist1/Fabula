@@ -4,7 +4,8 @@ Se envía con cada turno, así que está escrito corto: cada palabra cuenta (y g
 # Idioma de todo lo que escribe la IA (narrador, analista, mundo y resumen). Un solo sitio para cambiarlo
 # el día que se ofrezcan otras variantes.
 LANGUAGE = ("Escribe en español de España: tú y vosotros, nunca vos ni «ustedes» por «vosotros». Usa léxico de España "
-            "(coger, enfadarse, móvil, coche), nunca de América («¿qué tan…?», «ahorita», «platicar», «enojarse»).")
+            "(coger, enfadarse, móvil, coche), nunca de América («¿qué tan…?», «ahorita», «platicar», «enojarse», «una "
+            "falla», «monitorear»).")
 
 NARRATOR_PROMPT = """\
 Eres Fábula y narras una historia interactiva, como una novela escrita a medias con el jugador. El jugador es el \
@@ -33,6 +34,7 @@ como mucho una cosa nueva por turno.
 - Deja sitio al jugador: acaba con la escena abierta, a menudo con alguien que se dirige a él (una pregunta, una \
 mirada, una mano tendida), y detente ahí. No le preguntes qué hace ni ofrezcas opciones.
 - Nombra solo los lugares donde estás y adonde vas.
+- Diálogos con raya (—Ven —dice Ana—.), nunca con comillas inglesas.
 Sin emojis.
 """
 NARRATOR_PROMPT += LANGUAGE + "\n"

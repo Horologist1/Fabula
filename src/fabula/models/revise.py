@@ -11,11 +11,12 @@ from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 
 MAX_FIXES = 6  # editor de diálogos (Miguel, 7 dic): más arreglos y algo más largos, que una réplica clara ocupa más
+MAX_SPELLING = 10  # partidas completas (9 dic): erratas, concordancias y mayúsculas, aparte y sin gastar los de arriba
+_FIX = {"type": "array", "items": {
+    "type": "object", "properties": {"mal": {"type": "string"}, "bien": {"type": "string"}}, "required": ["mal", "bien"]}}
 SCHEMA = {
     "type": "object",
-    "properties": {"arreglos": {"type": "array", "items": {
-        "type": "object", "properties": {"mal": {"type": "string"}, "bien": {"type": "string"}},
-        "required": ["mal", "bien"]}}},
+    "properties": {"arreglos": _FIX, "ortografia": _FIX},
     "required": ["arreglos"],
 }
 PROMPT = """\
@@ -30,6 +31,10 @@ quiere decir, con su tono, como lo diría una persona de verdad.
 para quitarlos;
 - la persona equivocada: un verbo en «tú» que es de otro («Celia inclina la cabeza, como si sopesaras» → sopesara);
 - palabras inventadas, mal escritas o que no son de España; concordancias rotas; el tiempo verbal equivocado.
+Aparte, en «ortografia», cada errata: palabras mal escritas («metalos», «al rededor», «mueviendo»), tildes, \
+concordancias de género y número («ese depósitos», «la escrutinio»), «a el» por «al», mayúsculas que sobran a media \
+frase («el Supervisor dijo») o que faltan en un nombre propio, y diálogos mal puntuados (con raya: —Ven —dice Ana—. \
+Ahora.). Solo la palabra o el trozo mínimo.
 {context}No toques el estilo, el contenido ni los nombres: solo lo que está mal. Nunca añadas nombres, lugares, \
 hechos ni explicaciones que no estén ya en el texto: reformula con lo que hay.
 Devuelve JSON: arreglos, cada uno con «mal» (el trozo exacto del texto, copiado letra a letra, lo más corto posible) \
@@ -71,9 +76,13 @@ def review(client, narration: str, player: str = "", pronouns: str = "", before:
     # solo trozos cortos (nada de reescribir párrafos) y que no se borran
     # «bien» vacío solo para quitar lo que el narrador puso en boca del protagonista (una réplica con «—»)
     said = " ".join([narration, player, before, *known, me])
-    return [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
-            if (good or bad.lstrip().startswith("—")) and len(bad) <= 300 and len(good) <= 3 * len(bad) + 40
-            and not adds_facts(bad, good, said)]
+    fixes = [(bad, good) for bad, good in _fixes(data, narration, MAX_FIXES)
+             if (good or bad.lstrip().startswith("—")) and len(bad) <= 300 and len(good) <= 3 * len(bad) + 40
+             and not adds_facts(bad, good, said)]
+    # las erratas: cortas y sin cambiar casi nada (que no se cuele una reescritura por aquí)
+    fixes += [(bad, good) for bad, good in _fixes(data, narration, MAX_SPELLING, "ortografia")
+              if good and len(bad) <= 60 and abs(len(good) - len(bad)) <= 8 and (bad, good) not in fixes]
+    return fixes
 
 
 # partida de Sanae (8 dic): «representarás a los Teshima en Iwayama» → «en Iwayama, el torneo de las islas». Iwayama
@@ -94,10 +103,11 @@ def adds_facts(bad: str, good: str, said: str) -> bool:
     return bool(names) or (len(new) >= NEW_WORDS and len(good) > len(bad) + GROWS)
 
 
-def _fixes(data, narration: str, most: int) -> list[tuple[str, str]]:
+def _fixes(data, narration: str, most: int, key: str = "arreglos") -> list[tuple[str, str]]:
     """Los arreglos de la respuesta que de verdad están en el texto y cambian algo."""
     fixes = []
-    for item in (data.get("arreglos") or [])[:most] if isinstance(data, dict) else []:
+    items = data.get(key) if isinstance(data, dict) else None
+    for item in (items if isinstance(items, list) else [])[:most]:
         if isinstance(item, dict):
             bad, good = str(item.get("mal", "")), str(item.get("bien", "")).strip()
             if bad.strip() and bad in narration and bad != good:
@@ -152,3 +162,63 @@ def dialogue_draft(client, narration: str, before: str = "", known: list[str] = 
                              Message("user", narration)], SCHEMA, max_tokens=1200)
     return [(bad, good) for bad, good in _fixes(data, narration, MAX_DIALOGUE_FIXES)
             if good and len(bad) <= 400 and len(good) <= 2 * len(bad) + 80]
+
+
+# --- lo que se arregla sin IA (partidas completas, 9 dic) ---
+# DeepSeek escribía los diálogos con comillas inglesas (230 en dos partidas), con comillas dobladas y con erratas fijas.
+# Python las cambia en cada turno antes de la revisión: rayas a la española y lo que no tiene vuelta
+
+TYPOS = {"diesel": "diésel", "sur-oeste": "suroeste", "nor-este": "noreste", "metalos": "metales",
+         "mueviendo": "moviendo", "frágilidad": "fragilidad", "al rededor": "alrededor", "alrededor de el": "alrededor del",
+         "un otro": "otro", "una otra": "otra", "monitoreando": "vigilando", "monitorear": "vigilar"}
+_TYPO = re.compile(r"\b(" + "|".join(re.escape(k) for k in TYPOS) + r")\b", re.IGNORECASE)
+# «a el» y «de el» salvo ante un nombre propio que empieza por «El» («a El Crisol»)
+_CONTRACT = re.compile(r"\b([Aa]|[Dd]e) el\b(?! [A-ZÁÉÍÓÚÑ])")
+_INCISE = re.compile(r"^\s+[a-záéíóúñ]")
+
+
+def _keep_case(old: str, new: str) -> str:
+    return new[:1].upper() + new[1:] if old[:1].isupper() else new
+
+
+def _dialogue(paragraph: str) -> str:
+    """Un párrafo con comillas inglesas → rayas, si empieza por la réplica y entre réplicas solo hay incisos («dice
+    Ana»); si no, comillas angulares («»), que también son correctas."""
+    parts = paragraph.split('"')
+    if len(parts) < 3 or len(parts) % 2 == 0:  # comillas sin cerrar: mejor no tocar
+        return paragraph
+    if parts[0].strip() == "" and all(_INCISE.match(o) for o in parts[2:-1:2]) \
+            and (parts[-1].strip() == "" or _INCISE.match(parts[-1])):
+        out = "—"
+        for k in range(1, len(parts), 2):
+            said, after = parts[k].strip(), parts[k + 1]
+            last = k + 1 == len(parts) - 1
+            if after.strip():  # un inciso: «"Tómalo," dice Adrián.» → «—Tómalo —dice Adrián.»
+                said = said[:-1] if said.endswith(",") else said
+                incise = after.strip()
+                end = incise[-1] if incise[-1] in ".,:;" else ""
+                incise = incise[:-1].rstrip() if end else incise
+                if last:
+                    out += f"{said} —{incise}{end or ''}"
+                else:
+                    out += f"{said} —{incise}—{end} "
+            else:
+                out += said + ("" if last else " ")
+        return out.rstrip()
+    return "".join(f"«{p.strip()}»" if i % 2 else p for i, p in enumerate(parts))
+
+
+def polish(text: str) -> str:
+    """Comillas inglesas → rayas (o «»), comillas y comas dobladas, «a el», erratas fijas."""
+    text = text.replace("“", '"').replace("”", '"').replace('""', '"')
+    text = "\n".join(_dialogue(p) if '"' in p else p for p in text.split("\n"))
+    text = re.sub(r",\s*,", ",", text)
+    text = re.sub(r",\s*\.", ".", text)
+    text = _CONTRACT.sub(lambda m: ("al" if m.group(1).lower() == "a" else "del") if m.group(1).islower()
+                         else ("Al" if m.group(1).lower() == "a" else "Del"), text)
+    return _TYPO.sub(lambda m: _keep_case(m.group(0), TYPOS[m.group(0).lower()]), text)
+
+
+def polish_fixes(text: str) -> list[tuple[str, str]]:
+    """Lo que cambia polish, párrafo a párrafo, como arreglos {mal, bien} (para guardarlo y apuntarlo igual)."""
+    return [(p, polish(p)) for p in dict.fromkeys(text.split("\n")) if p.strip() and polish(p) != p]

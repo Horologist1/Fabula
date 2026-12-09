@@ -312,3 +312,18 @@ def mentions(text: str, deadline: str) -> bool:
     key = ({w for w in _words(deadline) if len(w) >= 5 and w not in ("antes", "acabe", "mucho", "vuelva")}
            or {w for w in _words(deadline) if len(w) >= 4})
     return bool(key & _words(text))
+
+
+# Lo que apunta el analista como plazo tiene que serlo (partidas completas, 9 dic: «Determinar el tiempo antes del
+# fallo catastrófico» o «En cuestión de segundos», que se quedó siete turnos como plazo)
+DEADLINE = re.compile(r"^(antes de|antes del|hasta|para (el|la|esta|este|mañana|cuando)|en (menos de )?(\d+|un|una|dos|tres|"
+                      r"cuatro|cinco|seis|siete|diez|unos|unas|pocos|pocas)\b|dentro de|mañana|esta (noche|tarde|mañana)|"
+                      r"al (amanecer|anochecer|alba|mediodía)|el (agua|aire|tiempo|grano|dinero|combustible|plazo) )",
+                      re.IGNORECASE)
+
+
+def is_deadline(text: str) -> bool:
+    """¿Tiene forma de plazo? «antes de que…», «en dos días», «mañana», «el agua da para dos días»; no «En cuestión de
+    segundos» ni un objetivo («Determinar el tiempo…»)."""
+    text = " ".join(text.split()).strip(" .«»\"")
+    return bool(DEADLINE.match(text)) and "cuestión de" not in text.lower()

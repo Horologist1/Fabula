@@ -404,14 +404,14 @@ Misión: {mission}
 Lo que ha pasado (lo último, al final):
 {story}
 Hechos: {facts}
-Ya conseguido o entregado (no lo pidas otra vez): {done}
-Devuelve solo JSON con objetivo y porque:
+Ya conseguido o entregado (no lo pidas otra vez, ni con otras palabras): {done}
+{kinds}Devuelve solo JSON con objetivo y porque:
 - objetivo: lo que el protagonista tiene que conseguir ahora, en una frase entera que se entienda sola: verbo en \
 infinitivo + qué + con quién o dónde, de 5 a 14 palabras. Tiene que ser {result}. Si lo planeado \
 aún tiene sentido, déjalo igual o retócalo. Si ya se ha hecho, ya no hace falta o choca con lo ocurrido, escribe el \
 siguiente paso de verdad hacia la misión desde donde está la historia (lo que los personajes ya han decidido hacer, si \
 lo han dicho). Solo nombres que ya salen aquí.
-- porque: por qué ese objetivo acerca a la misión, de 4 a 12 palabras, en minúscula y sin la palabra «porque».
+- porque: por qué ese objetivo acerca a la misión, de 4 a 12 palabras, en minúscula y sin la palabra «porque», con su verbo («es la única que conoce la ruta», no «necesario para la ruta»).
 - clave: lo que el protagonista descubre o consigue al cumplir ese objetivo, concreto y ya decidido (qué es, quién lo \
 sabe o lo tiene, dónde está), de 8 a 25 palabras. Si el objetivo es averiguar o descifrar algo, aquí va la respuesta \
 misma («la cifra es la fecha en que Antonio vendió la casa de los Robles»), no «la verdad sobre…».
@@ -423,19 +423,37 @@ REFRESH_SCHEMA = {"type": "object", "properties": {"objetivo": _TEXT, "porque": 
                   "required": ["objetivo", "porque", "clave", "pistas"]}
 
 
+# palabras en -ar/-er/-ir tras «porque» que no son un infinitivo («porque el lugar…» no llega aquí: va tras el artículo)
+NOT_INFINITIVE = {"lugar", "mujer", "poder", "deber", "placer", "hogar", "ser", "estar", "hay", "altar", "par", "mar",
+                  "taller", "ayer", "collar", "pilar", "militar", "familiar", "particular", "popular", "nadir"}
+
+
 def tidy_goal(text: str, names: list[str] = ()) -> str:
     """Un objetivo bien escrito para la barra y el narrador: mayúscula al principio, sin punto final ni comillas, y
     «porque» seguido de minúscula salvo nombre propio («porque Es quien controla…» → «porque es quien controla…»)."""
-    text = " ".join(str(text).split()).strip(" .«»\"")
+    text = " ".join(str(text).split())
+    # partidas completas (9 dic): «en el Archivo,.», «,,», «porque necesario…» y «porque proteger…»
+    text = re.sub(r"\s*,(\s*,)+", ",", text).strip(" .,«»\"")
     if not text:
         return ""
+    text = re.sub(r"\bporque (necesario|imprescindible|importante|urgente|vital|clave)\b", r"porque es \1", text)
+    text = re.sub(r",?\s+porque\s+(\w+(?:ar|er|ir))(\s|$)",
+                  lambda m: (m.group(0) if m.group(1).lower() in NOT_INFINITIVE else f", para {m.group(1)}{m.group(2)}"),
+                  text)
     text = text[:1].upper() + text[1:]
     firsts = {n.split()[0] for n in names if n and n.split()}
+    by_lower = {f.lower(): f for f in firsts}
 
     def lower(m: re.Match) -> str:
         word = m.group(2)
+        if word.lower() in by_lower and word != by_lower[word.lower()]:  # «porque elvira…» → «porque Elvira…»
+            return m.group(1) + by_lower[word.lower()]
         return m.group(0) if word in firsts or word.isupper() else m.group(1) + word[:1].lower() + word[1:]
-    return re.sub(r"(,?\s+porque\s+)(\w+)", lower, text)
+    text = re.sub(r"(,?\s+porque\s+)(\w+)", lower, text)
+    for name in names:  # los nombres completos, con su mayúscula («don álvaro» → «Don Álvaro»)
+        if name and " " in name:
+            text = re.sub(rf"\b{re.escape(name)}\b", name, text, flags=re.IGNORECASE)
+    return text
 
 
 def goal_ok(text: str) -> bool:
@@ -451,7 +469,7 @@ def condition(goal: str) -> str:
 
 
 def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
-                 done: list[str] = (), names: list[str] = (), toward: str = "") -> dict:
+                 done: list[str] = (), names: list[str] = (), toward: str = "", kinds: str = "") -> dict:
     """Al llegar a una mini-misión, una sola llamada: {"objetivo": «X, porque y» al día con lo que ha pasado ("" si
     lo que propone no es una frase de objetivo: entonces se queda el planeado), "clave": lo que se descubre o consigue
     al cumplirlo, "pistas": [dos pistas]}. La clave es la respuesta escrita de la misión (Miguel, tanda 3: con
@@ -460,6 +478,8 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     prompt = REFRESH_PROMPT.format(mission=mission or "-", toward=(
         f"El esqueleto de la historia (el objetivo tiene que llevar hacia aquí):\n{toward}\n" if toward else ""), title=title, planned=planned or "-", story=story or "-",
                                    facts=facts_text or "-", done="; ".join(done) or "-", result=RESULT_RULE,
+                                   kinds=(f"Objetivos propios de esta historia (que se note la trama, y no otra vez buscar un "
+                                          f"documento o un registro si ya hubo uno): {kinds}\n" if kinds else ""),
                                    language=LANGUAGE)
     try:
         data = client.chat_json([Message("user", prompt)], REFRESH_SCHEMA, temperature=0.3, max_tokens=400)
@@ -475,6 +495,23 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",
             "clave": _text(data.get("clave", ""), 30).rstrip("."),
             "pistas": [c for c in (_text(c, 18).rstrip(".") for c in clues if isinstance(c, str)) if c][:2]}
+
+
+TITLE_STOP = {"de", "del", "la", "el", "los", "las", "en", "con", "a", "al", "para", "y", "que", "un", "una", "por",
+              "sobre", "su", "sus"}
+
+
+def goal_title(goal: str) -> str:
+    """El título de una misión sin lugar preparado, sacado de su objetivo («Obtener la aprobación de la Reina para…» →
+    «La aprobación de la Reina»): mejor que «Misión 3» (partidas completas, 9 dic)."""
+    words = goal.split(", porque")[0].split()[1:7]
+    while words and words[0].lower() in ("a", "al"):  # «Localizar a Sara…» → «Sara…»
+        words.pop(0)
+    words = words[:5]
+    while words and words[-1].lower().strip(",.") in TITLE_STOP:
+        words.pop()
+    title = " ".join(words).strip(" ,.")
+    return title[:1].upper() + title[1:]
 
 
 def repeats_goal(goal: str, done: list[str]) -> bool:

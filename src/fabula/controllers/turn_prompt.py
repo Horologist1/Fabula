@@ -20,7 +20,7 @@ from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_bloc
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
-from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
+from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, goal_title, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors
 
 
@@ -59,6 +59,11 @@ DONE_TURNS = 2
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
 RECALL_EVERY = 4         # cada cuántos turnos alguien saca de pasada algo que hiciste o dijiste antes
 CLIMAX_CLOCK = 4         # casillas del reloj del clímax: un éxito total marca 2 y uno con precio, 1
+CLIMAX_TURN_LIMIT = 10   # con reloj: si en estos turnos no se llena, el clímax termina igualmente (que nunca se atasque)
+# Partidas completas (9 dic): en las tres el clímax pasó por tiempo sin enfrentamiento y el epílogo lo contó en un
+# párrafo. Ahora, al CLIMAX_FACE_AT turno del clímax lo que amenaza entra en escena, y el último turno lo decide
+CLIMAX_FACE_AT = 2
+DILEMMA_AT = 2           # el turno de cada misión (contando desde 0) en que se plantea su dilema
 # el pulso de cada turno lo echa Python a suertes, según el ritmo elegido (no la IA, que tiende a meter peligro siempre):
 # ritmo → (probabilidad de tensión, máximo de turnos de tensión seguidos, máximo de respiros seguidos)
 RHYTHM = {"tranquilo": (0.35, 1, 3), "equilibrado": (0.5, 2, 2), "trepidante": (0.65, 3, 1)}
@@ -74,6 +79,13 @@ PULSE = {
               "esta misión (una noticia, una visita, algo que aparece). Nadie repite lo dicho.",
     # «desenlace» se completa con lo que pasa sí o sí (steps.outcome_line): el último turno de una misión sin cumplir
     "desenlace": "",
+    # el clímax (partidas completas, 9 dic): se completan en _climax_line con el objetivo final y quien se opone
+    "enfrenta": "",
+    "climax": "",
+    "decide": "",
+    # una vez por misión, el dilema de su trama en escena (partidas completas, 9 dic: estaba en la guía y no salía nunca)
+    "dilema": "Pulso de este turno: una decisión dura. {dilema} Plantéala ya en escena, con las dos salidas claras "
+              "y lo que cuesta cada una, y deja que elija el jugador (no decidas por él).",
     "rol": "Pulso de este turno: el jugador está roleando (charla, gestos, un momento con alguien). Acompáñalo: que "
            "le respondan con naturalidad y a la medida de lo que dice o hace; sin peligros, complicaciones, noticias "
            "ni empujones hacia la misión, y sin forzar consecuencias. Deja la conversación abierta para que siga.",
@@ -149,7 +161,7 @@ def stuck_line(state: dict, open_threads: list[str]) -> str:
 
 # lo que «hace pasar algo» y no se puede juntar con otra orden del mismo tipo: con todo a la vez, Gemma elegía al azar
 # (tanda 3: «respiro, nada de problemas nuevos» + «llega el plazo» + «la escena está atascada» en el mismo turno)
-PULSE_ORDERS = ("desenlace", "empuje", "retomar")  # pulsos que ya son el suceso del turno
+PULSE_ORDERS = ("desenlace", "decide", "enfrenta", "dilema", "empuje", "retomar")  # pulsos que ya son el suceso del turno
 URGENT_EVENTS = ("cierre", "plazo", "momento")                 # sucesos que no esperan (salvo al desenlace de la misión)
 
 
@@ -159,7 +171,7 @@ def one_order(pulse: str, event: str, line: str, stuck: bool) -> tuple[str, str,
     escena atascada: tampoco va el pulso) o «» (nada especial: el pulso y las pautas suaves de escena).
     Por prioridad: el desenlace de la misión; un suceso urgente (plazo, cierre); un pulso que ya trae algo (empuje,
     retomar); el suceso del director (salvo si el jugador rolea: espera); la escena atascada; el pulso."""
-    if pulse == "desenlace" and event != "cierre":
+    if pulse in ("desenlace", "decide") and event != "cierre":
         return "", "", "pulso"
     if event in URGENT_EVENTS:
         return event, line, "suceso"
@@ -599,8 +611,12 @@ class TurnPrompt:
             if i >= len(steps):
                 continue
             head, found, rest = steps[i][1].partition(" Objetivo: ")
-            steps[i] = (steps[i][0], f"{head} Objetivo: {goal.replace('.', ',')}.{rest.partition('.')[2]}" if found
-                        else f"{head.rstrip()} Objetivo: {goal.replace('.', ',')}.")
+            goal = goal.strip(" .,").replace(".", ",")  # sin punto ni coma al final: daba «en el Archivo,.» (9 dic)
+            title = steps[i][0]
+            if re.fullmatch(r"Misión \d+", title) and goal_title(goal):  # sin lugar preparado: el título, del objetivo
+                title = goal_title(goal)
+            steps[i] = (title, f"{head} Objetivo: {goal}.{rest.partition('.')[2]}" if found
+                        else f"{head.rstrip()} Objetivo: {goal}.")
         return steps
 
     def _deal_steps(self, setup: dict, decks: dict, chosen: list[str]) -> tuple[list[dict], list[dict]]:
@@ -993,6 +1009,8 @@ class TurnPrompt:
         i = state.get("paso", 0)
         chance, max_tension, max_calm = RHYTHM.get(setup.get("ritmo"), RHYTHM["equilibrado"])
         last, streak = state.get("pulso") or ["", 0]
+        if kinds and i < len(kinds) and kinds[i] == "climax" and not state.get("final") and "cierre" not in state:
+            return self._climax_pulse(setup, state)
         if not kinds or i >= len(kinds) or kinds[i] in ("prologo", "suceso", "climax") or state.get("final") \
                 or "cierre" in state:  # el cierre del modo libre ya es un gran momento
             return ""
@@ -1014,6 +1032,9 @@ class TurnPrompt:
             return "desenlace"
         if stalled:
             return "empuje"
+        if (kinds[i] == "mision" and state.get("turnos_en_paso", 0) == DILEMMA_AT and plots.main(setup).get("dilema")
+                and state.get("dilema_paso") != [state.get("aventura", 1), i]):
+            return "dilema"
         if kinds[i] == "mision" and not state.get("turnos_en_paso") and setup.get("ritmo") in ("tranquilo", "trepidante"):
             return "respiro" if setup["ritmo"] == "tranquilo" else "tension"  # cómo arranca cada misión
         if i > 0 and kinds[i - 1] in ("suceso", "climax") and not state.get("turnos_en_paso"):
@@ -1027,6 +1048,46 @@ class TurnPrompt:
                 and self._comeback(story, state):
             return "retomar"
         return "tension" if self.rng.random() < self._rising(chance, i, len(kinds)) else "respiro"
+
+    def _climax_last(self, setup: dict, state: dict) -> int:
+        """El turno del clímax (contando desde 0) en que se decide: con reloj, el anterior al tope; sin él, el último
+        de un paso normal."""
+        most = CLIMAX_TURN_LIMIT if self._climax_clock(setup, state) is not None else step_turns(setup)[1]
+        return most - 1
+
+    def _climax_pulse(self, setup: dict, state: dict) -> str:
+        """El pulso del clímax: el primer turno lo plantea su guía; al CLIMAX_FACE_AT, lo que amenaza entra en escena
+        («enfrenta»); después la confrontación sigue («climax») y el último turno se decide («decide»)."""
+        n = state.get("turnos_en_paso", 0)
+        if n >= self._climax_last(setup, state) or self._step_age(state) >= self._climax_last(setup, state) + PUSH_TURNS:
+            return "decide"
+        if n == CLIMAX_FACE_AT:
+            return "enfrenta"
+        return "climax" if n > CLIMAX_FACE_AT else ""
+
+    def _climax_line(self, setup: dict, state: dict, pulse: str) -> str:
+        """Lo que pide cada pulso del clímax, con la meta final y quien se opone."""
+        world = setup.get("mundo") or {}
+        goal = (world.get("objetivo_final") or state.get("objetivo") or "lo que está en juego").rstrip(". ")
+        rival = face_name(world, plots.main(setup).get("roles", {}), "rostro_aprovecha") or "lo que amenaza al protagonista"
+        if pulse == "enfrenta":
+            return (f"Pulso de este turno: el clímax se pone en marcha. {rival} entra en escena o actúa ya, de frente, "
+                    f"y lo que está en juego se decide aquí y ahora: {goal}. Nada de preparativos, búsquedas ni "
+                    "misiones nuevas: el protagonista está ante el momento final.")
+        if pulse == "climax":
+            return (f"El clímax sigue en marcha: la confrontación con {rival} continúa en esta misma escena. Lo que "
+                    f"haga el jugador le acerca o le aleja de esto: {goal}. Nada de preparativos ni objetivos nuevos.")
+        if pulse == "decide":
+            clock = self._climax_clock(setup, state)
+            how = ("" if clock is None else " Va " + ("a favor del protagonista" if clock >= CLIMAX_CLOCK - 1 else
+                                                      "a medias" if clock else "en contra del protagonista") + ".")
+            done = ", ".join(g.split(", porque")[0] for g in state.get("objetivos_hechos", [])[-3:])
+            return (f"ESTE TURNO, sin falta, se decide el clímax: {goal}. Pon frente a frente al protagonista y {rival} "
+                    "y narra el momento decisivo a partir de lo que intenta el jugador ahora." + how +
+                    (f" Lo que ha logrado antes cuenta: {done}." if done else "") +
+                    " Que quede claro cómo acaba (lo consigue, a medias o lo pierde) y qué le cuesta; no lo dejes "
+                    "abierto ni preguntes qué hace después.")
+        return ""
 
     @staticmethod
     def _time_line(state: dict) -> str:
@@ -1112,6 +1173,13 @@ class TurnPrompt:
             pulse_line = pulse_line.replace("{retomar}", self._comeback(story, state))
         if pulse == "desenlace":
             pulse_line = self._outcome(setup, state)
+        if pulse in ("enfrenta", "climax", "decide"):
+            pulse_line = self._climax_line(setup, state, pulse)
+        if pulse == "dilema":
+            world = setup.get("mundo") or {}
+            pulse_line = pulse_line.replace("{dilema}", plots.fill(
+                plots.main(setup)["dilema"][:1].upper() + plots.main(setup)["dilema"][1:], self._romance_name(setup),
+                world.get("amenaza_acecho", ""), face_name(world, plots.main(setup).get("roles", {}), "rostro_aprovecha")))
         who = self._romance(story, setup, state, text)  # un gesto romántico: hasta dónde llega, según la atracción
         sp = spine.current(story.folder, setup) if setup.get("mundo") else {}  # el esqueleto (spine.py)
         parts = [line for line in [(f"Corrección del jugador, antes que nada (si algo de tus turnos anteriores "

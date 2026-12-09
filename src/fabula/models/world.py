@@ -1763,12 +1763,32 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         world["lecturas"] |= {c["posicion"]: f"{e['nombre']}: {e['que_es']}" for c in spread
                               for e in world["elementos"] if e["n"] == c["n"]}
     world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used], setup)  # renombra también las lecturas
+    world = clean_world(world, faces, plots.main(setup)["roles"])
     world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n.split()[0], [*BANNED_NAMES, *used])]
     for c in spread:
         c["lectura"] = world["lecturas"].get(c["posicion"], "")
     del world["lecturas"]
     world["tirada"] = spread_lines(spread, titles(setup))  # después de renombrar: «La Luna» es una carta, no un nombre prohibido
     return world, faces
+
+
+def clean_world(world: dict, faces: list[dict], roles: dict[str, str]) -> dict:
+    """Lo que se cuela de las plantillas y de la tirada (partidas completas, 9 dic): huecos con corchetes («que el
+    refugio [Ceniza Fina] aguante») y cartas como personas («que la Reina de Copas presione…»): la carta del rival
+    pasa a ser el rival."""
+    from fabula.models.tarot import CARD_NAME
+    rival = face_name(world, roles, "rostro_aprovecha") or "quien manda"
+
+    def fix(value):
+        if isinstance(value, str):
+            value = re.sub(r"\[([^\[\]]{1,60})\]", r"\1", value)
+            return CARD_NAME.sub(rival, value)
+        if isinstance(value, list):
+            return [fix(v) for v in value]
+        if isinstance(value, dict):
+            return {k: fix(v) for k, v in value.items()}
+        return value
+    return {k: (v if k in ("tirada", "lecturas") else fix(v)) for k, v in world.items()}
 
 
 def tone_line(setup: dict) -> str:

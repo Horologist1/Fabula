@@ -18,7 +18,7 @@ def test_un_proceso_no_es_un_objetivo():
 
 def test_al_escribir_objetivos_se_pide_un_resultado():
     assert RESULT_RULE in steps.REFRESH_PROMPT.format(mission="", toward="", title="", planned="", story="", facts="",
-                                                       done="", result=RESULT_RULE, language="")
+                                                       done="", result=RESULT_RULE, language="", kinds="")
     assert RESULT_RULE in steps.PART_PROMPT
     assert RESULT_RULE in places_rule({}, 3, {})
 

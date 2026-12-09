@@ -47,16 +47,17 @@ def pick_mover(faces: list[str], present: list[str], moves: list[dict], first: s
     """El rostro que se mueve: uno que no está en escena, el que más tiempo lleva sin moverse (o que nunca se movió).
     `first`: el de la trama (su «mueve»: en la venganza, el culpable), que se mueve una vez sí y otra no."""
     absent = [f for f in faces if f not in present]
-    if not absent:
-        return ""
+    if not absent:  # todos en escena (el golpe, 9 dic: el equipo iba junto y nadie se movía): el de la trama, a escondidas
+        return first if first in faces else ""
     if first in absent and (not moves or moves[-1]["nombre"] != first):
         return first
     last = {m["nombre"]: i for i, m in enumerate(moves)}
     return min(absent, key=lambda f: last.get(f, -1))
 
 
-def move(name: str, step: int, decks: dict, rng: random.Random) -> dict:
-    return {"nombre": name, "paso": step} | draw_vision(decks, rng)
+def move(name: str, step: int, decks: dict, rng: random.Random, hidden: bool = False) -> dict:
+    """`hidden`: el rostro está en escena con el protagonista y mueve ficha a sus espaldas."""
+    return {"nombre": name, "paso": step} | ({"a_escondidas": True} if hidden else {}) | draw_vision(decks, rng)
 
 
 def narrator_line(entry: dict, wants: str = "") -> str:
@@ -64,6 +65,10 @@ def narrator_line(entry: dict, wants: str = "") -> str:
     how = f" ({entry['como']})" if entry.get("como") else ""  # lo que suele hacer en esta trama (su «mueve»)
     way = "le sale bien: gana terreno" if not entry["invertida"] else "se le tuerce o deja un rastro que le delata"
     # solo a favor o en contra: el significado de la carta lo pone la del paso (una sola carta tiñe cada turno)
+    if entry.get("a_escondidas"):
+        return (f"Mientras tanto, a espaldas del protagonista (aunque esté cerca), {entry['nombre']}{aim} ha dado un paso "
+                f"en sus planes{how}: {way}, y eso afecta a la misión del protagonista. Que el protagonista note solo "
+                "una señal (un gesto, una ausencia breve, algo que no cuadra), sin que se cuente todo.")
     return (f"Mientras tanto, fuera de escena, {entry['nombre']}{aim} ha dado un paso en sus planes{how}: {way}, y eso afecta a la misión del protagonista (se la pone "
             f"más difícil, le abre una vía o le cambia el plan). Que el protagonista se entere este turno por un "
             "rumor, una noticia o una señal, sin que aparezca en persona ni se cuente todo.")
@@ -73,7 +78,8 @@ def reveal_line(entry: dict) -> str:
     # esta sí se saca en el momento: en tono de tirada (Miguel, 9 dic)
     card = entry["carta"] + (", invertida" if entry["invertida"] else "")
     return (f"**El mundo saca una carta por {entry['nombre']}** · *{card}* — "
-            f"{meaning(entry['carta'], entry['invertida']).split(';')[0]} · Algo hace lejos de ti: lo notarás más adelante")
+            f"{meaning(entry['carta'], entry['invertida']).split(';')[0]} · Algo hace "
+            + ("a tus espaldas" if entry.get("a_escondidas") else "lejos de ti") + ": lo notarás más adelante")
 
 
 CLUE_LINE = ("Deja caer una pista pequeña del secreto (un detalle, una contradicción, algo fuera de sitio), "

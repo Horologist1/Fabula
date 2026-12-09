@@ -9,6 +9,7 @@ Los significados son los tradicionales del tarot (dominio público), resumidos c
 Las numeradas combinan la numerología de su valor (PIPS) con el ámbito de su palo.
 """
 import random
+import re
 
 SUITS = {  # palo → ámbito
     "Espadas": "la mente, la resolución y el conflicto",
@@ -148,3 +149,13 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.tar
     assert all(meaning(c, r) for c in NUMBERS for r in (False, True))  # las numeradas también tienen sentido
     assert meaning("Cinco de Espadas", True).startswith("recuperarse") and "conflicto" in meaning("Cinco de Espadas", True)
     print("ok")
+
+
+# Los nombres de las cartas menores y las figuras no son personajes (partidas completas, 9 dic: la carta del antagonista,
+# «Reina de Copas», salió como la soberana del reino, con ficha y en el objetivo final)
+CARD_NAME = re.compile(r"\b(?:la |el )?(?:As|Dos|Tres|Cuatro|Cinco|Seis|Siete|Ocho|Nueve|Diez|Sota|Caballo|Reina|Rey) de "
+                       r"(?:Copas|Oros|Espadas|Bastos)\b", re.IGNORECASE)
+
+
+def is_card_name(text: str) -> bool:
+    return bool(CARD_NAME.search(text or ""))
