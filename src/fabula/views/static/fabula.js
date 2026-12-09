@@ -2428,24 +2428,11 @@ function openScene() {
   openNext = false;
   if (currentId !== null && !ended) playTurn(OPENING_SHOWN, { apertura: true });
 }
-// Mientras llega la primera palabra, en vez de «…» se dice qué hace el narrador (Miguel, 9 dic); va cambiando
-const WAIT_LINES = ["El narrador lee lo que has hecho…", "El narrador piensa qué pasa ahora…",
-                    "El narrador mira las cartas sobre la mesa…", "El narrador busca las palabras…"];
-const OPEN_LINES = ["El narrador repasa lo que ha pasado…", "El narrador prepara la escena siguiente…",
-                    "El narrador busca las palabras…"];
-function waitLines(node, lines) {  // devuelve con qué pararlo
-  let i = 0;
-  node.classList.add("waiting");
-  node.textContent = lines[0];
-  const timer = setInterval(() => { i = Math.min(i + 1, lines.length - 1); node.textContent = lines[i]; }, 4000);
-  return () => { clearInterval(timer); node.classList.remove("waiting"); };
-}
 async function playTurn(question, extra = {}) {  // extra: lo elegido tras una prueba (eleccion, relato), apertura
   send.disabled = true;
   if (extra.apertura) bubble("note", "La historia sigue…");
   else bubble("user", question);
-  const out = bubble("assistant", "");
-  const stopWait = waitLines(out, extra.apertura ? OPEN_LINES : WAIT_LINES);
+  const out = bubble("assistant", "…");
   let done = () => {};
   try {
     if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
@@ -2461,15 +2448,12 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       const { done, value } = await reader.read();
       if (done) break;
       md += decoder.decode(value, { stream: true });
-      if (!md.trim()) continue;
-      stopWait();
       // solo se sigue el texto si estabas abajo del todo: si subes a leer, no te vuelve a bajar en cada trozo
       const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
       out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
       markNames(out);  // los nombres ya conocidos, según se escribe (no al final)
       if (following) log.scrollTop = log.scrollHeight;
     }
-    stopWait();
     markNames(out);
     if (currentId === id) rateBar(out);
     refreshList();  // el título sale del primer mensaje y la partida sube arriba
@@ -2480,7 +2464,6 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
     if (extra.final) endStory();
     await updateCharacters(out);
   } catch (err) {
-    stopWait();
     out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
   } finally {
     done();
@@ -2493,7 +2476,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
 // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
 // No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
 async function updateCharacters(turn) {  // turn: la burbuja del turno, por si la revisión lo corrige
-  const wait = bubble("note", "El analista repasa la escena: quién está, qué siente cada uno y qué ha cambiado…"), id = currentId;
+  const wait = bubble("note", "Actualizando personajes…"), id = currentId;
   try {
     const result = await (await api("POST", "/conversations/" + id + "/analyze")).json();
     wait.remove();

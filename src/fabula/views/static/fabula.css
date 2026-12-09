@@ -880,7 +880,3 @@ aside #deleteAll:hover { color: #9b2c1f; }
 @keyframes portrait-wait { 50% { background: color-mix(in srgb, var(--alt) 16%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .portrait-wait.busy { animation: none; } }
 .recap-wait { float: right; margin: 0 0 8px 12px; }
-/* el turno mientras llega la primera palabra: qué hace el narrador, en cursiva y latiendo suave */
-#log .assistant.waiting { font-style: italic; color: var(--muted); animation: narrator-wait 2.4s ease-in-out infinite; }
-@keyframes narrator-wait { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { #log .assistant.waiting { animation: none; } }
