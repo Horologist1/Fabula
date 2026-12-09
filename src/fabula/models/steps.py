@@ -434,6 +434,8 @@ def tidy_goal(text: str, names: list[str] = ()) -> str:
     text = " ".join(str(text).split())
     # partidas completas (9 dic): «en el Archivo,.», «,,», «porque necesario…» y «porque proteger…»
     text = re.sub(r"\s*,(\s*,)+", ",", text).strip(" .,«»\"")
+    # «Debes conseguir el sello…» (comprobación, 9 dic: la misión del mundo como objetivo) → «Conseguir el sello…»
+    text = re.sub(r"^(debes|tienes que|hay que|has de|necesitas)\s+", "", text, flags=re.IGNORECASE)
     if not text:
         return ""
     text = re.sub(r"\bporque (necesario|imprescindible|importante|urgente|vital|clave)\b", r"porque es \1", text)

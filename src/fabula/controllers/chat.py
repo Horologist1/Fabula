@@ -1472,7 +1472,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
                 # «Conseguido» solo si se ha conseguido: el cierre forzado no lo es si el analista no lo ve hecho
                 # (partidas completas, 9 dic: «Conseguido: Localizar a Sara» sin Sara; en el clímax, el cierre vale)
-                won = bool(achieved or closed and kind == "climax")
+                won = bool(achieved or closed and kind == "climax" and state.get("objetivos_hechos"))
                 if kind == "mision" and asks_done(player_text):  # «¿qué falta?, ¿ya está?»: a la segunda, hecho
                     asked = state.get("pide_cierre") or {}
                     times = (asked.get("veces", 0) if asked.get("paso") == step else 0) + 1

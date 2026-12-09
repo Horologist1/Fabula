@@ -27,7 +27,7 @@ def test_el_climax_se_enfrenta_y_se_decide(tmp_path):
     story = Story(tmp_path / "p")
     story.save_setup(setup)
     text = controller._scene_message(story, last, "Me lanzo a por la campana", "decide").content
-    assert "ESTE TURNO" in text and "Recuperar la campana de la torre" in text
+    assert "ESTE TURNO" in text and "Recuperar la campana de la torre" in text and "ya decidido" in text
 
 
 def test_el_dilema_sale_una_vez_por_mision(tmp_path):

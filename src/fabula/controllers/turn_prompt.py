@@ -1078,15 +1078,21 @@ class TurnPrompt:
             return (f"El clímax sigue en marcha: la confrontación con {rival} continúa en esta misma escena. Lo que "
                     f"haga el jugador le acerca o le aleja de esto: {goal}. Nada de preparativos ni objetivos nuevos.")
         if pulse == "decide":
+            # el juego decide cómo acaba, como en el desenlace de una misión (comprobación, 9 dic: con «que quede claro
+            # cómo acaba», Gemma dejó a Torik mirando y el clímax en suspenso; el epílogo lo contó)
             clock = self._climax_clock(setup, state)
-            how = ("" if clock is None else " Va " + ("a favor del protagonista" if clock >= CLIMAX_CLOCK - 1 else
-                                                      "a medias" if clock else "en contra del protagonista") + ".")
+            won = len(state.get("objetivos_hechos", []))
+            level = (2 if clock >= CLIMAX_CLOCK - 1 else 1 if clock else 0) if clock is not None else min(2, won)
+            end = [f"el protagonista no lo consigue del todo: {rival} se sale con la suya en lo principal, y el "
+                   "protagonista salva lo que puede y escapa o resiste",
+                   f"el protagonista lo consigue, pero a un precio: pierde algo o a alguien, o {rival} se lleva una parte",
+                   f"el protagonista lo consigue: {rival} queda vencido o sin salida"][level]
             done = ", ".join(g.split(", porque")[0] for g in state.get("objetivos_hechos", [])[-3:])
-            return (f"ESTE TURNO, sin falta, se decide el clímax: {goal}. Pon frente a frente al protagonista y {rival} "
-                    "y narra el momento decisivo a partir de lo que intenta el jugador ahora." + how +
-                    (f" Lo que ha logrado antes cuenta: {done}." if done else "") +
-                    " Que quede claro cómo acaba (lo consigue, a medias o lo pierde) y qué le cuesta; no lo dejes "
-                    "abierto ni preguntes qué hace después.")
+            return (f"ESTE TURNO termina el clímax, sin falta: {goal}. Narra, a partir de lo que intenta el jugador, el "
+                    f"enfrentamiento con {rival} y su resultado, ya decidido: {end}." +
+                    (f" Lo que logró antes le sirve ahora: {done}." if done else "") +
+                    " Cuéntalo entero en este turno, hasta que se vea el resultado; la última frase lo deja cerrado "
+                    "(nada de «se detiene a observarte» ni de suspense).")
         return ""
 
     @staticmethod
