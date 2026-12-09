@@ -11,7 +11,7 @@ acecho se acerca y el secreto deja pistas antes de desvelarse. Python lleva las 
 """
 import random
 
-from fabula.models.tarot import draw_vision, label
+from fabula.models.tarot import draw_vision, label, meaning
 
 THREAT_SLOTS = 6
 THREAT_WORDS = ["", "da sus primeras señales", "se nota cada vez más", "se acerca", "se acerca deprisa",
@@ -60,7 +60,10 @@ def narrator_line(entry: dict, wants: str = "") -> str:
 
 
 def reveal_line(entry: dict) -> str:
-    return f"**Mientras tanto** · {entry['nombre']} mueve ficha · {label(entry['carta'], entry['invertida'])}"
+    # esta sí se saca en el momento: en tono de tirada (Miguel, 9 dic)
+    card = entry["carta"] + (", invertida" if entry["invertida"] else "")
+    return (f"**El mundo saca una carta por {entry['nombre']}** · *{card}* — "
+            f"{meaning(entry['carta'], entry['invertida']).split(';')[0]} · Algo hace lejos de ti: lo notarás más adelante")
 
 
 CLUE_LINE = ("Deja caer una pista pequeña del secreto (un detalle, una contradicción, algo fuera de sitio), "

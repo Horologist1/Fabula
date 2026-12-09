@@ -22,16 +22,21 @@ async function api(method, url, body) {
 }
 
 // Avisos de cartas y objetos (Miguel, 9 dic): lo que consigues se distingue, y cada carta dice para qué sale
+// las cartas que entran en juego ya dicen lo que traen (Miguel, 9 dic: «no se sacan, se juegan»); solo la prueba se explica
 const TAROT_WHY = [
-  [/^\*\*Escena: /, "La carta de esta escena: el narrador la usa para decidir lo que te vas a encontrar."],
   [/^\*\*Elemento: [^*]+\*\* · [^—]*, invertida —/, "Entra en la historia y juega en tu contra (la carta ha salido invertida)."],
   [/^\*\*Elemento: /, "Entra en la historia y juega a tu favor (la carta ha salido del derecho)."],
-  [/^\*\*Mientras tanto\*\*/, "Hace algo lejos de ti: la carta dice cómo, y lo notarás más adelante."],
   [/^\*\*Prueba de /, "Tu carta contra la del mundo: la del palo de la prueba gana a las demás; si no, cuenta el número."],
 ];
 function tarotKind(div, content) {
   if (/^\*\*(Consigues|Has conseguido)/.test(content)) return div.classList.add("item");
   if (/^Ya no tienes/.test(content)) return div.classList.add("item", "gone");
+  const played = /^\*\*(Entra en juego|El mundo (juega|saca))/.test(content) && content.match(/\*([^*]+)\* —/);
+  if (played) {  // la carta que se juega, pequeña al lado: se ve que es una carta de verdad
+    div.classList.add("played-card");
+    div.prepend(tarotImg(...cardOf(played[1])));
+    return;
+  }
   const why = TAROT_WHY.find(([re]) => re.test(content));
   if (why) div.append(el("small", "why", why[1]));
 }
@@ -297,6 +302,18 @@ function showStorySpread(name) {
   linkReading($("storyCards"), $("storyReading"));
 }
 // Tu mundo y Antes de empezar (Miguel, 7 dic: no repetir la lectura): solo la mesa; cada carta da su lectura en el globo
+// Tu tirada en la partida (Miguel, 9 dic): jugadas boca arriba, la de ahora destacada, las que faltan boca abajo
+function playedSpread(t) {
+  const parts = spreadTable(t.cartas.map(spreadCard), t.huecos, t.duracion);
+  parts[0].classList.add("in-play");
+  for (const slot of parts[0].querySelectorAll(".story-slot")) {
+    const n = Number((slot.className.match(/\bs(\d+)\b/) || [])[1]);
+    slot.classList.toggle("now", n === t.ahora);
+    slot.classList.toggle("played", t.jugadas.includes(n));
+    slot.querySelector(".slot-empty")?.classList.add("face-down");
+  }
+  return parts;
+}
 function spreadOnly(cards, slots, duration) {
   const box = el("div", "draw-layout");
   box.append(...spreadTable(cards, slots, duration), el("small", "wv-hint", "Pasa el ratón por una carta para leerla."));
@@ -2385,6 +2402,7 @@ function showContinue() {
   const what = (c.texto || "").replace(/^(Conseguido|Se queda sin hacer):\s*/, "").replace(/\.$/, "");
   showTrial(el("p", c.logrado ? "win" : null, c.logrado ? "¡Misión cumplida!" : "Termina esta parte de la historia"),
     what ? el("small", null, (c.logrado ? "Has conseguido " : "Se queda sin hacer: ") + what.charAt(0).toLowerCase() + what.slice(1) + ".") : null,
+    c.carta ? el("small", "closed-card", "Tu carta, " + c.carta + (c.logrado ? ", se ha cumplido." : ", queda atrás.")) : null,
     el("small", null, "Al continuar, Fábula recuerda lo que ha pasado y te presenta la escena siguiente."),
     actions(go));
   go.focus();
@@ -2464,7 +2482,7 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     if (result.objetivo !== undefined) showGoal(result.objetivo, result.objetivo_pendiente);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
     openNext = !!result.abrir;
-    closedScene = result.abrir ? { texto: result.cerrado || "", logrado: !!result.logrado } : null;
+    closedScene = result.abrir ? { texto: result.cerrado || "", logrado: !!result.logrado, carta: result.carta_cerrada || "" } : null;
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
     showEmotions(result.emociones);
   } catch (err) {
@@ -2747,6 +2765,9 @@ function worldCards(data) {
       cards.push(card(el("h3", null, "Lo que sabes"), clues));
     }
   }
+  if (data.tu_tirada) cards.push(card(el("h3", null, "Tu tirada"),
+    el("p", "empty-sheet", "Boca arriba, las cartas ya jugadas; destacada, la de ahora; boca abajo, las que faltan."),
+    ...playedSpread(data.tu_tirada)));
   if (!w) {
     cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
     return cards;

@@ -489,7 +489,8 @@ def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
     shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «El encuentro»
     cards = story.load_state()["cartas_pasos"]
     assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-3].content
-    assert {"role": "tarot", "content": f"**Escena: El encuentro** · {label(cards[1]['carta'], cards[1]['invertida'])}"}         in shown["messages"]
+    assert any(m["role"] == "tarot" and "· El encuentro**" in m["content"] and cards[1]["carta"] in m["content"]
+               for m in shown["messages"])  # la carta del paso entra en juego
     assert controller.sheets(conv.id)["cartas_pasos"][1]["carta"]  # y en el panel ya se ve
 
 

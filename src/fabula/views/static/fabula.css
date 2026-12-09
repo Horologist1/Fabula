@@ -799,3 +799,12 @@ header .actions button#clear.ghost.danger:hover { color: #9b2c1f; border-color: 
 #stagePlace ul.carried { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; line-height: 1.35; }
 #stagePlace ul.carried li.special { color: var(--accent); font-weight: 600; }
 #stagePlace ul.carried li.special::after { content: " ★"; }
+/* la carta que entra en juego, pequeña al lado del aviso (Miguel, 9 dic) */
+.tarot.played-card { display: flex; align-items: center; gap: 10px; text-align: left; }
+.tarot.played-card > .tarot-img { width: 30px; flex: none; }
+.tarot.played-card p::before { content: none; }
+/* tu tirada en la partida: jugadas, la de ahora y las que faltan (boca abajo) */
+.story-spread.in-play .story-slot.played .tarot-img { opacity: .7; }
+.story-spread.in-play .story-slot.now .tarot-img { outline: 2px solid var(--accent); outline-offset: 3px; }
+.story-spread.in-play .slot-empty.face-down { border: 1px solid #3b2a1a; background: repeating-linear-gradient(45deg, transparent 0 5px, #e0b25a33 5px 6px), #2a3170; }
+.closed-card { font-style: italic; }

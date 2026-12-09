@@ -474,6 +474,46 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                  "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
                  "lectura": c.get("lectura") or label(c["carta"], c["invertida"]).partition(" — ")[2]} for c in spread]
 
+    @staticmethod
+    def _card_name(cards: list[dict], i: int) -> str:
+        return (cards[i]["carta"] + (", invertida" if cards[i]["invertida"] else "")) if i < len(cards) else ""
+
+    @staticmethod
+    def _played_line(setup: dict, kinds: list[str], i: int, title: str, card: dict,
+                     arriving: list[dict]) -> tuple[str, list[dict]]:
+        """El aviso de la carta que entra en juego al llegar al paso `i` (Miguel, 9 dic: no se sacan, se juegan):
+        la de tu tirada, con su posición y el elemento que trae, o una del mundo. Devuelve (aviso, elementos dichos)."""
+        from fabula.models.tarot import meaning
+        shown = (f"*{ChatController._card_name([card], 0)}* — "
+                 f"{meaning(card['carta'], card['invertida']).split(';')[0]}")
+        missions = [k for k, kind in enumerate(kinds) if kind == "mision"]
+        spread = omens.spread(setup)
+        k = missions.index(i) if i in missions else -1
+        if 0 <= k < len(spread) and spread[k]["carta"] == card["carta"]:
+            same = [e for e in arriving if e["carta"] == card["carta"] and e["invertida"] == card["invertida"]]
+            brings = "".join(f" · Trae {elements.name(e)[0].lower()}{elements.name(e)[1:]}, "
+                             f"{'en tu contra' if e['invertida'] else 'a tu favor'}" for e in same)
+            return (f"**Entra en juego tu carta {spread[k]['n']} ({spread[k]['posicion']}) · {title}** · "
+                    f"{shown}{brings}"), same
+        return f"**El mundo juega una carta · {title}** · {shown}", []
+
+    def _played_spread(self, setup: dict, state: dict, spoilers: bool) -> dict | None:
+        """Tu tirada en «Tú y el mundo» (Miguel, 9 dic): las jugadas boca arriba, la de ahora destacada y las que
+        faltan boca abajo (salvo con spoilers). None sin tirada o en modo libre."""
+        cards = omens.spread(setup)
+        if not cards or rumors.free(setup):
+            return None
+        missions = [k for k, kind in enumerate(self._kinds(setup)) if kind == "mision"]
+        step = state.get("paso", 0)
+        played = [c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] < step]
+        now = next((c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] == step), 0)
+        dealt = {e["n"]: e for e in elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
+                                                          elements.own(setup))}
+        view = [c | {"elemento": elements.name(dealt[c["n"]]) if c["n"] in dealt else ""}
+                for c in omens.spread_view(setup) if spoilers or c["n"] in played or c["n"] == now]
+        return {"cartas": view, "huecos": omens.slots(setup), "jugadas": played, "ahora": now,
+                "duracion": setup.get("duracion") or "media"}
+
     def _step_cards(self, setup: dict, state: dict, spoilers: bool) -> list[dict]:
         """Las cartas de los pasos para el panel: las de pasos aún no alcanzados, boca abajo (salvo con spoilers)."""
         steps, cards = self._steps(setup), state.get("cartas_pasos", [])
@@ -643,6 +683,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                 if n not in {c["nombre"] for c in characters}],
                 "tirada": self._spread_view(state.get("tirada", []), setup), "etiquetas": titles(setup),
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
+                "tu_tirada": self._played_spread(setup, state, spoilers) if setup.get("mundo") else None,
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
                                             setup.get("elementos_modo", ""), spoilers),
                 # «Lo que tienes» (Miguel: los elementos son recursos que puedes usar, no tramas)
@@ -1350,11 +1391,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                       for c in story.characters.all() if c.sections.get(ROLE)}
                     steps = self._steps(setup, state)
                 cards = state.get("cartas_pasos", [])
-                if step + 1 < len(cards):  # se revela la carta del paso al que se llega
-                    c = cards[step + 1]
-                    messages.append(("tarot", f"**Escena: {steps[step + 1][0]}** · {label(c['carta'], c['invertida'])}"))
-                messages += [("tarot", elements.reveal_line(e)) for e in state.get("elementos", [])
-                             if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
+                arriving = [e for e in state.get("elementos", [])
+                            if e["paso"] == step + 1 and e["clave"] in elements.ELEMENTS]
+                if step + 1 < len(cards):  # la carta del paso al que se llega entra en juego (con su elemento)
+                    line, merged = self._played_line(setup, kinds, step + 1, steps[step + 1][0], cards[step + 1], arriving)
+                    messages.append(("tarot", line))
+                    arriving = [e for e in arriving if e not in merged]
+                messages += [("tarot", elements.reveal_line(e)) for e in arriving]
             state["turnos_en_paso"] = in_step
         state["turno"] = turn
         # al cambiar de paso, «Tu objetivo ahora» pasa al del paso nuevo (el analista aún miraba el anterior)
@@ -1426,6 +1469,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # (no al salir del prólogo, Miguel 8 dic: tras un solo turno, «Termina esta parte» no tenía sentido;
                 # sigues respondiendo y el narrador plantea la primera misión en el turno siguiente)
                 "cerrado": closed, "logrado": bool(won),
+                # la carta de la escena que se cierra: «se ha cumplido» o «queda atrás» (Miguel, 9 dic)
+                "carta_cerrada": self._card_name(state.get("cartas_pasos", []), step) if now != step else "",
                 "abrir": (now != step and step > 0 and now < len(kinds_now) and kinds_now[now] in OPENING_KINDS and not free
                           and not state.get("fin_aventura") and not state.get("final"))}
 
