@@ -21,7 +21,8 @@ def load(path: Path) -> dict[str, list[dict]]:
 def record(path: Path, kind: str, seconds: float, usage: dict | None) -> None:
     """Apunta una llamada. `usage`: {"contexto", "respuesta"} en tokens, si el cliente lo sabe."""
     data = load(path)
-    entry = {"segundos": round(seconds, 1)} | {k: v for k, v in (usage or {}).items() if isinstance(v, int)}
+    entry = {"segundos": round(seconds, 1)} | {k: v for k, v in (usage or {}).items()
+                                                 if isinstance(v, (int, float)) and not isinstance(v, bool)}
     data[kind] = (data.get(kind, []) + [entry])[-KEPT:]
     files.write_text(path, json.dumps(data, ensure_ascii=False))
 

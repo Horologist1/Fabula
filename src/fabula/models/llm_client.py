@@ -13,6 +13,9 @@ KEEP_ALIVE = "30m"
 # el narrador sin dar señales tanto tiempo es que Ollama se ha atascado: mejor avisar que dejar la partida colgada. Cuenta
 # entre trozo y trozo (no el turno entero), y deja margen para cargar el modelo en un ordenador lento
 STREAM_TIMEOUT = 300
+# tope de seguridad de lo que escribe el narrador, pensamiento incluido (auditoría de velocidad, 9 dic): un turno largo
+# con «piensa» ronda los 1.100 tokens; si el modelo entra en bucle, se corta aquí en vez de esperar al tiempo límite
+NARRATOR_MAX_TOKENS = 3000
 
 
 class OllamaClient:
@@ -58,7 +61,9 @@ class OllamaClient:
     def load(self) -> None:
         """Vuelve a cargar el modelo en la tarjeta sin pedirle nada (tras pintar retratos): así la siguiente jugada no
         espera a la carga. Lanza OSError si Ollama no responde."""
-        body = json.dumps({"model": self.model, "keep_alive": KEEP_ALIVE}).encode()
+        # con el mismo tamaño de contexto que las llamadas de la partida: con otro, Ollama volvería a cargarlo
+        body = json.dumps({"model": self.model, "keep_alive": KEEP_ALIVE,
+                           "options": {"num_ctx": self.context_tokens}}).encode()
         req = urllib.request.Request(self.base_url + "/api/generate", body, {"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=300).close()
 
@@ -112,20 +117,31 @@ class OllamaClient:
             # el razonamiento no se enseña; el narrador piensa antes de escribir (salvo FABULA_SIN=piensa)
             "think": layers.on("piensa"),
             "keep_alive": KEEP_ALIVE,
-            "options": {"num_ctx": self.context_tokens},  # tamaño de contexto fijo y conocido
+            # tamaño de contexto fijo y conocido, y un tope por si el modelo entra en bucle
+            "options": {"num_ctx": self.context_tokens, "num_predict": NARRATOR_MAX_TOKENS},
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
         self.last_usage = None
+        thinking = 0  # trozos de pensamiento (uno por token): para saber cuánto del turno se va en pensar
         with urllib.request.urlopen(req, timeout=STREAM_TIMEOUT) as resp:
             for line in resp:  # Ollama manda un JSON por línea
                 part = json.loads(line)
                 if "error" in part:
                     raise OSError(part["error"])
+                if part.get("message", {}).get("thinking"):
+                    thinking += 1
                 if part.get("done"):  # el último trozo trae cuántos tokens se usaron de verdad
-                    self.last_usage = _usage(part)
+                    self.last_usage = _usage(part) | ({"pensamiento": thinking} if thinking else {})
                 yield part.get("message", {}).get("content", "")
 
 
 def _usage(part: dict) -> dict:
-    """Los tokens de verdad que trae el último trozo de Ollama: lo que ha leído y lo que ha escrito."""
-    return {"contexto": part.get("prompt_eval_count"), "respuesta": part.get("eval_count")}
+    """Lo que trae el último trozo de Ollama: los tokens de verdad que ha leído y escrito y, en segundos, cuánto ha
+    tardado en cargar el modelo, en leer el prompt y en escribir (auditoría de velocidad, 9 dic: para saber qué pesa).
+    Con la caché de Ollama, «contexto» cuenta solo lo que ha tenido que leer de nuevo."""
+    def seconds(key):
+        value = part.get(key)
+        return round(value / 1e9, 2) if isinstance(value, (int, float)) else None
+    return {"contexto": part.get("prompt_eval_count"), "respuesta": part.get("eval_count"),
+            "carga": seconds("load_duration"), "lectura": seconds("prompt_eval_duration"),
+            "escritura": seconds("eval_duration")}

@@ -691,6 +691,12 @@ def judge(conversation_id: int, q: Question):
     return result
 
 
+@app.post("/conversations/{conversation_id}/prejudge")
+def prejudge(conversation_id: int, q: Question):
+    """El árbitro adelantado: mira la jugada que hay escrita mientras el jugador deja de teclear (no toca la partida)."""
+    return {"ok": controller.prejudge(conversation_id, q.text)}
+
+
 @app.post("/conversations/{conversation_id}/trial")
 def start_trial(conversation_id: int, t: TrialStart):
     result = controller.start_trial(conversation_id, t.palo, t.dificultad, t.estorba, t.percepcion)

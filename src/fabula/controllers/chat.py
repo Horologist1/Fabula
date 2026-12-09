@@ -100,6 +100,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self._summary_thread: threading.Thread | None = None  # el resumen de turnos viejos, tras el análisis
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
         self._gpu_lock = threading.Lock()
+        self._prejudged: dict = {}  # el árbitro adelantado (trials.prejudge): partida → (lo que lee, respuesta)
+        self._prejudge_lock = threading.Lock()
         # la IA de texto quiere la tarjeta: la tanda de retratos se corta antes del siguiente (ver _paint y _text_turn)
         self._text_waiters, self._waiters_lock = 0, threading.Lock()
         self.painter = painter  # pinta una tanda de retratos (image_setup.paint); None si no hay motor de imágenes

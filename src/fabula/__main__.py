@@ -101,6 +101,9 @@ def main():
         error(f"No se pudo arrancar Fábula en {URL}. ¿Otro programa usa el puerto {config.PORT}?")
         return
 
+    # Gemma a la tarjeta mientras se abre la ventana (auditoría de velocidad, 9 dic): al cerrar se descarga, y sin esto
+    # la primera llamada de la sesión (el árbitro, el narrador o el mundo) esperaba 10-15 s a que cargase
+    threading.Thread(target=preload, daemon=True).start()
     webview.create_window("Fábula", URL, width=1100, height=760, min_size=(420, 500))
     webview.start()  # bloquea hasta que se cierra la ventana
     server.should_exit = True
@@ -110,6 +113,18 @@ def main():
             ollama.unload()
     except OSError:
         pass
+
+
+
+def preload() -> None:
+    """Carga el modelo local elegido sin pedirle nada. Con una IA de internet, o sin modelo, no hace nada."""
+    from fabula.views.web import ollama, settings
+    if settings.get("usar_api") or not ollama.model:
+        return
+    try:
+        ollama.load()
+    except OSError:
+        pass  # Ollama apagado o sin ese modelo: la página ya lo dice al elegir modelo
 
 
 if __name__ == "__main__":

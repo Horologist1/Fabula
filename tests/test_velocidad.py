@@ -1,0 +1,97 @@
+"""Auditoría de velocidad (9 dic): Gemma se carga al abrir, cada llamada apunta en qué se le va el tiempo, el narrador
+tiene un tope por si entra en bucle y el árbitro mira la jugada mientras el jugador deja de escribir."""
+import io
+import json
+
+from fabula.models import usage
+from fabula.models.llm_client import NARRATOR_MAX_TOKENS, OllamaClient
+from tests.fakes import ARIA, WorldClient, analysis, make
+
+
+def _ollama(monkeypatch, lines):
+    sent = []
+
+    def urlopen(req, timeout):
+        sent.append(json.loads(req.data))
+        return io.BytesIO(b"".join(json.dumps(p).encode() + b"\n" for p in lines))
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    return sent
+
+
+def test_el_narrador_tiene_tope_y_apunta_cuanto_piensa_y_en_que_tarda(monkeypatch):
+    sent = _ollama(monkeypatch, [
+        {"message": {"thinking": "Qué hizo"}}, {"message": {"thinking": " el jugador"}},
+        {"message": {"content": "Llueve."}},
+        {"done": True, "prompt_eval_count": 3000, "eval_count": 400, "load_duration": 1_500_000_000,
+         "prompt_eval_duration": 900_000_000, "eval_duration": 5_700_000_000}])
+    client = OllamaClient("http://x", "gemma4:e4b")
+    assert "".join(client.stream_chat([])) == "Llueve."
+    assert sent[0]["options"]["num_predict"] == NARRATOR_MAX_TOKENS
+    assert client.last_usage == {"contexto": 3000, "respuesta": 400, "carga": 1.5, "lectura": 0.9,
+                                 "escritura": 5.7, "pensamiento": 2}
+
+
+def test_cargar_gemma_usa_el_mismo_contexto_que_la_partida(monkeypatch):
+    sent = _ollama(monkeypatch, [])
+    OllamaClient("http://x", "gemma4:e4b", 8192).load()
+    assert sent[0]["options"]["num_ctx"] == 8192  # con otro, Ollama la volvería a cargar en la primera jugada
+
+
+def test_consumo_guarda_los_segundos_de_cada_fase(tmp_path):
+    path = tmp_path / "consumo.json"
+    usage.record(path, "narrador", 9.04, {"contexto": 3000, "respuesta": 400, "carga": 0.0, "lectura": 0.9,
+                                          "escritura": 5.7, "pensamiento": 120, "nada": None})
+    assert usage.load(path)["narrador"] == [{"segundos": 9.0, "contexto": 3000, "respuesta": 400, "carga": 0.0,
+                                             "lectura": 0.9, "escritura": 5.7, "pensamiento": 120}]
+
+
+VERDICT = {"riesgo": True, "aptitud": "empatía", "dificultad": "difícil", "motivo": "que el guardia te deje pasar"}
+
+
+def _game(tmp_path, answers):
+    client = WorldClient(answers)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    controller.save_player(conv.id, [0, 1, 2, 1], ["", "", "", ""], {})
+    return controller, client, conv.id
+
+
+def _wait(controller, cid):
+    controller._prejudged[cid][1].result(timeout=5)
+
+
+def test_el_arbitro_adelantado_se_usa_si_envias_lo_mismo(tmp_path):
+    controller, client, cid = _game(tmp_path, [VERDICT, analysis()])
+    assert controller.prejudge(cid, "Convenzo al guardia de que soy su prima")
+    _wait(controller, cid)
+    calls = len(client.analyst_calls)
+    assert controller.prejudge(cid, "Convenzo al guardia de que soy su prima ")  # ya está: no pregunta otra vez
+    verdict = controller.judge(cid, "Convenzo al guardia de que soy su prima")
+    assert verdict["riesgo"] and verdict["aptitud"] == "Empatía"
+    assert len(client.analyst_calls) == calls  # sin otra llamada al enviar
+    assert controller.story(cid).load_state()["no_cuadra"]["texto"] == "Convenzo al guardia de que soy su prima"
+    assert cid not in controller._prejudged  # se gasta una vez
+
+
+def test_si_cambias_la_jugada_el_arbitro_vuelve_a_mirar(tmp_path):
+    other = VERDICT | {"aptitud": "fuerza", "motivo": "tirar la puerta"}
+    controller, client, cid = _game(tmp_path, [VERDICT, other, analysis()])
+    controller.prejudge(cid, "Convenzo al guardia de que soy su prima")
+    _wait(controller, cid)
+    verdict = controller.judge(cid, "Tiro la puerta abajo de una patada")
+    assert verdict["motivo"] == "tirar la puerta"  # la respuesta nueva, no la adelantada
+    assert controller.story(cid).load_state()["no_cuadra"]["texto"] == "Tiro la puerta abajo de una patada"
+
+
+def test_la_charla_y_sin_mecanicas_no_adelantan_nada(tmp_path):
+    controller, client, cid = _game(tmp_path, [analysis()])
+    calls = len(client.analyst_calls)
+    assert not controller.prejudge(cid, "Le sonrío y le pregunto qué tal")
+    assert not controller.prejudge(cid, "   ")
+    setup = controller.story(cid).load_setup() | {"mecanicas": "no"}
+    controller.story(cid).save_setup(setup)
+    assert not controller.prejudge(cid, "Tiro la puerta abajo de una patada")
+    assert len(client.analyst_calls) == calls

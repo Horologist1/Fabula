@@ -2,6 +2,9 @@
 (ver models/trial.py).
 ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
 
+import threading
+from concurrent.futures import Future
+
 from fabula.models.conversation import Conversation
 from fabula.models.story import Story
 from fabula.models.tarot import discard, draw, new_decks
@@ -14,6 +17,7 @@ from fabula.models import relics
 from fabula.controllers.turn_prompt import just_talk, is_roleplay, CLIMAX_CLOCK, ROMANCE_FREE
 from fabula.models.world import APTITUDES, APTITUDE_TOP, aptitudes, can_die, raise_aptitude
 
+PREJUDGE_WAIT = 120      # segundos que se espera, al enviar, al árbitro adelantado antes de preguntarle de nuevo
 INFLUENCE_MAX = 3        # cartas de Influencia: se empieza sin ninguna y se ganan jugando bien, sin pasar de aquí
 
 
@@ -22,7 +26,30 @@ class Trials:
 
     def judge(self, conversation_id: int, text: str, forced: bool = False) -> dict | None:
         """El árbitro mira si lo que intenta el jugador tiene riesgo. None si la partida no existe.
-        Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo."""
+        Sin mecánicas de juego o sin aptitudes (partidas antiguas), nunca hay riesgo.
+        Si el árbitro ya miró esta misma jugada mientras el jugador escribía (prejudge), se usa su respuesta."""
+        asked = self._arbiter_args(conversation_id, text, forced)
+        if not isinstance(asked, tuple):
+            return asked
+        story, args = asked
+        verdict = self._take_prejudged(conversation_id, args)
+        if verdict is None:
+            try:
+                with self._text_turn(), self._measure(story, "arbitro"):
+                    verdict = trial.judge(self.client, *args)
+            except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Tirar»
+                return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
+        # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
+        state = story.load_state()
+        state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
+        state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
+        state["con_objeto"] = verdict.pop("objeto", "")  # un objeto especial que usa (relics.py): una carta más
+        story.save_state(state)
+        return verdict
+
+    def _arbiter_args(self, conversation_id: int, text: str, forced: bool = False):
+        """(story, argumentos de trial.judge) si hay que preguntar al árbitro; si no, su respuesta ya hecha (o None
+        si la partida no existe)."""
         conversation, setup = self.store.get(conversation_id), self.story(conversation_id).load_setup()
         if conversation is None or setup is None:
             return None
@@ -36,25 +63,58 @@ class Trials:
             return {"riesgo": False}  # a quien le atraes mucho no hay que ganárselo con cartas: se rolea (Miguel)
         turns = conversation.turns()
         scene = turns[-1].content[-600:] if turns and turns[-1].role == "assistant" else ""
-        burdens = [conseq.label(e) for e in conseq.active(self.story(conversation_id).load_state().get("consecuencias"))]
         story = self.story(conversation_id)
         now = story.load_state()
+        burdens = [conseq.label(e) for e in conseq.active(now.get("consecuencias"))]
         reto = now.get("reto") or {}
         challenge = reto.get("texto", "") if reto.get("paso") == now.get("paso", 0) and not reto.get("superado") else ""
+        return story, (text, scene, apt, burdens, self._climax_clock(setup, now) is not None,
+                       self._facts_text(story, now), now.get("objetivo", ""), challenge,
+                       [s["objeto"] for s in now.get("especiales", [])])
+
+    # --- el árbitro adelantado: mira la jugada mientras el jugador deja de escribir (auditoría de velocidad, 9 dic) ---
+
+    def prejudge(self, conversation_id: int, text: str) -> bool:
+        """Pregunta al árbitro por lo que hay escrito en la caja, en segundo plano, para que al enviar ya esté.
+        Solo la llamada a la IA: el estado se toca al enviar (judge), y solo si la jugada y todo lo que lee el
+        árbitro siguen iguales. No hace nada si ya hay una en marcha o la partida está a medio analizar.
+        Devuelve True si hay (o ya había) una respuesta en camino para este texto."""
+        text = text.strip()
+        if not text or self._analysis_lock.locked():
+            return False
+        asked = self._arbiter_args(conversation_id, text)
+        if not isinstance(asked, tuple):
+            return False  # no hace falta árbitro (charla, sin mecánicas…): judge contesta al momento
+        story, args = asked
+        with self._prejudge_lock:
+            old = self._prejudged.get(conversation_id)
+            if old and old[0] == args:
+                return True
+            if old and not old[1].done():
+                return False  # una cada vez: la siguiente, cuando el jugador vuelva a parar
+            future = Future()
+            self._prejudged[conversation_id] = (args, future)
+
+        def ask():
+            try:
+                with self._text_turn(), self._measure(story, "arbitro"):
+                    future.set_result(trial.judge(self.client, *args))
+            except Exception as e:  # OSError, ValueError…: al enviar se vuelve a preguntar
+                future.set_exception(e)
+        threading.Thread(target=ask, daemon=True).start()
+        return True
+
+    def _take_prejudged(self, conversation_id: int, args: tuple) -> dict | None:
+        """La respuesta adelantada si era para esta misma jugada con los mismos datos (esperándola si aún no ha
+        llegado), o None."""
+        with self._prejudge_lock:
+            entry = self._prejudged.pop(conversation_id, None)
+        if not entry or entry[0] != args:
+            return None
         try:
-            with self._text_turn(), self._measure(story, "arbitro"):
-                verdict = trial.judge(self.client, text, scene, apt, burdens, self._climax_clock(
-                    setup, now) is not None, self._facts_text(story, now), now.get("objetivo", ""), challenge,
-                    [s["objeto"] for s in now.get("especiales", [])])
-        except (OSError, ValueError) as e:  # sin árbitro se sigue jugando: el jugador aún puede pulsar «Tirar»
-            return {"riesgo": False, "error": f"El árbitro no ha respondido: {e}"}
-        # lo que no cuadra con los hechos lo recibe el narrador de este turno (_mismatch), si la acción es la misma
-        state = story.load_state()
-        state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
-        state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
-        state["con_objeto"] = verdict.pop("objeto", "")  # un objeto especial que usa (relics.py): una carta más
-        story.save_state(state)
-        return verdict
+            return dict(entry[1].result(timeout=PREJUDGE_WAIT))
+        except Exception:
+            return None
 
     def _facts_text(self, story: Story, state: dict) -> str:
         """Los hechos para el juez (facts.py): lo que llevas, quién está en escena, dónde están los demás, los muertos."""

@@ -3325,6 +3325,19 @@ async function openFolder() {
 text.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
 });
+// El árbitro adelantado (auditoría de velocidad, 9 dic): con mecánicas, cuando dejas de escribir un momento, el
+// árbitro ya mira tu jugada; al enviarla igual, su respuesta está lista (ChatController.prejudge). Si cambias el texto,
+// al enviar se le vuelve a preguntar. No se pide mientras el narrador escribe, el analista repasa o hay una prueba.
+const PREJUDGE_PAUSE = 1500;
+let prejudgeTimer = null;
+text.addEventListener("input", () => {
+  clearTimeout(prejudgeTimer);
+  prejudgeTimer = setTimeout(() => {
+    const question = text.value.trim();
+    if (!mechanics || currentId === null || question.length < 8 || send.disabled || analysing || !trialBox.hidden) return;
+    api("POST", "/conversations/" + currentId + "/prejudge", { text: question }).catch(() => {});
+  }, PREJUDGE_PAUSE);
+});
 $("new").onclick = newConversation;
 $("clear").onclick = clearConversation;
 $("folder").onclick = () => toggleSheets();
