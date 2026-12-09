@@ -295,7 +295,7 @@ todos los demás de este mundo.
 - sentimientos_propios: 1 o 2 sentimientos hacia el protagonista propios de esta historia, además de afinidad, \
 confianza, atracción y obsesión (por ejemplo {feelings}): nombre (una palabra en \
 minúscula) y oculto (true si es algo que los personajes esconderían).
-Los rostros muy distintos entre sí: mezcla géneros, complexiones y orígenes, \
+Los rostros muy distintos entre sí: mezcla géneros, complexiones y caracteres, \
 y que sus nombres no se parezcan (ni la misma inicial ni el mismo sonido). {ages}
 {names_rule} Nunca uses: {banned}.{used} \
 En los nombres de lugares evita palabras gastadas: {banned_words}.
@@ -858,12 +858,15 @@ NAMES = {
     "real": {
         "world_name": "el lugar donde ocurre: una ciudad, un barrio, un pueblo o una zona, real o inventado pero "
                       "verosímil para el lugar y la época (de una a tres palabras).",
-        # Miguel, 9 dic: «no me gusta que haya tantos nombres castellanos»: sin país fijado, mezcla de orígenes
-        "names_style": "de dónde y de cuándo son los nombres de esta historia, con 4 ejemplos (si la ambientación "
-                       "no fija un país, una gran ciudad de hoy donde se mezcla gente de todas partes: nombres "
-                       "anglosajones, del resto de Europa, latinoamericanos, árabes, asiáticos o africanos, y como mucho uno de cada cuatro castellano).",
+        # Miguel, 9 dic: ni todo castellano por defecto ni una mezcla de nacionalidades: los nombres salen de la
+        # ambientación (su país, su época, su cultura) y nadie lleva la nacionalidad puesta
+        "names_style": "de dónde y de cuándo son los nombres de esta historia, con 4 ejemplos: los del lugar, la época "
+                       "y la cultura de la ambientación (si no fija un país, elige el que mejor le encaje, no "
+                       "siempre España, y que la gente sea de allí).",
         "names_rule": "Nombres de personas reales y corrientes para el lugar y la época, como los de cualquier vecino "
-                      "(nada de nombres de fantasía), variados en origen y generación (si la ambientación no fija un país, mezcla orígenes: anglosajones, del resto de Europa, latinoamericanos, árabes, asiáticos o africanos; pocos castellanos); los lugares, con nombres "
+                      "(nada de nombres de fantasía), del lugar, la época y la cultura de la ambientación, variados en sonido y "
+                      "generación; no digas la nacionalidad ni el origen de nadie salvo que importe en la historia; "
+                      "los lugares, con nombres "
                       "creíbles (calles, locales, edificios).",
         "places_names": "Lugares con nombres creíbles para el lugar y la época",
     },
@@ -1646,8 +1649,8 @@ RENAME_SCHEMA = {"type": "object", "properties": {"nombres": {"type": "array", "
 NAMES_PROMPT = """\
 Propón {n} nombres de pila para el protagonista de una historia de rol.
 Tipo de historia: {kinds}.{tone} Pronombres del protagonista: {pron}.
-- Que encajen con la época, el lugar y la cultura de esa historia. Si la historia no fija un país, de orígenes variados (anglosajones, del resto de Europa, latinoamericanos, árabes, asiáticos o africanos) y como mucho uno castellano.
-- Variados entre sí: distintos sonidos, largos y orígenes. Fáciles de leer y poco gastados.
+- Que encajen con la época, el lugar y la cultura de la ambientación de esa historia.
+- Variados entre sí: distintos sonidos y largos. Fáciles de leer y poco gastados.
 - {gender}
 - Prohibidos: {banned}.
 Solo el nombre de pila, sin apellidos ni títulos."""

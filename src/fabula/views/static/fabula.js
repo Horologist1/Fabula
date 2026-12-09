@@ -474,6 +474,7 @@ function showPcCreatures() {
   box.replaceChildren(el("option", null, "Humano"), ...keys.map((k) => { const o = el("option", null, CREATURES[k]); o.value = k; return o; }));
   box.firstChild.value = "";
   box.value = keys.includes(now) ? now : "";
+  if (box.value) box.closest("details").open = true;  // si ya eres otra cosa, que se vea
 }
 chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
 
@@ -953,6 +954,7 @@ function applyPlayer(pc) {
   if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
   showPcCreatures();
   inWorld("pcCreature").value = pc.criatura || "";
+  if (pc.criatura) inWorld("pcCreature").closest("details").open = true;
   inWorld("pcWho").value = pc.quien || "";
   if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
@@ -1277,6 +1279,7 @@ function showPhase(next) {
     // sin «Con retratos», avisa de por qué no hay «Pintar mi retrato» (Miguel, 7 dic); sin motor de imágenes, no hay enlace
     inWorld("pcPortraitOff").hidden = paints;
     inWorld("pcPortraitTurnOn").hidden = !imagesReady;
+    showPcPortrait(inWorld("pcPortrait").hidden ? "" : inWorld("pcPortrait").src);
     inWorld("pcName").focus();
   }
   if (next === "resumen") paintBeforeStart();
@@ -1355,7 +1358,11 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                                                      spreadOnly(lastStory.tirada.map(spreadCard), lastStory.huecos,
                                                                        lastSetup.duracion || "media")));
   if (table.children.length) { cards.append(el("h4", null, "Tus cartas"), table); grid.append(cards); }
-  if (pcPainting) me.querySelector("h4").after(el("p", "recap-painting", "Pintando tu retrato…"));
+  if (pcPainting) {
+    const wait = el("div", "portrait-wait recap-wait busy");
+    wait.append(el("span", null, "Pintando tu retrato… Aparecerá aquí cuando esté listo. Puedes empezar sin esperar: lo verás en «En escena» y en tus fichas."));
+    me.querySelector("h4").after(wait);
+  }
   if (!inWorld("pcPortrait").hidden) {  // tu retrato, junto a tu personaje
     const img = el("img", "recap-portrait");
     img.src = inWorld("pcPortrait").src;
@@ -1413,21 +1420,29 @@ async function paintBeforeStart() {  // una sola tanda: tu retrato y los de los 
   if (phase === "resumen") showRecap();
 }
 
-function showPcPortrait(url) {
-  const img = inWorld("pcPortrait");
-  img.hidden = !url;
+function showPcPortrait(url, busy = false) {
+  const img = inWorld("pcPortrait"), wait = inWorld("pcPortraitWait");
+  img.hidden = !url || busy;
   if (url) img.src = url;
+  // sin retrato todavía (y con «Con retratos»): un hueco que dice cuándo saldrá
+  wait.hidden = !(busy || (!url && lastSetup?.imagenes === "sí"));
+  wait.classList.toggle("busy", busy);
+  wait.firstChild.textContent = busy ? "Pintando tu retrato… Aparecerá aquí cuando esté listo (suele tardar uno o dos minutos)."
+    : "Tu retrato se pintará solo al pasar a «Antes de empezar», con lo que pongas aquí. Si quieres verlo ya, pulsa «Pintar mi retrato».";
 }
 inWorld("pcPaint").onclick = async () => {  // pinta tu retrato con lo que diga ahora tu ficha (sobre todo la descripción)
   if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
   const button = inWorld("pcPaint"), started = Date.now();
   button.disabled = true;
+  const before = inWorld("pcPortrait").hidden ? "" : inWorld("pcPortrait").src;
+  showPcPortrait(before, true);
   const timer = setInterval(() => { button.textContent = "Pintando… (" + Math.floor((Date.now() - started) / 1000) + " s)"; }, 1000);
   try {
     await savePlayer();
     const r = await (await api("POST", "/conversations/" + currentId + "/retratos/repintar", { nombre: inWorld("pcName").value.trim() })).json();
-    if (r.error) alert(r.error); else showPcPortrait(r.retrato);
+    if (r.error) { alert(r.error); showPcPortrait(before); } else showPcPortrait(r.retrato);
   } catch (err) {
+    showPcPortrait(before);
     alert("No se pudo pintar el retrato (" + err.message + "). Para pintarlo hace falta el motor de imágenes (apartado Imágenes).");
   } finally {
     clearInterval(timer);
@@ -2264,10 +2279,11 @@ let portraitsOn = false, painting = false, portraitsPending = false;
 async function paintPortraits() {
   if (!portraitsOn || painting || currentId === null) return;
   painting = true;
-  const note = bubble("note", "Pintando retratos…");
+  const busy = "Pintando retratos… Aparecerán en «En escena» y en las fichas cuando estén listos; mientras, puedes seguir.";
+  const note = bubble("note", busy);
   const started = Date.now();
   const timer = setInterval(() => {
-    note.textContent = "Pintando retratos… (" + Math.floor((Date.now() - started) / 1000) + " s)";
+    note.textContent = busy + " (" + Math.floor((Date.now() - started) / 1000) + " s)";
   }, 1000);
   try {
     const r = await (await api("POST", "/conversations/" + currentId + "/retratos")).json();
@@ -2412,11 +2428,24 @@ function openScene() {
   openNext = false;
   if (currentId !== null && !ended) playTurn(OPENING_SHOWN, { apertura: true });
 }
+// Mientras llega la primera palabra, en vez de «…» se dice qué hace el narrador (Miguel, 9 dic); va cambiando
+const WAIT_LINES = ["El narrador lee lo que has hecho…", "El narrador piensa qué pasa ahora…",
+                    "El narrador mira las cartas sobre la mesa…", "El narrador busca las palabras…"];
+const OPEN_LINES = ["El narrador repasa lo que ha pasado…", "El narrador prepara la escena siguiente…",
+                    "El narrador busca las palabras…"];
+function waitLines(node, lines) {  // devuelve con qué pararlo
+  let i = 0;
+  node.classList.add("waiting");
+  node.textContent = lines[0];
+  const timer = setInterval(() => { i = Math.min(i + 1, lines.length - 1); node.textContent = lines[i]; }, 4000);
+  return () => { clearInterval(timer); node.classList.remove("waiting"); };
+}
 async function playTurn(question, extra = {}) {  // extra: lo elegido tras una prueba (eleccion, relato), apertura
   send.disabled = true;
   if (extra.apertura) bubble("note", "La historia sigue…");
   else bubble("user", question);
-  const out = bubble("assistant", "…");
+  const out = bubble("assistant", "");
+  const stopWait = waitLines(out, extra.apertura ? OPEN_LINES : WAIT_LINES);
   let done = () => {};
   try {
     if (currentId === null) {  // la partida se crea al enviar el primer mensaje: así no quedan partidas vacías
@@ -2432,12 +2461,15 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       const { done, value } = await reader.read();
       if (done) break;
       md += decoder.decode(value, { stream: true });
+      if (!md.trim()) continue;
+      stopWait();
       // solo se sigue el texto si estabas abajo del todo: si subes a leer, no te vuelve a bajar en cada trozo
       const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
       out.innerHTML = render(md);  // se vuelve a convertir entero en cada trozo: simple y suficiente para un chat
       markNames(out);  // los nombres ya conocidos, según se escribe (no al final)
       if (following) log.scrollTop = log.scrollHeight;
     }
+    stopWait();
     markNames(out);
     if (currentId === id) rateBar(out);
     refreshList();  // el título sale del primer mensaje y la partida sube arriba
@@ -2448,6 +2480,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
     if (extra.final) endStory();
     await updateCharacters(out);
   } catch (err) {
+    stopWait();
     out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
   } finally {
     done();
@@ -2460,7 +2493,7 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
 // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
 // No se puede escribir hasta que termina: así el siguiente turno ya cuenta con las fichas al día.
 async function updateCharacters(turn) {  // turn: la burbuja del turno, por si la revisión lo corrige
-  const wait = bubble("note", "Actualizando personajes…"), id = currentId;
+  const wait = bubble("note", "El analista repasa la escena: quién está, qué siente cada uno y qué ha cambiado…"), id = currentId;
   try {
     const result = await (await api("POST", "/conversations/" + id + "/analyze")).json();
     wait.remove();
@@ -2729,6 +2762,7 @@ function worldCards(data) {
   if (p) {
     const h = el("h3", null, p.nombre);
     if (p.pronombres) h.append(el("span", "badge", p.pronombres));
+    if (p.edad) h.append(el("span", "badge", p.edad));  // la edad junto al pronombre, como en las fichas (Miguel, 9 dic)
     const apt = (p.aptitudes || []).length ? el("div", "feelings") : null;
     for (const a of p.aptitudes || []) {
       const bar = el("div", "bar"), fill = el("span");
@@ -2750,7 +2784,7 @@ function worldCards(data) {
     // por qué estás en esta historia y lo que llevas; luego tus datos de juego. La carta de personalidad, aparte
     const carried = (data.diario?.llevas || []).map((r) => r.texto).join("; ");
     cards.push(card(playerPortrait(p), el("span", "label", "Tu personaje"), h,
-      field("Edad", p.edad), p.quien && el("p", null, p.quien),
+      p.quien && el("p", null, p.quien),
       ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
       field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
       shortField("Aspecto", p.aspecto), apt,

@@ -275,7 +275,6 @@
         <div class="row">
           <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
           <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
-          <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
           <label><span>Edad</span><select id="pcAge" disabled title="La elegiste en el formulario"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
         </div>
         <div class="name-roll">
@@ -286,6 +285,11 @@
           <textarea id="pcWho" maxlength="200" rows="2" placeholder="Lo que quieras: su aspecto, su carácter o su papel en la historia (la cartera que lee las cartas ajenas, una heredera arruinada, pelo rapado y mirada cansada…)"></textarea>
         </label>
         <div id="pcLooks" hidden></div>
+        <!-- opcional y escondido (Miguel, 9 dic): por defecto, humano -->
+        <details class="pc-creature" id="pcCreatureBox">
+          <summary>¿No eres humano?</summary>
+          <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
+        </details>
       </section>
       <div class="persona-pick" id="personaPick">
         <h4>Tu carta</h4>
@@ -299,6 +303,8 @@
       <div id="playerSheet" class="spread" hidden></div>
       <div class="pc-portrait sheet-box" id="pcPortraitBox">
         <img id="pcPortrait" alt="Tu retrato" hidden>
+        <!-- hueco del retrato mientras no lo hay (Miguel, 9 dic: que se sepa cuándo sale) -->
+        <div id="pcPortraitWait" class="portrait-wait" hidden><span></span></div>
         <div>
           <h4>Tu retrato</h4>
           <small id="pcPortraitOff" class="portrait-off" hidden>La generación de imágenes está desactivada en «Tu historia».

@@ -865,4 +865,22 @@ aside #deleteAll:hover { color: #9b2c1f; }
 #viewPanel label.check small { color: var(--muted); }
 .view-sample { margin: 2px auto 0; padding: 10px 14px; border-left: 3px solid var(--alt); border-radius: 6px;
                background: color-mix(in srgb, var(--alt) 6%, transparent); font-size: 1.0625rem; }
-
+/* «¿No eres humano?»: opcional y discreto (por defecto, humano) */
+.pc-creature { margin-top: 8px; font-size: .875rem; }
+.pc-creature summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.pc-creature summary:hover { color: var(--accent); }
+.pc-creature[open] summary { margin-bottom: 6px; }
+.pc-creature label { display: inline-flex; flex-direction: column; gap: 4px; }
+/* hueco del retrato mientras no lo hay: marco discontinuo con el aviso; pintándose, late suave */
+.portrait-wait { flex: 0 0 120px; width: 120px; aspect-ratio: 300 / 527; box-sizing: border-box; display: grid; place-items: center;
+  padding: 10px; border: 1px dashed color-mix(in srgb, var(--alt) 60%, transparent); border-radius: 8px;
+  background: color-mix(in srgb, var(--alt) 6%, transparent); color: var(--muted); font-size: .75rem; line-height: 1.35; text-align: center; }
+.portrait-wait[hidden] { display: none; }
+.portrait-wait.busy { animation: portrait-wait 2.4s ease-in-out infinite; color: var(--fg); }
+@keyframes portrait-wait { 50% { background: color-mix(in srgb, var(--alt) 16%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .portrait-wait.busy { animation: none; } }
+.recap-wait { float: right; margin: 0 0 8px 12px; }
+/* el turno mientras llega la primera palabra: qué hace el narrador, en cursiva y latiendo suave */
+#log .assistant.waiting { font-style: italic; color: var(--muted); animation: narrator-wait 2.4s ease-in-out infinite; }
+@keyframes narrator-wait { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #log .assistant.waiting { animation: none; } }
