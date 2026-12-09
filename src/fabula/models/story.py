@@ -37,7 +37,8 @@ from fabula.models import files
 STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
 SETUP_FIELDS = {
-    "concepto": (STORY, "Concepto"), "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"), "registro": (STORY, "Tono general"),
+    "concepto": (STORY, "Concepto"), "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"),
+    "trama_matiz": (STORY, "Matiz de la trama"), "ambientacion_matiz": (STORY, "Matiz de la ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
@@ -184,7 +185,8 @@ class Story:
                  for key, (sec, label) in SETUP_FIELDS.items()}
         for key in ("generos", "ambientacion", "trama", "elementos", "criaturas"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
-        for key in ("romance_tipo", "trama_tipo", "comienzo"):  # solo en las partidas con tipo (romance.py, plot_types.py, starts.py)
+        # solo en las partidas con tipo (romance.py, plot_types.py, starts.py) o con matiz escrito (world.kinds)
+        for key in ("romance_tipo", "trama_tipo", "comienzo", "trama_matiz", "ambientacion_matiz"):
             if not setup[key]:
                 del setup[key]
         story_fields = sections.get(STORY, empty)["fields"]

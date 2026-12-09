@@ -125,6 +125,9 @@ class StorySetup(BaseModel):
     """Lo que se elige al empezar una historia."""
     generos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=4)  # tramas
     ambientacion: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default=[], max_length=3)
+    # lo escrito en «¿Otra?» con el máximo ya marcado: no ocupa hueco, matiza lo marcado (world.kinds)
+    trama_matiz: str = Field(default="", max_length=40)
+    ambientacion_matiz: str = Field(default="", max_length=60)
     registro: Literal["", "neutro", "amable", "drama", "melancolico", "oscuro"] = ""  # el tono (world.REGISTERS); vacío: se deduce
     concepto: str = Field(default="", max_length=300)  # la idea de la historia en una frase: el mundo gira en torno a ella
     tono: str = Field(default="", max_length=300)  # detalles y estilo, con sus palabras

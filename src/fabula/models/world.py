@@ -605,7 +605,7 @@ def setting_looks(setup: dict) -> list[str]:
 
 def setting_turn(setup: dict) -> str:
     """Para cada turno: la ambientación se nota en la escena. "" sin ambientación."""
-    looks = setting_looks(setup)
+    looks = setting_looks(setup) + ([f"matiz: {setup['ambientacion_matiz']}"] if setup.get("ambientacion_matiz") else [])
     return (f"Ambientación, que se note en cada escena (lo que se ve, la gente, los objetos): {'; '.join(looks)}."
             if looks else "")
 
@@ -615,11 +615,14 @@ def mix_rule(setup: dict) -> str:
     looks = setting_briefs(setup)
     if not looks:
         return ""
+    nuance = (f" Con el matiz que escribió el jugador, {setup['ambientacion_matiz']}: tiñe todo el mundo (no es otra "
+              "ambientación) y, si choca con lo anterior, manda el matiz." if setup.get("ambientacion_matiz") else "")
     if len(looks) == 1:
         return (f" AMBIENTACIÓN, {looks[0]}. Se ve en la situación, en las amenazas, en los lugares y en los oficios "
-                "de los rostros, no solo de fondo.")
-    return (f" AMBIENTACIÓN MEZCLADA ({'; '.join(looks)}): las dos pesan lo mismo y conviven en un solo mundo, sin que una se "
-            "coma a la otra: las dos se ven en la situación, en las amenazas, en los lugares y en los oficios de los rostros.")
+                "de los rostros, no solo de fondo." + nuance)
+    return (f" AMBIENTACIÓN MEZCLADA ({'; '.join(looks)}): pesan lo mismo y conviven en un solo mundo, sin que una se "
+            "coma a la otra: todas se ven en la situación, en las amenazas, en los lugares y en los oficios de los rostros."
+            + nuance)
 
 
 def missing_settings(data: dict, setup: dict) -> list[str]:
@@ -912,14 +915,40 @@ ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, ros
 
 
 def kinds(setup: dict) -> str:
-    """El tipo de historia para los prompts: las tramas y la ambientación elegidas («Venganza, Pueblo o vida rural»)."""
-    return ", ".join([*(setup.get("generos") or []), *(setup.get("ambientacion") or [])]) or "libre"
+    """El tipo de historia para los prompts: las tramas y la ambientación elegidas («Venganza, Pueblo o vida rural»),
+    con el matiz que escribió el jugador si ya había marcado el máximo («Misterio, Romance (matiz: una venganza)»)."""
+    parts = []
+    for key, nuance in (("generos", "trama_matiz"), ("ambientacion", "ambientacion_matiz")):
+        names = ", ".join(setup.get(key) or [])
+        if setup.get(nuance):
+            names = f"{names} (matiz: {setup[nuance]})" if names else setup[nuance]
+        if names:
+            parts.append(names)
+    return ", ".join(parts) or "libre"
+
+
+# Lo escrito y lo marcado (Miguel, 9 dic): lo marcado da la forma (qué trama manda, cuántas hay) y lo escrito, los
+# detalles; si chocan, manda lo escrito, salvo los límites (edad, intensidad, evitar), que van por encima de todo
+WRITTEN_RULE = ("Lo que el jugador escribió con sus palabras (matices, detalles, ideas) concreta lo que marcó: si "
+                "chocan, manda lo escrito, salvo la edad, la intensidad y lo que pidió evitar.")
+
+
+def nuance_lines(setup: dict) -> list[str]:
+    """Los matices escritos que no ocupan hueco (con el máximo de tramas o ambientaciones ya marcado), para el mundo."""
+    out = []
+    if setup.get("trama_matiz"):
+        out.append(f"Matiz de la trama, escrito por el jugador: {setup['trama_matiz']}. Tiñe "
+                   f"{' y '.join(setup.get('generos') or []) or 'la trama'} sin ser una trama más.")
+    if setup.get("ambientacion_matiz"):
+        out.append(f"Matiz de la ambientación, escrito por el jugador: {setup['ambientacion_matiz']}. Tiñe todo el "
+                   "mundo sin ser una ambientación más.")
+    return out
 
 
 def story_text(setup: dict) -> str:
     """Todo lo elegido sobre el tipo y el tono, en minúsculas, para buscar palabras (escala y retratos)."""
     return " ".join([*(setup.get("generos") or []), *(setup.get("ambientacion") or []), setup.get("tono", ""),
-                     setup.get("registro", "")]).lower()
+                     setup.get("registro", ""), setup.get("trama_matiz", ""), setup.get("ambientacion_matiz", "")]).lower()
 
 
 # Protagonista menor (14 a 17 años; también escrito en palabras): historia para todos los públicos, como en el main
@@ -993,6 +1022,8 @@ def minor_safe(setup: dict) -> dict:
     safe = dict(setup, romance="no", interes="", interes_pronombres="", obsesion="nunca", pretendientes="no",
                 pretendientes_quien="")
     safe["generos"] = [g for g in setup.get("generos") or [] if not any(w in g.lower() for w in ADULT_PLOT_WORDS)]
+    if any(w in (setup.get("trama_matiz") or "").lower() for w in ADULT_PLOT_WORDS):
+        safe["trama_matiz"] = ""
     if setup.get("registro") == "oscuro":
         safe["registro"] = "drama"
     if setup.get("intensidad") == "intensa":

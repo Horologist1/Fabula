@@ -45,6 +45,8 @@ def choices(setup: dict, spread: list[dict], seeded: list[str]) -> str:
              + f", {main['motor']}." + (f" Meta: {main['meta'].replace(' a el ', ' al ')}." if main.get("meta") else "")]
     if len(keys) > 1:
         lines.append("Segunda trama (solo un toque): " + ", ".join(keys[1:]) + ".")
+    from fabula.models.world import nuance_lines, WRITTEN_RULE
+    lines += nuance_lines(setup)
     if setup.get("tono") or setup.get("registro"):
         lines.append(f"Tono: {' · '.join(x for x in (setup.get('registro', ''), setup.get('tono', '')) if x)}.")
     for key, name in (("concepto", "Idea del jugador"), ("situacion", "Cómo quiere el mundo"),
@@ -67,6 +69,7 @@ def choices(setup: dict, spread: list[dict], seeded: list[str]) -> str:
             for c in spread) + ".")
     if setup.get("comienzo_tipo"):
         lines.append(f"Cómo empieza: {starts.name(setup['comienzo_tipo'])}.")
+    lines.append(WRITTEN_RULE)
     return "\n".join(lines)
 
 

@@ -358,13 +358,36 @@ function spreadReading(cards) {
 }
 const showRegister = () => { $("registerHelp").textContent = REGISTERS[pickedRegister()]; };
 $("register").addEventListener("change", showRegister);
+// Lo escrito en «¿Otra?» (Miguel, 9 dic): ocupa un hueco si queda; con el máximo ya marcado no se pierde, va como
+// matiz de lo marcado (trama_matiz / ambientacion_matiz, world.kinds). Lo marcado da la forma; si chocan, manda lo escrito
+const markedSettings = () => [...storyForm.querySelectorAll('input[name="setting"]:checked')].map((i) => i.value);
 const pickedSettings = () => {
-  const other = $("settingOther").value.trim();
-  return [...storyForm.querySelectorAll('input[name="setting"]:checked')].map((i) => i.value).concat(other ? [other] : []);
+  const other = $("settingOther").value.trim(), marked = markedSettings();
+  return marked.concat(other && marked.length < MAX_SETTINGS ? [other] : []);
 };
+const settingNuance = () => (markedSettings().length >= MAX_SETTINGS ? $("settingOther").value.trim() : "");
+// el aviso bajo «¿Otra?»: qué hueco ocupa lo escrito o, si ya no cabe, que va de matiz y con qué se puede cambiar
+function showOtherNote(note, other, marked, max, room, swap) {
+  note.replaceChildren();
+  note.hidden = !other;
+  if (!other) return;
+  if (marked.length < max) return note.append(room);
+  const names = marked.map((m) => "«" + m + "»");
+  note.append(`Ya tienes ${names.join(" y ")}: «${other}» irá como matiz de ${marked.length > 1 ? "las dos" : "esa"} `
+              + "(si algo choca, manda lo que escribes). ¿Prefieres que ocupe el sitio de una? ");
+  marked.forEach((m, n) => {
+    const b = el("button", "link", "En lugar de " + m);
+    b.type = "button";
+    b.addEventListener("click", () => swap(m));
+    note.append(...(n ? [" · ", b] : [b]));
+  });
+}
 function limitSettings() {  // como los géneros, pero sin orden: al llegar a MAX_SETTINGS, bloquea los demás
-  const full = pickedSettings().length >= MAX_SETTINGS;
+  const marked = markedSettings(), full = marked.length >= MAX_SETTINGS;  // lo escrito no bloquea: si no cabe, es matiz
   storyForm.querySelectorAll('input[name="setting"]').forEach((i) => { i.disabled = full && !i.checked; });
+  showOtherNote($("settingOtherNote"), $("settingOther").value.trim(), marked, MAX_SETTINGS,
+                marked.length ? `Se mezcla a partes iguales con «${marked[0]}».` : "Es tu ambientación.",
+                (m) => { storyForm.querySelector(`input[name="setting"][value="${CSS.escape(m)}"]`).checked = false; limitSettings(); });
 }
 $("settings").addEventListener("change", limitSettings);
 $("settingOther").addEventListener("input", limitSettings);
@@ -483,12 +506,16 @@ chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a
 let genreOrder = [];
 const pickedGenres = () => {
   const other = $("genreOther").value.trim();
-  return genreOrder.concat(other ? [other] : []);
+  return genreOrder.concat(other && genreOrder.length < MAX_GENRES ? [other] : []);
 };
+const genreNuance = () => (genreOrder.length >= MAX_GENRES ? $("genreOther").value.trim() : "");
 function limitGenres() {  // pone al día el orden y, al llegar a MAX_GENRES, bloquea los demás
   const checked = [...storyForm.querySelectorAll('input[name="genre"]:checked')].map((i) => i.value);
   genreOrder = genreOrder.filter((g) => checked.includes(g)).concat(checked.filter((g) => !genreOrder.includes(g)));
-  const full = pickedGenres().length >= MAX_GENRES;
+  const full = genreOrder.length >= MAX_GENRES;  // lo escrito no bloquea: si no cabe, va como matiz
+  showOtherNote($("genreOtherNote"), $("genreOther").value.trim(), genreOrder, MAX_GENRES,
+                genreOrder.length ? "Cuenta como tu segunda trama: le da un toque a la primera." : "Es tu trama principal.",
+                (m) => { storyForm.querySelector(`input[name="genre"][value="${CSS.escape(m)}"]`).checked = false; limitGenres(); });
   const minor = isMinor($("age")?.value);
   storyForm.querySelectorAll('input[name="genre"]').forEach((i) => {
     i.disabled = (full && !i.checked) || (minor && i.value === "Romance");
@@ -560,7 +587,8 @@ function restoreForm() {
 storyForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const setup = {
-    generos: pickedGenres().slice(0, MAX_GENRES + 1), ambientacion: pickedSettings().slice(0, MAX_SETTINGS + 1),
+    generos: pickedGenres().slice(0, MAX_GENRES), ambientacion: pickedSettings().slice(0, MAX_SETTINGS),
+    trama_matiz: genreNuance(), ambientacion_matiz: settingNuance(),
     registro: pickedRegister(), tono: $("tone").value.trim(),
     intensidad: picked("intensity", "media"),
     fantasia: picked("fantasy", "contenida"),
@@ -1057,7 +1085,8 @@ function setupToStoryPreset(h) {
   const known = genres.filter((g) => GENRES.includes(g));
   const campos = {
     concept: h.concepto || "", tone: h.tono || "", age: h.edad || "25 a 30 años", avoid: h.evitar || "",
-    genreOther: genres.find((g) => !GENRES.includes(g)) || "", settingOther: places.find((g) => !SETTINGS.includes(g)) || "",
+    genreOther: genres.find((g) => !GENRES.includes(g)) || h.trama_matiz || "",
+    settingOther: places.find((g) => !SETTINGS.includes(g)) || h.ambientacion_matiz || "",
     wSituation: h.situacion || "", wThreat: h.amenaza_vigente || "", ownIdeas: h.ideas || "", ownElement: h.elemento_propio || "",
     mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
@@ -1314,6 +1343,8 @@ function showPhase(next) {
 }
 
 const pickedLabel = (name) => storyForm.querySelector('input[name="' + name + '"]:checked')?.parentElement.textContent.trim() || "";
+// «Misterio, Romance (matiz: una venganza)»: lo escrito con el máximo ya marcado
+const withNuance = (names, nuance) => (names || []).join(", ") + (nuance ? ((names || []).length ? " (matiz: " + nuance + ")" : nuance) : "");
 function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const s = lastSetup, sheet = inWorld("playerSheet");
   const val = (key) => sheet.querySelector('input[data-definer="' + key + '"]')?.value.trim() || "";
@@ -1339,8 +1370,8 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   grid.append(
     panel("Narrador y tono", [["Estilo", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))], ["Prosa", cap(s.prosa)],
                               ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
-    panel("Historia", [["Concepto", s.concepto], ["Trama", (s.generos || []).join(", ")],
-                       ["Ambientación", (s.ambientacion || []).join(", ")], ["Fantasía", cap(s.fantasia)],
+    panel("Historia", [["Concepto", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
+                       ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
                        ["Ritmo", cap(s.ritmo)], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)],
                        ["Cómo empiezas", lastStart || "Sorpresa"], ["Evitar", s.evitar]]),
     panel("Reglas y elementos", [["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
@@ -1517,6 +1548,7 @@ function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 1
   if (s.edad !== MINOR_AGE) return s;
   return { ...s, romance: "no", interes: "", interes_pronombres: "", obsesion: "nunca", pretendientes: "no", pretendientes_quien: "",
            generos: (s.generos || []).filter((g) => !/romance|romántic|dark|erótic|sensual|sexo|sexual|gore/i.test(g)),
+           trama_matiz: /romance|romántic|dark|erótic|sensual|sexo|sexual|gore/i.test(s.trama_matiz || "") ? "" : s.trama_matiz,
            registro: s.registro === "oscuro" ? "drama" : s.registro, intensidad: s.intensidad === "intensa" ? "media" : s.intensidad };
 }
 function showPcAge() {
