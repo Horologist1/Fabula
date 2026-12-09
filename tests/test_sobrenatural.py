@@ -1,5 +1,5 @@
 """«Criaturas sobrenaturales» en las reglas (Miguel, 9 dic): una casilla y, si está marcada, cuáles pueden existir
-(todas por defecto). Es una regla del mundo que llega igual al crear el mundo, a cada turno y a los personajes nuevos."""
+(desmarcada por defecto; al marcarla, todas). Es una regla del mundo que llega igual al crear el mundo, a cada turno y a los personajes nuevos."""
 from fabula.models import creatures
 from fabula.models.world import age_rule, fantasy_rule, race_rule, ONLY_HUMANS, RACE_RULE
 from tests.fakes import ARIA, StoryClient, analysis, make, play
@@ -56,10 +56,12 @@ def test_la_regla_llega_a_cada_turno_y_se_guarda(tmp_path):
     assert "No existen en este mundo" in turn and "zombis" in turn and "vampiros" not in creatures.limit(loaded)
 
 
-def test_el_formulario_manda_todas_por_defecto():
+def test_el_formulario_viene_sin_criaturas_y_las_partidas_de_antes_con_todas():
     from fabula.views.web import StorySetup
-    s = StorySetup()
-    assert s.sobrenatural == "sí" and s.sobrenatural_tipos == ALL
+    s = StorySetup()  # Miguel, 9 dic: «por defecto off»; al marcarla, todas
+    assert s.sobrenatural == "no" and s.sobrenatural_tipos == ALL
+    assert creatures.allowed(s.model_dump()) == [] and creatures.limit(s.model_dump()) == creatures.NONE_RULE
+    assert creatures.allowed({"sobrenatural": ""}) == ALL  # historia.md de antes de la casilla
 
 
 def test_el_retrato_y_el_narrador_entienden_una_criatura_escrita():

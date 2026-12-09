@@ -41,14 +41,14 @@ CREATURES = {
 NAMES = {key: value[0] for key, value in CREATURES.items()}  # para el formulario (lo inyecta web.index)
 
 # «Criaturas sobrenaturales» en las reglas del juego (Miguel, 9 dic): una casilla y, si está marcada, cuáles pueden
-# existir (todas por defecto). Es un permiso, no un «sí o sí»: lo desmarcado no sale ni como amenaza ni como rostro.
+# existir (la casilla, desmarcada por defecto; al marcarla, todas). Es un permiso, no un «sí o sí»: lo desmarcado no sale ni como amenaza ni como rostro.
 # Son las de arriba más tres grupos amplios, para que la regla cubra todo lo sobrenatural. Lo escrito por el jugador
 # (su idea, su elemento) manda, como en el resto del formulario. La fantasía «ninguna» ya lo prohíbe todo.
 KINDS = NAMES | {"monstruos": "Monstruos y bestias", "espiritus": "Dioses y espíritus", "pueblos": "Otros pueblos"}
 KIND_TEXT = {"monstruos": "monstruos, dragones y bestias mágicas", "espiritus": "dioses, espíritus y ángeles",
              "pueblos": "pueblos no humanos (elfos, enanos, orcos…)"}
-NONE_RULE = ("Sin criaturas sobrenaturales (regla del jugador): ni monstruos, ni fantasmas, ni no muertos, ni espíritus "
-             "o dioses que actúen, ni pueblos no humanos. Las amenazas son humanas o naturales.")
+NONE_RULE = ("Sin criaturas sobrenaturales: ni monstruos, fantasmas, no muertos, espíritus, dioses ni pueblos no "
+             "humanos.")  # corta: ahora va en casi todas las partidas, cada turno (por defecto, desmarcada)
 SOME_RULE = "No existen en este mundo (regla del jugador): {names}. Nadie lo es, tampoco una amenaza."
 
 

@@ -134,8 +134,8 @@ class StorySetup(BaseModel):
     tono: str = Field(default="", max_length=condense.LONG)  # detalles y estilo, con sus palabras
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
-    # «Criaturas sobrenaturales» en las reglas (creatures.allowed): si caben y cuáles; todas por defecto
-    sobrenatural: Literal["sí", "no"] = "sí"
+    # «Criaturas sobrenaturales» en las reglas (creatures.allowed): si caben (no por defecto, Miguel 9 dic) y cuáles
+    sobrenatural: Literal["sí", "no"] = "no"
     sobrenatural_tipos: list[Literal[tuple(creatures.KINDS)]] = Field(default=list(creatures.KINDS), max_length=len(creatures.KINDS))
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     narrador: Literal["clásico", "noir", "bardo", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES

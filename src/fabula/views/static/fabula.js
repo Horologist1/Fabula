@@ -548,7 +548,7 @@ chips($("elementsTwists"), "checkbox", "element", Object.keys(ELEMENTS).filter((
 chips($("creatures"), "checkbox", "creature", Object.keys(CREATURES), []);
 $("elements").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = ELEMENTS[l.firstChild.value] || CREATURES[l.firstChild.value]; });
 const pickedCreatures = () => [...storyForm.querySelectorAll('input[name="creature"]:checked')].map((i) => i.value);
-// «Criaturas sobrenaturales» en las reglas (Miguel, 9 dic): la casilla y cuáles, todas por defecto. Lo desmarcado
+// «Criaturas sobrenaturales» en las reglas (Miguel, 9 dic): la casilla (desmarcada por defecto) y cuáles, todas al marcarla. Lo desmarcado
 // no se puede pedir «sí o sí» ni ser en «Tu personaje»; con la fantasía en «ninguna», no hay ninguna (creatures.py)
 chips($("supernaturalKinds"), "checkbox", "supernaturalKind", Object.keys(SUPERNATURAL), Object.keys(SUPERNATURAL));
 $("supernaturalKinds").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = SUPERNATURAL[l.firstChild.value]; });
@@ -1075,6 +1075,11 @@ function collectStoryForm() {
   return { campos: fields, opciones: groups, orden_tramas: [...genreOrder] };
 }
 function applyStoryForm(data) {
+  // configuraciones guardadas antes de la casilla: entonces cabían todas (como creatures.allowed con las partidas)
+  if (data.campos && !("supernatural" in data.campos)) {
+    $("supernatural").checked = true;
+    kindBoxes().forEach((i) => { i.checked = true; });
+  }
   for (const [id, value] of Object.entries(data.campos || {})) {
     const e = storyForm.querySelector("#" + CSS.escape(id));
     if (!e || e.type === "file" || PRESET_SKIP.includes(id)) continue;
@@ -1224,7 +1229,7 @@ function setupToStoryPreset(h) {
     settingOther: places.find((g) => !SETTINGS.includes(g)) || h.ambientacion_matiz || "",
     wSituation: h.situacion || "", wThreat: h.amenaza_vigente || "", ownIdeas: h.ideas || "", ownElement: h.elemento_propio || "",
     mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
-    supernatural: h.sobrenatural !== "no",
+    supernatural: h.sobrenatural !== "no",  // las partidas de antes de la casilla (vacío): todas
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
     suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
     obsession: (h.obsesion || "nunca") !== "nunca",  // las de antes con «a veces», marcada
