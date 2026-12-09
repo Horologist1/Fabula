@@ -261,6 +261,8 @@ def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings
 # «No se pudo crear el mundo; la respuesta se cortó a medias». El prompt ronda los 2500 tokens: con 3500 de respuesta
 # sigue cabiendo en los 8192 de contexto de Ollama
 WORLD_TOKENS = 3700  # +200 por la brújula de los rostros (6 dic)
+# y por cada carta de la tirada nueva, su elemento (auditoría, 9 dic: en la larga son 10 más y el JSON podía cortarse)
+ELEMENT_TOKENS = 45
 EVENT_TOKENS = 1500  # lugares de los actos siguientes + el gran momento + cierre de la parte (antes 900)
 
 PROMPT = """\
@@ -1033,7 +1035,7 @@ ELEMENTS_RULE = ("Además, cada carta se convierte en un elemento concreto de ES
                  "este mundo; si es una persona, mejor uno de los rostros, con su nombre exacto; si una carta trae lo "
                  "mismo que otra anterior, repite su nombre) y que_es (una frase de menos de 18 palabras: qué es y qué "
                  "papel tiene). El hueco dice su papel; la carta, cómo es (interprétala de forma concreta y humana, "
-                 "nunca mística, sin nombrarla); a favor o en contra lo dice cada línea. Nada suelto: cada elemento "
+                 "nunca mística, sin nombrarla); cómo juega para el protagonista lo dice cada línea. Nada suelto: cada elemento "
                  "tiene que ver con la idea central y la misión.\n")
 ELEMENT_WORDS = 18
 
@@ -1067,7 +1069,8 @@ def cards_block(setup: dict, spread: list[dict]) -> str:
             must += "; da forma al objetivo final"
         lines.append(f"- {c['posicion']} · carta {n}, misión {n}: {c['titulo']} ({c['sentido']}; suele ser "
                      f"{types[n - 1] if n - 1 < len(types) else 'cualquier tipo'}): {label(c['carta'], c['invertida'])}"
-                     f"; va {'en contra' if c['invertida'] else 'a favor'} del protagonista{must}" + conflict_hint(c))
+                     f"; {omens.slot_side(c['titulo'], c['invertida']) or ('va en contra' if c['invertida'] else 'va a favor')}"
+                     f" ({'invertida' if c['invertida'] else 'del derecho'}){must}" + conflict_hint(c))
     return STORY_CARDS_RULE + ELEMENTS_RULE + "\n".join(lines) + "\n"
 
 
@@ -1573,7 +1576,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread], needs_cause(setup),
                                    bool(creatures.wanted(setup)), story_mode(setup, spread)),
-                            temperature=0.8, max_tokens=WORLD_TOKENS, **_progress(client, on_progress))
+                            temperature=0.8, max_tokens=WORLD_TOKENS + ELEMENT_TOKENS * len(spread) * story_mode(setup, spread), **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     if romance:
@@ -1691,7 +1694,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),
         places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
-                            temperature=0.8, max_tokens=WORLD_TOKENS)
+                            temperature=0.8, max_tokens=WORLD_TOKENS + ELEMENT_TOKENS * len(spread) * by_card)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
     fresh, faces = parse(data, plots.main(setup)["roles"])
@@ -1889,7 +1892,9 @@ def _replace_names(value, mapping: dict[str, str]):
 def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str]) -> tuple[dict, list[dict]]:
     """Si el mundo trae nombres prohibidos o ya usados, pide otros nuevos en una llamada corta y los sustituye.
     Si esa llamada falla, se queda como estaba (mejor un nombre repetido que no poder empezar)."""
-    names = [world["nombre"], *(f["nombre"] for f in faces), *(p.partition(":")[0].strip() for p in world["localizaciones"])]
+    names = [world["nombre"], *(f["nombre"] for f in faces), *(p.partition(":")[0].strip() for p in world["localizaciones"]),
+             # los elementos de la tirada también (auditoría, 9 dic): «la ermita del glaciar» podía repetir otra partida
+             *(e["nombre"] for e in world.get("elementos", []) if isinstance(e, dict) and e.get("nombre"))]
     repeated = [n for n in dict.fromkeys(names) if n and _clashes(n, forbidden)]
     if not repeated:
         return world, faces

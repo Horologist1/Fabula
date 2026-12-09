@@ -52,6 +52,8 @@ STUCK_TURNS = THEME_TURNS + 3  # si ni así cambia, un suceso forzado
 # misión (la profecía) no salieron nunca en el relato. Lo que tiene que salir en un paso es el suceso del turno hasta
 # que el analista lo ve contado, como mucho estos turnos (si no, se deja: mejor seguir que atascarse)
 MUST_TELL_TRIES = 3
+# además de lo primero, el analista mira si también han salido estos de la cola (dos elementos en un mismo turno)
+ALSO_TELL = 2
 # y Haruki, ya convencido, ponía una condición nueva cada turno: lo logrado se respeta estos turnos después
 DONE_TURNS = 2
 SCENE_TURNS = 5          # turnos en el mismo lugar para sugerir cerrar la escena con una elipsis
@@ -676,7 +678,8 @@ class TurnPrompt:
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *(elements.narrator_lines(state.get("elementos", []), i, state.get("contado", []))
+                         *(elements.narrator_lines(state.get("elementos", []), i,
+                                                  [*state.get("contado", []), *self._dropped(state)])
                            if layers.on("elementos") else [])])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
@@ -838,23 +841,47 @@ class TurnPrompt:
                 "volver a discutirlo.")
 
     @staticmethod
-    def _to_tell(state: dict) -> tuple[str, str]:
-        """(clave, qué) de lo que este paso tiene que contar y aún no ha salido en el relato: el gran momento escrito
-        al llegar («momento:3») o un elemento de la tirada que entra en esta misión («elemento:2:profecia»; los de
-        un rostro, no: ese ya está en escena). ("", "") si nada."""
+    def _dropped(state: dict) -> list[str]:
+        """Lo que ya se exigió MUST_TELL_TRIES turnos sin que saliera: se deja (mejor seguir que atascarse). Ya no
+        cuenta como pendiente ni pasa delante de lo siguiente (auditoría, 9 dic: un elemento que no salía bloqueaba
+        a todos los de después y el narrador recibía «que entre ya» en cada turno, para siempre)."""
+        return [k for k, n in (state.get("insistido") or {}).items() if n >= MUST_TELL_TRIES]
+
+    @classmethod
+    def _tell_queue(cls, state: dict) -> list[tuple[str, str]]:
+        """[(clave, qué)] de lo que este paso tiene que contar y aún no ha salido en el relato, por orden: el gran
+        momento escrito al llegar («momento:3»), los elementos de misiones anteriores que no salieron y los que entran
+        en esta misión (los de un rostro, no: ese ya está en escena). Lo que se dejó (_dropped) va al final: si sale
+        solo, se apunta igualmente."""
         i, told = state.get("paso", 0), state.get("contado", [])
+        dropped = cls._dropped(state)
+        out = []
         if (happens := state.get("momentos", {}).get(str(i), "")) and f"momento:{i}" not in told:
-            return f"momento:{i}", happens.rstrip(". ")
-        for e in elements.pending(state.get("elementos", []), i, told)[:1]:  # uno de antes que no salió: primero
-            return elements.tell_key(e), f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")
+            out.append((f"momento:{i}", happens.rstrip(". ")))
+        for e in elements.pending(state.get("elementos", []), i, told):  # de antes, que no salieron
+            out.append((elements.tell_key(e), f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")))
         for e in state.get("elementos", []):
             key = elements.tell_key(e)
-            if e.get("paso") == i and e.get("nombre") and not e.get("rostro") and key not in told:
-                return key, f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")
-            if e.get("paso") == i and e.get("clave") in elements.ELEMENTS and not e.get("rostro") and key not in told:
+            if e.get("paso") != i or e.get("rostro") or key in told:
+                continue
+            if e.get("nombre"):
+                out.append((key, f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")))
+            elif e.get("clave") in elements.ELEMENTS:
                 name, what = elements.ELEMENTS[e["clave"]][:2]
-                return key, (e.get("texto", "") if e["clave"] == elements.OWN else f"{name.lower()} ({what})").rstrip(". ")
-        return "", ""
+                out.append((key, (e.get("texto", "") if e["clave"] == elements.OWN
+                                  else f"{name.lower()} ({what})").rstrip(". ")))
+        seen, ordered = set(), []
+        for item in [x for x in out if x[0] not in dropped] + [x for x in out if x[0] in dropped]:
+            if item[0] not in seen:
+                seen.add(item[0])
+                ordered.append(item)
+        return ordered
+
+    @classmethod
+    def _to_tell(cls, state: dict) -> tuple[str, str]:
+        """(clave, qué) de lo primero que este paso tiene que contar (_tell_queue); ("", "") si nada."""
+        queue = cls._tell_queue(state)
+        return queue[0] if queue else ("", "")
 
     def _force_tell(self, setup: dict, state: dict) -> tuple[str, str, str]:
         """(clave, qué, línea para el narrador) si toca exigir que salga: el momento, desde el primer turno de su paso;
@@ -866,7 +893,8 @@ class TurnPrompt:
             return key, what, (f"Suceso de este turno, lo principal: {what}. Que ocurra en escena y se entienda en este "
                                "turno; no lo dejes para luego ni lo cambies por otra conversación.")
         late = any(elements.tell_key(e) == key  # de una misión anterior: ya llega tarde, desde el primer turno
-                   for e in elements.pending(state.get("elementos", []), state.get("paso", 0), state.get("contado", [])))
+                   for e in elements.pending(state.get("elementos", []), state.get("paso", 0),
+                                             [*state.get("contado", []), *self._dropped(state)]))
         if late or self._step_age(state) >= max(1, step_turns(setup)[1] // 2):
             return key, what, (f"Suceso de este turno: que salga ya, en escena y claro, {what}, y que pese en el "
                                "objetivo de la misión.")

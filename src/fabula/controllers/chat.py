@@ -28,7 +28,7 @@ from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
+from fabula.controllers.turn_prompt import (ALSO_TELL, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
 from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
@@ -496,7 +496,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if 0 <= k < len(spread) and spread[k]["carta"] == card["carta"]:
             same = [e for e in arriving if e["carta"] == card["carta"] and e["invertida"] == card["invertida"]]
             # los de la tirada nueva no se nombran aún: se destapan cuando el relato los saca (reveal_line)
-            brings = "".join(f" · Trae algo {elements.side(e)}" if e.get("nombre") else
+            brings = "".join(f" · {elements.side(e)[:1].upper()}{elements.side(e)[1:]}" if e.get("nombre") else
                              f" · Trae {elements.name(e)[0].lower()}{elements.name(e)[1:]}, "
                              f"{'en tu contra' if e['invertida'] else 'a tu favor'}" for e in same)
             return (f"**Entra en juego tu carta {spread[k]['n']} ({spread[k]['posicion']}) · {title}** · "
@@ -1211,7 +1211,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
                                    hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()),
                                    thought=thought_ask,
-                                   to_tell=(telling := self._to_tell(state))[1])
+                                   to_tell=(telling := ((queue := self._tell_queue(state)) or [("", "")])[0])[1],
+                                   also_tell=[what for _, what in queue[1:1 + ALSO_TELL]])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
@@ -1269,12 +1270,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if analysis.clue:
             state["pistas"] = state.get("pistas", 0) + 1
         if telling[0]:  # el gran momento o el elemento del paso: contado, o un intento más (TurnPrompt._force_tell)
-            if analysis.told:
-                state["contado"] = [*state.get("contado", []), telling[0]]
+            # y lo que venía detrás en la cola, si también ha salido (auditoría, 9 dic: antes, uno por turno)
+            now = ([telling[0]] if analysis.told else []) + [queue[n][0] for n in analysis.also_told if n < len(queue)]
+            for key in dict.fromkeys(now):
+                if key in state.get("contado", []):
+                    continue
+                state["contado"] = [*state.get("contado", []), key]
                 # un elemento de tu tirada ya ha salido en el relato: se destapa (nueva estructura, elements.py)
                 messages += [("tarot", elements.reveal_line(e)) for e in state.get("elementos", [])
-                             if e.get("nombre") and elements.tell_key(e) == telling[0] and not e.get("vuelve")]
-            elif self._force_tell(setup, state)[0]:
+                             if e.get("nombre") and elements.tell_key(e) == key and not e.get("vuelve")]
+            if not analysis.told and self._force_tell(setup, state)[0]:
                 tries = state.setdefault("insistido", {})
                 tries[telling[0]] = tries.get(telling[0], 0) + 1
         if analysis.decision:

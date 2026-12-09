@@ -43,9 +43,10 @@ NARRATOR_PROMPT += LANGUAGE + "\n"
 # Cada estilo cambia la VOZ: vocabulario, tono y tiempo verbal (Miguel, 6 dic: «que la diferencia esté en eso y no en
 # repetir estructuras»). No cambia el mundo ni el tono de la historia (eso lo deciden el formulario y las fichas).
 NARRATOR_STYLES = {
-    # el de siempre, con vocabulario neutro (Miguel, 6 dic): ni arcaísmos ni jerga, que suene a novela actual
+    # el de siempre, con vocabulario neutro (Miguel, 6 dic): ni arcaísmos ni jerga, que suene a novela actual. Decía
+    # «Tono sereno» y chocaba con el tono de la partida («lento y opresivo»): auditoría, 9 dic
     "clásico": ("vocabulario neutro y corriente, el de una novela actual: sin arcaísmos, regionalismos, jerga ni "
-                "palabras rebuscadas; adjetivos, los justos. Tono sereno. En presente."),
+                "palabras rebuscadas; adjetivos, los justos. Voz sin énfasis propio: el tono lo pone la historia. En presente."),
     "noir": ("vocabulario de calle, concreto y cotidiano (humo, dinero, cansancio), sin palabras bonitas. Tono "
              "desencantado, con humor amargo; la voz desconfía de todos. Frases cortas, pero claras: siempre se "
              "sabe quién hace qué. En presente. Sirve para cualquier época y lugar."),

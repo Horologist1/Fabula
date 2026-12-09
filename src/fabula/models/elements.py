@@ -11,6 +11,7 @@ misma.
   vuelven a repartir.
 """
 import random
+import re
 
 from fabula.models.tarot import draw_vision, label
 
@@ -62,9 +63,11 @@ NAMES = {key: value[0] for key, value in ELEMENTS.items() if key not in (OWN, ST
 
 
 def side(element: dict) -> str:
-    """«a tu favor» o «en tu contra»: lo decide la orientación de su carta (Miguel: la intensidad sigue mandando)."""
+    """Cómo juega este elemento según la orientación de su carta: en los huecos de la tirada nueva, el matiz de su
+    hueco (omens.SLOT_SIDES: «un enemigo duro, sin escrúpulos…»); si no, «a tu favor» o «en tu contra»."""
+    from fabula.models.omens import slot_side
     against = element["invertida"] if "invertida" in element else element.get("lado") == "en contra"
-    return "en tu contra" if against else "a tu favor"
+    return slot_side(element.get("posicion", ""), bool(against)) or ("en tu contra" if against else "a tu favor")
 
 
 def story_text(element: dict) -> str:
@@ -325,9 +328,10 @@ def deal_spread(dealt: list[dict], kinds: list[str], faces: list[str] = ()) -> l
         item = {"clave": e["clave"], "paso": step, "carta": e["carta"], "invertida": e["invertida"], "n": e["n"]}
         item |= {k: e[k] for k in ("posicion", "tipo", "nombre", "que_es") if e.get(k)}
         if e.get("nombre"):  # de la tirada nueva: rostro por su nombre, «vuelve» si ya salió
-            if is_face(e["nombre"], faces):
+            if is_face(e["nombre"], faces, e.get("tipo", "")):
                 item["rostro"] = True
-            elif any(_same(o.get("nombre", ""), e["nombre"]) for o in out):
+            elif any(_same(o.get("nombre", ""), e["nombre"]) or (_proper(o.get("nombre", "")) & _proper(e["nombre"]))
+                     for o in out):  # «el margrave Oslo» y luego «Oslo»: el mismo
                 item["vuelve"] = True
             if e.get("elegido"):
                 item["elegido"] = True
@@ -352,10 +356,25 @@ def _same(a: str, b: str) -> bool:
     return bool(a) and a.strip().lower() == b.strip().lower()
 
 
-def is_face(name_: str, faces: list[str]) -> bool:
-    """¿Este nombre es uno de los rostros? «el margrave Oslo» lo es si un rostro se llama «Oslo» (o al revés)."""
-    words = set(name_.lower().replace(",", " ").split())
-    return any(_same(f, name_) or (f.split() and f.split()[0].lower() in words) for f in faces if f)
+_ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas", "del", "de", "y"}
+
+
+def _proper(name_: str) -> set[str]:
+    """Los nombres propios de un nombre: las palabras con mayúscula que no son artículos («el margrave Oslo» →
+    {"oslo"}; «La Tejedora» → {"tejedora"}; «la llave de plata» → nada). Sin lo que va entre paréntesis."""
+    text = re.sub(r"\(.*?\)", " ", name_).replace(",", " ").replace(":", " ")
+    return {w.strip(".;«»\"'").lower() for w in text.split()
+            if w[:1].isupper() and w.strip(".;«»\"'").lower() not in _ARTICLES}
+
+
+def is_face(name_: str, faces: list[str], kind: str = "") -> bool:
+    """¿Este elemento es uno de los rostros? Solo si es una persona (o no se sabe) y comparte un nombre propio con
+    él, en los dos sentidos: «el margrave Oslo» y «Oslo» son el rostro «Oslo Vane», o al revés. Antes se miraba la
+    primera palabra del rostro, y con un rostro llamado «La Tejedora», «la llave de plata» también lo era."""
+    if kind and kind != "persona":
+        return False
+    mine = _proper(name_)
+    return any(_same(re.sub(r"\(.*?\)", "", f), name_) or (mine & _proper(f)) for f in faces if f)
 
 
 def reveal_line(element: dict) -> str:
@@ -415,7 +434,7 @@ def resources(dealt: list[dict], step: int, faces: dict[str, str]) -> list[dict]
 def _story_line(e: dict) -> str:
     """La línea del narrador para un elemento de la tirada nueva (con nombre), en la misión en que debuta."""
     slot = (e.get("posicion") or "").lower()
-    side_ = "en contra del protagonista" if e.get("invertida") else "a favor del protagonista"
+    side_ = side(e)
     what = e.get("que_es", "")
     if e.get("clave") == OWN and e.get("texto"):
         what = f"{what}; el jugador lo pidió sí o sí: «{e['texto']}»" if what else f"el jugador lo pidió: «{e['texto']}»"

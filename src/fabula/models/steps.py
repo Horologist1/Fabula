@@ -80,13 +80,21 @@ def alone_start(world: dict, main: dict) -> bool:
     return start == "solo" or (start == "accion" and "superviv" in main.get("palabras", ()))
 
 
+def contract(text: str) -> str:
+    """«a el pueblo» → «al pueblo», «de el puerto» → «del puerto» al rellenar una plantilla con un lugar (auditoría,
+    9 dic: salía «vuelve a el pueblo de Grisal»). «a El Cairo» se queda: con mayúscula, el artículo es del nombre."""
+    return re.sub(r"\b([Aa]|[Dd]e) el\b", lambda m: ("al" if m.group(1).lower() == "a" else "del")
+                  if m.group(1).islower() else ("Al" if m.group(1) == "A" else "Del"), text)
+
+
 def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
-    """La guía del primer turno, según el tipo de arranque del mundo (starts.py)."""
+    """La guía del primer turno, según el tipo de arranque del mundo (starts.py). La longitud la dice solo la voz
+    (narrator_prompt.voice_block): aquí pedía 160-220 palabras y la voz, 200-300, en el mismo turno (auditoría, 9 dic)."""
     start = starts.TYPES.get(world.get("comienzo")) or starts.TYPES[starts.DEFAULT]
     who = player or "el protagonista"
-    fill = lambda text: text.format(player=who, place=world["ubicacion"], people=people_detail(style),
-                                    threat=world["amenaza_vigente"])
-    return (f"Este turno, 160-220 palabras. Abre {fill(opening(world, style))}; {place_detail(style, prose)}. "
+    fill = lambda text: contract(text.format(player=who, place=world["ubicacion"], people=people_detail(style),
+                                             threat=world["amenaza_vigente"]))
+    return (f"Abre {fill(opening(world, style))}; {place_detail(style, prose)}. "
             f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 

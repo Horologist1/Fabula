@@ -40,7 +40,8 @@ def test_los_huecos_se_llaman_por_su_pieza_de_historia():
 def test_cada_carta_se_convierte_en_un_elemento_que_debuta_en_su_mision(tmp_path):
     client, controller, conv, story = _world(tmp_path)
     assert "En elementos, para cada carta" in client.world_prompt and "elementos" in client.world_schema["properties"]
-    assert "va en contra del protagonista" in client.world_prompt  # la orientación decide el lado
+    # la orientación matiza el hueco (auditoría, 9 dic): el antagonista invertido es más duro, no «en contra»
+    assert "un enemigo duro, sin escrúpulos" in client.world_prompt and "(invertida)" in client.world_prompt
     assert "da forma al objetivo final" in client.world_prompt.split("- t5")[1].split("\n")[0]  # la última carta
     setup, state = story.load_setup(), story.load_state()
     assert [e["nombre"] for e in setup["mundo"]["elementos"]] == [m["nombre"] for m in MADE.values()]
@@ -63,7 +64,7 @@ def test_el_narrador_recibe_el_elemento_y_el_juego_empuja_los_que_faltan(tmp_pat
     first = controller._step_line(setup, state | {"paso": missions[0]})
     assert "Entra en esta misión Maren (persona: curandera" in first and "el aliado" in first
     second = controller._step_line(setup, state | {"paso": missions[1], "contado": ["elemento:carta1"]})
-    assert "Orsk, uno de los rostros, toma su papel" in second and "en contra del protagonista" in second
+    assert "Orsk, uno de los rostros, toma su papel" in second and "un enemigo duro" in second
     assert "Aún no ha salido" not in second
     # Maren no salió en su misión: entra en la siguiente con prioridad, y se exige desde el primer turno
     late = state | {"paso": missions[1], "contado": [], "turno": 0, "inicio_paso": 1}
@@ -88,4 +89,4 @@ def test_lo_que_marca_el_jugador_ocupa_un_hueco_y_el_esqueleto_hace_el_plan(tmp_
     assert len(lines) == 5 and lines[1].startswith("Misión 2 (parte 1), el antagonista: Orsk")
     sp = spine.parse({"hitos": ["a", "b"], "plan": [f"plan {i}" for i in range(1, 6)]}, 2, "", 5)
     assert omens.mission_lines(setup, 3, 2, sp["plan"])[0] == (
-        "el precio: entra el deshielo (suceso: en ocho días cierra el paso), en tu contra; plan: plan 4")
+        "el precio: entra el deshielo (suceso: en ocho días cierra el paso), alto: duele y no tiene vuelta atrás; plan: plan 4")

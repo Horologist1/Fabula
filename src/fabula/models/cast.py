@@ -13,7 +13,7 @@ from fabula.models.tarot import COURT
 # figura → su papel en la historia; palo → su temperamento
 FIGURES = {
     "Sota": "alguien que aprende o empieza: aprendiz, mensajero, recién llegado; trae noticias y hace preguntas",
-    "Caballo": "alguien en movimiento: viene de fuera o va de paso, actúa antes de pensar y empuja a los demás",
+    "Caballo": "alguien en movimiento: viene de fuera o va de paso, actúa rápido y empuja a los demás",
     "Reina": "alguien con influencia callada: entiende a la gente, aconseja o mueve los hilos desde dentro",
     "Rey": "alguien con autoridad: manda en algo (un taller, una banda, una casa, un cargo) y lo defiende",
 }
@@ -21,23 +21,9 @@ SUITS = {
     "Copas": "afectuoso, sensible y leal; se mueve por lo que siente",
     "Espadas": "agudo, directo y desconfiado; se mueve por la verdad o por ganar la discusión",
     "Bastos": "enérgico, orgulloso y valiente; se mueve por el impulso y la ambición",
-    "Oros": "práctico, paciente y desconfiado del riesgo; se mueve por lo que se puede tocar y conservar",
+    "Oros": "práctico, constante y desconfiado del riesgo; se mueve por lo que se puede tocar y conservar",
 }
 CARDS = [f"{f} de {s}" for f in FIGURES for s in SUITS]
-# cómo habla cada figura y cada palo (Miguel, 7 dic: que no hablen todos igual). Se suman: «Rey de Copas» habla como
-# quien manda, pero con calidez. El oficio y la edad los pone el narrador
-FIGURE_VOICES = {
-    "Sota": "pregunta mucho y habla con prisa, como quien aún aprende",
-    "Caballo": "va al grano, interrumpe y habla en frases rápidas",
-    "Reina": "escucha antes de contestar; frases tranquilas y bien elegidas",
-    "Rey": "habla como quien manda: frases firmes, sin pedir permiso",
-}
-SUIT_VOICES = {
-    "Copas": "tono cálido y cercano; dice lo que siente",
-    "Espadas": "tono seco y preciso, sin rodeos",
-    "Bastos": "tono alto y apasionado; exclama y exagera",
-    "Oros": "tono llano y práctico; habla de cosas, trabajo y dinero",
-}
 
 
 def draw(rng=random, taken: list[str] = ()) -> str:
@@ -58,12 +44,31 @@ def profile(card: str) -> str:
     return text
 
 
+# (auditoría, 9 dic) Sumar figura y palo daba voces opuestas: la Reina de Bastos, «frases tranquilas» y «tono alto,
+# exclama y exagera». Cada una de las 16, escrita entera: la figura dice el ritmo y el palo, el tono
+VOICES = {
+    "Sota de Copas": "pregunta mucho, con ilusión y sin filtro; dice lo que siente aunque se le trabe",
+    "Sota de Espadas": "pregunta mucho y directo, sin rodeos; quiere saber la verdad ya",
+    "Sota de Bastos": "habla con prisa y entusiasmo, exclama y se adelanta a los demás",
+    "Sota de Oros": "pregunta por lo práctico (cuánto, cómo, para qué); habla llano y con cuidado",
+    "Caballo de Copas": "va al grano pero con calidez; frases rápidas que dicen lo que siente",
+    "Caballo de Espadas": "va al grano e interrumpe; frases rápidas, secas y precisas",
+    "Caballo de Bastos": "interrumpe, exclama y exagera; frases rápidas y apasionadas",
+    "Caballo de Oros": "habla poco y en frases cortas, de cosas concretas; va a lo práctico sin rodeos",
+    "Reina de Copas": "escucha antes de contestar; frases tranquilas, cálidas y cercanas",
+    "Reina de Espadas": "escucha antes de contestar; frases tranquilas, secas y exactas",
+    "Reina de Bastos": "escucha antes de contestar y luego habla con firmeza y pasión contenida",
+    "Reina de Oros": "escucha antes de contestar; frases tranquilas y llanas, de cosas, trabajo y dinero",
+    "Rey de Copas": "habla como quien manda, pero con calidez; frases firmes y cercanas",
+    "Rey de Espadas": "habla como quien manda: frases firmes, secas y precisas, sin pedir permiso",
+    "Rey de Bastos": "habla como quien manda, en voz alta y con orgullo; no pide permiso",
+    "Rey de Oros": "habla como quien manda, llano y práctico: de cosas, trabajo y dinero",
+}
+
+
 def voice(card: str) -> str:
     """Cómo habla, en palabras; "" si no es una figura."""
-    figure, _, suit = card.removesuffix(", invertida").partition(" de ")
-    if figure not in FIGURE_VOICES or suit not in SUIT_VOICES:
-        return ""
-    return f"{FIGURE_VOICES[figure]}; {SUIT_VOICES[suit]}"
+    return VOICES.get(card.removesuffix(", invertida"), "")
 
 
 def narrator_line(card: str) -> str:
@@ -74,7 +79,7 @@ def narrator_line(card: str) -> str:
 
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.cast
     assert len(CARDS) == 16 and all(profile(c) for c in CARDS)
-    assert all(voice(c) for c in CARDS) and voice("La Luna") == ""
+    assert set(VOICES) == set(CARDS) and voice("La Luna") == ""
     assert "torcido" in profile("Rey de Oros, invertida") and profile("La Luna") == ""
     rng = random.Random(1)
     assert draw(rng, CARDS[:-1]).removesuffix(", invertida") == CARDS[-1]

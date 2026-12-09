@@ -53,6 +53,7 @@ SCHEMA = {
         "caracter": {"type": "string"},
         "pista_secreto": {"type": "boolean"},
         "contado": {"type": "boolean"},
+        "tambien": {"type": "array", "items": {"type": "integer"}},  # opcional: más cosas contadas (also_tell)
         "lazos": {"type": "array", "items": {"type": "object", "properties": {
             "de": {"type": "string"}, "a": {"type": "string"}, "lazo": {"type": "string"}},
             "required": ["de", "a", "lazo"]}},
@@ -111,7 +112,7 @@ traicionar, prometer, mentir, elegir un bando, sacrificar algo, salvar a uno y n
 segunda persona de menos de 15 palabras, nombrando a quien toque. Lo normal (hablar, mirar, ir a un sitio) no es \
 una decisión: "".
 - pista_secreto: {secret}
-- contado: {to_tell}
+- contado: {to_tell}{also}
 - lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 - consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
@@ -187,6 +188,7 @@ class Analysis:
     special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto especial (ver relics.py)
     moved: list[tuple[str, str]] = field(default_factory=list)  # (objeto, quién lo tiene ahora) (facts.update)
     told: bool = False                   # ha salido en el relato lo que el paso tenía que contar (TurnPrompt._to_tell)
+    also_told: list[int] = field(default_factory=list)  # cuáles de `also_tell` también han salido (desde 1)
 
 
 def _clean_name(value) -> str:
@@ -208,7 +210,7 @@ def _whole_cut(text, words: int) -> str:
     return _text(str(text).strip(" «»\""), words)
 
 
-def parse(data: dict, thinker: str | None) -> Analysis:
+def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
     """Convierte la respuesta en datos fiables: el modelo puede devolver campos vacíos, raros o de más."""
     present = []
     for item in (data.get("presentes") or [])[:10]:
@@ -253,7 +255,9 @@ def parse(data: dict, thinker: str | None) -> Analysis:
                     if isinstance(data.get("nombrados"), list) else [], relics.parse(data.get("especial")),
                     [(o, h) for m in (data.get("en_manos") or [])[:4] if isinstance(m, dict)
                      and (o := _cut(m.get("objeto", ""), 8).rstrip(".")) and (h := _cut(m.get("lo_tiene", ""), 8).rstrip("."))]
-                    if isinstance(data.get("en_manos"), list) else [], data.get("contado") is True)
+                    if isinstance(data.get("en_manos"), list) else [], data.get("contado") is True,
+                    sorted({n for n in (data.get("tambien") or []) if isinstance(n, int) and 1 <= n <= also})
+                    if isinstance(data.get("tambien"), list) else [])
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -269,7 +273,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
             moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "",
-            thought: "ThoughtAsk | None" = None) -> Analysis:
+            also_tell: list[str] = (), thought: "ThoughtAsk | None" = None) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -309,6 +313,9 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            to_tell=(f"true si en este turno ha ocurrido o ha salido en la narración, de forma clara y no "
                                     f"solo como algo que se dice de pasada: «{to_tell}». Si no, false."
                                     if to_tell else "false."),
+                           also=(("\n- tambien: los números de estos que también han ocurrido o salido así en este "
+                                  "turno: " + "; ".join(f"{k}) «{w}»" for k, w in enumerate(also_tell, 1))
+                                  + ". Si ninguno, [].") if also_tell else ""),
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
                                         "desconfía de ti»)." if consequence else '""'))
@@ -318,7 +325,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=1050)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
-    return parse(data, thinker)
+    return parse(data, thinker, len(also_tell))
 
 
 # --- resumen de turnos antiguos ---

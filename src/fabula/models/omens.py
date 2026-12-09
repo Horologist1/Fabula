@@ -109,6 +109,36 @@ SLOT_TYPES = {
     "larga": ["suceso o persona", "persona", "objeto, lugar o persona", "suceso", "objeto o lugar", "suceso",
               "dilema u objeto", "persona o lugar", "dilema", "dilema o suceso"],
 }
+# (auditoría, 9 dic) Del derecho o invertida no le da la vuelta al hueco: lo matiza. Antes, «El antagonista» del
+# derecho se pedía «a favor del protagonista» (y con intensidad suave salen del derecho 3 de cada 4 cartas).
+# hueco → (del derecho, invertida), en pocas palabras y sin persona: valen para el narrador y para la página
+SLOT_SIDES = {
+    "El detonante": ("abre una oportunidad", "llega como una desgracia que obliga a moverse"),
+    "El obstáculo": ("tiene una grieta que se puede aprovechar", "es duro y solo cae pagando un precio"),
+    "Lo que está en juego": ("se puede ganar algo valioso", "se puede perder algo querido"),
+    "El aliado": ("ayuda de verdad", "ayuda, pero a medias, con un precio o por su propio interés"),
+    "El antagonista": ("un rival con un punto débil, con quien se puede negociar",
+                       "un enemigo duro, sin escrúpulos, que va un paso por delante"),
+    "La llave": ("se encuentra si se busca bien", "está escondida, rota o en manos de quien no la quiere dar"),
+    "El precio": ("asumible: se paga con algo que se puede recuperar", "alto: duele y no tiene vuelta atrás"),
+    "El corazón": ("deja una salida que salva lo importante", "obliga a renunciar a algo querido"),
+    "El secreto": ("descubrirlo da ventaja", "descubrirlo pone en peligro o salpica"),
+    "La herida": ("deja una lección o fuerzas para seguir", "sigue abierta y estorba"),
+    "La promesa": ("la recompensa es real y alcanzable", "la recompensa es engañosa o tiene trampa"),
+    "La amenaza": ("llega con aviso y hay tiempo para prepararse", "llega antes de lo esperado, con un plazo que aprieta"),
+    "Tu carga": ("se puede soltar o convertir en fuerza", "pesa cada vez más y complica las cosas"),
+    "Tu gente": ("respalda", "necesita ayuda, frena o está dividida"),
+    "La tentación": ("se puede resistir, y resistirla fortalece", "es casi irresistible y ceder tiene un coste"),
+    "El desenlace": ("puede acabar bien si se paga lo justo", "puede acabar mal si no se elige con cuidado"),
+}
+
+
+def slot_side(slot: str, reversed_: bool) -> str:
+    """Cómo matiza la orientación este hueco (SLOT_SIDES); "" si el hueco no es de la tirada nueva."""
+    pair = SLOT_SIDES.get(slot)
+    return pair[1 if reversed_ else 0] if pair else ""
+
+
 SPREAD_NAMES = {"corta": "Tirada de tres cartas", "media": "Tirada de la cruz", "larga": "Cruz celta"}
 SPREAD_DEFAULT = "media"  # partidas sin duración
 MAX_CARDS = 10
