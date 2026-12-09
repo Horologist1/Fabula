@@ -12,7 +12,7 @@ from fabula.models import analyst, facts
 from fabula.models.characters import CharacterBook
 from fabula.models.api_client import API_CONTEXT_TOKENS, AIClient, ApiClient
 from fabula.models.world import finished_line
-from tests.test_chat import ARIA, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 
 class BigClient(WorldClient):
@@ -149,7 +149,7 @@ class RefreshClient(WorldClient):
         self.answer, self.refresh_prompts = answer, []
 
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "llega a una parte nueva de su misión" in messages[0].content:
+        if "parte nueva de su misión" in messages[0].content:
             self.refresh_prompts.append(messages[0].content)
             return self.answer
         return super().chat_json(messages, schema, temperature, max_tokens)

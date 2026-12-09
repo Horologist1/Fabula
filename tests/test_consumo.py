@@ -1,5 +1,5 @@
 """Lo que cuesta cada llamada a la IA (models/usage.py)."""
-from tests.test_chat import StoryClient, analysis, make, play
+from tests.fakes import StoryClient, analysis, make, play
 
 
 def test_cada_llamada_a_la_ia_apunta_lo_que_tarda_y_gasta(tmp_path):

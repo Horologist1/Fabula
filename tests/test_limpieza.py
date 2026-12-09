@@ -1,6 +1,6 @@
 """«Otra aventura» lee toda la memoria y la pone en orden (models/tidy.py), sin tocar lo que el jugador fijó a mano."""
 from fabula.models import memory, threads, tidy
-from tests.test_chat import ARIA, NextClient, analysis, make
+from tests.fakes import ARIA, NextClient, analysis, make
 
 
 class TidyClient(NextClient):

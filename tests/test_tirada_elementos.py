@@ -1,7 +1,7 @@
 """Nueva estructura de la tirada (Miguel, 9 dic): cada carta se convierte en un elemento de la historia, que debuta en
 su misión, entra en el plan del esqueleto y el juego lleva la cuenta de los que faltan."""
 from fabula.models import elements, omens, spine
-from tests.test_chat import ARIA, WORLD_JSON, WorldClient, analysis, make
+from tests.fakes import ARIA, WORLD_JSON, WorldClient, analysis, make
 
 CARDS = {"carta_1": "La Estrella", "carta_2": "El Emperador, invertida", "carta_3": "El Ermitaño",
          "carta_4": "Ocho de Bastos, invertida", "carta_5": "Los Enamorados, invertida"}

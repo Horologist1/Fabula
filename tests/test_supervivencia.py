@@ -4,7 +4,7 @@ from fabula.controllers.chat import ChatController
 from fabula.models import plots, supplies
 from fabula.models.steps import _steps, alone_start
 from fabula.models.world import setting_turn
-from tests.test_chat import ARIA, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 SURVIVAL = {"generos": ["Supervivencia"], "interes": "", "ambientacion": ["Postapocalíptico"]}
 

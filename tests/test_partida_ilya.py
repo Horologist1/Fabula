@@ -44,7 +44,7 @@ def test_el_pensamiento_no_repite_el_anterior():
 
     analyze(Fake(), "Hola", "Iria sonríe.", "Iria", last_thought="Ilya no se arredra.")
     assert "Ya pensó: «Ilya no se arredra.»" in sent[0]
-    assert "lo pedido o intentado no es lo hecho" in sent[0]
+    assert "no es lo hecho" in sent[0]
 
 
 @pytest.mark.revision

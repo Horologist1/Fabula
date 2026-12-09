@@ -60,7 +60,7 @@ def test_el_editor_no_mete_hechos_nuevos():
 
 def test_quien_no_estaba_solo_entra_en_escena_si_se_le_nombra(tmp_path):
     """Partida de Mira (8 dic): el analista puso a Danea en escena tres turnos antes de que llegara."""
-    from tests.test_chat import ARIA, WorldClient, analysis, make, play
+    from tests.fakes import ARIA, WorldClient, analysis, make, play
     nela, bram = {"nombre": "Nela", "quien": "", "quiere": ""}, {"nombre": "Bram", "quien": "", "quiere": ""}
     client = WorldClient([analysis(presentes=[nela, bram]), analysis(presentes=[nela, bram])])
     controller, _ = make(tmp_path, client)

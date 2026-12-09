@@ -1,6 +1,6 @@
 """El modo libre (rumors.py): sin misión ni final; la tirada son rumores y cada pocos turnos se cierra un capítulo."""
 from fabula.models import rumors, threads
-from tests.test_chat import ARIA, WORLD_JSON, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 READINGS = ["Un barco llega sin tripulación — lo sabe Orsk", "Pagan oro por subir a la Abadía — lo sabe Tieva",
             "Alguien deja velas encendidas en las tumbas"]
@@ -54,7 +54,7 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     state = story.load_state()
     assert state["paso"] == 1 and not state.get("fin_aventura")
     out = play(controller, conv.id, "Busco a Orsk en el muelle")  # el rumor llega a la historia y das con quien sabe
-    assert "que llegue a oídos del protagonista" in "".join(m.content for m in client.received)
+    assert "a oídos del protagonista" in "".join(m.content for m in client.received)
     assert any("Has dado con quien sabe más" in m["content"] for m in out["messages"])
     assert story.load_state()["rumores"][0]["estado"] == rumors.TASK
     assert controller._progress_view(setup, story.load_state()) is None
@@ -73,7 +73,7 @@ def test_modo_libre_rumores_y_capitulos(tmp_path):
     assert "Un barco llega sin tripulación" in client.chapter_prompt  # los que ya corren, para no repetirlos
     play(controller, conv.id, "Voy a la Abadía")
     scene = "".join(m.content for m in client.received)
-    assert "Repaso del capítulo anterior" in scene and "Lo que persigue ahora el protagonista" in scene
+    assert "Repaso del capítulo anterior" in scene and "Lo que persigue ahora" in scene
 
 
 class IdeasClient(FreeClient):

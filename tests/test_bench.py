@@ -5,7 +5,7 @@ import pytest
 
 from fabula import bench, config, playtest
 from fabula.models.feedback import Feedback
-from tests.test_chat import WorldClient, analysis, make
+from tests.fakes import WorldClient, analysis, make
 
 
 class Judge:

@@ -6,7 +6,7 @@ from fabula.controllers.chat import SLOW_WORLD
 from fabula.controllers.ai_model import AIModelController
 from fabula.models.llm_client import OllamaClient
 from fabula.models.settings import Settings
-from tests.test_chat import ARIA, make
+from tests.fakes import ARIA, make
 
 
 def test_el_json_llega_por_partes_y_avisa_de_lo_que_va_escrito(monkeypatch):

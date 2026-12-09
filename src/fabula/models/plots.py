@@ -492,8 +492,8 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.plo
     assert set(free) == set(PLOTS["aventura"]) and set(free["camino"]) == {"Copas", "Espadas", "Bastos", "Oros"}
     setup = {"trama": ["venganza", "romance"], "tramas_libres": {"venganza": free}}
     assert of(setup) == ["venganza", "romance"] and main(setup)["motor"] == "ajustar cuentas"
-    for p in PLOTS.values():  # todas las tramas tienen todos los huecos y los cuatro palos
-        assert p.keys() == PLOTS["aventura"].keys() and len(p["pasos"]) == 3
+    for p in PLOTS.values():  # todas las tramas tienen todos los huecos (y alguna, de más) y los cuatro palos
+        assert PLOTS["aventura"].keys() <= p.keys() and len(p["pasos"]) == 3
         # el papel del interés romántico se reconoce porque la ficha termina así: ningún rostro puede terminar igual
         assert not any(r.endswith("interés romántico") for r in p["roles"].values())
         assert set(p["camino"]) == set(p["fallo"]) == {"Copas", "Espadas", "Bastos", "Oros"}

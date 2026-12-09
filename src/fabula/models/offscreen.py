@@ -78,5 +78,5 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.off
     assert pick_mover(["Brenn", "Ilse"], [], moves) == "Brenn" and pick_mover(["Brenn"], ["Brenn"], moves) == ""
     rng = random.Random(1)
     m = move("Odo", 3, new_decks(rng), rng)
-    assert "Odo (quiere: el trono)" in narrator_line(m, "el trono.") and "mueve ficha" in reveal_line(m)
+    assert "Odo (quiere: el trono)" in narrator_line(m, "el trono.") and "lejos de ti" in reveal_line(m)
     print("ok")

@@ -7,7 +7,7 @@ from fabula.models.characters import Character
 from fabula.models.steps import prepare_event
 from fabula.models.story import Story
 from fabula.models.world import parse
-from tests.test_chat import ARIA, WORLD_JSON, StoryClient, make
+from tests.fakes import ARIA, WORLD_JSON, StoryClient, make
 
 SPINE_JSON = {
     "hitos": ["Orsk vende la llave del faro a Nela.", "Aria abre el faro y la niebla retrocede.", "sobra"],

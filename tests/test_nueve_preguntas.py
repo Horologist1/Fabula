@@ -3,7 +3,7 @@ from fabula.models import plots
 from fabula.models.story import Story
 from fabula.models.world import (DURATIONS, first_places, mission_faces, parse, places_rule)
 from fabula.models.steps import adventure_kinds, adventure_steps
-from tests.test_chat import ARIA, WORLD_JSON, StoryClient, make
+from tests.fakes import ARIA, WORLD_JSON, StoryClient, make
 
 
 def world():
@@ -107,7 +107,7 @@ def test_los_grandes_momentos_se_escriben_al_llegar_con_lo_vivido(tmp_path):
 
 def test_el_objetivo_final_se_fija_con_el_mundo_y_guia_el_climax():
     from fabula.models.world import narrator_view, schema
-    from tests.test_chat import WORLD_JSON
+    from tests.fakes import WORLD_JSON
     assert "objetivo_final" in schema(False)["required"]
     w, _ = parse(WORLD_JSON | {"objetivo_final": "Recuperar el sello antes de la boda del regente."})
     assert w["objetivo_final"].startswith("Recuperar el sello")

@@ -2,7 +2,7 @@
 from fabula.models import threads
 from fabula.models.story import Story
 from fabula.models.world import parse
-from tests.test_chat import ARIA, WORLD_JSON, StoryClient, analysis, make, play
+from tests.fakes import ARIA, WORLD_JSON, StoryClient, analysis, make, play
 
 
 def world():

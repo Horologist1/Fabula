@@ -1,6 +1,6 @@
 """«Poner imagen»: el jugador usa su propio retrato para un personaje, sin IA de imágenes."""
 from fabula.models.characters import Character
-from tests.test_chat import ARIA, make
+from tests.fakes import ARIA, make
 
 JPG = b"\xff\xd8\xff\xe0" + b"0" * 100
 

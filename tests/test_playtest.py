@@ -1,6 +1,6 @@
 """La partida de prueba automática (python -m fabula.playtest) y su informe, con una IA de mentira."""
 from fabula import config, playtest
-from tests.test_chat import WorldClient, analysis, make
+from tests.fakes import WorldClient, analysis, make
 
 
 def test_juega_sola_y_escribe_el_informe(tmp_path, monkeypatch):

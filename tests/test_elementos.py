@@ -4,7 +4,7 @@ import random
 from fabula.models import elements
 from fabula.models.tarot import new_decks
 from fabula.models.steps import adventure_kinds
-from tests.test_chat import ARIA, StoryClient, make
+from tests.fakes import ARIA, StoryClient, make
 from tests.test_nueve_preguntas import world
 
 
@@ -52,7 +52,7 @@ def test_el_paso_con_elemento_llega_al_narrador(tmp_path):
 
 
 def test_al_crear_el_mundo_se_reparten_los_elementos_y_se_guardan(tmp_path):
-    from tests.test_chat import FreePlotClient, analysis
+    from tests.fakes import FreePlotClient, analysis
     client = FreePlotClient([analysis()])
     controller, _ = make(tmp_path, client)
     client.controller = controller

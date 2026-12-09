@@ -1,13 +1,3 @@
-import runpy
-
-
-def test_comprobaciones_de_la_baraja_y_las_pruebas():
-    """tarot.py y trial.py llevan su propia comprobación (python -m …): así también corre con pytest."""
-    for module in ("fabula.models.tarot", "fabula.models.trial", "fabula.models.consequences",
-                   "fabula.models.portraits"):
-        runpy.run_module(module, run_name="__main__")
-
-
 def test_triunfo_mas_alto_gana_del_todo_y_la_tirada_invierte_segun_la_intensidad():
     import random
     from fabula.models import omens

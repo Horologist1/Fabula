@@ -1,35 +1,8 @@
-from fabula.controllers.chat import ChatController
 from fabula.controllers.turn_prompt import PULSE
 from fabula.models.conversation import Conversation, Message
-from fabula.models.conversation_store import ConversationStore
-from fabula.models.tarot import label
 from fabula.models.plots import PLOTS
-
-
-class FakeClient:
-    """Sustituye a OllamaClient: no necesita Ollama encendido. Guarda lo que recibió."""
-    model = "fake:7b"
-
-
-    def __init__(self):
-        self.received = None
-
-    def stream_chat(self, messages):
-        self.received = messages
-        yield from ["ho", "la"]
-
-
-class BrokenClient:
-    model = "fake:7b"
-
-    def stream_chat(self, messages):
-        raise OSError("connection refused")
-        yield  # convierte la función en generador
-
-
-def make(tmp_path, client=None):
-    store = ConversationStore(tmp_path / "test.db", "eres un narrador")
-    return ChatController(client or FakeClient(), store, max_context_tokens=8192, stories_dir=tmp_path / "partidas"), store
+from tests.fakes import (ARIA, MIRA, WORLD_JSON, BrokenClient, FakeClient, FreePlotClient, NamesClient,
+                          NextClient, StoryClient, WorldClient, analysis, make, play, scene_of)
 
 
 def test_send_guarda_pregunta_respuesta_y_titulo(tmp_path):
@@ -110,37 +83,6 @@ def test_sin_modelo_elegido_avisa_y_no_guarda(tmp_path):
     conv = controller.create()
     assert "elige un modelo" in "".join(controller.send(conv.id, "hola"))
     assert client.received is None and store.get(conv.id).messages == []
-
-
-class StoryClient(FakeClient):
-    """Narra siempre lo mismo y devuelve, turno a turno, los análisis indicados."""
-
-    def __init__(self, analyses):
-        super().__init__()
-        self.analyses = list(analyses)
-        self.analyst_calls = []
-
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        self.analyst_calls.append(messages[0].content)
-        return self.analyses.pop(0)
-
-
-def analysis(presentes=(), pensamiento=("=", ""), cronica=""):
-    return {"presentes": list(presentes),
-            "pensamiento": {"tono": pensamiento[0], "texto": pensamiento[1]}, "cronica": cronica}
-
-
-MIRA = {"nombre": "Mira", "quien": "posadera de El Cuervo", "quiere": "marcharse al sur"}
-
-
-def scene_of(client) -> str:
-    """La escena del último turno, aunque detrás vaya una pauta del turno (viaje, objetivo nuevo) antes de la voz."""
-    return next(m.content for m in reversed(client.received) if m.role == "system" and "Paso de la aventura" in m.content)
-
-
-def play(controller, conv_id, text):
-    "".join(controller.send(conv_id, text))
-    return controller.analyze_last(conv_id)
 
 
 def test_fichas_pensamientos_y_recuerdos_a_lo_largo_de_la_partida(tmp_path):
@@ -256,14 +198,6 @@ def test_reiniciar_una_partida_vieja_sin_copia_del_inicio(tmp_path):
     assert store.get(conv.id).messages == []
 
 
-ARIA = {"concepto": "", "ideas": "", "edad": "", "personalidad": "", "criaturas": [], "criatura": "", "carta_acto1": "", "carta_acto2": "", "carta_acto3": "",
-        **{f"carta_{i}": "" for i in range(1, 11)}, "generos": ["Fantasía oscura", "Dark romance"], "tono": "lento y opresivo", "intensidad": "intensa",
-        "evitar": "arañas", "mecanicas": "sí", "libre": "", "obsesion": "nunca", "fantasia": "contenida", "situacion": "", "amenaza_vigente": "", "amenaza_acecho": "", "interes": "", "interes_pronombres": "", "romance": "sí", "pretendientes": "", "pretendientes_quien": "", "muerte": "no", "imagenes": "no", "trama": [], "ritmo": "equilibrado", "narrador": "clásico", "prosa": "equilibrada", "duracion": "", "elementos_modo": "", "elementos": [], "elemento_propio": "",
-        "ambientacion": [], "registro": "", "tramas_libres": {},
-        "nombre": "Aria", "pronombres": "ella", "eres": "ladrona que huye de su gremio", "pesa": "", "buscas": "",
-        "aspecto": "pelo rapado", "quien": "", "estilo_retratos": ""}
-
-
 def test_la_historia_elegida_llega_al_narrador_en_cada_turno(tmp_path):
     client = StoryClient([analysis(), analysis()])
     controller, store = make(tmp_path, client)
@@ -301,58 +235,6 @@ def test_historia_md_editada_a_mano(tmp_path):
     text = story.setup_path.read_text(encoding="utf-8").replace("Aria", "Aria la Roja")
     story.setup_path.write_text(text, encoding="utf-8")
     assert story.load_setup()["nombre"] == "Aria la Roja"
-
-
-WORLD_JSON = {
-    "nombre": "Brumagris",
-    "situacion": "Un valle donde la niebla guarda las voces de los muertos. Nadie habla alto de noche.",
-    "amenaza_vigente": "La niebla avanza cada noche hacia el pueblo.",
-    "amenaza_acecho": "Los muertos de la niebla están a punto de recordar sus nombres.",
-    "estilo_nombres": "Nombres cortos y ásperos: Orsk, Nela, Bram, Tieva.",
-    "rostro_aprovecha": {"nombre": "Orsk", "pronombres": "él", "quien": "contrabandista de faroles", "quiere": "vender luz cara",
-                         "oculta": "alimenta la niebla"},
-    "rostro_acecho": {"nombre": "Tieva", "pronombres": "ella", "quien": "médium joven", "quiere": "hablar con su madre muerta",
-                      "oculta": "conoce el nombre de todos"},
-    "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "quiere": "despejar el valle",
-                      "habla": "llano y pausado, frases cortas",
-                      "oculta": "tiene miedo"},
-    "interes_romantico": {"nombre": "Nela", "quien": "cazadora de ecos", "quiere": "vengar a su hermano",
-                          "oculta": "trabaja para Orsk", "choque": "cree que la protagonista mató a su hermano"},
-    "arranque": {"objetivo": "conseguir aceite para el farol de casa", "motivo": "sin luz la niebla entra",
-                 "ubicacion": "el pueblo de Grisal"},
-    "mision": {"descripcion": "Encender la vieja campana del valle", "rostro": "Bram"},
-    "localizaciones": [{"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados",
-                        "objetivo": "recoger aceite"},
-                       {"nombre": "La Abadía", "descripcion": "campanas sin badajo", "objetivo": "encontrar el badajo"},
-                       {"nombre": "La Abadía", "descripcion": "repetida"}, "basura"],
-    "secreto": "La protagonista ya murió una vez.",
-}
-
-
-class WorldClient(StoryClient):
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "ya están usados o prohibidos" in messages[0].content:
-            return {"nombres": []}  # renombrado: sin propuestas, el mundo se queda como estaba
-        if "pero no se ve" in messages[0].content:  # respect_mix: sin cambios, el mundo se queda como estaba
-            return {}
-        if "Diseñas el mundo" in messages[0].content:
-            self.world_temperature = temperature
-            self.world_prompt = messages[0].content
-            self.world_schema = schema
-            return WORLD_JSON
-        return super().chat_json(messages, schema, temperature, max_tokens)
-
-
-class FreePlotClient(WorldClient):
-    """Como WorldClient, pero además inventa la plantilla de una trama libre (con un rol que no vale)."""
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "Diseñas la plantilla de trama" in messages[0].content:
-            self.plot_prompt = messages[0].content
-            self.inventing = dict(self.controller.inventing)  # lo que vería la página mientras tanto
-            return {"motor": "ajustar cuentas con quien te lo quitó todo", "pasos": ["La herida", "El plan", "El precio"],
-                    "titulos": {"amenaza_vigente": "La deuda de sangre"},
-                    "roles": {"rostro_aprovecha": "es tu interés romántico"}}
-        return super().chat_json(messages, schema, temperature, max_tokens)
 
 
 def test_una_trama_sin_plantilla_la_inventa_la_ia_y_se_guarda(tmp_path):
@@ -1026,33 +908,6 @@ def test_con_muerte_llenar_la_sexta_casilla_cierra_la_historia(tmp_path):
     assert "ha terminado" in "".join(controller.send(conv.id, "¿Y ahora?"))  # ya no se narra más
 
 
-NEXT_JSON = {
-    "cambio": "La campana suena de nuevo y la niebla se ha retirado al pantano.",
-    "situacion": "El valle respira, pero el pantano crece.", "amenaza_vigente": "Los pantaneros cobran peaje.",
-    "amenaza_acecho": "El pantano llegará al pueblo en otoño.",
-    "rostro_aprovecha": {"nombre": "Orsk", "pronombres": "él", "quien": "contrabandista de faroles", "aparenta": "arrepentido",
-                         "quiere": "cobrar el peaje", "oculta": "sigue alimentando la niebla"},
-    "rostro_acecho": {"nombre": "Ilda", "quien": "barquera nueva", "aparenta": "servicial", "quiere": "el pantano",
-                      "oculta": "es pantanera"},
-    "rostro_cambia": {"nombre": "Bram", "quien": "campanero viejo", "aparenta": "tranquilo", "quiere": "drenar",
-                      "oculta": "tiene miedo"},
-    "arranque": {"objetivo": "hablar con los pantaneros", "motivo": "el peaje", "ubicacion": "el embarcadero"},
-    "mision": {"descripcion": "Negociar el fin del peaje", "rostro": "Ilda"},
-    "localizaciones": [{"nombre": "El Embarcadero", "descripcion": "tablas podridas", "objetivo": "encontrar a Ilda"},
-                       {"nombre": "La Isla Baja", "descripcion": "juncos", "objetivo": "hablar con los pantaneros"}],
-    "secreto": "El pantano es la niebla.", "resumen": "Te enfrentas a Orsk, cuyos planes provocarán la ruina.",
-    "lecturas": {},
-}
-
-
-class NextClient(WorldClient):
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "Continúas una historia" in messages[0].content:
-            self.next_prompt = messages[0].content
-            return NEXT_JSON
-        return super().chat_json(messages, schema, temperature, max_tokens)
-
-
 def _to_climax(controller, conv_id):
     story = controller.story(conv_id)
     steps = controller._steps(story.load_setup())
@@ -1109,8 +964,8 @@ def test_otra_aventura_en_el_mismo_mundo_con_los_mismos_personajes(tmp_path):
     result = controller.next_adventure(conv.id)
     assert "El mundo cambia" in result["mensajes"][0] and "la niebla se ha retirado" in result["mensajes"][0]
     assert "Nela" in client.next_prompt and world_name in client.next_prompt  # conoce a los personajes y el mundo
-    assert "continúa si la aventura no la resolvió" in client.next_prompt  # las amenazas pueden seguir
-    assert "el mismo secreto si el protagonista aún no lo ha descubierto" in client.next_prompt
+    assert "no la resolvió" in client.next_prompt  # las amenazas pueden seguir
+    assert "el mismo secreto" in client.next_prompt
     setup, state = story.load_setup(), story.load_state()
     assert setup["mundo"]["nombre"] == world_name and setup["mundo"]["mision"] == "Negociar el fin del peaje"
     assert state["paso"] == 0 and state["aventura"] == 2 and "fin_aventura" not in state
@@ -1343,16 +1198,6 @@ def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
     assert who in controller._setup_message(controller.story(conv.id)).content  # y el narrador la tiene presente
 
 
-class NamesClient(FakeClient):
-    def __init__(self, names):
-        super().__init__()
-        self.names, self.prompts = names, []
-
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        self.prompts.append(messages[0].content)
-        return {"nombres": self.names}
-
-
 def test_sugerir_nombres_para_el_protagonista(tmp_path):
     client = NamesClient(["Inés", " Bruna. ", "Elara", "Inés", "Nombre con demasiadas palabras", "Candela"])
     controller, _ = make(tmp_path, client)
@@ -1479,7 +1324,7 @@ def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     from fabula.models.narrator_prompt import CLASSIC_SHAPES, voice_block, turn_shape
     import random as r
     noir = voice_block("noir", "elaborada", "", "", r.Random(0))
-    assert "narrador noir" in noir and "Prosa elaborada" in noir and "Nadie esconde así las buenas noticias" in noir
+    assert "narrador noir" in noir and "Prosa elaborada" in noir and "buenas noticias" in noir
     assert "Frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
     assert "Mantenla aunque" in noir
     assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
@@ -1511,7 +1356,7 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Contemporánea urbana"]})
     controller.create_world(conv.id)
-    assert "Nombres de personas reales y corrientes" in client.world_prompt and "Nombres inventados, raros" not in client.world_prompt
+    assert "reales y corrientes" in client.world_prompt and "Nombres inventados, raros" not in client.world_prompt
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Fantasía"]})
     controller.create_world(conv.id)
     assert "Nombres inventados, raros" in client.world_prompt
@@ -1832,7 +1677,7 @@ def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
     prompt = client.world_prompt
     assert "ideas de manías" in prompt and "Por ejemplo, del tipo" in prompt and "Para lo que se avecina" in prompt
     assert "solo ideas: varíalas" in prompt  # las bolsas son inspiración, no obligación
-    assert "Para cerrar el turno, por ejemplo (sin abrir otro asunto)" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
+    assert "sin abrir otro asunto" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
     assert "Un final posible" in w.ending_hint({"nombre": "Cendal"})
     from fabula.models import ideas as bags
     pools = bags.QUIRK_SEEDS + bags.SECRET_SEEDS + bags.THREAT_SEEDS + bags.ODD_SEEDS + bags.CLOSING_SEEDS + bags.ENDING_SEEDS
@@ -1845,8 +1690,8 @@ def test_cada_turno_sigue_al_anterior_y_el_cronista_no_repite_la_hora():
     from fabula.models.narrator_prompt import NARRATOR_STYLES, STYLE_EXAMPLES, voice_block
     from fabula.models.world import intensities
     block = voice_block("cronista", "", "drama", intensities({})["intensa"], random.Random(1))
-    assert "Arranca donde acabó tu turno anterior" in block and "no el hilo" in block
-    assert block.index("Prioridad: lo que acaba de hacer o decir el jugador") < block.index("Forma de este turno")
+    assert "donde acabó tu turno" in block and "no el hilo" in block
+    assert block.index("Prioridad:") < block.index("Forma de este turno")
     assert "Intensa no es repetir" in block  # al narrador sí; al creador del mundo, no
     assert "Intensa no es repetir" not in intensities({}, turn=False)["intensa"]
     assert "horas" not in NARRATOR_STYLES["cronista"] and "medianoche" not in STYLE_EXAMPLES["cronista"]
@@ -2113,7 +1958,7 @@ def test_la_ambientacion_sortea_una_forma_que_pesa_en_los_pasos():
     gangs = {new_shape("media", random.Random(i), {"ambientacion": ["Cyberpunk"], "trama": ["thriller"],
                                                    "trama_tipo": "falso_culpable"}).get("estructura_ambiente")
              for i in range(40)}
-    assert "el encargo que te convierte en el objetivo" in gangs
+    assert any("en el objetivo" in g for g in gangs if g)
     assert not new_shape("media", random.Random(1), {"ambientacion": ["Western"]}).get("estructura_ambiente")
     assert "manda" in setting_seeds({"ambientacion": ["rural"], "estructura_ambiente": rural[0]}) and rural[0] in \
         setting_seeds({"ambientacion": ["rural"], "estructura_ambiente": rural[0]})

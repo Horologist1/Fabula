@@ -10,7 +10,7 @@ import pytest
 from fabula.models import cast
 from fabula.models.characters import PROFILE, SAMPLE, VOICE, Character
 from fabula.models.narrator_prompt import DIALOGUE_VOICES, voice_block
-from tests.test_chat import ARIA, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 
 def test_la_ficha_en_escena_dice_como_habla_y_fuera_de_escena_no():

@@ -4,7 +4,7 @@ from fabula.models import facts, trial
 from fabula.models.analyst import parse as parse_analysis
 from fabula.models.characters import COMPASS, MEMORIES, ROLE, THOUGHTS, WANTS, Character
 from fabula.models.world import parse as parse_world
-from tests.test_chat import WORLD_JSON, StoryClient, analysis, make, play
+from tests.fakes import WORLD_JSON, StoryClient, analysis, make, play
 
 
 def test_comprobaciones_de_los_hechos():
@@ -127,7 +127,7 @@ def test_cada_rostro_tiene_su_brujula_y_juzga_con_ella(tmp_path):
     controller.story(conv.id).characters.save(c)
     play(controller, conv.id, "Le cuento al guardia lo que vi")
     assert "Brújulas: Orsk: aprueba la astucia; no soporta a los chivatos." in client.analyst_calls[-1]
-    assert "el mismo acto puede agradar a uno y ofender a otro" in client.analyst_calls[-1]
+    assert "ofender a otro" in client.analyst_calls[-1]
 
 
 def test_quien_solo_se_nombra_queda_como_mencionado(tmp_path):

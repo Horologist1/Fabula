@@ -2,7 +2,7 @@
 import pytest
 
 from fabula.models import premise
-from tests.test_chat import ARIA, WorldClient, make
+from tests.fakes import ARIA, WorldClient, make
 
 
 class IdeaClient(WorldClient):

@@ -1,0 +1,24 @@
+# Pasa los tests en cada subida y en cada PR, sin compilar nada (eso lo hace publicar.yml con las versiones).
+# Tardan unos segundos y no necesitan Ollama ni IA: si algo falla, sale en rojo en la pestaña Actions.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Fábula
+        run: pip install -e . pytest httpx
+
+      - name: Tests
+        run: python -m pytest -q

@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pyinstaller>=6"]
+dev = ["pytest>=8", "httpx", "pyinstaller>=6"]  # httpx: lo usa TestClient en los tests de la web
 
 [build-system]
 requires = ["setuptools>=77"]

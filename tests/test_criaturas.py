@@ -2,7 +2,7 @@
 from fabula.models import creatures, portraits, premise
 from fabula.models.characters import LOOKS, PRONOUNS, ROLE, Character
 from fabula.models.world import narrator_view, parse, player_line, schema
-from tests.test_chat import ARIA, WORLD_JSON, NamesClient, make
+from tests.fakes import ARIA, WORLD_JSON, NamesClient, make
 
 
 def test_cuentan_las_marcadas_y_las_que_nombra_en_su_idea():

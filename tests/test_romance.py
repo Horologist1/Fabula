@@ -3,7 +3,7 @@ aprecia, cede) y el romance como trama principal (sube su peso, no la intensidad
 from fabula.controllers.turn_prompt import TurnPrompt
 from fabula.models import romance, suitors
 from fabula.models.characters import CharacterBook
-from tests.test_chat import ARIA, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make, play
 
 FACES = [{"nombre": "Nela", "papel": "interés romántico", "pronombres": "ella", "edad": "26"},
          {"nombre": "Orsk", "papel": "tu rival de siempre", "pronombres": "él", "edad": "28", "oficio": "herrero"},

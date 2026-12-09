@@ -7,7 +7,7 @@ import json
 
 from fabula.models import plots
 from fabula.models.narrator_prompt import CLASSIC_SHAPES, NARRATOR_PROMPT, PROSE_LEVELS, STYLE_EXAMPLES, STYLE_SHAPES
-from tests.test_chat import ARIA, StoryClient, analysis, make, play
+from tests.fakes import ARIA, StoryClient, analysis, make, play
 
 # recursos que NARRATOR_PROMPT pide no usar como complicación fácil
 CLICHES = ("ruido", "interrump", "irrump", "llama a la puerta", "sonido")
@@ -26,7 +26,7 @@ def test_las_bolsas_de_ideas_tampoco():
 
 
 def test_los_ganchos_de_cierre_van_en_un_solo_sitio(tmp_path):
-    from tests.test_chat import WorldClient
+    from tests.fakes import WorldClient
     client = WorldClient([analysis()] * 3)
     controller, _ = make(tmp_path, client)
     conv = controller.create()
@@ -111,7 +111,7 @@ def test_lo_fijo_de_cada_turno_no_crece_sin_darnos_cuenta(tmp_path):
     import random
     from fabula.controllers.chat import ChatController
     from fabula.models.conversation_store import ConversationStore
-    from tests.test_chat import WorldClient
+    from tests.fakes import WorldClient
     biggest = 0
     for seed in SEEDS:
         client = WorldClient([analysis(presentes=[{"nombre": "Bram", "quien": "", "quiere": ""}])
