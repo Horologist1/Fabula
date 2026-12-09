@@ -1,6 +1,7 @@
 """Los retratos de los personajes: pintarlos, repintarlos o poner uno propio (ver models/portraits.py).
 ChatController hereda de esta clase: aquí solo se ordena el código, todo comparte el mismo estado."""
 import inspect
+import threading
 from pathlib import Path
 
 from fabula.models.characters import (LOOKS, PRONOUNS, Character, CharacterBook,
@@ -150,16 +151,37 @@ class Painting:
         paths = paths or [self._portrait_path(story, c) for c in characters]
         seeds = [portraits.new_seed(self.rng) for _ in characters]  # cada pintada, otra: más variedad
         jobs = [(path, build(c, setup, n), n) for c, path, n in zip(characters, paths, seeds)]
+        # los retratos en internet no usan la tarjeta: Gemma se queda cargada
+        local = not isinstance(self.painter, portraits.CloudPainter)
+        unloaded = False
         with self._gpu_lock:
             if self._text_wants_gpu():  # el narrador va primero: esta tanda, después
                 return ""
             try:
-                if hasattr(self.client, "unload") and self.client.model:
+                if local and hasattr(self.client, "unload") and self.client.model:
                     self.client.unload()
+                    unloaded = True
                 if "stop" in inspect.signature(self.painter).parameters:
                     self.painter(jobs, stop=self._text_wants_gpu)
                 else:
                     self.painter(jobs)
             except (OSError, ValueError) as e:
                 return f"No se pudieron pintar los retratos: {e}"
+            finally:
+                if unloaded:
+                    self._reload_text()
         return ""
+
+    def _reload_text(self) -> None:
+        """Gemma vuelve a la tarjeta en cuanto acaba la tanda, mientras el jugador lee o escribe (auditoría, 9 dic):
+        antes la cargaba la siguiente jugada, y el juez tardó 15 s en escribir 17 palabras. Si el jugador manda algo
+        mientras tanto, Ollama termina de cargar y le atiende: no se carga dos veces."""
+        if not hasattr(self.client, "load") or not self.client.model:
+            return
+
+        def load():
+            try:
+                self.client.load()
+            except OSError:
+                pass  # ya lo cargará la siguiente jugada, como antes
+        threading.Thread(target=load, daemon=True).start()

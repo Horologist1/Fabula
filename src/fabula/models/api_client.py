@@ -230,3 +230,8 @@ class AIClient:
         """Deja sitio en la tarjeta gráfica (para los retratos). Con una API no hay nada que sacar."""
         if self.remote is None:
             self.local.unload()
+
+    def load(self) -> None:
+        """Vuelve a cargar el modelo local tras los retratos. Con una API no hay nada que cargar."""
+        if self.remote is None and hasattr(self.local, "load"):
+            self.local.load()

@@ -129,13 +129,23 @@ class ImageEngine:
         self.process: subprocess.Popen | None = None
         self.lines: list[str] = []
 
+    # la tarjeta elegida la primera vez (None: aún no se sabe; "": la que salga primero vale). Se recuerda mientras
+    # Fábula está abierta: antes, con integrada y dedicada, cada tanda arrancaba el motor dos veces (auditoría, 9 dic)
+    device: str | None = None
+
     def __enter__(self) -> str:
+        if ImageEngine.device is not None:
+            self._start(ImageEngine.device or None)
+            return f"http://127.0.0.1:{PORT}"
         devices = self._start(None)
         integrated_first = devices and "uma: 1" in devices[0][1]
         dedicated = next((index for index, info in devices if "uma: 0" in info), None)
         if integrated_first and dedicated is not None:  # se reinicia viendo solo la dedicada
             self.__exit__()
             self._start(dedicated)
+            ImageEngine.device = dedicated
+        else:
+            ImageEngine.device = ""
         return f"http://127.0.0.1:{PORT}"
 
     def __exit__(self, *exc) -> None:
