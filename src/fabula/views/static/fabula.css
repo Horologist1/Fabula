@@ -810,17 +810,16 @@ header .actions button#clear.ghost.danger:hover { color: #9b2c1f; border-color: 
 .closed-card { font-style: italic; }
 
 /* --- repaso estético de la partida (Miguel, 9 dic) --- */
-:root { --gold: #9a7232; } :root[data-theme="dark"] { --gold: #e0b25a; }
 /* fichas: nada se sale por la derecha, y las pestañas en una sola fila */
 .sheets-body { grid-template-columns: minmax(0, 1fr); } .sheets-body > * { min-width: 0; }
 .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tab { white-space: nowrap; padding-inline: 3px; font-size: 0.76rem; }
 /* el relato, en letra de libro; lo que escribes tú sigue en la de la interfaz */
 #log .assistant { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-size: 1.0625rem; line-height: 1.6; }
 #log .assistant .rate { font-family: system-ui, sans-serif; }
-/* avisos en tres estilos: cartas en dorado (como la mesa de la tirada), objetos en rosa, notas en gris sin marco */
-.tarot { border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 7%, transparent); }
-.tarot p::before { color: var(--gold); }
-.tarot b, .tarot strong { color: color-mix(in srgb, var(--gold) 70%, var(--fg)); }
+/* avisos en tres estilos: cartas en morado, objetos en rosa, notas en gris sin marco (sin dorado: Miguel) */
+.tarot { border: 1px solid color-mix(in srgb, var(--alt) 45%, transparent); background: color-mix(in srgb, var(--alt) 7%, transparent); }
+.tarot p::before { color: var(--alt); }
+.tarot b, .tarot strong { color: color-mix(in srgb, var(--alt) 70%, var(--fg)); }
 .tarot.item b, .tarot.item strong { color: inherit; }
 /* bajo el relato, una sola franja: aventura y escena · objetivo · consecuencias */
 #influence { gap: 4px 16px; padding: 7px 14px; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bot) 70%, transparent); max-width: calc(860px * var(--fs, 1) - 32px); }
