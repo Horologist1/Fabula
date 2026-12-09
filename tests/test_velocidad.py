@@ -95,3 +95,51 @@ def test_la_charla_y_sin_mecanicas_no_adelantan_nada(tmp_path):
     controller.story(cid).save_setup(setup)
     assert not controller.prejudge(cid, "Tiro la puerta abajo de una patada")
     assert len(client.analyst_calls) == calls
+
+
+def _played(tmp_path, client):
+    from tests.fakes import play
+    controller, _ = make(tmp_path, client)
+    cid = controller.create().id
+    controller.start_story(cid, ARIA)
+    controller.create_world(cid)
+    play(controller, cid, "Abro la puerta")
+    return client.received[-2].content
+
+
+def test_el_narrador_local_recibe_la_guia_para_pensar(tmp_path):
+    from fabula.controllers.turn_prompt import THINK_GUIDE
+    voice = _played(tmp_path, WorldClient([analysis()] * 3))
+    assert voice.startswith("Voz de este turno") and voice.endswith(THINK_GUIDE)  # lo último antes de la acción
+
+
+def test_sin_piensa_o_con_la_ia_de_internet_no_hay_guia(tmp_path, monkeypatch):
+    from fabula.controllers.turn_prompt import THINK_GUIDE
+    remote = WorldClient([analysis()] * 3)
+    remote.remote = True
+    assert THINK_GUIDE not in _played(tmp_path / "a", remote)
+    monkeypatch.setenv("FABULA_SIN", "piensa")
+    assert THINK_GUIDE not in _played(tmp_path / "b", WorldClient([analysis()] * 3))
+
+
+def test_ollama_apunta_lo_gastado_por_hilo():
+    import threading
+    client = OllamaClient("http://x", "gemma4:e4b")
+    client.last_usage = {"contexto": 1}
+    seen = []
+    worker = threading.Thread(target=lambda: seen.append(client.last_usage))
+    worker.start()
+    worker.join()
+    assert seen == [None] and client.last_usage == {"contexto": 1}
+
+
+def test_ollama_arranca_con_dos_llamadas_a_la_vez(monkeypatch):
+    from fabula import ollama_setup
+    started = {}
+    monkeypatch.setattr(ollama_setup.subprocess, "Popen", lambda args, **kw: started.update(kw))
+    monkeypatch.delenv("OLLAMA_NUM_PARALLEL", raising=False)
+    ollama_setup.start("ollama")
+    assert started["env"]["OLLAMA_NUM_PARALLEL"] == "2"
+    monkeypatch.setenv("OLLAMA_NUM_PARALLEL", "4")  # lo que ya tenga puesto quien sabe lo que hace, manda
+    ollama_setup.start("ollama")
+    assert started["env"]["OLLAMA_NUM_PARALLEL"] == "4"

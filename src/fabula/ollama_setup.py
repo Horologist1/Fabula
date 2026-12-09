@@ -17,10 +17,16 @@ def find_ollama() -> str | None:
     return shutil.which("ollama") or (str(default) if default.is_file() else None)
 
 
+# llamadas a la vez que atiende Ollama (auditoría de velocidad, 9 dic): con dos, la revisión y el analista se hacen
+# juntas tras cada turno. Gasta algo más de memoria de la tarjeta; quien ya lo tenga puesto en Windows manda
+PARALLEL = "2"
+
+
 def start(exe: str) -> None:
     """Arranca el servidor de Ollama en segundo plano, sin ventana. Sigue vivo aunque se cierre Fábula."""
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    subprocess.Popen([exe, "serve"], creationflags=flags,
+    env = os.environ | {"OLLAMA_NUM_PARALLEL": os.environ.get("OLLAMA_NUM_PARALLEL") or PARALLEL}
+    subprocess.Popen([exe, "serve"], creationflags=flags, env=env,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

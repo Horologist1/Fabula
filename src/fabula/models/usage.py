@@ -2,10 +2,12 @@
 escribe), por tipo de llamada. Se guardan las últimas KEPT de cada tipo en consumo.json, en la carpeta de la partida,
 y la pestaña «Narrador» enseña la media."""
 import json
+import threading
 from pathlib import Path
 from fabula.models import files
 
 KEPT = 20
+_LOCK = threading.Lock()  # la revisión y el analista apuntan a la vez: que no se pisen
 NAMES = {"narrador": "Narrador", "arbitro": "Árbitro", "juez": "Juez de hechos", "analista": "Analista", "revision": "Revisión del texto", "nota": "Nota al narrador",
          "resumen": "Resumen", "repaso": "Repaso entre partes", "parte": "Preparar lo que viene", "pista": "Pista"}
 
@@ -20,6 +22,11 @@ def load(path: Path) -> dict[str, list[dict]]:
 
 def record(path: Path, kind: str, seconds: float, usage: dict | None) -> None:
     """Apunta una llamada. `usage`: {"contexto", "respuesta"} en tokens, si el cliente lo sabe."""
+    with _LOCK:
+        _record(path, kind, seconds, usage)
+
+
+def _record(path: Path, kind: str, seconds: float, usage: dict | None) -> None:
     data = load(path)
     entry = {"segundos": round(seconds, 1)} | {k: v for k, v in (usage or {}).items()
                                                  if isinstance(v, (int, float)) and not isinstance(v, bool)}

@@ -328,6 +328,12 @@ def fixed_places(world: dict | None, visited: list[str]) -> list[str]:
     return list(dict.fromkeys(n for n in names if n))[:MAX_PLACES]
 
 
+# Guía para pensar (auditoría de velocidad, 9 dic): «piensa» sigue siempre encendido con Gemma, pero sin guía se iba
+# por las ramas. Así piensa menos y en lo que da coherencia: lo que hizo el jugador, quién está, lo pendiente y el cierre.
+THINK_GUIDE = ("Antes de escribir, piensa poco y en orden, en unas líneas y sin borradores del texto: 1) qué ha hecho "
+               "o dicho el jugador; 2) quién está en escena y con qué género; 3) qué quedó en el aire en tu turno "
+               "anterior; 4) qué cambia ahora y cómo cierras. Después escribe el turno de una vez.")
+
 class TurnPrompt:
     """Arma los mensajes del narrador. Necesita de quien la herede: self.rng (azar) y self.used_names."""
 
@@ -378,7 +384,14 @@ class TurnPrompt:
                                 " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
                                 self._length(setup, state, pulse, text), setup.get("intensidad") == "intensa"):
             tail.append(Message("system", voice))
+        if self._thinks() and tail:  # el narrador local piensa antes de escribir: que piense poco y en lo que importa
+            tail[-1] = Message("system", tail[-1].content + "\n\n" + THINK_GUIDE)  # con la voz, lo último que lee
         return extra, tail, pulse, event
+
+    def _thinks(self) -> bool:
+        """Si el narrador de este turno piensa antes de escribir: Gemma en el ordenador con «piensa» (llm_client)."""
+        client = getattr(self, "client", None)
+        return layers.on("piensa") and client is not None and not getattr(client, "remote", None)
 
     def _length(self, setup: dict, state: dict, pulse: str, text: str) -> str:
         """Corta para una réplica rápida (rol, o una frase breve del jugador); larga en los grandes momentos y al

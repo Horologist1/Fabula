@@ -1070,16 +1070,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             narration = turns[-1].content
             label = f"Turno {story.load_state().get('turno', 0) + 1}"
             before = turns[-3].content if len(turns) >= 3 and turns[-3].role == "assistant" else ""
-            if getattr(self.client, "remote", None):
-                # con una IA de internet, la revisión y el analista van a la vez (Miguel, 7 dic): el turno queda listo
-                # unos segundos antes. El analista lee el turno sin los arreglos (cambian palabras sueltas)
-                with ThreadPoolExecutor(1) as pool:
-                    revised = pool.submit(self._revise, conversation_id, story, narration, label, turns[-2].content, before)
-                    result = self._update_story(conversation_id, story, turns[-2].content, narration, len(turns))
-                    fixed = revised.result()
-            else:  # con Ollama, la tarjeta hace una cosa cada vez: primero se arregla y el analista lee lo arreglado
-                fixed = self._revise(conversation_id, story, narration, label, turns[-2].content, before)
-                result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
+            # la revisión y el analista van a la vez (Miguel, 7 dic con la IA de internet; 9 dic también con Ollama, que
+            # arranca con dos llamadas a la vez: ollama_setup.PARALLEL). El analista lee el turno sin los arreglos
+            # (cambian palabras sueltas). Con un Ollama de una sola llamada, la segunda espera: tarda lo mismo que antes
+            with ThreadPoolExecutor(1) as pool:
+                revised = pool.submit(self._revise, conversation_id, story, narration, label, turns[-2].content, before)
+                result = self._update_story(conversation_id, story, turns[-2].content, narration, len(turns))
+                fixed = revised.result()
             if fixed != narration:  # la página cambia el turno por el corregido
                 result["corregido"] = fixed
         # el resumen de los turnos viejos, sin que el jugador lo espere (auditoría, 9 dic): mientras escribe

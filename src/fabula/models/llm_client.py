@@ -1,4 +1,5 @@
 import json
+import threading
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import asdict
@@ -26,6 +27,16 @@ class OllamaClient:
         self.url = self.base_url + "/api/chat"
         self.model = model
         self.context_tokens = context_tokens
+        self._usage = threading.local()  # cada hilo, lo suyo: la revisión y el analista van a la vez (chat.analyze_last)
+
+    @property
+    def last_usage(self) -> dict | None:
+        """Lo que gastó la última llamada de este hilo (usage.py)."""
+        return getattr(self._usage, "value", None)
+
+    @last_usage.setter
+    def last_usage(self, value: dict | None) -> None:
+        self._usage.value = value
 
     def installed_models(self) -> list[str]:
         """Modelos descargados en Ollama. Lanza OSError si Ollama no está encendido."""
