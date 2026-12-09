@@ -461,7 +461,8 @@ NO_DEATH = "El protagonista no muere."
 
 def can_die(setup: dict) -> bool:
     """Si el protagonista puede morir: lo ha marcado, juega con mecánicas y la intensidad no es suave (Miguel)."""
-    return setup.get("muerte") == "sí" and setup.get("mecanicas") != "no" and setup.get("intensidad") != "suave"
+    return (setup.get("muerte") == "sí" and setup.get("mecanicas") != "no" and setup.get("intensidad") != "suave"
+            and not is_minor(setup))  # con protagonista menor, nunca (Miguel, 9 dic)
 
 
 def intensities(setup: dict, turn: bool = True) -> dict[str, str]:

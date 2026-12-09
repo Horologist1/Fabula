@@ -2223,7 +2223,28 @@ def test_cambiar_tu_edad_adulta_no_rehace_el_mundo():
     assert new["mundo"] is setup["mundo"] and new["edad"] == "35 a 40 años"
     assert new["edades_rostros"] == {"rostro_acecho": "35 a 40 años", "rostro_cambia": "60 a 70 años",
                                      "rostro_aprovecha": "30 a 35 años"}
-    assert ChatController._set_age(setup, "14 a 17 años") == setup  # a menor: pide otro mundo
+    minor = ChatController._set_age(setup | {"romance": "sí", "intensidad": "intensa"}, "14 a 17 años")
+    assert minor["mundo"] is setup["mundo"] and minor["romance"] == "no" and minor["intensidad"] == "media"
     low = ChatController._set_age(setup, "18 a 20 años")["edades_rostros"]
     assert "14 a 17 años" not in low.values()  # los rostros nunca bajan de adultos
+
+
+def test_pasar_a_menor_quita_el_romance_y_la_muerte_sin_otro_mundo(tmp_path):
+    """Miguel, 9 dic: «¿no puede simplemente quitar el love interest y la posibilidad de morirse?»"""
+    from fabula.models.characters import ROLE
+    from fabula.models.world import can_die, ROMANCE_ROLE
+    client = WorldClient([])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"muerte": "sí", "intensidad": "media", "edad": "25 a 30 años"})
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    world = story.load_setup()["mundo"]
+    assert any(r.endswith(ROMANCE_ROLE[1]) for r in world["rostros"])
+    assert controller.save_protagonist(conv.id, "Aria", "ella", "", "14 a 17 años")
+    setup = story.load_setup()
+    assert setup["mundo"]["nombre"] == world["nombre"] and setup["edad"] == "14 a 17 años"  # el mismo mundo
+    assert not any(r.endswith(ROMANCE_ROLE[1]) for r in setup["mundo"]["rostros"]) and setup["romance"] == "no"
+    assert not any(c.sections.get(ROLE, "").endswith(ROMANCE_ROLE[1]) for c in story.characters.all())
+    assert not can_die(setup)
 

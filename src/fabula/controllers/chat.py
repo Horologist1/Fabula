@@ -159,21 +159,46 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if not current or not current.get("mundo") or self.store.get(conversation_id) is None:
             return False
         new = current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}
-        if setup.get("edad"):  # tu edad, sin otro mundo si no pasas de menor a adulto o al revés (_set_age)
+        if setup.get("edad"):  # tu edad, sin otro mundo (_set_age)
             new = self._set_age(new, setup["edad"])
+            self._minor_cast(story, new)
         story.save_setup(minor_safe(new))
         return True
 
     @staticmethod
     def _set_age(setup: dict, age: str) -> dict:
         """Tu edad nueva sin rehacer el mundo (Miguel, 9 dic): solo cambia lo que depende de ella, las franjas de los
-        rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasa de menor a adulto
-        o al revés, no se cambia: el mundo se hizo para uno u otro y eso pide otro mundo."""
+        rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasas a 14-17 años,
+        minor_safe quita el romance, la obsesión, lo oscuro, lo intenso y la muerte; _minor_cast, el interés romántico."""
         age = " ".join(str(age).split())
-        if not age or age == setup.get("edad") or is_minor({"edad": age}) != is_minor(setup):
+        if not age or age == setup.get("edad"):
             return setup
         faces = shift_face_ages(setup.get("edades_rostros") or {}, setup.get("edad", ""), age)
-        return setup | {"edad": age} | ({"edades_rostros": faces} if faces else {})
+        return minor_safe(setup | {"edad": age} | ({"edades_rostros": faces} if faces else {}))
+
+    @staticmethod
+    def _minor_cast(story, setup: dict) -> None:
+        """Con protagonista menor, nadie es su interés romántico ni le pretende: se quita del papel de los rostros (en
+        el mundo y en sus fichas) y de la partida (pretendientes, obsesivos)."""
+        if not is_minor(setup):
+            return
+        loved = ROMANCE_ROLE[1]
+
+        def plain(role: str) -> str:  # «… y interés romántico» → «…»; solo «interés romántico» → una amistad
+            role = role.rstrip()
+            if role.endswith(" y " + loved):
+                return role[:-len(" y " + loved)]
+            return role[:-len(loved)] + "una amistad cercana" if role.endswith(loved) else role
+        world = setup.get("mundo") or {}
+        world["rostros"] = [plain(r) for r in world.get("rostros", [])]
+        for c in story.characters.all():
+            role = c.sections.get(ROLE, "")
+            if plain(role) != role:
+                c.sections[ROLE] = plain(role)
+                story.characters.save(c)
+        state = story.load_state()
+        if any(state.get(k) for k in ("pretendientes", "obsesivos", "insistencia")):
+            story.save_state({k: v for k, v in state.items() if k not in ("pretendientes", "obsesivos", "insistencia")})
 
     VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
 
@@ -201,7 +226,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        setup = self._set_age(setup, age)  # solo entre edades adultas (o menores): el mundo no cambia
+        setup = self._set_age(setup, age)  # el mundo no cambia; con 14-17 años, sin romance ni muerte
+        self._minor_cast(story, setup)
         setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
                   "personalidad": persona.clean(personality),
                   "criatura": creature if creature in creatures.CREATURES else ""}  # o humano (Miguel, 9 dic)

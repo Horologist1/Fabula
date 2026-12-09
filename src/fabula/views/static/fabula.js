@@ -608,9 +608,11 @@ storyForm.addEventListener("submit", async (e) => {
   // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
   if (lastWorld && currentId !== null) {
     const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
-    // la edad, sin otro mundo salvo que pases de menor a adulto o al revés (Miguel, 9 dic)
-    const ageSoft = (setup.edad === MINOR_AGE) === (lastSetup.edad === MINOR_AGE);
-    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k) && !(k === "edad" && ageSoft));
+    // la edad, sin otro mundo (Miguel, 9 dic): lo que cambia solo por tener 14 a 17 años (romance, intensa…) tampoco
+    const before = minorSafe({ ...lastSetup, edad: setup.edad });
+    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k) && k !== "edad"
+      && !(ROMANCE_KEYS.concat(["generos", "registro", "intensidad"]).includes(k)
+           && JSON.stringify(setup[k]) === JSON.stringify(before[k])));
     if (!worldChanges.length) {
       if (changed.length) {
         try { await api("PUT", "/conversations/" + currentId + "/ajustes", setup); }
@@ -1497,19 +1499,25 @@ function playerSoFar() {
 
 // La edad en «Tu personaje» (Miguel, 9 dic): de adulto, se cambia aquí y el mundo se queda (solo se mueven las edades
 // de los rostros); pasar a menor o dejar de serlo pide otro mundo, y eso se dice junto a la opción
+// (Miguel, 9 dic: también a menor y vuelta, sin otro mundo: con 14 a 17 años se quitan el romance y la muerte)
 const MINOR_AGE = "14 a 17 años";
+const ROMANCE_KEYS = ["romance", "interes", "interes_pronombres", "obsesion", "pretendientes", "pretendientes_quien"];
+function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 14 a 17 años
+  if (s.edad !== MINOR_AGE) return s;
+  return { ...s, romance: "no", interes: "", interes_pronombres: "", obsesion: "nunca", pretendientes: "no", pretendientes_quien: "",
+           generos: (s.generos || []).filter((g) => !/romance|romántic|dark|erótic|sensual|sexo|sexual|gore/i.test(g)),
+           registro: s.registro === "oscuro" ? "drama" : s.registro, intensidad: s.intensidad === "intensa" ? "media" : s.intensidad };
+}
 function showPcAge() {
-  const box = inWorld("pcAge"), note = inWorld("pcAgeNote"), minor = (lastSetup.edad || box.value) === MINOR_AGE;
-  box.disabled = minor;
-  [...box.options].forEach((o) => { o.disabled = !minor && o.value === MINOR_AGE; });
-  note.hidden = false;
-  note.textContent = minor
-    ? "Con 14 a 17 años, el mundo está hecho para un menor: para cambiar la edad, vuelve a «Tu historia» (se crea otro mundo)."
-    : "Puedes cambiarla sin otro mundo. Para tener 14 a 17 años, vuelve a «Tu historia» (se crea otro mundo).";
+  const note = inWorld("pcAgeNote");
+  note.hidden = inWorld("pcAge").value !== MINOR_AGE;
+  note.textContent = "Con 14 a 17 años, la historia es para todos los públicos: sin romance, sin contenido intenso y tu "
+    + "personaje no puede morir. El mundo se queda.";
 }
 inWorld("pcAge").addEventListener("change", () => {
-  lastSetup.edad = inWorld("pcAge").value;  // que no vuelva la del formulario
-  if ($("age")) $("age").value = lastSetup.edad;
+  lastSetup = minorSafe({ ...lastSetup, edad: inWorld("pcAge").value });  // que no vuelva la del formulario
+  if ($("age")) { $("age").value = lastSetup.edad; showAges(); }
+  showPcAge();
 });
 
 async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
