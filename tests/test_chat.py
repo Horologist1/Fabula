@@ -1496,7 +1496,8 @@ def test_cambiar_el_narrador_o_los_retratos_no_borra_el_mundo(tmp_path):
     controller, _ = make(tmp_path, client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
-    assert not controller.update_settings(conv.id, {"narrador": "noir"})  # sin mundo, no hay nada que conservar
+    assert controller.update_settings(conv.id, {"narrador": "noir"})  # sin mundo también: se conserva la base
+    assert not controller.update_settings(99, {"narrador": "noir"})
     controller.create_world(conv.id)
     world = controller.story(conv.id).load_setup()["mundo"]
     faces = len(controller.story(conv.id).characters.all())

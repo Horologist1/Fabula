@@ -912,14 +912,21 @@ Muchos cambios de estos días se hicieron en paralelo y solo quedaron en los men
 corto de dónde vive cada cosa; el porqué de cada una está en el docstring de su módulo y en su commit.
 
 ### Crear la partida
-- **Pasos del creador:** Tu historia → Tu mundo → Tu personaje → Antes de empezar (`static/index.html`, `fabula.js`).
-  La tirada es obligatoria para pasar al mundo.
+- **Pasos del creador:** Tu historia → Tu personaje → Tu mundo → Antes de empezar (`static/index.html`, `fabula.js`).
+  La tirada es obligatoria para seguir. Desde el 9 dic el personaje va ANTES que el mundo (el mundo le daba un oficio
+  y luego el jugador escribía otro): al salir del formulario, `POST /base` (`ChatController.prepare_base`) decide la
+  trama, los papeles, el arranque y, con `premise.base`, la idea central, el nombre del mundo y su estilo de nombres
+  (`base.json`), sin nada del protagonista. Se ve arriba de «Tu personaje» («Otra idea» la repite) y los nombres
+  sugeridos ya suenan a ella. Después, `POST /world` crea el mundo con tu personaje (edad, quién eres, tu pasado,
+  pronombres) y esa base; el mundo ya no propone frases ni aptitudes. Cambiar la edad, cómo es o tus frases con el
+  mundo hecho lo borra (`_save_player_setup`); el nombre, la carta, el aspecto y los puntos, no.
 - **Narrador y prosa:** cinco voces (`narrator_prompt.NARRATOR_STYLES`: clásico, noir, bardo, acogedor, romántico;
   el cronista se quitó el 9 dic por parecerse al clásico, y sus partidas siguen con el clásico) y su prosa fija (`STYLE_PROSE` → `PROSE_LEVELS`: noir directa, bardo elaborada, romántico contenida, el resto equilibrada; desde el 9 dic no se elige aparte). Cada voz = vocabulario, tono y tiempo verbal (el bardo, en
   pasado; el resto, en presente). Se pueden cambiar en mitad de la partida (pestaña «Ajustes», `PUT /ajustes`).
 - **Intensidad** (`world.intensities`, `can_die`): suave sin violencia ni sexo explícitos y sin muerte del PJ; media,
   violencia sin recrearse y fundido en negro; intensa, explícita (solo adultos, nunca con «Sin romance» ni menores).
-- **Idea central** (`premise.py`): antes del mundo, una llamada corta convierte lo elegido en una idea coherente.
+- **Idea central** (`premise.py`): antes de «Tu personaje», una llamada corta convierte lo elegido en una idea
+  coherente (con el nombre del mundo y su estilo de nombres, `premise.base`).
 - **Tramas y sus tipos** (`plot_types.py`, `plot_types_more.py`, `romance.py`): cada trama tiene varios tipos con su
   meta; como mucho 2 tramas (la segunda tiñe). Arranque sorteado (`starts.py`). Supervivencia con provisiones
   (`supplies.py`).
@@ -928,7 +935,7 @@ corto de dónde vive cada cosa; el porqué de cada una está en el docstring de 
   que puedes usar, no una trama. Se pueden marcar elementos o escribir uno propio (`elements.OWN`).
 - **Esqueleto de la aventura** (`spine.py`): hitos, la respuesta del secreto, cómo lograr el final, objetos y lazos,
   escritos una vez al empezar.
-- **Tu personaje:** carta de personalidad obligatoria (`persona.py`), «Quién eres / Tu pasado / Qué quieres» con
+- **Tu personaje:** carta de personalidad obligatoria (`persona.py`), «Quién eres / Tu pasado» con
   ideas por tono (`ideas.DEFINER_TONES`), edad en franjas (`world.AGE_BANDS`; de 14 a 17, sin romance).
 - **Romance:** el interés romántico es siempre uno de los tres rostros, de tu franja de edad y del género pedido
   (`world.respect_romance_gender`, `respect_romance_age`); «Otros intereses románticos» (`suitors.py`).

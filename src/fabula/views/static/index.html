@@ -249,7 +249,7 @@
       </div>
     </section>
     <!-- siempre a la vista (Miguel, 7 dic: «no debería aparecer oculta»), con lo que significa y hace cada carta -->
-    <button id="storyGo">Crear mundo</button>
+    <button id="storyGo">Seguir</button>
   </form>
   <div id="worldCard" class="msg assistant story" hidden>
     <nav class="story-nav" id="worldNav" aria-label="Pasos para crear la partida"></nav>
@@ -260,15 +260,20 @@
     </div>
     <section class="step-box" id="pcStep" hidden>
       <h3 class="step">Tu personaje</h3>
+      <!-- el primer repaso (Miguel, 9 dic): de qué va y cómo se llama el mundo, antes de crear tu personaje;
+           el mundo entero se crea después, con él -->
+      <section class="sheet-box" id="pcBase">
+        <h4>Tu mundo</h4>
+        <div id="pcBaseText"></div>
+        <div class="name-roll"><button type="button" class="ghost" id="baseAgain">Otra idea</button></div>
+      </section>
       <!-- paneles numerados como el resto del creador (Miguel, 7 dic): lo básico, tu forma de ser, tu ficha, tu retrato -->
       <section class="sheet-box" id="pcBasics">
         <h4>Lo básico</h4>
-        <!-- de dónde parte (world "partida"): para que tu personaje encaje con cómo empieza la historia -->
-        <p class="wv-hint" id="pcStart" hidden></p>
         <div class="row">
           <label><span>Nombre de tu personaje</span><input type="text" id="pcName" maxlength="60" autocomplete="off"></label>
           <label><span>Pronombres</span><select id="pcPron"><option>ella</option><option>él</option><option>elle</option></select></label>
-          <label><span>Edad</span><select id="pcAge" title="Puedes cambiarla: el mundo se queda"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
+          <label><span>Edad</span><select id="pcAge"><option>14 a 17 años</option><option>18 a 20 años</option><option>20 a 25 años</option><option selected>25 a 30 años</option><option>30 a 35 años</option><option>35 a 40 años</option><option>40 a 50 años</option><option>50 a 60 años</option><option>60 a 70 años</option><option>más de 70 años</option></select></label>
         </div>
         <small id="pcAgeNote" class="age-note" hidden></small>
         <div class="name-roll">

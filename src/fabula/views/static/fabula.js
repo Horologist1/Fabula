@@ -134,7 +134,9 @@ storyForm.querySelectorAll("legend > small, label.check span > small").forEach((
 });
 // Los pasos para crear la partida, numerados, con el actual señalado y los anteriores hechos.
 // `go(n)`: qué pasa al pulsar el paso n (null: ese paso no se puede pulsar desde aquí)
-const CREATE_STEPS = ["Tu historia", "Tu mundo", "Tu personaje", "Antes de empezar"];  // nombres de Miguel, 7 dic
+// nombres de Miguel, 7 dic; tu personaje antes que el mundo (Miguel, 9 dic: el mundo te daba un oficio y luego
+// escribías otro): el mundo se crea ya con él
+const CREATE_STEPS = ["Tu historia", "Tu personaje", "Tu mundo", "Antes de empezar"];
 function showSteps(nav, current, go) {
   const ol = el("ol");
   CREATE_STEPS.forEach((name, n) => {
@@ -226,10 +228,10 @@ function showAges() {
   block("intensity", ["intensa"]);
   showIntensity();
   limitGenres();
-  // en «Tu personaje» la edad se cambia sin otro mundo entre edades adultas (Miguel, 9 dic): ver showPcAge
+  // en «Tu personaje» también se puede cambiar, antes de crear el mundo (showPcAge)
 }
 $("age").addEventListener("change", showAges);
-// La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
+// La tirada de tu historia, al final del formulario, justo antes de «Seguir»: 3, 5 o 10 cartas según la duración,
 // una por misión (Miguel). Las cartas viajan con lo demás que elijas y el mundo sale de ellas (models/omens.py)
 let formStory = {}, formSpread = [], formSlots = [], lastStory = null;
 $("storyAgain").onclick = () => drawStory();
@@ -581,7 +583,7 @@ function showStorySetup(keepAnswers = false) {
   log.replaceChildren(storyForm);  // el formulario va dentro del chat, como el primer mensaje del narrador
   document.body.classList.add("creating");  // mientras se crea, nada de fichas ni retratos de otras partidas
   // con el mundo ya creado, avanzar es seguir (si cambias algo que le toca, se pregunta antes de rehacerlo)
-  $("storyGo").textContent = keepAnswers && lastWorld ? "Continuar" : "Crear mundo";
+  $("storyGo").textContent = keepAnswers && lastBase ? "Continuar" : "Seguir";
   if (!keepAnswers) {
     storyForm.reset();
     genreOrder = [];
@@ -671,11 +673,11 @@ storyForm.addEventListener("submit", async (e) => {
   }
   // Vuelves del mundo: lo que no le toca (narrador, retratos…) se guarda sin crear otro; lo que sí le toca
   // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
-  if (lastWorld && currentId !== null) {
+  if ((lastWorld || lastBase) && currentId !== null) {
     const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
     // la edad, sin otro mundo (Miguel, 9 dic): lo que cambia solo por tener 14 a 17 años (romance, intensa…) tampoco
     const before = minorSafe({ ...lastSetup, edad: setup.edad });
-    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k) && k !== "edad"
+    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k)
       && !(ROMANCE_KEYS.concat(["generos", "registro", "intensidad"]).includes(k)
            && JSON.stringify(setup[k]) === JSON.stringify(before[k])));
     if (!worldChanges.length) {
@@ -683,7 +685,6 @@ storyForm.addEventListener("submit", async (e) => {
         try { await api("PUT", "/conversations/" + currentId + "/ajustes", setup); }
         catch (err) { return alert("No se pudieron guardar los cambios (" + err.message + ")."); }
         lastSetup = setup;
-        if (changed.includes("edad")) inWorld("pcAge").value = setup.edad;
         portraitsOn = $("portraits").checked && imagesReady;
         if (changed.includes("imagenes")) {
           paintPortraits();
@@ -692,7 +693,7 @@ storyForm.addEventListener("submit", async (e) => {
       }
       storyForm.remove();
       log.replaceChildren(worldCard);
-      return showPhase("mundo");
+      return showPhase("personaje");
     }
     if (!confirm("Has realizado cambios: se va a regenerar el mundo.")) return restoreForm();  // cancelar: como estaba
   }
@@ -713,9 +714,53 @@ storyForm.addEventListener("submit", async (e) => {
   storyForm.remove();
   log.replaceChildren(worldCard);
   worldCard.hidden = false;
-  showPhase("mundo");
-  await createWorld();
+  lastWorld = ""; lastBase = null;  // la historia ha cambiado: primero el repaso, luego tu personaje y el mundo
+  showPhase("personaje");
+  await prepareBase();
 });
+
+// El primer repaso (Miguel, 9 dic: «input del mundo, check, nombres, input del PJ, hacemos la historia»): de qué va y
+// cómo se llama el mundo, arriba de «Tu personaje». Así los nombres sugeridos ya suenan a él
+let lastBase = null;
+async function prepareBase() {
+  const id = currentId, box = inWorld("pcBaseText"), again = inWorld("baseAgain"), go = inWorld("worldGo");
+  const started = Date.now(), text = el("p"), bar = el("progress");
+  box.replaceChildren(text, bar);
+  again.disabled = go.disabled = true;
+  const tick = () => { text.textContent = "Preparando tu historia… (" + Math.floor((Date.now() - started) / 1000) + " s)"; };
+  tick();
+  const timer = setInterval(tick, 1000);
+  try {
+    const result = await (await api("POST", "/conversations/" + id + "/base")).json();
+    if (currentId !== id) return;
+    if (result.error) throw new Error(result.error);
+    showBase(result.base);
+  } catch (err) {
+    if (currentId !== id) return;
+    lastBase = null;
+    box.replaceChildren(el("p", null, "No se pudo preparar la historia (" + err.message + "). Pulsa «Otra idea» para "
+                                      + "intentarlo otra vez, o sigue: el mundo se preparará al crearlo."));
+  } finally {
+    clearInterval(timer);
+    if (currentId === id) again.disabled = go.disabled = false;
+  }
+}
+function showBase(base) {
+  lastBase = base?.nombre ? base : null;
+  const box = inWorld("pcBaseText");
+  if (!lastBase) return box.replaceChildren();
+  const p = el("p");
+  p.append(el("b", null, base.nombre), base.para_ti ? ". " + base.para_ti : "");
+  box.replaceChildren(p, el("small", "hint", "Crea tu personaje para este mundo: los rostros, la misión y cómo "
+                                               + "empiezas se escriben después, a partir de él."));
+}
+inWorld("baseAgain").onclick = () => {
+  if (lastWorld && !confirm("Con otra idea se va a crear otro mundo.")) return;
+  lastWorld = "";
+  inWorld("nameOptions").replaceChildren();
+  inWorld("nameRoll").textContent = "Sugerir nombres";
+  prepareBase();
+};
 
 // lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS)
 const SOFT_SETTINGS = ["narrador", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
@@ -1291,8 +1336,7 @@ function spoiler(text) {
 async function createWorld() {
   const buttons = [inWorld("worldBack"), inWorld("worldAgain"), inWorld("worldGo")];
   buttons.forEach((b) => { b.disabled = true; });
-  inWorld("worldSpread").hidden = true;
-  inWorld("playerSheet").hidden = inWorld("pcLooks").hidden = inWorld("worldFaces").hidden = true;
+  inWorld("worldSpread").hidden = inWorld("worldFaces").hidden = true;
   const timer = showWorldProgress(), id = currentId, setupNow = lastSetup;
   try {
     const request = api("POST", "/conversations/" + id + "/world").then((r) => r.json());
@@ -1322,16 +1366,13 @@ function applyWorld(result) {
     lastWorld = result.world || "";
     lastStart = result.mundo?.comienzo || "";
     lastPartida = up1(result.mundo?.partida || "");
-    inWorld("pcStart").textContent = lastPartida && "De dónde partes: " + lastPartida;
-    inWorld("pcStart").hidden = !lastPartida;
     if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
-    pcAgeShown();  // la edad del formulario manda en «Tu personaje»
     if (result.world) {
+      lastWorldKey = worldKey();  // el personaje con el que se creó: si cambia, hace falta otro
       lastSpread = result.tirada || [];
       lastStory = result.historia || null;
-      showPlayerSheet(result.ficha);
       portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
       if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
     }
@@ -1350,12 +1391,15 @@ function showCreatedWorld(id) {  // vuelves a una partida cuyo mundo se creó mi
   applyWorld(cached.result);
 }
 
-inWorld("worldAgain").onclick = async () => {
-  try { await savePlayerSheet(); } catch { /* sin guardar, el mundo nuevo propone tu personaje de cero */ }
-  createWorld();
-};
-// Crear partida en cuatro pasos: el formulario (narrador e historia) → el mundo → tu personaje → el resumen
-let phase = "mundo", lastSetup = {}, lastWorld = "", lastStart = "", lastPartida = "";
+inWorld("worldAgain").onclick = () => createWorld();
+// Crear partida en cuatro pasos: el formulario (narrador e historia) → tu personaje → el mundo → el resumen
+let phase = "personaje", lastSetup = {}, lastWorld = "", lastStart = "", lastPartida = "", lastWorldKey = "";
+// lo de tu personaje que el mundo usa (como ChatController.WORLD_PLAYER_KEYS): si cambia, hace falta otro mundo
+function worldKey() {
+  const val = (k) => inWorld("pcStep").querySelector('[data-definer="' + k + '"]')?.value.trim() || "";
+  return JSON.stringify([inWorld("pcPron").value, inWorld("pcAge").value, inWorld("pcWho").value.trim(),
+                         val("eres"), val("pesa")]);
+}
 function showPhase(next) {
   phase = next;
   inWorld("worldStep").hidden = next !== "mundo";
@@ -1364,18 +1408,19 @@ function showPhase(next) {
   if (!$("presetPanel").hidden) showPresetPanel();
   inWorld("recapStep").hidden = next !== "resumen";
   inWorld("worldAgain").hidden = next !== "mundo";
-  inWorld("worldBack").textContent = { mundo: "Cambiar mundo", personaje: "Volver al mundo", resumen: "Cambiar personaje" }[next];
-  inWorld("worldBack").title = next === "mundo" ? "Vuelve a tus opciones (narrador, historia…) para cambiarlas" : "";
-  inWorld("worldAgain").title = "Otro mundo distinto, con las mismas opciones";
-  inWorld("worldGo").title = next === "mundo" ? "Te quedas con este mundo y pasas a crear tu personaje" : "";
-  inWorld("worldGo").textContent = { mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", personaje: "Ver resumen",
-                                     resumen: "Empezar historia" }[next];
+  inWorld("worldBack").textContent = { personaje: "Cambiar historia", mundo: "Cambiar personaje", resumen: "Volver al mundo" }[next];
+  inWorld("worldBack").title = next === "personaje" ? "Vuelve a tus opciones (narrador, historia…) para cambiarlas" : "";
+  inWorld("worldAgain").title = "Otro mundo distinto, con la misma historia y el mismo personaje";
+  inWorld("worldGo").title = next === "personaje" ? "El mundo se crea con tu personaje" : "";
+  inWorld("worldGo").textContent = { personaje: lastWorld ? "Ver mundo" : "Crear mundo",
+                                     mundo: lastWorld ? "Aceptar mundo" : "Seguir sin mundo", resumen: "Empezar historia" }[next];
   inWorld("worldGo").disabled = false;
-  const at = { mundo: 1, personaje: 2, resumen: 3 }[next];
+  const at = { personaje: 1, mundo: 2, resumen: 3 }[next];
   showSteps(inWorld("worldNav"), at, (n) => n === 0 ? () => { worldCard.remove(); showStorySetup(true); }
-                                      : n === 1 && at > 1 ? () => showPhase("mundo")
-                                      : n === 2 && at > 2 ? () => showPhase("personaje") : null);
+                                      : n === 1 && at > 1 ? () => showPhase("personaje")
+                                      : n === 2 && at > 2 ? () => showPhase("mundo") : null);
   if (next === "personaje") {
+    if (!inWorld("playerSheet").children.length) loadPlayerSheet();  // la primera vez; al volver, como la dejaste
     // pintar tu retrato, solo si marcaste «Con retratos» al principio (Miguel); poner una imagen tuya, siempre
     const paints = lastSetup.imagenes === "sí";
     inWorld("pcPaint").hidden = !paints;
@@ -1492,7 +1537,7 @@ async function rollDefiner(key, button) {
   }
 }
 
-async function proposeLooks(button) {  // la IA escribe tu aspecto según el mundo y tu ficha; queda como referencia
+async function proposeLooks(button) {  // la IA escribe tu aspecto según la ambientación; queda como referencia
   if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
   button.disabled = true;
   button.textContent = "Escribiendo…";
@@ -1583,9 +1628,7 @@ function playerSoFar() {
   return pc;
 }
 
-// La edad en «Tu personaje» (Miguel, 9 dic): de adulto, se cambia aquí y el mundo se queda (solo se mueven las edades
-// de los rostros); pasar a menor o dejar de serlo pide otro mundo, y eso se dice junto a la opción
-// (Miguel, 9 dic: también a menor y vuelta, sin otro mundo: con 14 a 17 años se quitan el romance y la muerte)
+// La edad en «Tu personaje»: se decide aquí, antes que el mundo, que ya se crea con ella (nada que reajustar luego)
 const MINOR_AGE = "14 a 17 años";
 const ROMANCE_KEYS = ["romance", "interes", "interes_pronombres", "obsesion", "pretendientes", "pretendientes_quien"];
 function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 14 a 17 años (el romance se queda)
@@ -1595,61 +1638,54 @@ function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 1
            trama_matiz: /dark|erótic|sensual|sexo|sexual|gore/i.test(s.trama_matiz || "") ? "" : s.trama_matiz,
            registro: s.registro === "oscuro" ? "drama" : s.registro, intensidad: s.intensidad === "intensa" ? "media" : s.intensidad };
 }
-// como ChatController._set_age: tu interés romántico y quien era de tu edad pasan contigo a tu franja nueva
-// (Miguel, 9 dic). pcAgeBase: lo guardado al entrar en «Tu personaje»
-let pcAgeBase = {};
-function ageSwitch(base, edad) {
-  const crossed = isMinor(base.edad) !== isMinor(edad);
-  return minorSafe({ ...base, edad, ...(crossed ? { pretendientes: "no", pretendientes_quien: "" } : {}) });
-}
 function pcAgeShown() {  // al entrar en «Tu personaje»: la edad de la partida
   if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;
-  pcAgeBase = { ...lastSetup };
   showPcAge();
 }
 function showPcAge() {
   const note = inWorld("pcAgeNote"), age = inWorld("pcAge").value;
-  const moved = pcAgeBase.edad && age !== pcAgeBase.edad;
-  const loved = pcAgeBase.romance && pcAgeBase.romance !== "no";
-  note.hidden = age !== MINOR_AGE && !moved;
-  note.textContent = (age === MINOR_AGE ? "Con 14 a 17 años, la historia es para todos los públicos: sin contenido "
-    + "intenso y tu personaje no puede morir; el romance, inocente y solo con alguien de tu edad. " : "")
-    + (moved ? (loved ? "Tu interés romántico y quien era de tu edad pasan a tu edad nueva. "
-                      : "Quien era de tu edad pasa a tu edad nueva. ") : "")
-    + "El mundo se queda.";
+  note.hidden = age !== MINOR_AGE;
+  note.textContent = "Con 14 a 17 años, la historia es para todos los públicos: sin contenido intenso y tu personaje "
+    + "no puede morir; el romance, inocente y solo con alguien de tu edad.";
 }
 inWorld("pcAge").addEventListener("change", () => {
-  lastSetup = ageSwitch(pcAgeBase, inWorld("pcAge").value);  // que no vuelva la del formulario
+  lastSetup = minorSafe({ ...lastSetup, edad: inWorld("pcAge").value });  // que no vuelva la del formulario
   if ($("age")) { $("age").value = lastSetup.edad; showAges(); }
   showPcAge();
 });
 
-async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
+async function savePlayer() {  // nombre, pronombres, edad, cómo es y tu ficha (no hace falta mundo: va antes)
   const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
                edad: inWorld("pcAge").value, personalidad: pcPersona };
-  if (lastWorld) {
-    await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
-    await savePlayerSheet();
-  } else {  // sin mundo no hay ficha: se guarda junto a lo elegido en el formulario
-    await api("PUT", "/conversations/" + currentId + "/story", { ...lastSetup, ...pc });
-  }
+  await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
+  await savePlayerSheet();
   refreshList();
+}
+async function loadPlayerSheet() {  // «Tu ficha» de esta partida: un punto en cada aptitud y lo que ya escribiste
+  try { showPlayerSheet(await (await api("GET", "/conversations/" + currentId + "/player")).json()); }
+  catch { /* sin ficha: se puede seguir igual */ }
 }
 
 inWorld("worldBack").onclick = () => {
-  if (phase === "mundo") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
-  else showPhase({ personaje: "mundo", resumen: "personaje" }[phase]);
+  if (phase === "personaje") { worldCard.remove(); showStorySetup(true); }  // el formulario, tal como lo dejaste
+  else showPhase({ mundo: "personaje", resumen: "mundo" }[phase]);
 };
 inWorld("worldGo").onclick = async () => {
-  if (phase === "mundo") return showPhase("personaje");
   if (phase === "personaje") {
     if (!inWorld("pcName").value.trim()) return inWorld("pcName").focus();
     if (!pcPersona) {  // la carta de personalidad es obligatoria
       inWorld("pcPersona").classList.add("missing");
       return inWorld("pcPersona").scrollIntoView({ block: "center" });
     }
+    const same = lastWorld && worldKey() === lastWorldKey;  // el nombre, la carta, el aspecto o los puntos: el mismo mundo
+    if (lastWorld && !same && !confirm("Has cambiado tu personaje: se va a crear el mundo otra vez.")) return;
     try { await savePlayer(); }
     catch (err) { return alert("No se pudo guardar tu personaje (" + err.message + ")."); }
+    showPhase("mundo");
+    if (!same) await createWorld();
+    return;
+  }
+  if (phase === "mundo") {
     showRecap();
     return showPhase("resumen");
   }
@@ -1665,7 +1701,8 @@ inWorld("worldGo").onclick = async () => {
 
 // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
 function resetCreator() {
-  lastWorld = ""; lastSetup = {}; lastSpread = []; lastStory = null;
+  lastWorld = ""; lastSetup = {}; lastSpread = []; lastStory = null; lastBase = null; lastWorldKey = "";
+  inWorld("pcBaseText").replaceChildren();
   personaHome();  // antes de vaciar la ficha: la carta de personalidad no se puede perder con ella
   // nada del mundo, la ficha ni el resumen de la creación anterior
   for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();

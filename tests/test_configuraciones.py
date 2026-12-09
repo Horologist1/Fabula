@@ -69,8 +69,8 @@ def test_configuracion_de_una_partida_empezada(tmp_path, monkeypatch):
         def load_setup(self):
             return {"generos": ["Misterio", "un exilio"], "narrador": "noir", "carta_1": "La Luna", "carta_2": "",
                     "nombre": "Celeste", "pronombres": "ella", "personalidad": "El Loco", "eres": "pescadora",
-                    "aspecto": "pelo rapado", "papeles": {"x": "y"},
-                    "mundo": {"def_pesa": "una deuda", "secreto": "no debe salir",
+                    "pesa": "una deuda", "aspecto": "pelo rapado", "papeles": {"x": "y"}, "aptitudes": "",
+                    "mundo": {"secreto": "no debe salir",
                               "aptitudes": ["Espadas: Ingenio (2) — mapas", "Bastos: Vigor (1)", "Copas: Empatía (1)", "Oros: Saber (0)"]}}
 
     monkeypatch.setattr(web.controller, "story", lambda conversation_id: FakeStory())

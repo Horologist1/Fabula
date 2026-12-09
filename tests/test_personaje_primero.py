@@ -72,3 +72,43 @@ def test_los_nombres_sugeridos_suenan_a_la_base(tmp_path):
     controller.prepare_base(conv.id)
     controller.suggest_names({"pronombres": "ella"}, conv.id)
     assert BASE["estilo_nombres"] in client.names_prompt
+
+
+def test_tu_retrato_de_tu_personaje_sobrevive_al_mundo(tmp_path):
+    """Se pinta en «Tu personaje», que ahora va antes: crear el mundo solo borra los retratos de los rostros."""
+    from fabula.controllers.painting import PROTAGONIST_FILE
+    controller, _ = make(tmp_path, BaseClient())
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    story = controller.story(conv.id)
+    folder = controller._portraits_dir(story)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / PROTAGONIST_FILE).write_bytes(b"png")
+    (folder / "rostro-viejo.png").write_bytes(b"png")
+    controller.create_world(conv.id)
+    assert (folder / PROTAGONIST_FILE).exists() and not (folder / "rostro-viejo.png").exists()
+
+
+def test_el_creador_por_la_web_en_su_orden_nuevo(tmp_path, monkeypatch):
+    """Como lo llama la página: historia → base → tu personaje (ficha, frases, edad) → mundo."""
+    import pytest
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from fabula.views import web
+    controller, _ = make(tmp_path, BaseClient())
+    monkeypatch.setattr(web, "controller", controller)
+    http = TestClient(web.app, base_url="http://localhost")
+    cid = controller.create().id
+    assert http.put(f"/conversations/{cid}/story", json={k: v for k, v in ARIA.items() if k in web.StorySetup.model_fields and v != ""}).status_code == 200
+    assert http.post(f"/conversations/{cid}/base").json()["base"]["nombre"] == "Cala Muda"
+    assert http.get(f"/conversations/{cid}/base").json()["base"]["nombre"] == "Cala Muda"
+    sheet = http.get(f"/conversations/{cid}/player").json()
+    assert [a["puntos"] for a in sheet["aptitudes"]] == [1, 1, 1, 1]
+    assert http.put(f"/conversations/{cid}/protagonist", json={"nombre": "Uxía", "pronombres": "ella",
+                                                                "edad": "30 a 35 años"}).status_code == 200
+    assert http.put(f"/conversations/{cid}/player", json={"puntos": [2, 1, 1, 0], "descripciones": ["", "", "", ""],
+                                                           "eres": "farera", "pesa": "", "aspecto": ""}).status_code == 200
+    world = http.post(f"/conversations/{cid}/world").json()
+    assert world["mundo"] and "ficha" not in world
+    assert http.get(f"/conversations/{cid}/player").json()["aptitudes"][0]["puntos"] == 2
+    assert http.post("/conversations/999/base").status_code == 404

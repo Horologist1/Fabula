@@ -335,7 +335,7 @@ def update_settings(conversation_id: int, setup: StorySetup):
     """Cambios que no tocan el mundo (narrador, retratos…), desde el formulario o en mitad de la partida
     (pestaña «Narrador» de las fichas): solo cambia lo que se manda; lo demás se queda como estaba."""
     if not controller.update_settings(conversation_id, setup.model_dump(exclude_unset=True)):
-        raise HTTPException(404, "Partida no encontrada o sin mundo")
+        raise HTTPException(404, "Partida no encontrada")
     return {"ok": True, "ajustes": controller.voice_settings(conversation_id)}
 
 
@@ -415,15 +415,15 @@ def game_preset(conversation_id: int):
     setup = controller.story(conversation_id).load_setup()
     if not setup:
         raise HTTPException(404, "Partida no encontrada o sin historia")
-    from fabula.models.world import aptitudes, definers
-    sheet = aptitudes(setup.get("mundo"))
+    from fabula.models.world import aptitudes, definers, player_aptitudes
+    sheet = aptitudes(setup.get("mundo")) or aptitudes({"aptitudes": player_aptitudes(setup)})
     player = {"nombre": setup.get("nombre", ""), "pronombres": setup.get("pronombres", ""), "quien": setup.get("quien", ""),
               "personalidad": setup.get("personalidad", ""), "aspecto": setup.get("aspecto", ""), **definers(setup),
               "descripciones": [a["descripcion"] for a in sheet]}
     if sum(a["puntos"] for a in sheet) == 4:  # con puntos ganados jugando ya no cabe en el reparto inicial de 4
         player["puntos"] = [a["puntos"] for a in sheet]
     story = {k: v for k, v in setup.items() if k not in ("mundo", "papeles") and k not in ("nombre", "pronombres", "quien",
-                                                                                         "personalidad", "aspecto", "eres", "pesa")}
+                                                                                         "personalidad", "aspecto", "eres", "pesa", "aptitudes")}
     for key in condense.SHORT:  # lo que escribiste, entero (condense.py): al recrearla se vuelve a resumir
         if whole := story.pop(key + condense.FULL, ""):
             story[key] = whole

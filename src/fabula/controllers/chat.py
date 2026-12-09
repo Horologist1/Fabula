@@ -28,7 +28,7 @@ from fabula.models import plot_types, relics, thoughts, romance, spine, starts, 
 from fabula.models.used_names import UsedNames
 from fabula.models import premise as central
 from fabula.controllers.adventure import Adventure
-from fabula.controllers.painting import PROTAGONIST_FILE, Painting
+from fabula.controllers.painting import PROTAGONIST_FILE, PROTAGONIST_LOOKS, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
@@ -147,7 +147,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         story.save_setup(setup | kept | {"mundo": None})
         central.save_base(story.folder, {})  # la historia ha cambiado: hay que repasarla otra vez
         story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
-        shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
+        self._clear_cast_portraits(story)
         return True
 
     # «Tu personaje» (Miguel, 9 dic: va antes que el mundo). Si cambia algo de lo que el mundo usa, hay que crearlo
@@ -161,10 +161,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     def update_settings(self, conversation_id: int, setup: dict) -> bool:
         """Vuelves al formulario y solo cambias opciones que no tocan el mundo (narrador, retratos…): se
-        guardan sin borrar el mundo, los rostros ni tu personaje. False si la partida no existe o no tiene mundo."""
+        guardan sin borrar el mundo (ni su base), los rostros ni tu personaje. False si la partida no existe."""
         story = self.story(conversation_id)
         current = story.load_setup()
-        if not current or not current.get("mundo") or self.store.get(conversation_id) is None:
+        if not current or self.store.get(conversation_id) is None:
             return False
         new = current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}
         story.save_setup(minor_safe(new))
@@ -208,6 +208,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.store.rename(conversation_id, self._title(new))
         return True
 
+    def _clear_cast_portraits(self, story) -> None:
+        """Fuera los retratos de los rostros (otro mundo); el tuyo se queda: se pinta en «Tu personaje», antes que el
+        mundo, y sigue siendo tuyo (si cambia tu descripción, se repinta solo: painting._outdated)."""
+        folder = self._portraits_dir(story)
+        for path in folder.glob("*") if folder.is_dir() else []:
+            if path.name in (PROTAGONIST_FILE, PROTAGONIST_LOOKS):
+                continue
+            shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+
     def _save_player_setup(self, story, before: dict, after: dict) -> None:
         """Guarda tu personaje; si el mundo ya estaba hecho con otro (otra edad, otro oficio…), se quita con sus
         rostros y retratos, como al cambiar la historia (start_story)."""
@@ -216,7 +225,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if before.get("mundo") and any(before.get(k, "") != after.get(k, "") for k in self.WORLD_PLAYER_KEYS):
             after = after | {"mundo": None}
             story.characters.clear()
-            shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
+            self._clear_cast_portraits(story)
         story.save_setup(after)
 
     def _need_model(self) -> None:
@@ -368,7 +377,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             return {"error": SLOW_WORLD if "timed out" in str(e) else f"No se pudo preparar la historia: {e}"}
         start = setup.pop("comienzo_tipo", "")
         story.save_plots(setup.get("tramas_libres") or {})
-        story.save_setup(setup)
+        if setup.get("mundo"):  # «Otra idea» con un mundo ya hecho: sus papeles y su idea ya no valen
+            story.characters.clear()
+            self._clear_cast_portraits(story)
+        story.save_setup(setup | {"mundo": None})
         central.save_base(story.folder, found | {"comienzo_tipo": start, "elementos": chosen})
         return {"base": central.view(found)}
 
@@ -418,7 +430,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         story.save_setup(setup | {"mundo": world})
         story.save_plots(setup["tramas_libres"])
         story.characters.clear()  # «Otro mundo»: fuera los rostros del anterior
-        shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
+        self._clear_cast_portraits(story)
         custom = custom_feelings(world)
         # obsesión secreta (se elige en el formulario; idea del motor LW): uno de los rostros, al azar, está obsesionado
         # contigo y lo esconde. Quién es (y si lo hay, con «a veces») solo lo sabe estado.json
