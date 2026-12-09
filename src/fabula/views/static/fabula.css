@@ -594,7 +594,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .story-spread.larga .s7 { grid-area: p7; } .story-spread.larga .s8 { grid-area: p8; }
 .story-spread.larga .s9 { grid-area: p9; } .story-spread.larga .s10 { grid-area: p10; }
 .story-slot { display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; }
-.story-slot .tarot-img { width: 64px; }
+.story-slot .tarot-img { width: 64px; aspect-ratio: 300 / 527; }  /* con su alto antes de cargar: el reparto calcula bien adónde va */
 .story-slot small, .story-slot .tcard > small { color: #f1e6f5; font-size: 0.66rem; line-height: 1.2; }
 .slot-empty { width: 64px; aspect-ratio: 300 / 527; border: 1.5px dashed #e0b25a99; border-radius: 5px; display: grid;
               place-items: center; color: #e0b25acc; font: 600 1.1rem "Fraunces", Georgia, serif; cursor: help; }
@@ -605,6 +605,27 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .story-spread.larga .s2 .tarot-img, .story-spread.larga .s2 .slot-empty { transform: rotate(90deg); }
 .story-spread.larga .s2 .tarot-img.reversed { transform: rotate(270deg); }
 .story-spread.larga .s2 > small, .story-spread.larga .s2 .tcard > small, .story-spread.larga .s2 .slot-element { display: none; }
+/* la tirada en movimiento (Miguel, 9 dic): reparto desde el centro, volteo por orden y la lectura después (dealSpread) */
+.story-spread { position: relative; }
+.story-spread.dealing .story-slot { position: relative; z-index: 1; }
+.story-spread.dealing .tcard { pointer-events: none; animation: deal-in .42s cubic-bezier(.2, .75, .3, 1) var(--deal) backwards; }
+@keyframes deal-in { from { translate: var(--dx) var(--dy); rotate: -6deg; } }
+.story-spread.dealing .tcard > .tarot-img { animation: flip-front .32s ease-out var(--flip) backwards; }
+@keyframes flip-front { 0%, 50% { scale: 0 1; } 75% { box-shadow: 0 0 16px #f2a9cf; } }
+.deal-back { position: absolute; top: 0; left: 50%; width: 64px; margin-left: -32px; z-index: 1;
+             animation: flip-back .32s ease-in var(--flip) forwards; }
+@keyframes flip-back { 50%, 100% { scale: 0 1; } }
+.story-spread.larga .s2 .deal-back { transform: rotate(90deg); }
+.story-spread.dealing .tcard > small, .story-spread.dealing .slot-element { animation: fade-in .3s ease-out calc(var(--flip) + .2s) backwards; }
+@keyframes fade-in { from { opacity: 0; } }
+#storyReading.revealing .reading-row { animation: ask-in .35s ease-out calc(var(--reveal) + var(--i, 0) * 50ms) backwards; }
+.story-spread.gathering .tcard { translate: var(--dx) var(--dy); opacity: 0; transition: translate .28s ease-in, opacity .28s ease-in; }
+.story-spread.gathering .slot-element, .story-spread.gathering .tcard > small { opacity: 0; transition: opacity .15s; }
+#storyReading.gathering { opacity: 0; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) {
+  .story-spread.dealing *, #storyReading.revealing .reading-row { animation: none !important; }
+  .deal-back { display: none; }
+}
 .spread-caption { margin: 6px 0 0; text-align: center; font-size: 0.8rem; opacity: .85; }
 
 /* modo libre (rumors.py): rumores en el paso Mundo y en las fichas */

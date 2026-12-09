@@ -261,12 +261,18 @@ const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]
 const ownElement = () => (isFree() ? "" : $("ownElement").value.trim());  // el elemento escrito: ocupa un hueco (elements.OWN)
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
+    // al tirar, como en una mesa de verdad (Miguel, 9 dic): se recogen las cartas de antes, se reparten una a una
+    // boca abajo, se les da la vuelta y luego sale la lectura. Sin animaciones si el sistema las pide reducidas
+    const motion = draw && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gathered = motion && formSpread.length ? gatherSpread() : null;
     const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: isFree() ? [] : pickedMarked(), elemento_propio: ownElement(), tirar: draw, ...(draw ? {} : formStory) };
     const result = await (await api("POST", "/tirada", body)).json();
+    await gathered;
     formStory = result.cartas;
     formSpread = result.tirada.map(spreadCard);
     formSlots = result.huecos;
     showStorySpread(result.nombre);
+    if (motion) dealSpread();
   } catch (err) {
     storyForm.querySelector("#storyCards").replaceChildren(el("p", null, "No se pudo hacer la tirada (" + err.message + ")."));
   }
@@ -304,6 +310,54 @@ function showStorySpread(name) {
   linkReading($("storyCards"), $("storyReading"));
 }
 // Tu mundo y Antes de empezar (Miguel, 7 dic: no repetir la lectura): solo la mesa; cada carta da su lectura en el globo
+// La animación de la tirada (CSS .dealing/.gathering): las cartas salen apiladas del centro de la mesa, cada una
+// vuela a su hueco (--deal), y cuando están todas se voltean por orden (--flip); al final, la lectura fila a fila
+function spreadSlots() {
+  const table = $("storyCards").querySelector(".story-spread");
+  const slots = table ? [...table.querySelectorAll(".story-slot")].filter((s) => s.querySelector(".tcard")) : [];
+  const n = (s) => Number((s.className.match(/\bs(\d+)\b/) || [])[1]);
+  return [table, slots.sort((a, b) => n(a) - n(b))];
+}
+function toCenter(table, slots) {  // cuánto hay de cada carta al centro de la mesa (--dx, --dy)
+  const box = table.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  for (const slot of slots) {
+    const r = slot.querySelector(".tarot-img").getBoundingClientRect();
+    slot.style.setProperty("--dx", cx - (r.left + r.width / 2) + "px");
+    slot.style.setProperty("--dy", cy - (r.top + r.height / 2) + "px");
+  }
+}
+function gatherSpread() {  // «Otra tirada»: las cartas de antes vuelven al mazo
+  const [table, slots] = spreadSlots();
+  if (!table) return null;
+  if (table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: "nearest", behavior: "smooth" });  // que se vea
+  toCenter(table, slots);
+  table.classList.add("gathering");
+  $("storyReading").classList.add("gathering");
+  return new Promise((done) => setTimeout(done, 300));
+}
+function dealSpread() {
+  const [table, slots] = spreadSlots(), reading = $("storyReading");
+  reading.classList.remove("gathering");
+  if (!table || !slots.length) return;
+  toCenter(table, slots);
+  const count = slots.length, step = Math.min(120, 600 / count), flipStep = Math.min(90, 450 / count);
+  const flipAt = (count - 1) * step + 450, end = flipAt + (count - 1) * flipStep + 320;
+  slots.forEach((slot, i) => {
+    slot.style.setProperty("--deal", i * step + "ms");
+    slot.style.setProperty("--flip", flipAt + i * flipStep + "ms");
+    slot.querySelector(".tarot-img").loading = "eager";
+    slot.querySelector(".tcard").prepend(el("div", "card-back deal-back"));
+  });
+  reading.style.setProperty("--reveal", end + "ms");
+  reading.querySelectorAll(".reading-row").forEach((row, i) => row.style.setProperty("--i", i));
+  table.classList.add("dealing");
+  reading.classList.add("revealing");
+  setTimeout(() => {
+    table.classList.remove("dealing");
+    table.querySelectorAll(".deal-back").forEach((b) => b.remove());
+    reading.classList.remove("revealing");
+  }, end + 50 * count + 400);
+}
 // Tu tirada en la partida (Miguel, 9 dic): jugadas boca arriba, la de ahora destacada, las que faltan boca abajo
 function playedSpread(t) {
   const parts = spreadTable(t.cartas.map(spreadCard), t.huecos, t.duracion);
