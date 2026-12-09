@@ -102,9 +102,9 @@ def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
             f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 
-# una decisión dura por misión en las historias de supervivencia (Miguel eligió «las tres», 7 dic)
-HARD_CHOICE = (" Una vez en esta parte, lo que encontráis no llega para todos: el protagonista decide quién se lo "
-               "queda, y el grupo lo recordará.")
+# una decisión dura por misión, la de cada trama (su «dilema»): en todas igual (Miguel, 9 dic: «no quiero que haya
+# subsistemas condicionales»). Antes solo la tenía Supervivencia
+DILEMMA = " Una vez en esta parte, {dilema}"
 FREE = "libre"  # la «duración» de las partidas en modo libre (TurnPrompt._duration)
 FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo que persigue el jugador y lo que ha "
               "quedado abierto; el mundo reacciona a lo que hace, con consecuencias. Los rumores son puertas que el "
@@ -187,7 +187,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     loving = next((p for p in [main, *threads] if p.get("fases")), None) if romance_name else None
     bond = lambda i, total: (f" Vínculo con {romance_name}: {romance.phase(i, total)}."
                              if loving and i < total else "")
-    hard = HARD_CHOICE if "superviv" in main.get("palabras", ()) else ""  # una decisión dura por misión
+    hard = fill(DILEMMA.format(dilema=main["dilema"])) if main.get("dilema") else ""  # una decisión dura por misión
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])

@@ -38,6 +38,8 @@ MORE = {
         "revelacion": ("La otra cara", "Lo que creías del daño se tambalea: {adversario} tenía sus razones, o no actuó solo."),
         "meta": "que [quien te hizo daño] responda por ello, o decidir perdonarle",
         "tension": "una tentación de pasarte, alguien que te reconoce, el enemigo que mueve ficha",
+        "dilema": "acercarse a su objetivo exige hacer daño a alguien sin culpa: el protagonista decide si lo hace.",
+        "plazos": ("antes de que el culpable deje la ciudad", "antes de que le pongan escolta", "antes de que borre las pruebas", "antes de la ceremonia de mañana"),
     },
     "golpe": {
         "actitud": "cada uno va a lo suyo; se respeta al que cumple y al que paga, y nadie se fía del todo",
@@ -72,6 +74,8 @@ MORE = {
         "revelacion": ("El doble juego", "El botín no es lo que creíais, o {adversario} os esperaba: alguien habló."),
         "meta": "llevaros [el botín] y salir sin que os atrapen",
         "tension": "un fallo en el plan, alguien del equipo que duda, un guardia que mira dos veces",
+        "dilema": "el plan pide sacrificar algo (una ventaja, un cómplice, una regla del equipo): el protagonista decide qué se pierde.",
+        "plazos": ("antes del cambio de guardia", "antes de que trasladen el botín", "antes de que cambien las claves", "antes de que el contacto se eche atrás"),
     },
     "secretos": {
         "actitud": "familia: cariño, reproches viejos y silencios; todos saben algo y nadie lo cuenta entero",
@@ -106,6 +110,8 @@ MORE = {
         "revelacion": ("No era eso", "El secreto no era el que creías: {adversario} protegía a alguien, o el culpable es otro."),
         "meta": "descubrir el secreto entero y decidir qué hacer con él delante de la familia",
         "tension": "un reproche, una versión que no cuadra, un familiar que se cierra",
+        "dilema": "la verdad que encuentra haría daño a alguien de la familia: el protagonista decide si la cuenta, la calla o la usa.",
+        "plazos": ("antes de la lectura del testamento", "antes de que llegue el resto de la familia", "antes del funeral", "antes de que alguien queme los papeles"),
     },
     "intriga": {
         "actitud": "corteses y calculadores; cada favor es una deuda y cada palabra se mide",
@@ -140,6 +146,8 @@ MORE = {
         "revelacion": ("Quién mueve los hilos", "Detrás de todo hay otra mano: {adversario} no era el rival que parecía."),
         "meta": "que el poder quede en las manos que tú quieres cuando cambie: [las tuyas o las de alguien]",
         "tension": "un rumor, una lealtad que se compra, una reunión a la que no te invitan",
+        "dilema": "dos lealtades chocan: ayudar a un aliado le cuesta a otro, y el protagonista elige bando.",
+        "plazos": ("antes del consejo de mañana", "antes de que se firme el pacto", "antes de que se corra el rumor", "antes de que vuelva quien manda"),
     },
     "supervivencia": {
         "actitud": "prácticos y tensos; comparten si les conviene y desconfían de quien gasta de más",
@@ -174,6 +182,8 @@ MORE = {
         "revelacion": ("Lo que escondían", "Alguien del grupo escondía algo, o {adversario} sabía más de lo que decía."),
         "meta": "llegar a [un lugar seguro] o aguantar hasta que pase lo peor, con el grupo",
         "tension": "algo se acaba, el entorno aprieta, una discusión por lo que queda",
+        "dilema": "lo que encontráis no llega para todos: el protagonista decide quién se lo queda, y el grupo lo recordará.",
+        "plazos": ("antes de que anochezca y baje el frío", "antes de que llegue la tormenta", "el agua da para dos días", "antes de que os encuentren"),
     },
     "competicion": {
         "actitud": "rivales y compañeros: se pican, se miden y se respetan; algunos juegan sucio",
@@ -208,5 +218,7 @@ MORE = {
         "revelacion": ("El rival", "Tu rival no es quien creías: {adversario} compite por algo que no esperabas, o lo amañó."),
         "meta": "llegar a la final y ganarla, o perderla habiendo salvado lo que importa",
         "tension": "un rival que presume, una prueba que se complica, alguien que juega sucio",
+        "dilema": "ganar limpio o ganar seguro: una trampa, un favor o pisar a un rival le dan ventaja; el protagonista decide.",
+        "plazos": ("antes de la siguiente ronda", "antes de que cierren las inscripciones", "antes del pesaje de mañana", "antes de que el jurado decida"),
     },
 }

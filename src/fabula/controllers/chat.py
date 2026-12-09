@@ -1459,7 +1459,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 state["paso"], in_step = step + 1, 0
                 if (step + 1 < len(kinds) and kinds[step + 1] == "mision" and not state.get("plazo")
                         and main_plot(setup) != "cozy"):  # una historia amable va sin plazos (Miguel, 7 dic)
-                    state["plazo"] = {"texto": DEADLINE_SEEDS[self.rng.randrange(len(DEADLINE_SEEDS))],
+                    seeds = list(plots.main(setup).get("plazos") or DEADLINE_SEEDS)  # los de su trama (Miguel, 9 dic)
+                    state["plazo"] = {"texto": seeds[self.rng.randrange(len(seeds))],
                                       "turno": turn + 1, "nuevo": True}
                 state["inicio_paso"] = turn + 1
                 for healed in conseq.heal(state.get("consecuencias") or [], "leve", turn):  # cambia la escena

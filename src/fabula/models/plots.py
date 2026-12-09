@@ -60,6 +60,8 @@ PLOTS = {
         "revelacion": ("La verdadera cara", "Lo que el protagonista ha ganado se tambalea: se descubre la verdadera cara o el verdadero plan de {adversario} (una traición o una revelación)."),
         "meta": "conseguir o impedir algo concreto antes de que estalle lo que acecha: [recuperar, detener, llevar o destruir algo]",
         "tension": "una complicación o un conflicto (alguien se opone, algo se tuerce, un peligro asoma)",
+        "dilema": "el camino más rápido le cuesta algo a alguien: el protagonista decide si lo paga él, otro o nadie.",
+        "plazos": ("antes de que anochezca", "antes de que el rival llegue primero", "antes de que se cierre el paso", "en dos días como mucho"),
     },
     "romance": {
         "actitud": "cercanos y personales: celos, orgullo, complicidad y cosas que no se dicen",
@@ -103,6 +105,8 @@ PLOTS = {
         "revelacion": ("La verdad", "Sale a la luz lo que {romance} ocultaba, o el verdadero juego de {adversario}; lo que habíais ganado juntos se tambalea."),
         "meta": "superar con {romance} lo que os separa y decidir si estáis juntos",
         "tension": "tensión en el vínculo: celos, un malentendido, el rival, una verdad a medias o algo que os separa un momento; nada de peligro físico",
+        "dilema": "lo que siente por {romance} choca con otra cosa que le importa (un deber, una amistad, su orgullo): el protagonista elige.",
+        "plazos": ("antes del baile de esta noche", "antes de que parta el barco de mañana", "antes de que otra persona se declare", "antes de que acabe la semana"),
     },
     "misterio": {
         "actitud": "cada uno oculta algo y responde a medias; ayudan solo si les conviene o les presionas",
@@ -139,6 +143,8 @@ PLOTS = {
         "revelacion": ("Nada es lo que parecía", "Una pista clave resulta falsa o alguien de confianza mentía: se intuye la verdadera cara de {adversario}, y lo averiguado se tambalea."),
         "meta": "descubrir quién está detrás de [el enigma], cómo lo hizo y por qué, y demostrarlo",
         "tension": "una complicación en la investigación: alguien miente, una pista se tuerce, alguien te vigila",
+        "dilema": "una pista solo se consigue rompiendo una confianza o una regla: el protagonista decide si la rompe.",
+        "plazos": ("antes de que borren las huellas", "antes de que el sospechoso se marche", "antes de que haya otra víctima", "antes de que cierren el caso"),
     },
     "terror": {
         "amenaza_rapida": True,  # lo que acecha se acerca el doble de rápido
@@ -174,6 +180,8 @@ PLOTS = {
         "revelacion": ("Lo que de verdad es", "Se descubre qué es de verdad lo que pasa, o qué esconde {adversario}; lo que parecía un refugio deja de serlo."),
         "meta": "acabar con [lo que acecha], encerrarlo de nuevo o escapar de ello, salvando a quien se pueda",
         "tension": "algo inquietante: alguien que actúa raro, una regla que se rompe, un rastro, algo que ya no está donde estaba",
+        "dilema": "salvarse o arriesgarse por otro: el protagonista decide, y lo que deje atrás no se recupera.",
+        "plazos": ("antes de que caiga la noche", "antes de que se apague la última luz", "antes de que vuelva a sonar", "antes de la tercera noche"),
     },
     "thriller": {
         "actitud": "desconfían, miden cada palabra y nadie da nada gratis; cualquiera puede estar comprado",
@@ -208,6 +216,8 @@ PLOTS = {
         "revelacion": ("Doble juego", "Lo conseguido se vuelve en contra: se descubre el verdadero plan de {adversario} o una traición."),
         "meta": "detener [el golpe que se prepara] antes de que estalle y sacar la verdad a la luz",
         "tension": "presión: alguien vigila, un plan se complica, el tiempo aprieta",
+        "dilema": "para seguir tiene que mentir, ceder a un chantaje o exponer a alguien: el protagonista decide quién paga.",
+        "plazos": ("antes de que se corra la voz", "antes de que llegue la policía", "antes de que venza el ultimátum", "en menos de una hora"),
     },
     "cozy": {
         "actitud": "acogedores y cercanos; si chocan es por manías, orgullo o malentendidos, nunca por crueldad",
@@ -242,6 +252,8 @@ PLOTS = {
         "revelacion": ("Cambio de planes", "Lo que se había conseguido se tuerce: {adversario} tenía sus razones, o un plan distinto del que parecía."),
         "meta": "sacar adelante [lo que preocupa a la comunidad] antes del día señalado",
         "tension": "un contratiempo pequeño y con gracia, o un roce entre vecinos",
+        "dilema": "dos personas a las que aprecia quieren cosas que no caben juntas: el protagonista decide a quién ayuda primero, con cariño.",
+        "plazos": ("antes de la fiesta del sábado", "antes de que abra el mercado", "antes de que llegue la visita", "antes de que se enfríe la cena"),
     },
 }
 PLOTS |= plots_more.MORE  # las tramas del formulario que antes inventaba la IA (venganza, golpe…)
@@ -398,6 +410,8 @@ No copies frases del ejemplo.
 prueba según el palo. Copas: vínculos y emociones; Espadas: mente, ideas y engaños; Bastos: cuerpo y acción; \
 Oros: objetos, dinero y recursos.
 - enlace y revelacion: [título, qué pasa].
+- dilema: la decisión dura que esta trama pone una vez en cada parte, en una frase que siga a «Una vez en esta \
+parte,» y diga qué decide el protagonista. plazos: cuatro plazos típicos de esta trama («antes de…»).
 - Respeta los marcadores: {{acecho}} (la amenaza al acecho) en «giro» y «enlace», {{adversario}} en «revelacion»; \
 {{romance}} solo si la trama es romántica.
 Frases cortas y concretas, en español.
