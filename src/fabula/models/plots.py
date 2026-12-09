@@ -24,6 +24,10 @@ from fabula.models.conversation import Message
 from fabula.models.tarot import MAJORS
 
 DEFAULT = "aventura"
+OPTIONAL = {"escena", "mueve", "amenaza"}  # claves que solo llevan las tramas a las que les hacen falta
+# preguntar o interrogar: la escena del misterio (su «escena»; TurnPrompt._core_scene)
+INQUIRY = (r"\?|\b(pregunt\w*|interrog\w*|investig\w*|averigu\w*|sonsac\w*|indag\w*|"
+           r"le (pido|exijo) que me (cuente|diga|explique)|qué sabes|dónde estabas|quién)\b")
 MAX_PLOTS = 2  # Miguel, 7 dic: la principal y, como mucho, un hilo que la tiñe
 
 # camino: palo → (del derecho, invertida). fallo: palo de la aptitud → cómo sale mal
@@ -62,6 +66,7 @@ PLOTS = {
         "tension": "una complicación o un conflicto (alguien se opone, algo se tuerce, un peligro asoma)",
         "dilema": "el camino más rápido le cuesta algo a alguien: el protagonista decide si lo paga él, otro o nadie.",
         "plazos": ("antes de que anochezca", "antes de que el rival llegue primero", "antes de que se cierre el paso", "en dos días como mucho"),
+        "eco": "como alguien que te recuerda por aquello",
     },
     "romance": {
         "actitud": "cercanos y personales: celos, orgullo, complicidad y cosas que no se dicen",
@@ -107,6 +112,8 @@ PLOTS = {
         "tension": "tensión en el vínculo: celos, un malentendido, el rival, una verdad a medias o algo que os separa un momento; nada de peligro físico",
         "dilema": "lo que siente por {romance} choca con otra cosa que le importa (un deber, una amistad, su orgullo): el protagonista elige.",
         "plazos": ("antes del baile de esta noche", "antes de que parta el barco de mañana", "antes de que otra persona se declare", "antes de que acabe la semana"),
+        "eco": "en cómo te mira ahora {romance}",
+        "amenaza": "lenta",
     },
     "misterio": {
         "actitud": "cada uno oculta algo y responde a medias; ayudan solo si les conviene o les presionas",
@@ -145,9 +152,10 @@ PLOTS = {
         "tension": "una complicación en la investigación: alguien miente, una pista se tuerce, alguien te vigila",
         "dilema": "una pista solo se consigue rompiendo una confianza o una regla: el protagonista decide si la rompe.",
         "plazos": ("antes de que borren las huellas", "antes de que el sospechoso se marche", "antes de que haya otra víctima", "antes de que cierren el caso"),
+        "escena": (INQUIRY, "Es un misterio: interrogar es investigar. Responde según lo que sabe y oculta este personaje (puede mentir o callar), y que lo dicho pueda dar una pista o cumplir el objetivo del paso."),
+        "eco": "como una pista o un testigo que sale de aquello",
     },
     "terror": {
-        "amenaza_rapida": True,  # lo que acecha se acerca el doble de rápido
         "actitud": "asustados y a la defensiva; alguno niega lo que pasa, otro culpa al forastero",
         "palabras": ("terror", "horror"),
         "motor": "algo va mal y crece: el miedo, lo que acecha y lo que la gente calla",
@@ -182,6 +190,8 @@ PLOTS = {
         "tension": "algo inquietante: alguien que actúa raro, una regla que se rompe, un rastro, algo que ya no está donde estaba",
         "dilema": "salvarse o arriesgarse por otro: el protagonista decide, y lo que deje atrás no se recupera.",
         "plazos": ("antes de que caiga la noche", "antes de que se apague la última luz", "antes de que vuelva a sonar", "antes de la tercera noche"),
+        "eco": "como algo que no se quedó atrás",
+        "amenaza": "rapida",
     },
     "thriller": {
         "actitud": "desconfían, miden cada palabra y nadie da nada gratis; cualquiera puede estar comprado",
@@ -218,6 +228,9 @@ PLOTS = {
         "tension": "presión: alguien vigila, un plan se complica, el tiempo aprieta",
         "dilema": "para seguir tiene que mentir, ceder a un chantaje o exponer a alguien: el protagonista decide quién paga.",
         "plazos": ("antes de que se corra la voz", "antes de que llegue la policía", "antes de que venza el ultimátum", "en menos de una hora"),
+        "escena": (r"\b(escond\w*|despist\w*|huir|huy\w*|coartada|mient\w*|mentir|disimul\w*|tapad\w*|vigil\w*)", "Es un thriller: esconderse, despistar o mentir es sobrevivir. Que lo hablado gane tiempo o deje un cabo suelto, y pueda cumplir el objetivo del paso."),
+        "eco": "como alguien que sabe lo que hiciste",
+        "amenaza": "rapida",
     },
     "cozy": {
         "actitud": "acogedores y cercanos; si chocan es por manías, orgullo o malentendidos, nunca por crueldad",
@@ -254,6 +267,8 @@ PLOTS = {
         "tension": "un contratiempo pequeño y con gracia, o un roce entre vecinos",
         "dilema": "dos personas a las que aprecia quieren cosas que no caben juntas: el protagonista decide a quién ayuda primero, con cariño.",
         "plazos": ("antes de la fiesta del sábado", "antes de que abra el mercado", "antes de que llegue la visita", "antes de que se enfríe la cena"),
+        "eco": "como un gesto de la gente del lugar",
+        "amenaza": "lenta",
     },
 }
 PLOTS |= plots_more.MORE  # las tramas del formulario que antes inventaba la IA (venganza, golpe…)
@@ -392,7 +407,7 @@ def story_label(setup: dict) -> str:
 # --- tramas libres: las inventa la IA con la forma de las plantillas ---
 
 # la forma de una plantilla (romance tiene todos los títulos); «palabras» no se pide
-SHAPE = {k: v for k, v in PLOTS["romance"].items() if k != "palabras"}
+SHAPE = {k: v for k, v in PLOTS["romance"].items() if k != "palabras" and k not in OPTIONAL}
 
 INVENT_PROMPT = """\
 Diseñas la plantilla de trama de una historia interactiva: qué mueve la historia y con qué vocabulario se cuenta.
@@ -412,6 +427,8 @@ Oros: objetos, dinero y recursos.
 - enlace y revelacion: [título, qué pasa].
 - dilema: la decisión dura que esta trama pone una vez en cada parte, en una frase que siga a «Una vez en esta \
 parte,» y diga qué decide el protagonista. plazos: cuatro plazos típicos de esta trama («antes de…»).
+- eco: cómo suele volver en esta trama una decisión del protagonista, en pocas palabras («como un favor que \
+alguien viene a cobrar»).
 - Respeta los marcadores: {{acecho}} (la amenaza al acecho) en «giro» y «enlace», {{adversario}} en «revelacion»; \
 {{romance}} solo si la trama es romántica.
 Frases cortas y concretas, en español.
@@ -462,7 +479,7 @@ def invent(client, setup: dict, kinds: str, scale: str) -> dict[str, dict]:
         if i:
             found[key] = fallback | {"palabras": (key,), "motor": key, "hilo": f"un momento de {key}"}
             continue
-        example = {k: v for k, v in PLOTS[example_name].items() if k != "palabras"}
+        example = {k: v for k, v in PLOTS[example_name].items() if k != "palabras" and k not in OPTIONAL}
         prompt = INVENT_PROMPT.format(name=key, kinds=kinds, scale=scale, example_name=example_name,
                                       example=json.dumps(example, ensure_ascii=False, indent=1))
         try:

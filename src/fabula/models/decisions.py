@@ -42,12 +42,14 @@ def due(decisions: list[dict], turn: int) -> dict | None:
     return next((d for d in decisions if not d["vuelto"] and d["vuelve"] <= turn), None)
 
 
-def narrator_line(entry: dict) -> str:
+def narrator_line(entry: dict, tone: str = "") -> str:
+    """`tone`: cómo suele volver en esta trama (su «eco» en plots.py: en la intriga, como un favor que te cobran)."""
     way = ("a favor: algo bueno llega por ello (alguien lo recuerda, una puerta se abre)" if not entry["invertida"]
            else "en contra: se cobra un precio (alguien se venga, algo se tuerce, una mentira se descubre)")
     # solo a favor o en contra: el significado de la carta lo pone la del paso (una sola carta tiñe cada turno)
+    how = f" En esta historia suele volver {tone.rstrip('.')}." if tone else ""
     return (f"Este turno vuelve una decisión que tomó el protagonista: «{entry['texto']}»; vuelve {way}. Que se note que viene de aquello, ligado "
-            "al tema de la escena si se puede.")
+            f"al tema de la escena si se puede.{how}")
 
 
 def reveal_line(entry: dict) -> str:

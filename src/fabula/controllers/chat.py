@@ -725,8 +725,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                                                     if setup.get("mecanicas") != "no" else ""}
                                                                for s in state.get("especiales", [])],
                                                 "consecuencias": self._consequences_view(state),
-                                                # en un misterio, las pistas halladas se ven: «Lo que sabes»
-                                                "pistas": state.get("halladas", []) if main_plot(setup) == "misterio" else [],
+                                                # las pistas halladas se ven: «Lo que sabes» (en todas las tramas, 9 dic)
+                                                "pistas": state.get("halladas", []),
                                                 "retrato": self._portrait_url(conversation_id, story, None,
                                                                               self._portraits_dir(story) / PROTAGONIST_FILE),
                                                 # pintar o poner tu imagen, solo si se eligió al crear la partida
@@ -1442,17 +1442,24 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 if kind == "mision" and achieved and setup.get("mecanicas") != "no" \
                         and (gained := self._gain_influence(state)):  # y una carta de Influencia
                     messages.append(("tarot", gained))
-                if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca (en el terror, el doble)
+                if kind == "mision":  # cada mini-misión que pasa, lo que acecha se acerca, al ritmo de su trama
                     state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
-                                                         2 if plots.main(setup).get("amenaza_rapida") else 1)
+                                                         offscreen.pace(plots.main(setup).get("amenaza", ""),
+                                                                        mission_index(kinds, step)))
                 # fuera de escena, un rostro mueve ficha (no en la primera mini-misión: ahí aún se están presentando)
                 if step + 1 < len(kinds) and kinds[step + 1] == "mision" and mission_index(kinds, step + 1) > 0                         and layers.on("mientras"):
                     faces = [c.name for c in story.characters.all()
                              if c.sections.get(ROLE) and not facts.is_dead(facts.load(state), c.name)]
-                    if mover := offscreen.pick_mover(faces, [c.name for c in present], state.get("movimientos", [])):
+                    plot = plots.main(setup)  # el rostro de su trama se mueve más (en la venganza, el culpable)
+                    key, how = plot.get("mueve") or ("", "")
+                    first = face_name(setup.get("mundo") or {}, plot["roles"], key) if key else ""
+                    if mover := offscreen.pick_mover(faces, [c.name for c in present], state.get("movimientos", []),
+                                                     first):
                         if not state.get("mazos"):
                             state["mazos"] = new_decks(self.rng)
                         entry = offscreen.move(mover, step + 1, state["mazos"], self.rng)
+                        if mover == first and how:
+                            entry["como"] = how
                         state.setdefault("movimientos", []).append(entry)
                         del state["movimientos"][:-offscreen.KEPT_MOVES]
                         messages.append(("tarot", offscreen.reveal_line(entry)))

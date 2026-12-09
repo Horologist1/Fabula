@@ -251,17 +251,7 @@ ROMANCE_SHY = 4.0        # desde aquí corresponde a medias; por debajo, reaccio
 
 
 # Cada trama con su peso (Miguel, 7 dic): la charla que es el corazón de la trama principal no es una pausa
-TALK_PLOTS = ("intriga", "secretos")  # hablar es la acción: convencer, mentir, negociar
-INQUIRY_WORDS = re.compile(r"\?|\b(pregunt\w*|interrog\w*|investig\w*|averigu\w*|sonsac\w*|indag\w*|"
-                           r"le (pido|exijo) que me (cuente|diga|explique)|qué sabes|dónde estabas|quién)\b", re.IGNORECASE)
-CORE_LINES = {
-    "misterio": "Es un misterio: interrogar es investigar. Responde según lo que sabe y oculta este personaje (puede "
-                "mentir o callar), y que lo dicho pueda dar una pista o cumplir el objetivo del paso.",
-    "intriga": "En esta trama hablar es la acción: lo que el protagonista dice (convencer, mentir, negociar, "
-               "presionar) tiene efecto y puede cumplir el objetivo del paso.",
-    "secretos": "En esta trama hablar es la acción: lo que se dice, se calla o se descubre en esta conversación "
-                "tiene efecto y puede cumplir el objetivo del paso.",
-}
+INQUIRY_WORDS = re.compile(plots.INQUIRY, re.IGNORECASE)
 TERROR_CALM = " Es una historia de terror: aunque nada ataque, la inquietud no se va del todo (un ruido, algo fuera de sitio)."
 
 
@@ -434,18 +424,20 @@ class TurnPrompt:
     def _core_scene(cls, setup: dict, pulse: str, text: str) -> bool:
         """¿Un turno de charla que es el corazón de la trama principal (Miguel, 7 dic: «cada trama con su peso»)?
         Entonces no es un paréntesis: cuenta para el paso y llega a la intensidad elegida. En un romance, el gesto
-        romántico; en un misterio, preguntar o interrogar; en la intriga y los secretos, cualquier conversación."""
+        romántico; en las demás, lo que diga su «escena» (plots.py): en un misterio, preguntar o interrogar; en la
+        intriga y los secretos, cualquier conversación; en un golpe, planear u observar… (Miguel, 9 dic: lo mismo
+        para todas las tramas, cada una con su escena)."""
         if pulse != "rol":
             return False
-        main = main_plot(setup)
-        return (cls._love_scene(setup, pulse, text) or (main == "misterio" and is_inquiry(text))
-                or main in TALK_PLOTS)
+        scene = plots.main(setup).get("escena")
+        return cls._love_scene(setup, pulse, text) or bool(
+            scene and (not scene[0] or re.search(scene[0], text, re.IGNORECASE)))
 
     def _core_line(self, setup: dict, pulse: str, text: str) -> str:
         """La línea para el narrador cuando la charla es trama (el romance lleva la suya en _love_line)."""
         if not self._core_scene(setup, pulse, text) or self._love_scene(setup, pulse, text):
             return ""
-        return CORE_LINES.get(main_plot(setup), "")
+        return (plots.main(setup).get("escena") or ("", ""))[1]
 
     def _bond_stage(self, setup: dict, state: dict) -> str:
         """En qué punto está el vínculo con el interés romántico (romance.stage), para su ficha."""
@@ -816,7 +808,7 @@ class TurnPrompt:
         if (key := self._force_tell(setup, state))[0]:
             return key[0].partition(":")[0], key[2]
         if echo := self._echo(setup, state):
-            return "eco", decisions.narrator_line(echo)
+            return "eco", decisions.narrator_line(echo, plots.main(setup).get("eco", ""))
         i = state.get("paso", 0)
         moves = state.get("movimientos", [])
         if moves and moves[-1]["paso"] == i and not moves[-1].get("contado"):

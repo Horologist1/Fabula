@@ -1982,9 +1982,9 @@ def test_las_tramas_del_formulario_tienen_plantilla_fija():
     labels = ["Venganza", "Golpe o atraco", "Secretos de familia", "Intriga política", "Supervivencia", "Competición"]
     assert [plots.detect([g])[0] for g in labels] == list(MORE)
     assert plots.detect(["Thriller"]) == ["thriller"] and plots.detect(["Un exilio"]) == ["un exilio"]
-    shape = set(plots.PLOTS["aventura"])
+    shape = set(plots.PLOTS["aventura"]) - plots.OPTIONAL
     for key, p in MORE.items():
-        assert set(p) == shape, key
+        assert set(p) - plots.OPTIONAL == shape, key
         assert set(p["camino"]) == set(p["fallo"]) == {"Copas", "Espadas", "Bastos", "Oros"} and len(p["pasos"]) == 3
         assert set(p["roles"]) == set(plots.PLOTS["aventura"]["roles"])
         assert "{acecho}" in p["giro"] and "{acecho}" in p["enlace"][1] and "{adversario}" in p["revelacion"][1]

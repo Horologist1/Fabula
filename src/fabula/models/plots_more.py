@@ -40,6 +40,9 @@ MORE = {
         "tension": "una tentación de pasarte, alguien que te reconoce, el enemigo que mueve ficha",
         "dilema": "acercarse a su objetivo exige hacer daño a alguien sin culpa: el protagonista decide si lo hace.",
         "plazos": ("antes de que el culpable deje la ciudad", "antes de que le pongan escolta", "antes de que borre las pruebas", "antes de la ceremonia de mañana"),
+        "escena": (r"\b(culpable|rastro|sigu\w*|vengan\w*|averigu\w*|pregunt\w*|dónde está|quién fue)", "Es una venganza: lo que se habla acerca o aleja al culpable. Que deje un rastro, un aliado o un precio, y pueda cumplir el objetivo del paso."),
+        "eco": "como un testigo, una deuda o alguien que quiere su propia venganza",
+        "mueve": ("rostro_aprovecha", "se protege, borra pistas o te busca"),
     },
     "golpe": {
         "actitud": "cada uno va a lo suyo; se respeta al que cumple y al que paga, y nadie se fía del todo",
@@ -76,6 +79,9 @@ MORE = {
         "tension": "un fallo en el plan, alguien del equipo que duda, un guardia que mira dos veces",
         "dilema": "el plan pide sacrificar algo (una ventaja, un cómplice, una regla del equipo): el protagonista decide qué se pierde.",
         "plazos": ("antes del cambio de guardia", "antes de que trasladen el botín", "antes de que cambien las claves", "antes de que el contacto se eche atrás"),
+        "escena": (r"\b(plan\w*|vigil\w*|observ\w*|estudi\w*|ensay\w*|repas\w*|reclut\w*|contact\w*|guardia\w*|horario\w*)", "Es un golpe: planear, observar o reclutar es preparar el golpe. Que lo hablado dé un dato del plan, un cómplice o un problema nuevo, y pueda cumplir el objetivo del paso."),
+        "eco": "en el equipo: alguien confía más, o menos, por aquello",
+        "mueve": ("rostro_aprovecha", "refuerza la seguridad o cambia algo que rompe el plan"),
     },
     "secretos": {
         "actitud": "familia: cariño, reproches viejos y silencios; todos saben algo y nadie lo cuenta entero",
@@ -112,6 +118,8 @@ MORE = {
         "tension": "un reproche, una versión que no cuadra, un familiar que se cierra",
         "dilema": "la verdad que encuentra haría daño a alguien de la familia: el protagonista decide si la cuenta, la calla o la usa.",
         "plazos": ("antes de la lectura del testamento", "antes de que llegue el resto de la familia", "antes del funeral", "antes de que alguien queme los papeles"),
+        "escena": (r"", "En esta trama hablar es la acción: lo que se dice, se calla o se descubre en esta conversación tiene efecto y puede cumplir el objetivo del paso."),
+        "eco": "como algo que la familia sabe y no te ha dicho",
     },
     "intriga": {
         "actitud": "corteses y calculadores; cada favor es una deuda y cada palabra se mide",
@@ -148,6 +156,9 @@ MORE = {
         "tension": "un rumor, una lealtad que se compra, una reunión a la que no te invitan",
         "dilema": "dos lealtades chocan: ayudar a un aliado le cuesta a otro, y el protagonista elige bando.",
         "plazos": ("antes del consejo de mañana", "antes de que se firme el pacto", "antes de que se corra el rumor", "antes de que vuelva quien manda"),
+        "escena": (r"", "En esta trama hablar es la acción: lo que el protagonista dice (convencer, mentir, negociar, presionar) tiene efecto y puede cumplir el objetivo del paso."),
+        "eco": "como un favor que alguien viene a cobrar",
+        "mueve": ("rostro_aprovecha", "compra una lealtad o mueve una pieza"),
     },
     "supervivencia": {
         "actitud": "prácticos y tensos; comparten si les conviene y desconfían de quien gasta de más",
@@ -184,6 +195,9 @@ MORE = {
         "tension": "algo se acaba, el entorno aprieta, una discusión por lo que queda",
         "dilema": "lo que encontráis no llega para todos: el protagonista decide quién se lo queda, y el grupo lo recordará.",
         "plazos": ("antes de que anochezca y baje el frío", "antes de que llegue la tormenta", "el agua da para dos días", "antes de que os encuentren"),
+        "escena": (r"\b(repart\w*|ración|raciones|cur\w*|vend\w*|guardia\w*|refugio|agua|comida|organiz\w*|racion\w*)", "Es supervivencia: repartir, curar u organizar al grupo es sobrevivir. Que lo hablado tenga un coste o una consecuencia para el grupo, y pueda cumplir el objetivo del paso."),
+        "eco": "en el grupo, que se acuerda de aquello",
+        "amenaza": "rapida",
     },
     "competicion": {
         "actitud": "rivales y compañeros: se pican, se miden y se respetan; algunos juegan sucio",
@@ -220,5 +234,8 @@ MORE = {
         "tension": "un rival que presume, una prueba que se complica, alguien que juega sucio",
         "dilema": "ganar limpio o ganar seguro: una trampa, un favor o pisar a un rival le dan ventaja; el protagonista decide.",
         "plazos": ("antes de la siguiente ronda", "antes de que cierren las inscripciones", "antes del pesaje de mañana", "antes de que el jurado decida"),
+        "escena": (r"\b(entren\w*|practic\w*|rival\w*|compet\w*|reto|apuesta\w*|estrategia|táctica\w*)", "Es una competición: entrenar, medirse o tantear al rival es competir. Que lo hablado deje ver una ventaja, un punto débil o una trampa, y pueda cumplir el objetivo del paso."),
+        "eco": "en la fama que te ha dado aquello",
+        "mueve": ("rostro_aprovecha", "entrena, se gana al jurado o prepara una trampa"),
     },
 }
