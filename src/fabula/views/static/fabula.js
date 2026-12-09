@@ -1549,13 +1549,12 @@ function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 1
            trama_matiz: /dark|erótic|sensual|sexo|sexual|gore/i.test(s.trama_matiz || "") ? "" : s.trama_matiz,
            registro: s.registro === "oscuro" ? "drama" : s.registro, intensidad: s.intensidad === "intensa" ? "media" : s.intensidad };
 }
-// como ChatController._set_age: si cruzas los 18 (en un sentido u otro), el romance se quita, porque tu interés
-// romántico era de tu edad de antes. pcAgeBase: lo guardado al entrar en «Tu personaje»
+// como ChatController._set_age: tu interés romántico y quien era de tu edad pasan contigo a tu franja nueva
+// (Miguel, 9 dic). pcAgeBase: lo guardado al entrar en «Tu personaje»
 let pcAgeBase = {};
 function ageSwitch(base, edad) {
   const crossed = isMinor(base.edad) !== isMinor(edad);
-  return minorSafe({ ...base, edad, ...(crossed ? { romance: "no", interes: "", interes_pronombres: "", pretendientes: "no",
-                                                   pretendientes_quien: "" } : {}) });
+  return minorSafe({ ...base, edad, ...(crossed ? { pretendientes: "no", pretendientes_quien: "" } : {}) });
 }
 function pcAgeShown() {  // al entrar en «Tu personaje»: la edad de la partida
   if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;
@@ -1564,11 +1563,13 @@ function pcAgeShown() {  // al entrar en «Tu personaje»: la edad de la partida
 }
 function showPcAge() {
   const note = inWorld("pcAgeNote"), age = inWorld("pcAge").value;
-  const lost = pcAgeBase.romance && pcAgeBase.romance !== "no" && isMinor(pcAgeBase.edad) !== isMinor(age);
-  note.hidden = age !== MINOR_AGE && !lost;
+  const moved = pcAgeBase.edad && age !== pcAgeBase.edad;
+  const loved = pcAgeBase.romance && pcAgeBase.romance !== "no";
+  note.hidden = age !== MINOR_AGE && !moved;
   note.textContent = (age === MINOR_AGE ? "Con 14 a 17 años, la historia es para todos los públicos: sin contenido "
     + "intenso y tu personaje no puede morir; el romance, inocente y solo con alguien de tu edad. " : "")
-    + (lost ? "Al cambiar a esta edad se quita el romance: tu interés romántico era de tu edad de antes. " : "")
+    + (moved ? (loved ? "Tu interés romántico y quien era de tu edad pasan a tu edad nueva. "
+                      : "Quien era de tu edad pasa a tu edad nueva. ") : "")
     + "El mundo se queda.";
 }
 inWorld("pcAge").addEventListener("change", () => {

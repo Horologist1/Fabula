@@ -28,8 +28,10 @@ def test_la_ambientacion_lleva_el_matiz_como_tinte_y_no_como_otro_mundo():
 
 
 def test_con_menor_se_quita_un_matiz_adulto():
-    young = FULL | {"edad": "14 a 17 años", "trama_matiz": "romance prohibido"}
+    young = FULL | {"edad": "14 a 17 años", "trama_matiz": "algo erótico"}
     assert minor_safe(young)["trama_matiz"] == ""
+    # el romance inocente sí se queda con 14 a 17 años (Miguel, 9 dic)
+    assert minor_safe(FULL | {"edad": "14 a 17 años", "trama_matiz": "un romance"})["trama_matiz"] == "un romance"
     assert minor_safe(FULL | {"edad": "14 a 17 años"})["trama_matiz"] == "una venganza de fondo"
 
 

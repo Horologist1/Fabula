@@ -825,14 +825,32 @@ def face_ages(setup: dict, rng) -> dict[str, str]:
 
 
 def shift_face_ages(faces: dict[str, str], old: str, new: str) -> dict[str, str]:
-    """Cambias tu edad sin otro mundo (Miguel, 9 dic: «que solo cambie lo que depende de la edad»): cada rostro se
-    mueve tantas franjas como tú, sin bajar de adulto; así quien era de tu edad (el interés romántico) lo sigue siendo
-    y el mentor sigue siendo mayor. Sin franjas, igual que estaba."""
+    """Cambias tu edad sin otro mundo (Miguel, 9 dic: «que solo cambie lo que depende de la edad»): quien era de tu
+    franja (el interés romántico, tus amigos) pasa a la nueva, también si es la de 14 a 17; los demás se mueven tantas
+    franjas como tú, sin bajar de adulto (el mentor sigue siendo mayor). Sin franjas, igual que estaba."""
     if old not in AGE_BANDS or new not in AGE_BANDS or not faces:
         return dict(faces or {})
     delta = AGE_BANDS.index(new) - AGE_BANDS.index(old)
-    return {k: AGE_BANDS[max(1, min(len(AGE_BANDS) - 1, AGE_BANDS.index(v) + delta))] if v in AGE_BANDS else v
-            for k, v in faces.items()}
+    return {k: new if v == old else AGE_BANDS[max(1, min(len(AGE_BANDS) - 1, AGE_BANDS.index(v) + delta))]
+            if v in AGE_BANDS else v for k, v in faces.items()}
+
+
+def retouch_age(look: str, band: str) -> str:
+    """El aspecto de un rostro que cambia de franja (shift_face_ages): «de unos 28 años» → «de unos 16 años»."""
+    years = _band_years(band)
+    if not years:
+        return look
+    age = str((years[0] + min(years[1], years[0] + 10)) // 2)
+    return re.sub(rf"\b(?:\d{{1,3}}|{AGE_WORDS})(?= años)", age, look or "")
+
+
+def face_key_names(world: dict, roles: dict[str, str]) -> dict[str, str]:
+    """{clave del rostro: nombre}, por su papel (también «… y interés romántico», que face_name no encuentra)."""
+    names = {}
+    for key, role in roles.items():
+        names[key] = next((r.partition(":")[0].strip() for r in world.get("rostros", [])
+                           if role and role in r.partition(":")[2]), "")
+    return {k: v for k, v in names.items() if v}
 
 
 def romance_keys(setup: dict) -> list[str]:

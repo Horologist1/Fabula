@@ -30,7 +30,7 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (ALSO_TELL, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
-from fabula.models.world import (player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
 
@@ -161,6 +161,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         new = current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}
         if setup.get("edad"):  # tu edad, sin otro mundo (_set_age)
             new = self._set_age(new, setup["edad"])
+            self._age_cast(story, current, new)
             self._minor_cast(story, new)
         story.save_setup(minor_safe(new))
         return True
@@ -169,17 +170,36 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _set_age(setup: dict, age: str) -> dict:
         """Tu edad nueva sin rehacer el mundo (Miguel, 9 dic): solo cambia lo que depende de ella, las franjas de los
         rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasas a 14-17 años,
-        minor_safe quita la obsesión, lo oscuro, lo intenso y la muerte. Si cruzas los 18 (en un sentido u otro), el
-        romance se quita (Sin romance): tu interés romántico era de tu edad de antes; _minor_cast lo quita del reparto."""
+        minor_safe quita la obsesión, lo oscuro, lo intenso y la muerte. Tu interés romántico pasa contigo a tu franja
+        nueva (Miguel, 9 dic: «que se genere, pero del grupo de edad nuevo»; _age_cast le cambia el aspecto). Solo si
+        cruzas los 18 y no se sabe quién es o no queda de tu edad, el romance se quita (nunca un adulto con un menor)."""
         age = " ".join(str(age).split())
         if not age or age == setup.get("edad"):
             return setup
         faces = shift_face_ages(setup.get("edades_rostros") or {}, setup.get("edad", ""), age)
         new = setup | {"edad": age} | ({"edades_rostros": faces} if faces else {})
-        if is_minor(new) != is_minor(setup):
-            new |= {"romance": "no", "interes": "", "interes_pronombres": "", "pretendientes": "no",
-                    "pretendientes_quien": ""}
+        if is_minor(new) != is_minor(setup) and new.get("romance") != "no":
+            world, loved = new.get("mundo") or {}, ROMANCE_ROLE[1]
+            names = face_key_names(world, new.get("papeles") or {})
+            lovers = {r.partition(":")[0].strip() for r in world.get("rostros", []) if r.rstrip().endswith(loved)}
+            keys = [k for k, n in names.items() if n in lovers]
+            if any(faces.get(k) != age for k in keys) or len(keys) != len(lovers):
+                new |= {"romance": "no", "interes": "", "interes_pronombres": ""}
+            new |= {"pretendientes": "no", "pretendientes_quien": ""}
         return minor_safe(new)
+
+    def _age_cast(self, story, before: dict, after: dict) -> None:
+        """Los rostros que han cambiado de franja con tu edad (_set_age): su aspecto dice la edad nueva y su retrato,
+        si lo había, se borra para pintarse otra vez con ella."""
+        old, new = before.get("edades_rostros") or {}, after.get("edades_rostros") or {}
+        names = face_key_names(after.get("mundo") or {}, after.get("papeles") or {})
+        for key, band in new.items():
+            c = CharacterBook.find(names.get(key, ""), story.characters.all()) if old.get(key) != band else None
+            if c is None:
+                continue
+            c.sections[LOOKS] = retouch_age(c.sections.get(LOOKS, ""), band)
+            story.characters.save(c)
+            self._portrait_path(story, c).unlink(missing_ok=True)
 
     @staticmethod
     def _minor_cast(story, setup: dict) -> None:
@@ -234,7 +254,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        setup = self._set_age(setup, age)  # el mundo no cambia; con 14-17 años, sin romance ni muerte
+        before, setup = setup, self._set_age(setup, age)  # el mundo no cambia; con 14-17 años, sin muerte
+        self._age_cast(story, before, setup)
         self._minor_cast(story, setup)
         setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
                   "personalidad": persona.clean(personality),

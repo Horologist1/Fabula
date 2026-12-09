@@ -2262,9 +2262,27 @@ def test_cambiar_tu_edad_adulta_no_rehace_el_mundo():
     assert new["edades_rostros"] == {"rostro_acecho": "35 a 40 años", "rostro_cambia": "60 a 70 años",
                                      "rostro_aprovecha": "30 a 35 años"}
     minor = ChatController._set_age(setup | {"romance": "sí", "intensidad": "intensa"}, "14 a 17 años")
-    assert minor["mundo"] is setup["mundo"] and minor["romance"] == "no" and minor["intensidad"] == "media"
+    assert minor["mundo"] is setup["mundo"] and minor["intensidad"] == "media"
     low = ChatController._set_age(setup, "18 a 20 años")["edades_rostros"]
     assert "14 a 17 años" not in low.values()  # los rostros nunca bajan de adultos
+
+
+def test_tu_interes_romantico_pasa_contigo_a_tu_edad_nueva():
+    """Miguel, 9 dic: al cruzar los 18, el interés romántico «que se genere, pero del grupo de edad nuevo»."""
+    from fabula.controllers.chat import ChatController
+    from fabula.models.world import retouch_age
+    setup = {"edad": "25 a 30 años", "romance": "sí",
+             "mundo": {"rostros": ["Teo: el rival y interés romántico", "Ana: la mentora"]},
+             "papeles": {"rostro_acecho": "el rival", "rostro_cambia": "la mentora"},
+             "edades_rostros": {"rostro_acecho": "25 a 30 años", "rostro_cambia": "40 a 50 años"}}
+    teen = ChatController._set_age(setup, "14 a 17 años")
+    assert teen["romance"] == "sí" and teen["edades_rostros"] == {"rostro_acecho": "14 a 17 años", "rostro_cambia": "25 a 30 años"}
+    back = ChatController._set_age(teen, "20 a 25 años")
+    assert back["romance"] == "sí" and back["edades_rostros"]["rostro_acecho"] == "20 a 25 años"
+    # si el interés romántico no queda de tu edad, nunca un adulto con un menor: sin romance
+    odd = setup | {"edades_rostros": {"rostro_acecho": "40 a 50 años", "rostro_cambia": "25 a 30 años"}}
+    assert ChatController._set_age(odd, "14 a 17 años")["romance"] == "no"
+    assert retouch_age("Un chico de unos 28 años, pelo corto", "14 a 17 años") == "Un chico de unos 15 años, pelo corto"
 
 
 def test_pasar_a_menor_quita_el_romance_y_la_muerte_sin_otro_mundo(tmp_path):
