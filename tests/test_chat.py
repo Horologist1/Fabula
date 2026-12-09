@@ -1390,13 +1390,13 @@ def test_la_tirada_de_la_historia_llega_al_mundo(tmp_path):
     assert [len(controller.draw_story({"duracion": d})["tirada"]) for d in ("corta", "media", "larga")] == [3, 5, 10]
     drawn = controller.draw_story({"duracion": "media"})
     first = drawn["tirada"]
-    assert [c["titulo"] for c in first][:2] == ["El aliado", "El antagonista"] and all(c["lectura"] for c in first)
+    assert [c["titulo"] for c in first][:2] == ["El detonante", "El antagonista"] and all(c["lectura"] for c in first)
     assert [c["acto"] for c in first] == ["Acto I · Planteamiento", "", "Acto II · Nudo", "", ""]  # media: dos actos
     again = controller.draw_story(drawn["cartas"] | {"duracion": "media"}, 2)["tirada"]
     assert again[0] == first[0] and again[2] == first[2]  # solo cambia la segunda
     assert controller.start_story(conv.id, ARIA | drawn["cartas"] | {"duracion": "media"})  # viajan con el formulario
     controller.create_world(conv.id)
-    assert "- acto1 · carta 1, misión 1: El aliado" in client.world_prompt and "- t2 · carta 2, misión 2" in client.world_prompt
+    assert "- acto1 · carta 1, misión 1: El detonante" in client.world_prompt and "- t2 · carta 2, misión 2" in client.world_prompt
     assert "En elementos, para cada carta" in client.world_prompt
     assert first[0]["carta"].removesuffix(", invertida") in client.world_prompt
     cast = cast_form(["trama", "registro"], random.Random(1), minor=True)

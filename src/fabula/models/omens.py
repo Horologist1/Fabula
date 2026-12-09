@@ -88,30 +88,27 @@ def cast_form(fields: list[str], rng: random.Random, minor: bool = False, deck: 
 # objeto, suceso o dilema), inventado por la IA al crear el mundo: el hueco dice su papel, la carta cómo es, y la
 # orientación si va a favor (del derecho) o en contra (invertida). La carta N debuta en la misión N; el esqueleto
 # (spine.py) escribe una línea por misión con sus elementos. Tres de ellas abren los actos.
-SPREADS = {  # (Miguel, 9 dic) la forma viene del tarot (fila, cruz y cruz celta), pero cada hueco se llama por la
-    # pieza de historia que crea, no por su lectura de tarot: «el consejo» no le decía a la IA qué tenía que inventar
-    "corta": [("El detonante", "lo que pone todo en marcha"), ("El obstáculo", "lo que se interpone ahora"),
-              ("Lo que está en juego", "lo que se gana o se pierde al final")],
-    "media": [("El aliado", "quién o qué te ayuda"), ("El antagonista", "quién o qué se opone"),
-              ("La llave", "lo que hay que encontrar, aprender o convencer para avanzar"),
-              ("El precio", "lo que cuesta llegar o lo que puede perderse por el camino"),
-              ("El corazón", "el dilema o la verdad que se decide en el clímax")],
-    "larga": [("El detonante", "lo que pone todo en marcha"), ("El antagonista", "quién o qué se cruza en tu camino"),
-              ("El secreto", "lo oculto que lo explica todo"), ("La herida", "algo que acaba de pasar y aún pesa"),
-              ("La promesa", "la recompensa que se ve a lo lejos"), ("La amenaza", "lo que se acerca, a menudo con plazo"),
-              ("Tu carga", "lo que el protagonista arrastra"), ("Tu gente", "un aliado o una comunidad"),
-              ("La tentación", "lo que deseas y te puede perder"), ("El desenlace", "cómo puede acabar")],
-}
+# (Miguel, 9 dic) la forma viene del tarot (fila, cruz y cruz celta), pero cada hueco se llama por la pieza de
+# historia que crea, no por su lectura de tarot: «el consejo» no le decía a la IA qué tenía que inventar.
+# Anidadas (Miguel, 9 dic, tarde): la corta y la media son trozos de la larga, con los mismos nombres y en el mismo
+# orden, para que una carta signifique lo mismo en cualquier longitud. El detonante abre también el prólogo
+LONG_SPREAD = [("El detonante", "lo que pone todo en marcha"), ("El antagonista", "quién o qué se cruza en tu camino"),
+               ("El secreto", "lo oculto que lo explica todo"), ("La herida", "algo que acaba de pasar y aún pesa"),
+               ("La promesa", "la recompensa que se ve a lo lejos"),
+               ("La amenaza", "lo que se acerca, a menudo con plazo"),
+               ("Tu carga", "lo que el protagonista arrastra"), ("Tu gente", "un aliado o una comunidad"),
+               ("La tentación", "lo que deseas y te puede perder"), ("El desenlace", "cómo puede acabar")]
+NESTED = {"corta": (0, 1, 9), "media": (0, 1, 2, 4, 9), "larga": tuple(range(10))}  # qué huecos de la larga lleva
+SPREADS = {length: [LONG_SPREAD[i] for i in keep] for length, keep in NESTED.items()}
 # qué tipo de elemento suele salir de cada hueco (elements.TYPES): una guía para la IA, no una regla
-SLOT_TYPES = {
-    "corta": ["suceso, persona u objeto", "persona, lugar o suceso", "objeto, persona o dilema"],
-    "media": ["persona u objeto", "persona", "lugar, objeto o persona", "suceso u objeto", "dilema"],
-    "larga": ["suceso o persona", "persona", "objeto, lugar o persona", "suceso", "objeto o lugar", "suceso",
-              "dilema u objeto", "persona o lugar", "dilema", "dilema o suceso"],
-}
+LONG_TYPES = ["suceso o persona", "persona", "objeto, lugar o persona", "suceso", "objeto o lugar", "suceso",
+              "dilema u objeto", "persona o lugar", "dilema", "dilema o suceso"]
+SLOT_TYPES = {length: [LONG_TYPES[i] for i in keep] for length, keep in NESTED.items()}
 # (auditoría, 9 dic) Del derecho o invertida no le da la vuelta al hueco: lo matiza. Antes, «El antagonista» del
 # derecho se pedía «a favor del protagonista» (y con intensidad suave salen del derecho 3 de cada 4 cartas).
-# hueco → (del derecho, invertida), en pocas palabras y sin persona: valen para el narrador y para la página
+# hueco → (del derecho, invertida), en pocas palabras y sin persona: valen para el narrador y para la página.
+# Los de antes de las tiradas anidadas (obstáculo, lo que está en juego, aliado, llave, precio, corazón) siguen aquí
+# para las partidas ya empezadas
 SLOT_SIDES = {
     "El detonante": ("abre una oportunidad", "llega como una desgracia que obliga a moverse"),
     "El obstáculo": ("tiene una grieta que se puede aprovechar", "es duro y solo cae pagando un precio"),
@@ -273,7 +270,7 @@ def slot_types(setup: dict) -> list[str]:
 
 
 def final_card(setup: dict) -> dict | None:
-    """La última carta de la tirada (Lo que está en juego, El corazón o El desenlace): da forma al objetivo final y
+    """La última carta de la tirada (El desenlace; en partidas de antes, Lo que está en juego o El corazón): da forma al objetivo final y
     vuelve en el clímax. None sin tirada."""
     cards = spread(setup)
     return cards[-1] if cards else None

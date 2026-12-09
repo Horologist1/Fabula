@@ -235,9 +235,10 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
         return text
     rotation = setup.get("rotacion") or (setup.get("mundo") or {}).get("rotacion", "")
     faces = mission_faces(duration, rotation)[start:start + count]
+    _of = lambda slot: "del " + slot[3:] if slot.startswith("el ") else "de " + slot  # no «va de el antagonista»
     cards = omens.mission_lines(setup, start, count, plan)  # y sigue su carta de la tirada (Miguel): su elemento y su plan
     return text + " Cada lugar es una mini-misión que gira en torno a un rostro: " + "; ".join(
-        f"el {i + 1}.º, a quien {roles.get(k, k)}" + (f", y va de {cards[i]}" if i < len(cards) else "")
+        f"el {i + 1}.º, a quien {roles.get(k, k)}" + (f", y va {_of(cards[i])}" if i < len(cards) else "")
         for i, k in enumerate(faces)) + "."
 
 

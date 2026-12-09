@@ -31,8 +31,9 @@ def _world(tmp_path, extra=None):
 
 def test_los_huecos_se_llaman_por_su_pieza_de_historia():
     names = {d: [n for n, _ in omens.SPREADS[d]] for d in omens.SPREADS}
-    assert names["corta"] == ["El detonante", "El obstáculo", "Lo que está en juego"]
-    assert names["media"] == ["El aliado", "El antagonista", "La llave", "El precio", "El corazón"]
+    # anidadas (Miguel, 9 dic): la corta y la media son trozos de la larga, con los mismos nombres
+    assert names["corta"] == ["El detonante", "El antagonista", "El desenlace"]
+    assert names["media"] == ["El detonante", "El antagonista", "El secreto", "La promesa", "El desenlace"]
     assert names["larga"][2] == "El secreto" and names["larga"][-1] == "El desenlace"
     assert all(len(omens.SLOT_TYPES[d]) == len(omens.SPREADS[d]) for d in omens.SPREADS)
 
@@ -62,7 +63,7 @@ def test_el_narrador_recibe_el_elemento_y_el_juego_empuja_los_que_faltan(tmp_pat
     kinds = controller._kinds(setup)
     missions = [i for i, k in enumerate(kinds) if k == "mision"]
     first = controller._step_line(setup, state | {"paso": missions[0]})
-    assert "Entra en esta misión Maren (persona: curandera" in first and "el aliado" in first
+    assert "Entra en esta misión Maren (persona: curandera" in first and "el detonante" in first
     second = controller._step_line(setup, state | {"paso": missions[1], "contado": ["elemento:carta1"]})
     assert "Orsk, uno de los rostros, toma su papel" in second and "un enemigo duro" in second
     assert "Aún no ha salido" not in second
@@ -75,7 +76,7 @@ def test_el_narrador_recibe_el_elemento_y_el_juego_empuja_los_que_faltan(tmp_pat
     assert view["cartas"][0]["elemento"] == ""
     view = controller._played_spread(setup, state | {"paso": missions[1], "contado": ["elemento:carta1"]}, False)
     assert view["cartas"][0]["elemento"] == "Maren"
-    assert elements.reveal_line(state["elementos"][0]).startswith("**Tu carta 1 (El aliado) es Maren**")
+    assert elements.reveal_line(state["elementos"][0]).startswith("**Tu carta 1 (El detonante) es Maren**")
 
 
 def test_lo_que_marca_el_jugador_ocupa_un_hueco_y_el_esqueleto_hace_el_plan(tmp_path):
@@ -89,4 +90,4 @@ def test_lo_que_marca_el_jugador_ocupa_un_hueco_y_el_esqueleto_hace_el_plan(tmp_
     assert len(lines) == 5 and lines[1].startswith("Misión 2 (parte 1), el antagonista: Orsk")
     sp = spine.parse({"hitos": ["a", "b"], "plan": [f"plan {i}" for i in range(1, 6)]}, 2, "", 5)
     assert omens.mission_lines(setup, 3, 2, sp["plan"])[0] == (
-        "el precio: entra el deshielo (suceso: en ocho días cierra el paso), alto: duele y no tiene vuelta atrás; plan: plan 4")
+        "la promesa: entra el deshielo (suceso: en ocho días cierra el paso), la recompensa es engañosa o tiene trampa; plan: plan 4")
