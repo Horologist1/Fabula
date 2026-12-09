@@ -86,6 +86,7 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
     conv = controller.create()
     for i in range(1, 9):
         play(controller, conv.id, f"acción {i}")
+        controller.wait_summary()  # el resumen va en segundo plano, tras el análisis
         sent = "\n".join(m.content for m in client.received)
         for j in range(1, i):  # cada turno anterior llega entero o ya está resumido
             assert f"acción {j}" in sent or any(f"acción {j}" in s for s in client.summarized), (i, j)

@@ -535,8 +535,10 @@ def test_los_turnos_antiguos_se_resumen_y_dejan_de_enviarse_enteros(tmp_path):
     conv = controller.create()
     for i in range(1, 11):
         play(controller, conv.id, f"turno {i}")
+    controller.wait_summary()
     assert client.summaries == 0  # 10 turnos: aún caben enteros
     play(controller, conv.id, "turno 11")
+    controller.wait_summary()  # el resumen va en segundo plano, mientras el jugador escribe
     assert client.summaries == 1
     story = controller.story(conv.id)
     assert story.load_summary() == ["Llegaste al pueblo y le prometiste a Mira volver."]

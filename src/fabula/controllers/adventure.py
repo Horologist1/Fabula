@@ -23,6 +23,7 @@ class Adventure:
         """La pausa al llegar a un gran momento («La historia se está tejiendo…»). Si empieza una parte nueva, la IA
         lee antes TODA la memoria (review.py) y escribe un repaso; con él se planea la parte (_prepare_missions).
         None si la partida no existe; sin mensajes si no había nada pendiente."""
+        self.wait_summary()  # el repaso lee toda la memoria: con el resumen de los turnos viejos al día
         if self.store.get(conversation_id) is None:
             return None
         story = self.story(conversation_id)
@@ -391,6 +392,7 @@ class Adventure:
     def next_adventure(self, conversation_id: int) -> dict | None:
         """«Otra aventura»: una carta decide qué cambia en el mundo y una tirada nueva trae amenazas, misión,
         lugares y pasos nuevos, con el mismo mundo y los mismos personajes. Devuelve {"mensajes"} o {"error"}."""
+        self.wait_summary()  # la limpieza y el mundo nuevo leen la memoria: con el resumen al día
         story = self.story(conversation_id)
         setup, state = story.load_setup(), story.load_state()
         if not setup or not setup.get("mundo") or not state.get("fin_aventura") or self.store.get(conversation_id) is None:

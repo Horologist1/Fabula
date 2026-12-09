@@ -4,6 +4,7 @@ Con `Path.write_text` el archivo se vacía primero y se escribe después: si Fá
 queda roto. Con estado.json eso era perder la partida: load_state lo leía como {} y el siguiente guardado lo dejaba
 vacío. Aquí se escribe en un archivo de al lado y, cuando está entero, se cambia por el bueno de una vez."""
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -15,7 +16,7 @@ RETRY_WAIT = 0.05
 def write_text(path: Path, text: str) -> None:
     """Como path.write_text(text, encoding="utf-8"), pero el archivo nunca queda a medias."""
     path = Path(path)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     with tmp.open("w", encoding="utf-8") as f:
         f.write(text)
         f.flush()

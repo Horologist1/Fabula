@@ -97,6 +97,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self.max_context_tokens = max_context_tokens  # el de Ollama; con una IA de internet, el suyo (history_tokens)
         self.rng = random.Random()
         self._analysis_lock = threading.Lock()  # dos análisis a la vez escribirían las mismas fichas
+        self._summary_thread: threading.Thread | None = None  # el resumen de turnos viejos, tras el análisis
         # la tarjeta gráfica no da para narrar y pintar a la vez: quien la use, la coge entera
         self._gpu_lock = threading.Lock()
         # la IA de texto quiere la tarjeta: la tanda de retratos se corta antes del siguiente (ver _paint y _text_turn)
@@ -914,6 +915,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if not self.client.model:
             yield "*Primero elige un modelo de IA.*"
             return
+        self.wait_summary()  # el resumen del turno anterior, si aún no ha acabado
         story = self.story(conversation.id)
         if not conversation.turns():  # el primer turno: la partida tal como empieza, para «Reiniciar partida»
             self._save_start(story)
@@ -1078,8 +1080,19 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 result = self._update_story(conversation_id, story, turns[-2].content, fixed, len(turns))
             if fixed != narration:  # la página cambia el turno por el corregido
                 result["corregido"] = fixed
+        # el resumen de los turnos viejos, sin que el jugador lo espere (auditoría, 9 dic): mientras escribe
+        self._summary_thread = threading.Thread(target=self._summarize_later, args=(story, turns), daemon=True)
+        self._summary_thread.start()
+        return result
+
+    def _summarize_later(self, story: Story, turns: list[Message]) -> None:
+        with self._analysis_lock, self._text_turn():
             self._summarize_old_turns(story, turns)
-            return result
+
+    def wait_summary(self) -> None:
+        """Espera al resumen que se esté haciendo (el narrador lo quiere al día; con Ollama, además, comparten tarjeta)."""
+        if self._summary_thread is not None:
+            self._summary_thread.join()
 
     def note(self, conversation_id: int, text: str) -> dict | None:
         """«Nota al narrador»: el jugador corrige algo que se le ha ido a la historia. La nota queda fijada en el
@@ -1161,6 +1174,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 story.add_summary(summarize(self.client, chunk, (story.load_setup() or {}).get("nombre", "")))
         except (OSError, ValueError):
             return  # se reintenta en el próximo turno; mientras, esos turnos siguen yendo enteros
+        state = story.load_state()  # lo que se haya guardado mientras se resumía (el resumen ya no va en la espera)
         state["resumidos"] = done + len(chunk)
         story.save_state(state)
 
