@@ -122,7 +122,7 @@
         <small class="other-note" id="settingOtherNote" hidden></small>
       </fieldset>
       <fieldset>
-        <legend>Fantasía <small>(cuánta magia o cosas imposibles hay · ninguna: mundo real · contenida: una sola cosa fantástica, rara y con un precio · equilibrada: varias, pero la vida diaria es normal · desbordante: lo fantástico está por todas partes)</small></legend>
+        <legend>Fantasía <small>(cuánta magia, criaturas o cosas imposibles hay · ninguna: mundo real · contenida: una sola cosa fantástica, rara y con un precio · equilibrada: varias, pero la vida diaria es normal · desbordante: lo fantástico está por todas partes · si quieres criaturas concretas, escríbelas en tu idea o en «¿Qué más quieres ver?»)</small></legend>
         <div class="genres" id="fantasy"></div>
       </fieldset>
       <fieldset>
@@ -161,28 +161,16 @@
         <label class="check" id="deathRow"><input type="checkbox" id="death">
           <span>El protagonista puede morir <small>(si acumulas demasiadas heridas y problemas, tus seis consecuencias, la historia acaba)</small></span>
         </label>
-        <!-- Miguel, 9 dic: si caben y cuáles (todas por defecto). Lo desmarcado no existe en tu mundo (creatures.allowed) -->
-        <label class="check" id="supernaturalRow"><input type="checkbox" id="supernatural" checked>
-          <span>Criaturas sobrenaturales <small>(pueden existir en tu mundo; desmarca las que no quieras · sin ninguna, todo es humano o natural)</small></span>
-        </label>
       </div>
-      <div class="genres" id="supernaturalKinds"></div>
-      <p id="supernaturalNote" class="minor-note" hidden>Con la fantasía en «ninguna» no hay criaturas sobrenaturales.</p>
-      <details class="machine" id="elementsFold">
-        <summary>Elementos de la historia <small>(sorpresa: te los trae tu tirada, uno bajo cada carta; ábrelo si quieres elegir alguno)</small></summary>
-        <fieldset>
-          <legend>Marca o escribe los que quieras sí o sí <small>(cada uno ocupa el hueco de una carta · 1 en corta, hasta 2 en media y hasta 3 en larga)</small></legend>
-          <div id="elements" class="elements-groups">
-            <small>Personajes</small><div class="genres" id="elementsPeople"></div>
-            <small>Giros</small><div class="genres" id="elementsTwists"></div>
-            <!-- criaturas (Miguel, 8 dic): con cualquier trama y ambientación; son del mundo, no ocupan hueco de carta -->
-            <small title="Existen en tu mundo con sus reglas, sus bandos y quién sabe de ellas. No ocupan hueco de carta">Criaturas <span class="free-slot">(no ocupan hueco)</span></small><div class="genres" id="creatures"></div>
-            <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco como uno marcado, el primero (elements.OWN) -->
-            <small title="Escrito por ti: llega en una misión concreta, con su carta">El tuyo</small>
+      <!-- solo «El tuyo» (Miguel, 9 dic): los personajes y giros los trae la tirada -->
+      <div id="elementsFold">
+        <div id="elements">
+          <!-- el elemento propio (Miguel, 7 dic): ocupa un hueco de carta (elements.OWN) -->
+          <label title="Escrito por ti: llega en una misión concreta, con su carta"><span>Un elemento tuyo <small>(opcional: llega en una misión, con su carta; lo demás te lo trae tu tirada)</small></span>
             <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
-          </div>
-        </fieldset>
-      </details>
+          </label>
+        </div>
+      </div>
     </section>
     <section class="step-box">
       <h3 class="step">Romance</h3>
@@ -294,9 +282,7 @@
         <!-- opcional y escondido (Miguel, 9 dic): por defecto, humano -->
         <details class="pc-creature" id="pcCreatureBox">
           <summary>¿No eres humano?</summary>
-          <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
-          <!-- «Otra» (Miguel, 9 dic): un hueco para escribirla (un elfo, una sirena…) -->
-          <label id="pcCreatureOtherRow" hidden><span>Escríbela</span><input type="text" id="pcCreatureOther" maxlength="60" placeholder="Por ejemplo: una sirena, un elfo, un gólem…"></label>
+          <label title="Lo que quieras: el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><input type="text" id="pcCreature" maxlength="60" placeholder="Vacío: humano. Por ejemplo: un vampiro, una sirena, un elfo…"></label>
         </details>
       </section>
       <div class="persona-pick" id="personaPick">
@@ -425,7 +411,7 @@
 <script>
   // listas que rellena el servidor (web.index); el resto del código está en fabula.js
   const PERSONAS = [/*personalidades*/], TAROT = {/*tarot*/};
-  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/], CREATURES = {/*criaturas*/}, SUPERNATURAL = {/*sobrenaturales*/};
+  const ELEMENTS = {/*elementos*/}, ELEMENT_PEOPLE = [/*personajes*/], CREATURES = {/*criaturas*/};
 </script>
 <script src="/static/fabula.js"></script>
 </body>

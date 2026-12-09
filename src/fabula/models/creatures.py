@@ -6,7 +6,11 @@ El mundo las crea con sus reglas (qué pueden y qué no, sus debilidades, cómo 
 existen) y sus bandos, y lo guarda en world["criaturas"], que el narrador recibe cada turno. Los rostros que lo sean
 llevan en su aspecto lo que lo delata, y el retrato lo pinta (CREATURE_LOOKS). Si el jugador las nombra en su idea
 («una historia de vampiros»), cuentan aunque no las marque.
-Todo es inspiración: cada mundo da su versión."""
+Todo es inspiración: cada mundo da su versión.
+
+Miguel, 9 dic: sin controles de criaturas en el formulario. Si existen lo decide la fantasía (world.FANTASY) y lo que
+escriba el jugador (su idea, «¿Qué más quieres ver?», su elemento), que cuenta aquí como «sí o sí». En «Tu personaje»,
+«Qué eres» se escribe (clean)."""
 import re
 import unicodedata
 
@@ -40,49 +44,6 @@ CREATURES = {
 }
 NAMES = {key: value[0] for key, value in CREATURES.items()}  # para el formulario (lo inyecta web.index)
 
-# «Criaturas sobrenaturales» en las reglas del juego (Miguel, 9 dic): una casilla y, si está marcada, cuáles pueden
-# existir (todas por defecto). Es un permiso, no un «sí o sí»: lo desmarcado no sale ni como amenaza ni como rostro.
-# Son las de arriba más tres grupos amplios, para que la regla cubra todo lo sobrenatural. Lo escrito por el jugador
-# (su idea, su elemento) manda, como en el resto del formulario. La fantasía «ninguna» ya lo prohíbe todo.
-KINDS = NAMES | {"monstruos": "Monstruos y bestias", "espiritus": "Dioses y espíritus", "pueblos": "Otros pueblos"}
-KIND_TEXT = {"monstruos": "monstruos, dragones y bestias mágicas", "espiritus": "dioses, espíritus y ángeles",
-             "pueblos": "pueblos no humanos (elfos, enanos, orcos…)"}
-NONE_RULE = ("Sin criaturas sobrenaturales (regla del jugador): ni monstruos, ni fantasmas, ni no muertos, ni espíritus "
-             "o dioses que actúen, ni pueblos no humanos. Las amenazas son humanas o naturales.")
-SOME_RULE = "No existen en este mundo (regla del jugador): {names}. Nadie lo es, tampoco una amenaza."
-
-
-def allowed(setup: dict) -> list[str]:
-    """Las criaturas sobrenaturales que pueden existir. Partidas de antes de la casilla («sobrenatural» vacío): todas."""
-    if setup.get("sobrenatural") == "no":
-        return []
-    if setup.get("sobrenatural") != "sí":
-        return list(KINDS)
-    return [k for k in setup.get("sobrenatural_tipos") or [] if k in KINDS]
-
-
-def _kind_text(key: str) -> str:
-    return KIND_TEXT.get(key) or KINDS[key].lower()
-
-
-def limit(setup: dict) -> str:
-    """La regla de las criaturas que no existen, para el mundo y cada turno; "" si no se ha quitado ninguna (o la
-    fantasía «ninguna» ya lo dice). Las que el jugador pidió (wanted) siguen: lo escrito manda."""
-    if setup.get("fantasia") == "ninguna":
-        return ""
-    keep = set(allowed(setup)) | set(wanted(setup)) | {player(setup)}
-    gone = [k for k in KINDS if k not in keep]
-    if not gone:
-        return ""
-    if len(gone) == len(KINDS):
-        return NONE_RULE
-    return SOME_RULE.format(names=", ".join(_kind_text(k) for k in gone))
-
-
-def other_peoples(setup: dict) -> bool:
-    """Si caben otros pueblos (elfos, enanos…) entre los personajes cuando el jugador los pida (world.race_rule)."""
-    return "pueblos" in allowed(setup)
-
 RULE = ("CRIATURAS que el jugador quiere sí o sí: {names}. Existen en este mundo, sea cual sea la fantasía elegida, y "
         "pesan en la trama, en las amenazas y en al menos uno de los rostros (que puede serlo, o cazarlas, o "
         "protegerlas). En criaturas, sus reglas aquí, en 2 o 3 frases: qué pueden y qué no, su debilidad, cómo se "
@@ -103,9 +64,7 @@ def wanted(setup: dict) -> list[str]:
     for key, (_, words, _, _) in CREATURES.items():
         if key not in chosen and any(re.search(r"\b" + re.escape(_fold(w)), text) for w in words):
             chosen.append(key)
-    # las marcadas «sí o sí», solo si las reglas las permiten (el formulario ya lo impide); las escritas, siempre
-    marked, ok = set(setup.get("criaturas") or []), set(allowed(setup))
-    return [k for k in chosen if k in ok or k not in marked]
+    return chosen
 
 
 def rule(setup: dict) -> str:
@@ -137,7 +96,13 @@ OWN_IDEAS = "lo que sea en este mundo: sus poderes, sus límites y lo que la del
 def clean(text: str) -> str:
     """Lo que eres, tal cual se guarda: la clave de una de la lista o lo escrito en «Otra», en una línea."""
     text = " ".join(str(text or "").split())[:60]
-    return "" if _fold(text) in ("", "humano", "humana", "otra") else text
+    if _fold(text) in ("", "humano", "humana", "otra"):
+        return ""
+    # el nombre de una de la lista («Vampiros», «un vampiro»): su clave, con sus ideas y su aspecto en el retrato
+    for key in CREATURES:
+        if _fold(text) in (key, _fold(NAMES[key]), _fold(SINGULAR[key])):
+            return key
+    return text
 
 
 def player(setup: dict) -> str:

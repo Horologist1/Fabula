@@ -774,9 +774,9 @@ FANTASY = {
 
 
 def fantasy_rule(setup: dict) -> str:
-    """La fantasía elegida y, si el jugador quitó alguna criatura sobrenatural en las reglas, cuáles no existen
-    (creatures.limit). La misma línea al crear el mundo, al rehacerlo y en cada turno."""
-    return " ".join(x for x in (FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]), creatures.limit(setup)) if x)
+    """Cuánta fantasía cabe; también decide si hay criaturas (Miguel, 9 dic: sin controles de criaturas aparte)."""
+    return FANTASY.get(setup.get("fantasia"), FANTASY["contenida"])
+
 
 # Lo que el jugador escribe en «Interés romántico» manda. El interés puede ser cualquier rostro, también el rival,
 # pero el rival no es la opción por defecto (antes Gemma lo fundía casi siempre con él)
@@ -792,12 +792,7 @@ def age_of(setup: dict) -> str:
 # Raza: todos humanos salvo que el jugador pida otra cosa (Miguel eligió «solo si lo pido»). Las criaturas de la
 # fantasía (monstruos, espíritus) siguen saliendo como amenazas; esto es sobre quién es cada personaje
 RACE_RULE = "Todos son humanos, salvo que el jugador pida otra raza o pueblo."
-ONLY_HUMANS = "Todos son humanos: sin otras razas ni pueblos."  # «Otros pueblos» desmarcado en las reglas
 
-
-def race_rule(setup: dict) -> str:
-    """RACE_RULE, o solo humanos si el jugador quitó «Otros pueblos» de las criaturas sobrenaturales (creatures.py)."""
-    return RACE_RULE if creatures.other_peoples(setup) else ONLY_HUMANS
 
 
 # Las franjas de edad del formulario (Miguel: más finas, de cinco en cinco). Las de los rostros salen de aquí
@@ -918,13 +913,13 @@ def age_rule(setup: dict) -> str:
     if is_minor(setup):
         if wants_romance(setup):  # un primer amor inocente, con alguien de su franja (Miguel, 9 dic)
             loved = f" El interés romántico, uno de los de su edad: {', '.join(romance_keys(setup))}." if faces else ""
-            return MINOR_ROMANCE_RULE + told + loved + " " + race_rule(setup)
-        return MINOR_RULE + told + " " + race_rule(setup)
+            return MINOR_ROMANCE_RULE + told + loved + " " + RACE_RULE
+        return MINOR_RULE + told + " " + RACE_RULE
     if faces and wants_romance(setup):
         told += f" El interés romántico, uno de los de la edad del protagonista: {', '.join(romance_keys(setup))}."
     return (f"Edad: cercana a la del protagonista ({age_of(setup)}), salvo que el papel pida otra (una mentora, un "
             "patriarca); los nuevos, variados." + told + " Romance, atracción o coqueteo: solo entre adultos de edad "
-            "cercana. " + race_rule(setup))
+            "cercana. " + RACE_RULE)
 
 
 def romance_wish(setup: dict) -> str:
