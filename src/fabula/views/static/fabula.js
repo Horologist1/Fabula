@@ -238,7 +238,7 @@ $("duration").addEventListener("change", () => { formStory = {}; formSpread = []
 const isFree = () => picked("duration", "media") === "libre";
 const pickedDuration = () => (isFree() ? "corta" : picked("duration", "media"));
 const DRAW_HELP = {
-  false: "Haz tu tirada para continuar. Cada carta es una misión de tu aventura; las que abren los actos traen además un elemento de la historia: a tu favor si sale del derecho, en contra si sale invertida.",
+  false: "Haz tu tirada para continuar. Cada carta se convertirá en una pieza de tu historia (una persona, un lugar, un objeto, un suceso o un dilema) que descubrirás jugando. Si sale del derecho, juega a tu favor; si sale invertida, en tu contra.",
   true: "Haz tu tirada para continuar. En el modo libre, cada carta es un rumor que correrá por tu mundo: lo sigues si quieres.",
 };
 function showFree() {
@@ -250,7 +250,8 @@ function showFree() {
 $("duration").addEventListener("change", showFree);
 $("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
 let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo que persigues (lo deduce la IA)
-const actOf = (a) => (a && !freeSpread() ? " (" + a.split(" · ")[0] + ")" : "");  // en el modo libre no hay actos
+// (Miguel, 9 dic) los actos y las misiones son estructura interna: la tirada ya no los nombra
+const actOf = () => "";
 const freeSpread = () => ($("duration")?.isConnected && isFree()) || freeGame;
 const spreadCard = (c) => ({ ...c, puesto: c.titulo, significado: c.lectura, titulo: c.n + " · " + c.titulo + actOf(c.acto),
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase()
@@ -335,6 +336,7 @@ function linkReading(table, list) {
 }
 // Junto a la mesa, carta a carta (Miguel, 7 dic): qué posición es, qué carta ha caído, qué significa y qué hará
 function spreadReading(cards) {
+  const last = Math.max(...cards.map((c) => c.n));
   return [...cards].sort((a, b) => a.n - b.n).map((c) => {
     const reversed = /invertida/i.test(c.carta);
     const row = el("div", "reading-row");
@@ -345,11 +347,10 @@ function spreadReading(cards) {
     const what = [];
     if (freeSpread()) what.push("Un rumor que corre por el mundo: " + c.sentido + ".");
     else {
-      what.push("Misión " + c.n + ": " + c.sentido + ".");
-      if (c.acto) what.push("Abre el " + c.acto + ".");
-      if (c.elemento) what.push("Trae «" + c.elemento + "»" + (c.elegido ? " (el que elegiste)" : "")
-                                + (reversed ? ", en tu contra porque sale invertida." : ", a tu favor porque sale del derecho."));
-      else what.push("No trae elemento: solo da su tono a esa misión.");
+      // (Miguel, 9 dic) sin «Misión N» ni actos: cada carta será una pieza de tu historia (elements.py)
+      what.push(c.sentido.charAt(0).toUpperCase() + c.sentido.slice(1) + (c.n === last ? "; marca cómo acaba tu aventura." : "."));
+      what.push((c.elemento ? "Será «" + c.elemento + "»" + (c.elegido ? " (el que elegiste)" : "") : "Será una pieza de tu historia")
+                + (reversed ? ", en tu contra porque sale invertida." : ", a tu favor porque sale del derecho."));
     }
     row.append(head, meaning, el("p", "reading-effect", what.join(" ")));
     return row;
@@ -1176,7 +1177,7 @@ function worldView(m, acts = [], story = null) {
     const table = story?.tirada?.length
       ? [spreadOnly(story.tirada.map(spreadCard), story.huecos, lastSetup.duracion || "media")] : [];
     box.append(section("Tu tirada" + (story?.nombre ? " · " + story.nombre : ""),
-                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta es una misión; la que abre cada acto trae además un elemento de la historia.", ...table,
+                       m.rumores ? "Cada carta se ha convertido en un rumor." : "Cada carta se ha convertido en una pieza de tu historia: las descubrirás jugando.", ...table,
                        acts.length && actsView(acts)));
   }
   box.append(el("p", "wv-secret", "🔒 El narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
