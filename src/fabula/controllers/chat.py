@@ -320,7 +320,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             setup["rotacion"] = shape["rotacion"]
             setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")  # el mundo se crea con ella
             # y cómo empieza (starts.py): el que pidió el jugador o uno que encaje, distinto de los últimos
-            setup["comienzo_tipo"] = starts.choose(setup, setup["trama"][0], self.rng, starts.recent(self.recent_starts)[-starts.RECENT_AVOID:])
+            setup["comienzo_tipo"] = starts.choose(setup, setup["trama"][0], self.rng, starts.recent(self.recent_starts)[-starts.RECENT_AVOID:],
+                                                   elements=chosen)
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
                                               on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))

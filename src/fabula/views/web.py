@@ -140,7 +140,7 @@ class StorySetup(BaseModel):
     elemento_propio: str = Field(default="", max_length=120)  # un elemento que escribe el jugador: ocupa un hueco (elements.OWN)
     criaturas: list[Literal[tuple(creatures.CREATURES)]] = Field(default=[], max_length=8)  # creatures.py: no ocupan hueco
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
-    comienzo: Literal["sorpresa", "rutina", "solo", "accion", "grupo", "forastero", "encargo", "regreso", "publico"] = "sorpresa"  # starts.py
+    comienzo: Literal["sorpresa", "rutina", "solo", "accion", "grupo", "forastero", "encargo", "regreso", "despertar", "publico"] = "sorpresa"  # starts.py
     libre: Literal["sí", "no"] = "no"  # «sí»: modo libre, sin misión ni final; la tirada son rumores (rumors.py)
     mecanicas: Literal["sí", "no"] = "sí"  # «no»: solo narración, sin pruebas
     obsesion: Literal["nunca", "a veces", "siempre"] = "a veces"  # que alguien se obsesione contigo en secreto

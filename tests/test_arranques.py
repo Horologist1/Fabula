@@ -68,3 +68,37 @@ def test_el_mundo_guarda_y_ensena_la_partida():
     assert "De dónde parte el protagonista: Vives" in w.narrator_view(world | {
         k: "x" for k in ("situacion", "amenaza_vigente", "amenaza_acecho", "estilo_nombres")})
     assert w.world_card(world, [])["partida"].startswith("Vives")
+
+
+def test_cada_trama_y_ambientacion_pesan():
+    """Miguel, 9 dic: un acogedor en una aldea empezó «sin saber dónde estaba». Favoritos y «no van» por trama y
+    ambientación; despertar sin saber dónde, solo donde es favorito."""
+    rng = random.Random(5)
+    aldea = {"trama": ["cozy"], "ambientacion": ["Pueblo o vida rural"]}
+    cozy = [starts.choose(aldea, "cozy", rng) for _ in range(600)]
+    assert "despertar" not in cozy and not {"solo", "accion"} & set(cozy)
+    assert cozy.count("rutina") > cozy.count("forastero") * 2 and "forastero" in cozy  # de paso, a veces
+    misterio = {starts.choose({"trama": ["misterio"]}, "misterio", rng) for _ in range(300)}
+    assert "despertar" in misterio
+    assert not {"rutina", "publico"} & {starts.choose({}, "supervivencia", rng) for _ in range(300)}
+    school = {"ambientacion": ["Instituto o universidad"]}
+    assert "solo" not in {starts.choose(school, "terror", rng) for _ in range(300)}  # la ambientación también veta
+    for plot, keys in starts.FAVORITES.items():  # todo lo que se nombra existe
+        assert set(keys) <= set(starts.TYPES) and set(starts.CLASHES.get(plot, ())) <= set(starts.TYPES)
+
+
+def test_lo_escrito_a_mano_y_los_elementos_tambien_pesan():
+    assert starts.settings_of({"ambientacion": ["una aldea de pescadores"]}) == ["rural"]
+    assert starts.settings_of({"ambientacion": ["Fantasía", "estación orbital"]}) == ["fantas", "ciencia ficci"]
+    assert starts.settings_of({"ambientacion": ["algo raro"]}) == []
+    plain = starts.weights({}, "aventura")
+    assert starts.weights({}, "aventura", ["persecucion"])["solo"] > plain["solo"]
+    assert "despertar" not in plain  # una trama libre o sin favorito: no desorienta
+    # una trama y una ambientación que lo prohíben todo: mejor sin prohibiciones que sin arranque
+    assert starts.weights({"ambientacion": ["instituto"]}, "cozy")
+
+
+def test_sin_repetir_pero_sin_perder_los_de_la_trama():
+    rng = random.Random(2)
+    drawn = [starts.choose({}, "cozy", rng, avoid=["rutina", "grupo"]) for _ in range(300)]
+    assert drawn.count("rutina") > 50 and "grupo" not in drawn  # vuelve el más antiguo, el último no

@@ -97,16 +97,30 @@ TYPES = {
     },
     "regreso": {
         "nombre": "El regreso",
-        "partida": "por qué se fue, cuánto tiempo ha pasado y por qué vuelve ahora (o, si despierta allí, lo último que recuerda)",
-        "ayuda": "vuelves a un sitio de tu pasado después de años, o despiertas allí sin saber cómo has llegado",
-        "mundo": "vuelve a casa o a un lugar de su pasado después de mucho tiempo, o despierta allí sin saber cómo llegó; "
-                 "la ubicacion es ese lugar",
-        "prologo": "{player} vuelve a {place} después de mucho tiempo, o despierta allí sin recordar cómo llegó (lo que "
-                   "encaje con su historia): lo que ha cambiado, lo que sigue igual y alguien que le reconoce (con "
-                   "nombre: {people}). Lo que ha cambiado tiene que ver con esto: {threat}",
+        "ayuda": "vuelves a un sitio de tu pasado después de años: tu pueblo, tu antigua casa, tu vieja escuela",
+        "partida": "por qué se fue, cuánto tiempo ha pasado y por qué vuelve ahora",
+        "mundo": "vuelve a casa o a un lugar de su pasado después de mucho tiempo, y sabe dónde está; la ubicacion es "
+                 "ese lugar",
+        "prologo": "{player} vuelve a {place} después de mucho tiempo: lo que ha cambiado, lo que sigue igual y "
+                   "alguien que le reconoce (con nombre: {people}). Lo que ha cambiado tiene que ver con esto: {threat}",
         "aperturas": ("con lo primero que ve distinto", "con alguien que le reconoce antes de que {player} le reconozca",
-                      "con un despertar en un sitio que no es el suyo", "con algo que sigue exactamente igual"),
+                      "con el camino de llegada, que conoce de memoria", "con algo que sigue exactamente igual"),
         "gente": True,
+    },
+    # antes era la otra mitad de «El regreso»; aparte desde el 9 dic (Miguel: en un acogedor en una aldea «había
+    # aparecido sin saber dónde estaba»). Solo sale al azar donde es favorito (ver ONLY_FAVORITE)
+    "despertar": {
+        "nombre": "Despiertas sin saber dónde",
+        "ayuda": "despiertas en un sitio que no reconoces y no recuerdas cómo has llegado",
+        "partida": "lo último que recuerda antes de despertar y qué era su vida hasta entonces",
+        "mundo": "despierta en un sitio sin recordar cómo llegó (tras un golpe, una fiebre, un sueño o algo peor) y "
+                 "tiene que ver con la amenaza; la ubicacion es ese sitio",
+        "prologo": "{player} despierta en {place} sin recordar cómo ha llegado: lo primero que nota, lo poco que "
+                   "recuerda y una primera pista, o alguien que la trae (con nombre, si es alguien: {people}). Que se "
+                   "intuya que tiene que ver con esto: {threat}",
+        "aperturas": ("con lo primero que nota al abrir los ojos", "con un sitio que no es el suyo",
+                      "con el último recuerdo, cortado a mitad", "con alguien que le mira como si le conociera"),
+        "gente": False,
     },
     "publico": {
         "nombre": "En público",
@@ -122,14 +136,16 @@ TYPES = {
     },
 }
 
-# los que le van a cada trama (pesan x3) y los que no le van nada (fuera del sorteo; el jugador sí puede elegirlos)
+# Los arranques según la trama, la ambientación y los elementos marcados (Miguel, 9 dic: «que cada ambientación y
+# trama tengan peso»). Favoritos de la trama principal x3 (de la segunda, x1.5), de cada ambientación x2, de los
+# elementos marcados x1.5; los que no van (de la trama principal o de una ambientación) salen del sorteo.
 FAVORITES = {
     "aventura": ("accion", "grupo", "forastero", "encargo"),
     "romance": ("rutina", "forastero", "regreso", "publico"),
-    "misterio": ("encargo", "regreso", "forastero", "solo"),
-    "terror": ("solo", "regreso", "forastero", "grupo"),
-    "thriller": ("accion", "solo", "encargo", "publico"),
-    "cozy": ("rutina", "grupo", "forastero", "regreso"),
+    "misterio": ("encargo", "regreso", "forastero", "solo", "despertar"),
+    "terror": ("solo", "regreso", "forastero", "grupo", "despertar"),
+    "thriller": ("accion", "solo", "encargo", "publico", "despertar"),
+    "cozy": ("rutina", "grupo"),  # en un sitio que conoces; forastero y regreso, de vez en cuando
     "venganza": ("regreso", "solo", "encargo"),
     "golpe": ("encargo", "grupo", "accion"),
     "secretos": ("regreso", "rutina", "publico"),
@@ -137,15 +153,48 @@ FAVORITES = {
     "supervivencia": ("solo", "accion", "grupo"),
     "competicion": ("publico", "grupo", "rutina"),
 }
-CLASHES = {"cozy": ("solo", "accion")}
-# y los de cada ambientación (pesan x2), por palabra como en ideas.SETTING_SEEDS
+CLASHES = {
+    "romance": ("solo", "accion"),
+    "cozy": ("solo", "accion"),
+    "golpe": ("rutina",),
+    "secretos": ("accion",),
+    "supervivencia": ("rutina", "publico"),
+    "competicion": ("solo",),
+}
+# las ambientaciones, por un trozo de su nombre (como ideas.SETTING_SEEDS)
 SETTING_FAVORITES = {
     "instituto": ("rutina", "grupo", "publico"), "guerra": ("grupo", "accion", "solo"),
-    "postapocal": ("solo", "grupo", "forastero"), "cuento": ("forastero", "rutina", "regreso"),
-    "fantas": ("forastero", "grupo", "encargo"), "ciencia ficci": ("grupo", "regreso", "accion"),
+    "postapocal": ("solo", "grupo", "forastero"), "cuento": ("forastero", "rutina", "regreso", "despertar"),
+    "fantas": ("forastero", "grupo", "encargo"), "ciencia ficci": ("grupo", "regreso", "accion", "despertar"),
     "cyberpunk": ("encargo", "accion", "solo"), "histór": ("publico", "regreso", "encargo"),
     "urbana": ("rutina", "accion", "encargo"), "rural": ("rutina", "regreso", "forastero"),
 }
+SETTING_CLASHES = {"instituto": ("solo",)}
+# una ambientación escrita a mano cuenta como la que más se le parece, por sus palabras («una aldea de pescadores»
+# es rural); si no se parece a ninguna, no pesa. Lo escrito manda: sus «no van» también cuentan
+SETTING_WORDS = {
+    "instituto": ("instituto", "colegio", "escuela", "academia", "universidad", "internado", "campus"),
+    "guerra": ("guerra", "frente", "trinchera", "batalla", "ejército", "ejercito", "asedio"),
+    "postapocal": ("apocal", "zombi", "ruinas", "páramo", "paramo", "yermo"),
+    "cuento": ("cuento", "hada", "encantad", "fábula", "fabula"),
+    "fantas": ("fantas", "magia", "mágic", "magic", "dragón", "dragon", "elfo", "brujer", "reino"),
+    "ciencia ficci": ("ciencia ficci", "espacial", "espacio", "nave", "planeta", "galaxia", "orbital", "robot",
+                      "futur", "sci-fi", "scifi"),
+    "cyberpunk": ("cyberpunk", "ciberpunk", "hacker", "neón", "megacorp", "implante"),
+    "histór": ("histór", "medieval", "época", "epoca", "siglo", "imperio", "romana", "victorian", "feudal",
+               "renacimiento"),
+    "urbana": ("urbana", "ciudad", "barrio", "metrópoli", "metropoli", "oficina"),
+    "rural": ("rural", "pueblo", "aldea", "granja", "montaña", "pescador", "valle"),
+}
+# los elementos marcados empujan hacia los arranques que los presentan bien
+ELEMENT_FAVORITES = {
+    "persecucion": ("accion", "solo"), "cuenta_atras": ("accion", "encargo"), "pasado": ("regreso",),
+    "perdida": ("regreso", "rutina"), "protegido": ("grupo", "rutina"), "fiesta": ("publico",),
+    "rival": ("publico",), "objeto": ("encargo",), "aliado": ("forastero",), "traicion": ("grupo",),
+    "mentor": ("rutina", "grupo"), "profecia": ("publico", "regreso"),
+}
+# solo salen al azar si la trama o la ambientación los tiene de favoritos: desorientan, no le van a cualquiera
+ONLY_FAVORITE = ("despertar",)
 RECENT_KEEP = 3   # arranques guardados de las últimas partidas
 RECENT_AVOID = 2  # los que no se repiten al sortear
 
@@ -160,19 +209,48 @@ def name(key: str) -> str:
     return TYPES.get(key, {}).get("nombre", "")
 
 
-def choose(setup: dict, plot: str, rng=random, avoid=()) -> str:
-    """El arranque de este mundo: el que eligió el jugador o uno sorteado según la trama y la ambientación, sin los de
-    `avoid` (los últimos) salvo que no quede otro."""
+def settings_of(setup: dict) -> list[str]:
+    """Las ambientaciones de la partida como claves de SETTING_FAVORITES: las marcadas y las escritas a mano que se
+    parezcan a una (por SETTING_WORDS); las que no se parecen a ninguna no cuentan."""
+    found = []
+    for text in setup.get("ambientacion") or []:
+        text = str(text).lower()
+        for key, words in SETTING_WORDS.items():
+            if (key in text or any(w in text for w in words)) and key not in found:
+                found.append(key)
+    return found
+
+
+def weights(setup: dict, plot: str, elements=()) -> dict[str, float]:
+    """Lo que pesa cada arranque en el sorteo (ver FAVORITES): {clave: peso}, sin los que no van."""
+    second = [p for p in setup.get("trama") or [] if p != plot][:1]
+    settings = settings_of(setup)
+    liked = set(FAVORITES.get(plot, ())) | {k for s in settings for k in SETTING_FAVORITES[s]}
+    banned = set(CLASHES.get(plot, ())) | {k for s in settings for k in SETTING_CLASHES.get(s, ())}
+    found = {}
+    for key in TYPES:
+        if key in ONLY_FAVORITE and key not in liked:
+            continue
+        w = 3 if key in FAVORITES.get(plot, ()) else 1
+        w *= 1.5 if second and key in FAVORITES.get(second[0], ()) else 1
+        w *= 2 if any(key in SETTING_FAVORITES[s] for s in settings) else 1
+        w *= 1.5 if any(key in ELEMENT_FAVORITES.get(e, ()) for e in elements) else 1
+        found[key] = w
+    # una trama y una ambientación que no dejan nada: mejor sin prohibiciones que sin arranque
+    return {k: w for k, w in found.items() if k not in banned} or found
+
+
+def choose(setup: dict, plot: str, rng=random, avoid=(), elements=()) -> str:
+    """El arranque de este mundo: el que se pidió (setup "comienzo") o uno sorteado según la trama, la ambientación y
+    los elementos marcados (ver weights), sin los de `avoid` (los últimos) salvo que no quede otro."""
     if setup.get("comienzo") in TYPES:
         return setup["comienzo"]
-    settings = " ".join(setup.get("ambientacion") or []).lower()
-    weights = {}
-    for key in TYPES:
-        if key in CLASHES.get(plot, ()):
-            continue
-        weights[key] = 3 if key in FAVORITES.get(plot, ()) else 1
-        weights[key] *= 2 if any(word in settings and key in keys for word, keys in SETTING_FAVORITES.items()) else 1
-    pool = {k: w for k, w in weights.items() if k not in avoid} or weights
+    found = weights(setup, plot, elements)
+    avoid = list(avoid)
+    liked = [k for k in FAVORITES.get(plot, ()) if k in found]
+    if liked and all(k in avoid for k in liked):  # sin repetir, pero sin quedarse sin los de la trama (acogedor:
+        avoid.remove(next(k for k in avoid if k in liked))  # rutina y grupo); vuelve el más antiguo
+    pool = {k: w for k, w in found.items() if k not in avoid} or found
     keys = list(pool)
     return rng.choices(keys, weights=[pool[k] for k in keys])[0]
 
