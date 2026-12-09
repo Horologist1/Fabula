@@ -374,7 +374,7 @@ class TurnPrompt:
         # todos igual. En un respiro o un turno de rol, ninguno: su pulso ya pide un cierre suave o abierto, y la
         # bolsa trae amenazas y plazos que lo contradirían
         closing = ""
-        if setup.get("mundo") and pulse not in ("respiro", "rol"):
+        if setup.get("mundo") and pulse not in ("respiro", "rol", "decide"):  # el final del clímax no se cierra en vilo
             own = [c.strip() for c in plots.fill(plots.main(setup)["cierre"]).split(",") if c.strip()]
             closing = ideas(own + CLOSING_SEEDS, 2, self.rng)
         if epilogue:
@@ -390,6 +390,10 @@ class TurnPrompt:
                                 " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
                                 self._length(setup, state, pulse, text), setup.get("intensidad") == "intensa"):
             tail.append(Message("system", voice))
+        if pulse == "decide":  # lo último que lee (comprobación, 9 dic: en medio del mensaje, Gemma dejó el clímax en vilo)
+            tail.append(Message("system", "LO MÁS IMPORTANTE DE ESTE TURNO, por encima de lo de arriba (esta vez no acabes "
+                                          "con la escena abierta ni con alguien mirando o esperando): "
+                                          + self._climax_line(setup, state, "decide")))
         if self._thinks() and tail:  # el narrador local piensa antes de escribir: que piense poco y en lo que importa
             tail[-1] = Message("system", tail[-1].content + "\n\n" + THINK_GUIDE)  # con la voz, lo último que lee
         return extra, tail, pulse, event
