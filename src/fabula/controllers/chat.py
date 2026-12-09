@@ -23,13 +23,13 @@ from fabula.models import revise
 from fabula.models.ideas import DEADLINE_SEEDS
 from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
-from fabula.models import plot_types, relics, romance, spine, starts, suitors, supplies, usage, tidy
+from fabula.models import plot_types, relics, thoughts, romance, spine, starts, suitors, supplies, usage, tidy
 from fabula.models.used_names import UsedNames
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
-                                            TurnPrompt)
+                                            TurnPrompt, is_roleplay)
 from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
@@ -1108,12 +1108,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         state["analizados"] = analyzed
         turn = state.get("turno", 0) + 1
         characters = story.characters.all()
-        thought_turns = state.setdefault("pensado", {})  # turno en que pensó cada personaje por última vez
-        # piensa, por turnos, el que más tiempo lleva sin pensar de los que estaban en escena.
+        # piensa quien importa en la escena (a quien hablas, quien más sale; el tiempo sin pensar desempata).
         # Solo los que estaban: que se les nombre no basta (no pueden pensar sobre lo que no han presenciado)
         was_there = set(state.get("presentes", []))
         candidates = [c for c in characters if c.name in was_there]
-        thinker = min(candidates, key=lambda c: thought_turns.get(c.name, -1), default=None)
+        thinker = thoughts.choose(candidates, player_text, narration, state, turn)
+        thought_ask = (thoughts.ask(thinker, state, turn, state.get("veces_visto", {}).get(thinker.name, 0),
+                                    is_roleplay(player_text)) if thinker else None)
 
         setup = story.load_setup() or {}
         places = [p.partition(":")[0].strip() for p in (setup.get("mundo") or {}).get("localizaciones", [])]
@@ -1133,8 +1134,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    [c.name for c in characters if c.sections.get(LOOKS) and c.sections.get(PRONOUNS)],
                                    (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
                                    hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()),
-                                   last_thought=(thinker.thoughts[0].partition(" ")[2].strip("«»")
-                                                 if thinker and thinker.thoughts else ""),
+                                   thought=thought_ask,
                                    to_tell=(telling := self._to_tell(state))[1])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
@@ -1156,7 +1156,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if analysis.thought and thinker and any(thinker is c for c in present):  # si se ha ido, no lo vio entero
             tone, text = analysis.thought
             thinker.add_thought(tone, text)
-            thought_turns[thinker.name] = turn
+            thoughts.done(state, thought_ask, turn)
             changed.add(thinker.name)
             messages.append(("thought", f"**{thinker.name}** ({tone}) «{text}»"))
 

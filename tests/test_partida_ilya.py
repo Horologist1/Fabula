@@ -43,7 +43,7 @@ def test_el_pensamiento_no_repite_el_anterior():
             return {"presentes": [], "pensamiento": {"tono": "=", "texto": ""}, "cronica": ""}
 
     analyze(Fake(), "Hola", "Iria sonríe.", "Iria", last_thought="Ilya no se arredra.")
-    assert "Lo último que pensó fue «Ilya no se arredra.»" in sent[0]
+    assert "Ya pensó: «Ilya no se arredra.»" in sent[0]
     assert "lo pedido o intentado no es lo hecho" in sent[0]
 
 

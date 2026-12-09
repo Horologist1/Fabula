@@ -39,8 +39,9 @@ function bubble(role, content) {
   const div = document.createElement("div");
   div.className = "msg " + role;
   if (role === "user") div.textContent = content;  // textContent, nunca innerHTML: evita inyectar HTML
+  else if (role === "thought") thoughtBubble(div, content);
   else div.innerHTML = render(content);
-  if (role === "assistant") markNames(div);  // nombres de personajes, lugares y objetos conocidos, con su globo
+  if (role === "assistant" || role === "thought") markNames(div);  // nombres conocidos, con su globo (y su ficha al pulsar)
   if (role === "tarot") tarotKind(div, content);
   log.append(div);
   log.scrollTop = log.scrollHeight;
@@ -2537,6 +2538,15 @@ function card(...children) {
   c.append(...children.filter(Boolean));
   return c;
 }
+// «**Nombre** (+) «texto»»: el tono no se escribe, se ve en el borde (rosa le agradas, morado le desagradas)
+function thoughtBubble(div, content) {
+  const m = /^(\*\*.+?\*\*)\s*\((.)\)\s*(.*)$/s.exec(content);
+  div.innerHTML = render(m ? m[1] + " " + m[3] : content);
+  if (!m) return;
+  if (m[2] === "+") div.classList.add("tone-up");
+  if (m[2] === "-") div.classList.add("tone-down");
+  if (TONES[m[2]]) div.title = TONES[m[2]][0].toUpperCase() + TONES[m[2]].slice(1);
+}
 function thoughtText(raw) {  // «(+) «texto»» → «texto» · le agradas
   const m = /^\((.)\)\s*(.*)$/.exec(raw);
   return m ? m[2] + (TONES[m[1]] ? " · " + TONES[m[1]] : "") : raw;
@@ -3014,7 +3024,7 @@ function voiceCards(now) {
   toggle.onchange = () => {
     namesOn = toggle.checked;
     localStorage.setItem("fabula-nombres", namesOn ? "1" : "0");
-    log.querySelectorAll(".msg.assistant").forEach(markNames);
+    log.querySelectorAll(".msg.assistant, .msg.thought").forEach(markNames);
   };
   marks.append(toggle, " Resaltar nombres en el relato (pasa el ratón para un resumen; haz clic para abrir su ficha)");
   return [card(el("h3", null, "Cómo se cuenta"), ...groups.flat(), status, marks)];
@@ -3510,7 +3520,7 @@ function learnNames(data) {
     add(exact, p.nombre.replace(ARTICLE, ""), key);  // «el Faro Roto» también sin el artículo
   }
   names = { exact: Object.keys(exact).length ? { re: wordsRe(Object.keys(exact), "gu"), keys: exact } : null, info };
-  log.querySelectorAll(".msg.assistant").forEach(markNames);
+  log.querySelectorAll(".msg.assistant, .msg.thought").forEach(markNames);
 }
 function markNames(root) {
   root.querySelectorAll("span.kw").forEach((s) => s.replaceWith(s.textContent));  // desmarcar lo de antes

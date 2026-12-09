@@ -110,6 +110,8 @@ button.danger:hover { color: #9b2c1f; border-color: #9b2c1f; }
 .thought { align-self: flex-start; max-width: 85%; padding: 6px 14px; font-style: italic; color: var(--muted); border-style: dashed; background: transparent; }
 .note { align-self: center; padding: 2px 12px; font-size: 0.8125rem; color: var(--muted); border: none; }
 .thought p, .note p { margin: 0; }
+.thought.tone-up, .thought.tone-down { border-left: 3px solid var(--accent); }  /* le agradas */
+.thought.tone-down { border-left-color: var(--alt); }  /* le desagradas */
 /* cartas del tarot: discretas, como los pensamientos, con el símbolo delante */
 .tarot { align-self: center; max-width: 85%; padding: 6px 14px; font-size: 0.875rem; color: var(--muted); border-style: dashed; background: transparent; }
 .tarot p { margin: 0; } .tarot p::before { content: "🂠 "; }

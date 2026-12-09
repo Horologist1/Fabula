@@ -9,6 +9,7 @@ from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models import relics
+from fabula.models.thoughts import ThoughtAsk, rule as thought_rule
 
 THOUGHT_WORDS = 25
 CHRONICLE_WORDS = 20
@@ -137,11 +138,7 @@ si no lo dice, «{moment}».
 {language}
 """
 
-THOUGHT_RULE = ("lo que {name} piensa para sí sobre el jugador, como si {name} escribiera en su diario: "
-                "primera persona («yo»), al jugador lo llama {player_ref}, menos de 20 palabras. "
-                "Velado: no confiesa abiertamente sus secretos, obsesiones ni intenciones ocultas; como mucho, "
-                "los insinúa. "
-                "tono: + si el jugador le agrada, - si le desagrada, = si ninguna de las dos.")
+# la instrucción del pensamiento la escribe thoughts.rule (quién, voz, largo, sobre qué, si puede callar)
 # sin ejemplo a propósito: los modelos pequeños lo copiaban palabra por palabra
 THOUGHT_REMINDER = ("Pensamiento: escribe lo que piensa {name} de lo que acaba de pasar, "
                     "hablando {name} en primera persona y refiriéndose al jugador como {player_ref}.")
@@ -269,13 +266,14 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             feelings: list[str] = (), goal: str = "", consequence: str = "", threads: str = "",
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
-            moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "") -> Analysis:
+            moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "",
+            thought: "ThoughtAsk | None" = None) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
-    rule = THOUGHT_RULE.format(name=thinker, player_ref=player_ref) if thinker else NO_THOUGHT
-    if thinker and last_thought:  # en la partida de Ilya, Iria pensaba lo mismo cada turno («no se arredra…»)
-        rule += f" Lo último que pensó fue «{last_thought}»: ahora, algo distinto, sobre lo nuevo de este turno."
+    if thinker and thought is None:  # en la partida de Ilya, Iria pensaba lo mismo cada turno («no se arredra…»)
+        thought = ThoughtAsk(thinker, last=[last_thought] if last_thought else [])
+    rule = thought_rule(thought, player_ref) if thinker else NO_THOUGHT
     known_places = f" Si es uno de estos, escribe su nombre exacto: {', '.join(places)}." if places else ""
     step_rule = (f"true solo si, en lo narrado, el protagonista ya lo ha conseguido (o ha pasado) del todo: «{step}». "
                  "Intentarlo, planearlo, ir de camino o estar a punto no cuenta; conseguirlo por otro camino, sí: da "
