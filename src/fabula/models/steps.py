@@ -351,7 +351,8 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)), premise=premise(setup),
         player=player_line(setup),
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
-        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start, plan=plan) if count else
+        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start, plan=plan,
+                                                                used=[*used, *_place_names(world)]) if count else
         "una lista vacía (no hacen falta lugares).",
         event=EVENT_PROMPT.format(title=event[0], guide=event[1], final=(
             f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "

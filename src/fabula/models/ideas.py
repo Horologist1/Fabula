@@ -117,16 +117,47 @@ OBJECTIVE_VERBS = ["esconder", "intercambiar", "falsificar", "despertar", "sella
                    "reparar", "robar", "proteger", "hacerte con", "rescatar", "descifrar", "entregar", "encontrar"]
 
 
-# Cómo se llaman los lugares: salían todos con la misma forma («El Muelle Mudo», «La Torre Quieta»…). Cada petición
-# sortea unas cuantas formas, solo como ideas (Miguel: «nombres de sitios podemos alternar un poco más»)
+# Cómo se llaman los lugares: salían todos con la misma forma («El Muelle Mudo», «La Torre Quieta»…). Cada lugar
+# lleva una forma sorteada (world.place_names_rule), solo como idea (Miguel: «nombres de sitios podemos alternar un poco
+# más»). Sin ejemplos entre comillas: Gemma los copiaba tal cual («Calle de la Sal, 12», «Casa Ordás», «Barranco
+# Hondo» salieron idénticos en partidas de Miguel, 9 dic)
 PLACE_NAME_FORMS = [
-    "un nombre propio de una o dos palabras, sin artículo", "por quien lo fundó o lo lleva («Casa Ordás», «lo de Mirela»)",
-    "por lo que se hace allí («el Lavadero», «las Curtidurías»)", "un apodo de la gente («Donde Nadie Mira», «la Ratonera»)",
-    "con número o dirección («Muelle 7», «calle de la Sal, 12»)", "un nombre antiguo, en otra lengua del mundo",
-    "por algo que pasó allí («el Puente Quemado», «la Cuesta del Ahorcado»)", "corriente y sin adorno («el mercado viejo», «la escuela»)",
-    "por un rasgo de la tierra («Tres Pozos», «Barranco Hondo»)", "un nombre oficial largo que todos acortan",
-    "con nombre de santo, héroe o antepasado", "por su color o su material («la Casa Roja», «Piedras Negras»)",
+    "un nombre propio de una o dos palabras, sin artículo", "por quien lo fundó o lo lleva (su apellido o su nombre de pila)",
+    "por lo que se hace allí", "un apodo que le pone la gente", "con un número o una dirección",
+    "un nombre antiguo, en otra lengua del mundo", "por algo que pasó allí", "corriente y sin adorno, como lo diría un vecino",
+    "por un rasgo del terreno", "un nombre oficial largo que todos acortan", "con el nombre de un santo, un héroe o un antepasado",
+    "por su material o por lo que lo rodea",
 ]
+
+# Formas propias de cada ambientación (Miguel, 9 dic: los lugares sonaban todos igual). Clave como en SETTING_SEEDS
+SETTING_PLACE_FORMS = {
+    "fantas": ["un nombre propio inventado, al estilo de los nombres de su gente", "por el linaje o la orden que lo guarda",
+               "por una leyenda o un milagro que ocurrió allí", "por la criatura que vive o vivió allí",
+               "en la lengua antigua del mundo, que ya casi nadie entiende"],
+    "ciencia ficci": ["una designación técnica con siglas o números que la gente acorta", "por la empresa o la colonia que lo construyó",
+                      "por el primer colono o la primera tripulación", "un apodo de la tripulación", "por su función en la nave o la estación"],
+    "cuento": ["por lo que tiene de raro o de mágico, como lo diría un niño", "por el animal o el personaje que vive allí",
+               "por un número de cosas que hay allí", "una frase corta que suena a cuento"],
+    "postapocal": ["el nombre de antes, roto o medio borrado", "por lo que había antes allí (una marca, una tienda, un servicio)",
+                   "un apodo de supervivientes por su peligro", "por lo que se consigue allí", "por el grupo que lo controla"],
+    "cyberpunk": ["el nombre comercial de una marca o de un local", "un código de sector, nivel o bloque",
+                  "un apodo de la calle, corto y duro", "por la corporación dueña", "por la red o el servicio que pasa por allí"],
+    "histór": ["con el santo, el patrón o la advocación de la época", "por el gremio o el oficio de la calle",
+               "por la familia o el señor dueño", "como se escribía en los documentos de la época", "por un suceso que todos recuerdan"],
+    "urbana": ["el nombre comercial de un local o una tienda", "una calle o una plaza creíble de esa ciudad",
+               "un apodo de los vecinos", "por el dueño del local", "por su función en la ciudad, sin adorno"],
+    "rural": ["un paraje por la familia que lo trabaja", "por un accidente del terreno o un árbol", "por un cultivo o un animal",
+              "un pueblo o una aldea con nombre de allí", "un apodo de los del pueblo"],
+    "instituto": ["un aula, un curso o un departamento", "un apodo de los alumnos", "por quien da nombre al centro",
+                  "un local del barrio donde va la gente joven", "por lo que pasa allí en los recreos"],
+    "guerra": ["una designación militar (cota, sector, número)", "un apodo de los soldados", "el pueblo o la granja que había antes",
+               "por lo que pasó allí en la guerra", "por el bando que lo ocupa"],
+}
+
+# Palabras de lugar que Gemma repite en casi todos los mundos (nombres_usados.json de Miguel, 9 dic: Viejo/Vieja/Antigua
+# x9, Gris x3, «de los Suspiros» x2…). Se suman a las que más se repiten en las últimas partidas (world.worn_words)
+PLACE_WORN = ["Viejo", "Vieja", "Antiguo", "Antigua", "Gris", "Silencio", "Silenciosa", "Silencioso", "Suspiros",
+              "Ciego", "Ciega", "Taberna", "Posada", "Rincón"]
 
 
 def _sample(items: list[str], n: int, rng=random) -> str:

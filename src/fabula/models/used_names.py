@@ -4,11 +4,24 @@ Gemma tiende a repetir los mismos nombres de una partida a otra («Vultum», «V
 se le pasan los más recientes como prohibidos. Se guarda en un JSON junto a las partidas.
 """
 import json
+import re
 from pathlib import Path
 from fabula.models import files
 
 KEEP = 300   # nombres guardados
 SENT = 80    # los más recientes que se le pasan al crear un mundo (~150 tokens)
+
+
+def _clean(name: str) -> str:
+    """El nombre tal cual se apunta, o "" si no es un nombre (Miguel, 9 dic: se colaban «hombre corpulento», «Guardia 1»,
+    «El dueño del taller» o «Isabella Santos (Latinoamericana)»): sin lo de entre paréntesis, y fuera lo que empieza en
+    minúscula, un artículo seguido de minúscula o una palabra con un número (gente numerada por el narrador)."""
+    name = " ".join(re.sub(r"\s*\([^)]*\)", "", name).split()).strip(" .,;:")
+    if not name or not name[0].isupper() or re.fullmatch(r"[^\W\d_]+ \d+", name):
+        return ""
+    if re.match(r"(El|La|Los|Las|Un|Una) [a-záéíóúñü]", name):
+        return ""
+    return name
 
 
 class UsedNames:
@@ -18,7 +31,7 @@ class UsedNames:
     def all(self) -> list[str]:
         try:
             names = json.loads(self.path.read_text(encoding="utf-8"))
-            return [n for n in names if isinstance(n, str)]
+            return [c for c in (_clean(n) for n in names if isinstance(n, str)) if c]  # también los viejos
         except (OSError, ValueError):
             return []
 
@@ -27,7 +40,7 @@ class UsedNames:
 
     def add(self, *names: str) -> None:
         """Apunta nombres nuevos (sin repetir, sin distinguir mayúsculas); los vuelve a poner al final si ya estaban."""
-        new = [" ".join(n.split()) for n in names if n and n.strip()]
+        new = [n for n in (_clean(n) for n in names if n) if n]
         if not new:
             return
         unique = {}

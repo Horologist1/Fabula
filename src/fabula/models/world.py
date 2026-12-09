@@ -22,7 +22,7 @@ from fabula.models import creatures, elements, persona, omens, plots, romance, r
 from fabula.models import premise as central  # la idea central antes del mundo (world.premise es otra cosa)
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, PLACE_WORN, SETTING_PLACE_FORMS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -159,13 +159,66 @@ def face_name(world: dict, roles: dict[str, str], key: str) -> str:
     return next((r.partition(":")[0].strip() for r in world.get("rostros", []) if role and r.endswith(role)), "")
 
 
-def place_names_rule(rng=random) -> str:
-    return (" Nombres de lugar variados entre sí: cada uno con una forma distinta (ideas: "
-            + _sample(PLACE_NAME_FORMS, 3, rng) + ") y sin repetir palabra clave (Faro, Torre, Muelle…) entre ellos.")
+# palabras que no cuentan al comparar nombres de lugar
+PLACE_GLUE = {"el", "la", "los", "las", "lo", "de", "del", "y", "en", "a", "al", "con", "sin", "por", "sobre", "bajo"}
+
+
+def _place_words(name: str) -> list[str]:
+    """Las palabras con peso de un nombre de lugar («La Casa de las Piedras» → Casa, Piedras), sin números ni artículos."""
+    return [w for w in re.findall(r"[^\W\d_]+", name) if w.lower() not in PLACE_GLUE and len(w) > 2]
+
+
+def worn_words(used: list[str], setup: dict | None = None, limit: int = 16) -> list[str]:
+    """Palabras de lugar gastadas: las de siempre (ideas.PLACE_WORN) y las que se repiten en los nombres de varias
+    palabras de las últimas partidas («Barrio Atocha», «Barrio Olmo»… → Barrio). Sin IA. Si el jugador las pide en su
+    idea (una taberna, por ejemplo), no cuentan."""
+    counts: dict[str, int] = {}
+    shown: dict[str, str] = {}
+    for name in used:
+        words = _place_words(name)
+        if len(name.split()) < 2 or not name[:1].isupper():  # solo nombres de lugar compuestos
+            continue
+        for w in dict.fromkeys(x.lower() for x in words):
+            counts[w] = counts.get(w, 0) + 1
+        for x in words:
+            shown.setdefault(x.lower(), x)
+    common = sorted((w for w, c in counts.items() if c >= 2), key=lambda w: -counts[w])
+    asked = " ".join(str(v) for k, v in (setup or {}).items() if k in ("concepto", "ideas", "tono", "situacion")).lower()
+    out = [w for w in dict.fromkeys([*PLACE_WORN, *(shown[w] for w in common)]) if w.lower() not in asked]
+    return out[:limit + len(PLACE_WORN)]
+
+
+def place_forms(setup: dict, count: int, rng=random) -> list[str]:
+    """Una forma de nombre para cada lugar: la mitad, si hay, propias de la ambientación; el resto, de las generales.
+    Sin repetir mientras haya."""
+    text = " ".join(setup.get("ambientacion") or []).lower()
+    own = [f for word, forms in SETTING_PLACE_FORMS.items() if word in text for f in forms]
+    picked = rng.sample(own, min(len(own), (count + 1) // 2))
+    rest = [f for f in PLACE_NAME_FORMS if f not in picked]
+    picked += rng.sample(rest, min(len(rest), count - len(picked)))
+    while len(picked) < count:  # una aventura muy larga: se repite alguna
+        picked.append(rng.choice(PLACE_NAME_FORMS))
+    rng.shuffle(picked)
+    return picked
+
+
+def place_names_rule(setup: dict | None = None, count: int = 3, used: list[str] = (), rng=random) -> str:
+    """Cómo se llama cada lugar (Miguel, 9 dic: «suenan muy parecidos todos»): una forma sorteada para cada uno, con
+    el sonido de la gente del mundo, sin palabras compartidas entre ellos y sin las gastadas."""
+    setup = setup or {}
+    forms = place_forms(setup, count, rng)
+    style = (setup.get("mundo") or {}).get("estilo_nombres", "")
+    return (" Nombres de lugar variados entre sí, cada uno con su forma, en orden: "
+            + "; ".join(f"el {i + 1}.º, {f}" for i, f in enumerate(forms))
+            + ". Que suenen a este mundo, " + (f"como los nombres de su gente ({style})" if style else
+                                              "con el mismo estilo que los nombres de su gente")
+            + "; ninguno repite una palabra de otro lugar (salvo artículos y preposiciones), ni lleva el nombre de "
+              "una ciudad con un añadido (Sur, Centro, Norte). Palabras gastadas que no deben salir en ningún nombre "
+              "de lugar: " + ", ".join(worn_words(used, setup)) + ".")
 
 
 def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0,
-                plan: list[str] = ()) -> str:
+                plan: list[str] = (), used: list[str] = ()) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     # «descubrir» a secas salía como objetivo (Miguel, partida de Sael: «no tiene sentido»): frase entera, no un verbo
     goals = (f"objetivo (qué hay que conseguir allí, en una frase que se entienda sola: verbo + qué + con quién o dónde, "
@@ -176,7 +229,7 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
             "aparta un obstáculo): nada de encargos sueltos. En porque, por qué ese objetivo acerca a la misión, en "
             "menos de 12 palabras y sin desvelar secretos («sin el badajo la campana no suena»). Lugares variados y propios de la ambientación (ideas solo "
             f"como inspiración, adáptalas o inventa otros: {_sample(PLACE_SEEDS, 4)}); nada de tabernas ni posadas de "
-            "relleno, salvo que la historia lo pida." + place_names_rule())
+            "relleno, salvo que la historia lo pida." + place_names_rule(setup, count, used))
     duration = setup.get("duracion")
     if duration not in DURATIONS:
         return text
@@ -887,7 +940,7 @@ NAMES = {
                       "(nada de nombres de fantasía), del lugar, la época y la cultura de la ambientación, variados en sonido y "
                       "generación; no digas la nacionalidad ni el origen de nadie salvo que importe en la historia; "
                       "los lugares, con nombres "
-                      "creíbles (calles, locales, edificios).",
+                      "creíbles y variados (no siempre calles ni barrios).",
         "places_names": "Lugares con nombres creíbles para el lugar y la época",
     },
     "inventado": {
@@ -1582,7 +1635,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         **names_fields(setup),
         used=(" Tampoco repitas, ni con variantes parecidas, nombres de otras historias: " + ", ".join(used) + ".")
-        if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"]),
+        if used else "", spare=SPARE_NAMES, places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], used=used),
         **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread], needs_cause(setup),
@@ -1609,7 +1662,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         world["elementos"] = story_elements(data, spread)
         world["lecturas"] |= {c["posicion"]: f"{e['nombre']}: {e['que_es']}" for c in spread
                               for e in world["elementos"] if e["n"] == c["n"]}
-    world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
+    world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used], setup)  # renombra también las lecturas
     world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n.split()[0], [*BANNED_NAMES, *used])]
     for c in spread:
         c["lectura"] = world["lecturas"].get(c["posicion"], "")
@@ -1705,7 +1758,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         finished=finished_line(old, here),
         cards=cards_block(setup, spread),
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),
-        places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
+        places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos", used=used), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
                             temperature=0.8, max_tokens=WORLD_TOKENS + ELEMENT_TOKENS * len(spread) * by_card)
     if not isinstance(data, dict):
@@ -1902,21 +1955,41 @@ def _replace_names(value, mapping: dict[str, str]):
     return value
 
 
-def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str]) -> tuple[dict, list[dict]]:
+def _samey_places(places: list[str], worn: list[str]) -> list[str]:
+    """Lugares que llevan una palabra gastada o una que ya lleva otro lugar del mismo mundo («Barrio Olmo» y
+    «Barrio Sur»: el segundo). Sin IA."""
+    banned, seen, out = {w.lower() for w in worn}, set(), []
+    for place in places:
+        words = {w.lower() for w in _place_words(place)}
+        if words & (banned | seen):
+            out.append(place)
+        seen |= words
+    return out
+
+
+def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str],
+                    setup: dict | None = None) -> tuple[dict, list[dict]]:
     """Si el mundo trae nombres prohibidos o ya usados, pide otros nuevos en una llamada corta y los sustituye.
-    Si esa llamada falla, se queda como estaba (mejor un nombre repetido que no poder empezar)."""
-    names = [world["nombre"], *(f["nombre"] for f in faces), *(p.partition(":")[0].strip() for p in world["localizaciones"]),
+    También los lugares que se parecen entre sí o llevan palabras gastadas (Miguel, 9 dic). Si esa llamada falla, se
+    queda como estaba (mejor un nombre repetido que no poder empezar)."""
+    places = [p.partition(":")[0].strip() for p in world["localizaciones"]]
+    names = [world["nombre"], *(f["nombre"] for f in faces), *places,
              # los elementos de la tirada también (auditoría, 9 dic): «la ermita del glaciar» podía repetir otra partida
              *(e["nombre"] for e in world.get("elementos", []) if isinstance(e, dict) and e.get("nombre"))]
-    repeated = [n for n in dict.fromkeys(names) if n and _clashes(n, forbidden)]
+    worn = worn_words(forbidden, setup)
+    samey = _samey_places(places, worn)
+    repeated = [n for n in dict.fromkeys(names) if n and (_clashes(n, forbidden) or n in samey)]
     if not repeated:
         return world, faces
+    taken = {w.lower() for p in places if p not in samey for w in _place_words(p)} | {w.lower() for w in worn}
     pron = {f["nombre"]: f.get("pronombres", "") for f in faces}  # una persona, con su género (Miguel, 7 dic)
     shown = [f"{n} ({pron[n]})" if pron.get(n) else n for n in repeated]
     prompt = (f"Estos nombres de una historia ya están usados o prohibidos: {', '.join(shown)}. Para cada uno, "
               f"inventa otro nuevo del mismo tipo (persona, lugar o mundo) y, si es persona, del mismo género, con "
               f"este estilo: {world['estilo_nombres']}. "
-              f"No uses ninguno de estos, ni variantes parecidas: {', '.join([*forbidden, *names])}. Devuelve solo JSON.")
+              f"No uses ninguno de estos, ni variantes parecidas: {', '.join([*forbidden, *names])}."
+              + (f" Los lugares, con otra forma de nombre y sin estas palabras: {', '.join(sorted(taken))}." if samey else "")
+              + " Devuelve solo JSON.")
     try:
         data = client.chat_json([Message("user", prompt)], RENAME_SCHEMA, temperature=0.9, max_tokens=300)
         pairs = data.get("nombres", []) if isinstance(data, dict) else []
@@ -1927,8 +2000,10 @@ def rename_repeated(client, world: dict, faces: list[dict], forbidden: list[str]
         if not isinstance(pair, dict):
             continue
         old, new = str(pair.get("viejo", "")).strip(), _text(pair.get("nuevo", ""), 5)
-        if old in repeated and new and not _clashes(new, [*forbidden, *names]):
+        if old in repeated and new and not _clashes(new, [*forbidden, *names]) and not (
+                old in samey and {w.lower() for w in _place_words(new)} & taken):
             mapping[old] = new
+            taken |= {w.lower() for w in _place_words(new)} if old in samey else set()
     return _replace_names(world, mapping), _replace_names(faces, mapping)
 
 
