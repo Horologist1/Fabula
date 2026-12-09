@@ -1,34 +1,11 @@
-"""Supervivencia, versión simple (Miguel, 7 dic): provisiones de 0 a 5, una decisión dura por misión, el
+"""Supervivencia, versión simple (Miguel, 7 dic; sin provisiones desde el 9 dic): una decisión dura por misión, el
 postapocalíptico con más textura y, a veces, empezar solo (sin que nadie traiga la misión al momento)."""
-from fabula.controllers.chat import ChatController
-from fabula.models import plots, supplies
+from fabula.models import plots
 from fabula.models.steps import _steps, alone_start
 from fabula.models.world import setting_turn
-from tests.fakes import ARIA, WorldClient, analysis, make, play
+from tests.fakes import ARIA, WorldClient, analysis, make
 
 SURVIVAL = {"generos": ["Supervivencia"], "interes": "", "ambientacion": ["Postapocalíptico"]}
-
-
-def test_las_provisiones_bajan_suben_y_a_cero_pasan_factura():
-    state = {}
-    assert supplies.level(state) == supplies.START
-    assert supplies.gain(state, ["una lata de conservas"]) and supplies.level(state) == 4
-    assert not supplies.gain(state, ["una llave oxidada"])
-    for _ in range(4):
-        assert not supplies.spend(state)
-    assert supplies.level(state) == 0 and supplies.spend(state)  # ya no quedaba: hambre y sed
-    assert "no os queda nada" in supplies.narrator_line(state) and supplies.view(state).startswith("○○○○○")
-    setup = {"mecanicas": "sí", "muerte": "no", "intensidad": "media"}
-    out = ChatController._spend_supplies(setup, state, 7)
-    assert "Hambre y sed" in out[0][1]
-    assert any(e and e["texto"] == "hambre y sed" for e in state["consecuencias"])
-    assert ChatController._spend_supplies(setup | {"mecanicas": "no"}, {"provisiones": 0}, 7)[0][1].endswith("nada")
-
-
-def test_solo_en_supervivencia_y_no_en_el_modo_libre():
-    assert supplies.active({"trama": ["supervivencia"]})
-    assert not supplies.active({"trama": ["aventura", "supervivencia"]})
-    assert not supplies.active({"trama": ["supervivencia"], "libre": "sí"})
 
 
 def test_empezar_solo_la_mision_sale_de_la_situacion():
@@ -49,18 +26,6 @@ def test_empezar_solo_la_mision_sale_de_la_situacion():
 def test_el_postapocaliptico_tiene_trueque_y_restos_del_mundo_de_antes():
     look = setting_turn({"ambientacion": ["Postapocalíptico"]})
     assert "trueque" in look and "mundo de antes" in look and "tormentas" in look
-
-
-def test_en_partida_las_provisiones_llegan_al_narrador_y_a_la_ficha(tmp_path):
-    client = WorldClient([analysis()] * 4)
-    controller, _ = make(tmp_path, client)
-    conv = controller.create()
-    controller.start_story(conv.id, ARIA | SURVIVAL)
-    controller.create_world(conv.id)
-    assert controller.story(conv.id).load_setup()["trama"][0] == "supervivencia"
-    play(controller, conv.id, "prólogo")
-    assert "Provisiones: vais justos" in "\n".join(m.content for m in client.received)
-    assert controller.sheets(conv.id)["protagonista"]["provisiones"].startswith("●●●○○")
 
 
 def test_buscar_a_otros_es_un_tipo_de_supervivencia():

@@ -21,7 +21,7 @@ from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
-from fabula.models import romance, rumors, spine, suitors, supplies
+from fabula.models import romance, rumors, spine, suitors
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -1122,7 +1122,6 @@ class TurnPrompt:
                                    done_ask_line(state.get("objetivo", "")) if asks_done(text) else "",
                                    self._love_line(story, setup, state, who),
                                    self._core_line(setup, pulse, text),
-                                   supplies.narrator_line(state) if supplies.active(setup) else "",
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
                                    facts.carried_line(facts.load(state)), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),

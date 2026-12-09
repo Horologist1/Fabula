@@ -4,7 +4,7 @@ import re
 import zlib
 
 from fabula.models.conversation import Message
-from fabula.models import plots, romance, starts, supplies
+from fabula.models import plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.world import (_stems, RESULT_RULE, process_goal, BANNED_NAMES, BANNED_WORDS, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, SHAPE_VERSION, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
@@ -102,6 +102,9 @@ def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
             f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 
+# una decisión dura por misión en las historias de supervivencia (Miguel eligió «las tres», 7 dic)
+HARD_CHOICE = (" Una vez en esta parte, lo que encontráis no llega para todos: el protagonista decide quién se lo "
+               "queda, y el grupo lo recordará.")
 FREE = "libre"  # la «duración» de las partidas en modo libre (TurnPrompt._duration)
 FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo que persigue el jugador y lo que ha "
               "quedado abierto; el mundo reacciona a lo que hace, con consecuencias. Los rumores son puertas que el "
@@ -184,7 +187,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     loving = next((p for p in [main, *threads] if p.get("fases")), None) if romance_name else None
     bond = lambda i, total: (f" Vínculo con {romance_name}: {romance.phase(i, total)}."
                              if loving and i < total else "")
-    hard = supplies.HARD_CHOICE if "superviv" in main.get("palabras", ()) else ""  # una decisión dura por misión
+    hard = HARD_CHOICE if "superviv" in main.get("palabras", ()) else ""  # una decisión dura por misión
     after = ("Después", "La aventura principal ha terminado. La historia sigue libre: consecuencias, relaciones, "
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
