@@ -3775,7 +3775,7 @@ function learnNames(data) {
   const add = (map, term, key) => { term = (term || "").trim(); if (term.length >= 3 && !(term in map)) map[term] = key; };
   const pc = data.protagonista;
   if (pc?.nombre) {
-    info["pc"] = { titulo: pc.nombre, tipo: "Tú", lineas: [pc.quien] };
+    info["pc"] = { titulo: pc.nombre, tipo: "Tú", lineas: [pc.definidores?.eres || pc.quien] };  // lo que eres
     add(exact, pc.nombre, "pc");
   }
   const where = {};
