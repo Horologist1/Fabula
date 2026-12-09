@@ -28,6 +28,7 @@ from pathlib import Path
 
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models import files
 
 FILE = "esqueleto.json"
 HITO_WORDS = 18
@@ -105,7 +106,7 @@ def load(folder: Path) -> dict:
 
 
 def save(folder: Path, spine: dict) -> None:
-    (folder / FILE).write_text(json.dumps(spine, indent=2, ensure_ascii=False), encoding="utf-8")
+    files.write_text((folder / FILE), json.dumps(spine, indent=2, ensure_ascii=False))
 
 
 def current(folder: Path, setup: dict) -> dict:

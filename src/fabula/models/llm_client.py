@@ -10,6 +10,9 @@ from fabula.models.conversation import Message
 # cuánto sigue cargado el modelo sin usarse (Ollama, por defecto, 5 minutos): pensar una jugada puede llevar más, y
 # volver a cargar el modelo grande tarda más de un minuto. Al cerrar Fábula se descarga (ver __main__)
 KEEP_ALIVE = "30m"
+# el narrador sin dar señales tanto tiempo es que Ollama se ha atascado: mejor avisar que dejar la partida colgada. Cuenta
+# entre trozo y trozo (no el turno entero), y deja margen para cargar el modelo en un ordenador lento
+STREAM_TIMEOUT = 300
 
 
 class OllamaClient:
@@ -51,6 +54,13 @@ class OllamaClient:
         body = json.dumps({"model": self.model, "keep_alive": 0}).encode()
         req = urllib.request.Request(self.base_url + "/api/generate", body, {"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=60).close()
+
+    def load(self) -> None:
+        """Vuelve a cargar el modelo en la tarjeta sin pedirle nada (tras pintar retratos): así la siguiente jugada no
+        espera a la carga. Lanza OSError si Ollama no responde."""
+        body = json.dumps({"model": self.model, "keep_alive": KEEP_ALIVE}).encode()
+        req = urllib.request.Request(self.base_url + "/api/generate", body, {"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=300).close()
 
     def chat_json(self, messages: list[Message], schema: dict, temperature: float = 0, max_tokens: int = 500,
                   on_progress=None):
@@ -106,7 +116,7 @@ class OllamaClient:
         }).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
         self.last_usage = None
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=STREAM_TIMEOUT) as resp:
             for line in resp:  # Ollama manda un JSON por línea
                 part = json.loads(line)
                 if "error" in part:

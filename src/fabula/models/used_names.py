@@ -5,6 +5,7 @@ se le pasan los más recientes como prohibidos. Se guarda en un JSON junto a las
 """
 import json
 from pathlib import Path
+from fabula.models import files
 
 KEEP = 300   # nombres guardados
 SENT = 80    # los más recientes que se le pasan al crear un mundo (~150 tokens)
@@ -34,4 +35,4 @@ class UsedNames:
             unique.setdefault(name.lower(), name)
         kept = [n for n in self.all() if n.lower() not in unique] + list(unique.values())
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(kept[-KEEP:], ensure_ascii=False, indent=0), encoding="utf-8")
+        files.write_text(self.path, json.dumps(kept[-KEEP:], ensure_ascii=False, indent=0))

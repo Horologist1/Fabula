@@ -13,6 +13,7 @@ arranque, que cambia el mundo (dónde empiezas, si conoces a alguien) y el pról
 import json
 import random
 from pathlib import Path
+from fabula.models import files
 
 SURPRISE = "sorpresa"
 DEFAULT = "rutina"  # el de siempre: los mundos de antes de los tipos de arranque
@@ -192,6 +193,6 @@ def remember(path: Path, key: str) -> None:
     keys = [*recent(path), key][-RECENT_KEEP:]
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(keys), encoding="utf-8")
+        files.write_text(path, json.dumps(keys))
     except OSError:
         pass

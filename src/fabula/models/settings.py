@@ -1,6 +1,7 @@
 """Preferencias del usuario guardadas en un JSON (por ahora, solo el modelo elegido)."""
 import json
 from pathlib import Path
+from fabula.models import files
 
 
 class Settings:
@@ -17,4 +18,4 @@ class Settings:
     def set(self, key: str, value) -> None:
         self.data[key] = value
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
+        files.write_text(self.path, json.dumps(self.data, indent=2, ensure_ascii=False))

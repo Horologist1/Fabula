@@ -32,6 +32,7 @@ import shutil
 from pathlib import Path
 
 from fabula.models.characters import CharacterBook
+from fabula.models import files
 
 STORY, PLAYER, WORLD = "Historia", "Protagonista (el jugador)", "Mundo"
 # (sección, etiqueta en el .md) de cada dato
@@ -168,7 +169,7 @@ class Story:
             if world.get("elementos"):
                 lines += ["", f"### {ELEMENTS_LABEL}"] + [f"- {_one_line(element_line(e))}" for e in world["elementos"]
                                                           if isinstance(e, dict)]
-        self.setup_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        files.write_text(self.setup_path, "\n".join(lines) + "\n")
 
     def load_setup(self) -> dict | None:
         """Lo elegido al empezar, con "mundo" (dict o None). None en partidas sin historia.md."""
@@ -211,7 +212,7 @@ class Story:
             self.plots_path.unlink(missing_ok=True)
             return
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.plots_path.write_text(json.dumps(plots, indent=2, ensure_ascii=False), encoding="utf-8")
+        files.write_text(self.plots_path, json.dumps(plots, indent=2, ensure_ascii=False))
 
     # --- estado y crónica ---
 
@@ -230,7 +231,7 @@ class Story:
 
     def save_state(self, state: dict) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+        files.write_text(self.state_path, json.dumps(state, indent=2, ensure_ascii=False))
 
     def load_summary(self) -> list[str]:
         """Resumen de los turnos antiguos, un párrafo corto por cada tramo resumido."""
@@ -243,8 +244,7 @@ class Story:
     def save_summary(self, lines: list[str]) -> None:
         """Reescribe el resumen entero (al corregirlo en el Diario)."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.summary_path.write_text("# Lo que ha pasado\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines),
-                                     encoding="utf-8")
+        files.write_text(self.summary_path, "# Lo que ha pasado\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines))
 
     def add_summary(self, text: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -278,8 +278,7 @@ class Story:
     def save_chronicle(self, lines: list[str]) -> None:
         """Reescribe la crónica entera (al corregirla en el Diario)."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.chronicle_path.write_text("# Crónica\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines),
-                                       encoding="utf-8")
+        files.write_text(self.chronicle_path, "# Crónica\n\n" + "".join(f"- {' '.join(l.split())}\n" for l in lines))
 
     def add_chronicle(self, line: str) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

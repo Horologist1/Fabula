@@ -4,6 +4,7 @@ DATA_DIR/configuraciones/<tipo>/. Se guarda tal cual lo manda la página: la pá
 import json
 import re
 from pathlib import Path
+from fabula.models import files
 
 KINDS = ("mundo", "personaje")
 EXPORT_KINDS = KINDS + ("partida",)  # «partida»: mundo y personaje de una partida empezada, en un solo fichero
@@ -48,7 +49,7 @@ class Presets:
         if len(text.encode()) > MAX_BYTES:
             raise ValueError("configuración demasiado grande")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        files.write_text(path, text)
 
     def load(self, kind: str, name: str) -> dict | None:
         path = self._path(kind, name)
@@ -85,5 +86,5 @@ def export(kind: str, name: str, data: dict, folder: Path) -> Path:
     while path.exists():
         path, n = folder / (base + " (" + str(n) + ").json"), n + 1
     folder.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    files.write_text(path, text)
     return path

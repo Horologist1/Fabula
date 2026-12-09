@@ -782,7 +782,7 @@ def test_el_narrador_local_piensa_salvo_que_se_apague(monkeypatch):
     from fabula.models.conversation import Message
     sent = []
 
-    def fake_urlopen(req):
+    def fake_urlopen(req, timeout=None):
         sent.append(_json.loads(req.data))
         return io.BytesIO(b'{"message": {"content": "hola"}}\n{"done": true}\n')
 

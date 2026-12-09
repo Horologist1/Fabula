@@ -3,6 +3,7 @@ escribe), por tipo de llamada. Se guardan las últimas KEPT de cada tipo en cons
 y la pestaña «Narrador» enseña la media."""
 import json
 from pathlib import Path
+from fabula.models import files
 
 KEPT = 20
 NAMES = {"narrador": "Narrador", "arbitro": "Árbitro", "juez": "Juez de hechos", "analista": "Analista", "revision": "Revisión del texto", "nota": "Nota al narrador",
@@ -22,7 +23,7 @@ def record(path: Path, kind: str, seconds: float, usage: dict | None) -> None:
     data = load(path)
     entry = {"segundos": round(seconds, 1)} | {k: v for k, v in (usage or {}).items() if isinstance(v, int)}
     data[kind] = (data.get(kind, []) + [entry])[-KEPT:]
-    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    files.write_text(path, json.dumps(data, ensure_ascii=False))
 
 
 def view(path: Path) -> list[dict]:

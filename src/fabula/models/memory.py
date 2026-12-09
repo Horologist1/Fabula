@@ -18,6 +18,7 @@ Lo fijado y lo archivado se guardan en diario.md, que también se puede editar a
 """
 import re
 from pathlib import Path
+from fabula.models import files
 
 ALWAYS, ARCHIVE = "Siempre presente", "Archivo"
 ALWAYS_MAX = 8        # lo fijado que recibe el narrador
@@ -50,7 +51,7 @@ def save(path: Path, diary: dict[str, list[str]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# Diario", "", f"## {ALWAYS}"] + [f"- {t}" for t in diary[ALWAYS]]
     lines += ["", f"## {ARCHIVE}"] + [f"- {t}" for t in diary[ARCHIVE]]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    files.write_text(path, "\n".join(lines) + "\n")
 
 
 def clean(text) -> str:

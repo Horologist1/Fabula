@@ -18,6 +18,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+from fabula.models import files
 
 THOUGHTS_KEEP = 20   # pensamientos guardados por personaje
 THOUGHTS_SENT = 1    # los que se le recuerdan al narrador
@@ -197,4 +198,4 @@ class CharacterBook:
     def save(self, character: Character) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         character.path = character.path or self.folder / f"{slug(character.name) or 'personaje'}.md"
-        character.path.write_text(character.render(), encoding="utf-8")
+        files.write_text(character.path, character.render())

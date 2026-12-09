@@ -14,6 +14,7 @@ editar a mano:
     - (Turno 9) Devolviste el anillo a Brenn.
 """
 from pathlib import Path
+from fabula.models import files
 
 OPEN, CLOSED = "Abiertos", "Cerrados"
 MAX_OPEN = 12        # si se abren más, el más antiguo se da por cerrado (se ha quedado atrás)
@@ -42,7 +43,7 @@ def save(path: Path, threads: dict[str, list[str]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# Hilos de la historia", "", f"## {OPEN}"] + [f"- {t}" for t in threads[OPEN]]
     lines += ["", f"## {CLOSED}"] + [f"- {t}" for t in threads[CLOSED][-MAX_CLOSED:]]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    files.write_text(path, "\n".join(lines) + "\n")
 
 
 def text_of(thread: str) -> str:
