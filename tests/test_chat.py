@@ -1361,7 +1361,7 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     controller.create_world(conv.id)
     assert "Nombres inventados, raros" in client.world_prompt
     ilo = Character("Ilo", "herrero", {LOOKS: "calvo"})
-    assert portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]}).startswith("A character portrait in")
+    assert portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]}).startswith("A character portrait as")
     assert portraits.prompt(ilo, {"ambientacion": ["Fantasía"]}).startswith("A fantasy character portrait")
 
 

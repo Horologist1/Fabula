@@ -3,7 +3,7 @@ historia; el motor de imágenes (sd-server, ver image_setup.py) solo pinta.
 
 - El prompt va en inglés (el modelo lo entiende mucho mejor); el aspecto y el carácter, en castellano, como los
   escribe la IA.
-- La técnica la elige el jugador (óleo por defecto). La ambientación decide cómo se ve el mundo (ropa, luz, fondo
+- La técnica la elige el jugador (si no elige, óleo). La ambientación decide cómo se ve el mundo (ropa, luz, fondo
   borroso detrás): no es lo mismo cyberpunk que cozy. El tipo de historia y el tono, el ánimo de la luz y el color.
 - Todos con rasgos armoniosos; tu personaje y el interés romántico, guapos de verdad (si tu personaje es adulto).
   Tu retrato lleva la edad del formulario.
@@ -33,23 +33,33 @@ from fabula.models.world import COZY_WORDS, DARK_WORDS, is_minor, realistic, sto
 # El estilo lo elige el jugador (todos salían con el mismo óleo, y hay quien los prefiere en manga o en dibujos
 # animados). Cada estilo es solo la técnica. «{f}»: «fantasy », salvo en las historias realistas
 ART_STYLES = {
-    "óleo": "A {f}character portrait in digital painting with an impressionist oil texture: a polished, "
-            "semi-realistic face with detailed skin and luminous eyes, and loose, thick palette-knife brushstrokes on "
-            "the clothes and background. Richly detailed fabrics: velvet, embroidery, linen, leather, metal or jewels, "
-            "as fits who they are.",
-    "acuarela": "A {f}character portrait in watercolor: transparent washes of color that blend, soft edges, visible "
-                "paper texture and fine ink lines on the features.",
-    "manga": "A {f}character portrait in anime and manga style: clean ink lines, large expressive eyes, hair in "
-             "well-defined locks, flat colors with crisp cel shading.",
-    # «TV series, not anime»: sin esto salía casi igual que el manga
+    # sin «terciopelo, bordados, joyas»: vestía a todos de noble medieval, también en cyberpunk (Miguel, 9 dic). La ropa
+    # la pone la ambientación
+    "óleo": "A {f}character portrait as a traditional oil painting: visible, confident brushstrokes and impasto on "
+            "the clothes and background, a carefully modeled semi-realistic face with luminous skin and expressive "
+            "eyes, warm glazes of light on the skin and rich, harmonious color.",
+    "acuarela": "A {f}character portrait in watercolor: transparent layered washes, colors bleeding softly toward the "
+                "edges, the white of the paper left as highlights, visible paper grain, fine ink lines on the features "
+                "and a delicate, carefully drawn face.",
+    "manga": "A {f}character portrait as a modern anime illustration: clean, confident line art, large detailed eyes "
+             "with bright highlights, hair in well-defined locks with soft sheen, smooth gradient shading and a "
+             "vibrant, polished finish.",
+    # «TV series, not anime»: sin esto salía casi igual que el manga. Ya no está en el formulario (Miguel, 9 dic); se
+    # queda para las partidas que lo eligieron
     "dibujos animados": "A {f}character portrait in western TV cartoon style, not anime: big head, simple eyes, "
                         "playful exaggerated proportions, thick outlines and bright flat colors.",
-    "cómic": "A {f}character portrait in comic book style: bold black ink, hatched shadows, flat saturated colors, "
-             "like a graphic novel panel.",
-    "fotorrealista": "A {f}character portrait, photorealistic, like a studio photograph: detailed skin texture, "
-                     "sharp eyes, shallow depth of field.",
-    "libro infantil": "A {f}character portrait as a children's book illustration: colored pencil and gouache, soft "
-                      "strokes, warm colors and a tender expression.",
+    "cómic": "A {f}character portrait in modern comic book style: bold ink lines of varied weight, hatching and "
+             "halftone dots in the shadows, strong contrast between light and shadow, saturated colors, like a "
+             "graphic novel panel.",
+    # foto de cine en exteriores, no de estudio: el estudio chocaba con el fondo de su mundo
+    "fotorrealista": "A {f}character portrait, photorealistic, like a cinematic film still shot on location with an "
+                     "85mm lens: natural skin texture, sharp eyes, soft natural light, shallow depth of field and "
+                     "subtle film grain.",
+    # entre el cuento ilustrado clásico de animalitos del campo y la animación japonesa pintada a mano (Miguel, 9 dic),
+    # sin nombrar a nadie: con nombres, el modelo copia
+    "libro infantil": "A {f}character portrait as a classic storybook illustration: delicate watercolor and fine pen "
+                      "lines with naturalist detail, soft countryside colors, gentle hand-painted light like a warm "
+                      "animated film, a tender, expressive face and lush painted greenery in the background.",
 }
 DEFAULT_ART = "óleo"
 # Lo que hace atractivo a cualquiera (también a los malos y a los viejos): rasgos armoniosos, buena luz en la cara.
@@ -420,14 +430,15 @@ class ImageClient:
 API_PROMPT_MAX = 400
 # sin «no text»: con FLUX, nombrar las letras las hacía salir; un fondo «limpio y vacío» funciona mejor
 ART_STYLES_EN = {  # los mismos estilos, cortos y en inglés para FLUX ({f}: «fantasy », salvo en las realistas)
-    "óleo": "Waist-up {f}portrait, impressionist oil painting with visible brushstrokes, detailed semi-realistic face",
-    "acuarela": "Waist-up {f}portrait, soft watercolor painting with fine ink lines on textured paper",
-    "manga": "Waist-up {f}portrait, anime manga style, clean ink lines, cel shading, big expressive eyes",
+    "óleo": "Waist-up {f}portrait, traditional oil painting, visible brushstrokes and impasto, luminous skin, rich color",
+    "acuarela": "Waist-up {f}portrait, watercolor, transparent layered washes bleeding at the edges, paper grain, fine ink lines",
+    "manga": "Waist-up {f}portrait, modern anime illustration, clean line art, detailed eyes with highlights, soft gradient shading",
     "dibujos animados": "Waist-up {f}portrait, western TV cartoon style (not anime), big head, simple eyes, "
                         "exaggerated proportions, bold outlines, flat bright colors",
-    "cómic": "Waist-up {f}portrait, comic book style, bold black ink, hatching, flat saturated colors",
-    "fotorrealista": "Waist-up {f}portrait, photorealistic studio photograph, detailed skin, shallow depth of field",
-    "libro infantil": "Waist-up {f}portrait, children's book illustration, colored pencil and gouache, warm colors",
+    "cómic": "Waist-up {f}portrait, modern comic book, bold ink of varied weight, hatching, halftone, strong contrast",
+    "fotorrealista": "Waist-up {f}portrait, photorealistic cinematic film still, 85mm, natural skin, soft natural light, film grain",
+    "libro infantil": "Waist-up {f}portrait, classic storybook illustration, delicate watercolor and pen, naturalist detail, "
+                      "soft countryside colors, warm hand-painted animation light",
 }
 BACKGROUND_EN = ", clean plain single-color background, empty and smooth."
 

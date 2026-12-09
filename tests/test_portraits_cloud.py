@@ -116,14 +116,14 @@ def test_el_jugador_elige_el_estilo_de_los_retratos():
     fantasy = {"generos": ["Fantasía"], "ambientacion": ["Fantasía"]}
     assert prompt(nela, fantasy).startswith(STYLE)  # sin elegir: el óleo de siempre
     manga = prompt(nela, fantasy | {"estilo_retratos": "manga"})
-    assert "anime and manga" in manga and "oil" not in manga and "Background:" in manga  # lo común, igual
-    assert "anime manga style" in short_prompt(nela, fantasy | {"estilo_retratos": "manga"})
+    assert "anime illustration" in manga and "oil" not in manga and "Background:" in manga  # lo común, igual
+    assert "modern anime illustration" in short_prompt(nela, fantasy | {"estilo_retratos": "manga"})
     own = prompt(nela, fantasy | {"estilo_retratos": "grabado en blanco y negro"})
     assert "in this style: grabado en blanco y negro." in own
     assert "in this style: grabado en blanco y negro" in short_prompt(nela, fantasy | {"estilo_retratos": "grabado en blanco y negro"})
     city = {"generos": ["Terror"], "ambientacion": ["Contemporánea urbana"], "estilo_retratos": "cómic"}
-    assert prompt(nela, city).startswith("A character portrait in comic book style")  # realista: sin «de fantasía»
-    assert "Waist-up portrait, comic book style" in short_prompt(nela, city)
+    assert prompt(nela, city).startswith("A character portrait in modern comic book style")  # realista: sin «de fantasía»
+    assert "Waist-up portrait, modern comic book" in short_prompt(nela, city)
 
 
 def test_la_ambientacion_cambia_el_retrato():
