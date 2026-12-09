@@ -19,7 +19,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors
 
@@ -549,7 +549,7 @@ class TurnPrompt:
             lines.append(f"Tono: {setup['tono']}")
         if setup["evitar"]:
             lines.append(f"Evita por completo, sin excepciones: {setup['evitar']}.")
-        lines.append(FANTASY.get(setup.get("fantasia"), FANTASY["contenida"]))  # cada texto ya dice «Fantasía…»
+        lines.append(fantasy_rule(setup))  # cada texto ya dice «Fantasía…»; con las criaturas que no existen
         if wish := romance_wish(setup):  # quién y qué relación pidió el jugador: que no se olvide a mitad de partida
             lines.append("Interés romántico: " + wish)
         if setup.get("romance") == "no":

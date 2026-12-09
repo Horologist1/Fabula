@@ -40,6 +40,7 @@ SETUP_FIELDS = {
     "concepto": (STORY, "Concepto"), "generos": (STORY, "Géneros"), "ambientacion": (STORY, "Ambientación"),
     "trama_matiz": (STORY, "Matiz de la trama"), "ambientacion_matiz": (STORY, "Matiz de la ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
+    "sobrenatural": (STORY, "Criaturas sobrenaturales"), "sobrenatural_tipos": (STORY, "Criaturas sobrenaturales permitidas"),
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "elemento_propio": (STORY, "Elemento propio"), "criaturas": (STORY, "Criaturas"),
@@ -188,6 +189,9 @@ class Story:
                  for key, (sec, label) in SETUP_FIELDS.items()}
         for key in ("generos", "ambientacion", "trama", "elementos", "criaturas"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
+        setup["sobrenatural_tipos"] = [g.strip() for g in setup["sobrenatural_tipos"].split(",") if g.strip()]
+        if not setup["sobrenatural"]:  # partidas de antes de la casilla: todas (creatures.allowed)
+            del setup["sobrenatural"], setup["sobrenatural_tipos"]
         # solo en las partidas con tipo (romance.py, plot_types.py, starts.py) o con matiz escrito (world.kinds)
         for key in ("romance_tipo", "trama_tipo", "comienzo", "trama_matiz", "ambientacion_matiz",
                     "concepto_jugador", "tono_jugador", "situacion_jugador", "ideas_jugador"):  # condense.py: solo si se resumió
