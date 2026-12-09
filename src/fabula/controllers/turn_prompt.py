@@ -385,7 +385,7 @@ class TurnPrompt:
         state["formas"] = used
         story.save_state(story.load_state() | {"formas": used})  # ya (el estado se vuelve a leer tras narrar)
         intensity = beat_intensity(setup.get("intensidad", ""), self._beat(setup, state, pulse, text), intensities(setup))
-        if voice := voice_block(style, setup.get("prosa", ""), setup.get("registro", ""), intensity, self.rng,
+        if voice := voice_block(style, setup.get("registro", ""), intensity, self.rng,
                                 epilogue, closing, shape,
                                 " ".join(filter(None, [repeats.note(list(recent)), repeats.echo_rule(text)])),
                                 self._length(setup, state, pulse, text), setup.get("intensidad") == "intensa"):
@@ -608,7 +608,7 @@ class TurnPrompt:
             return []
         steps = adventure_steps(world, setup.get("nombre", ""), self._romance_name(setup), plots.resolve(setup),
                                 (state or {}).get("cartas_pasos", []), step_duration(setup),
-                                setup.get("narrador", ""), setup.get("prosa", ""))
+                                setup.get("narrador", ""))
         # el objetivo de una mini-misión, al día con lo que ha pasado al llegar a ella (steps.refresh_goal)
         for key, goal in ((state or {}).get("objetivos_paso") or {}).items():
             i = int(key)

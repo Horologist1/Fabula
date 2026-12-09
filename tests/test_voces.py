@@ -28,7 +28,7 @@ def test_un_secundario_sin_voz_la_toma_de_su_figura():
 
 def test_la_voz_del_narrador_no_es_la_de_los_dialogos():
     for style in ("noir", "clásico", "bardo"):
-        assert DIALOGUE_VOICES in voice_block(style, "equilibrada", "neutro", "", random.Random(1))
+        assert DIALOGUE_VOICES in voice_block(style, "neutro", "", random.Random(1))
 
 
 def test_los_rostros_nacen_con_su_voz_y_el_mundo_la_pide(tmp_path):

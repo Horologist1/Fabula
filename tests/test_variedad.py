@@ -258,8 +258,8 @@ def test_un_elemento_repetido_en_la_tirada_vuelve_el_mismo():
 def test_los_recursos_de_cada_voz_solo_con_intensidad_intensa():
     """Miguel: demasiados manierismos en suave/media; la voz va en vocabulario, tono y tiempo verbal."""
     from fabula.models.narrator_prompt import voice_block, STYLE_SHAPES
-    plain = voice_block("noir", "", "", "", random.Random(0))
-    strong = voice_block("noir", "", "", "", random.Random(0), strong=True)
+    plain = voice_block("noir", "", "", random.Random(0))
+    strong = voice_block("noir", "", "", random.Random(0), strong=True)
     assert "recurso de esta voz" not in plain and "una comparación dura" in strong
     assert "Mantenla aunque" in plain and not STYLE_SHAPES  # mismas formas para todas las voces
 

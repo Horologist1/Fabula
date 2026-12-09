@@ -137,7 +137,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 
 - `src/fabula/__main__.py`: Punto de entrada: `python -m fabula` (o Fabula.exe).
   - Funciones: `message()`, `ask()`, `error()`, `already_running()`, `wait_for_ollama()`, `ensure_ollama()`
-- `src/fabula/bench.py`: Tanda de pruebas: `python -m fabula.bench` juega varias partidas de prueba (playtest.py) en configuraciones repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas, prosa y perfil de jugador), las juzga…
+- `src/fabula/bench.py`: Tanda de pruebas: `python -m fabula.bench` juega varias partidas de prueba (playtest.py) en configuraciones repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas y perfil de jugador), las juzga…
   - Funciones: `config_of()`, `args_for()`, `transcript()`, `judge()`, `scores()`, `metrics()`
 - `src/fabula/config.py`: Configuración leída de variables de entorno (así Docker puede cambiarla sin tocar código).
 - `src/fabula/image_setup.py`: El motor de imágenes: sd-server (stable-diffusion.cpp) con Z-Image Turbo, instalado en <datos>/imagenes/.

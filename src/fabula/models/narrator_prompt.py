@@ -82,17 +82,25 @@ STYLE_TOUCHES = {
 }
 
 
-# Cuánto se recrea la prosa, aparte del estilo. «equilibrada» no añade nada (la prosa clara de siempre).
+# Cuánto se recrea la prosa (cada narrador lleva la suya: STYLE_PROSE). «equilibrada» no añade nada (la prosa clara de siempre).
 # La longitud del turno no cambia: cambia cómo se reparten las palabras. El largo de las frases NO va aquí: lo marca
 # el estilo (noir + elaborada pedía a la vez frases cortas y largas).
 PROSE_LEVELS = {
     "directa": ("Prosa directa: vocabulario corriente, casi sin adjetivos ni metáforas. Solo el detalle "
                 "imprescindible y más peso para la acción y el diálogo."),
     "equilibrada": "",
-    "elaborada": ("Prosa elaborada: vocabulario rico y descripciones más detalladas (luz, sonidos, texturas, "
-                  "movimiento); puedes describir dos cosas por turno en vez de una, sin perder claridad ni caer en lo "
-                  "cursi."),
+    "elaborada": ("Prosa elaborada: vocabulario rico y más detalle (luz, sonido, textura, movimiento); hasta dos "
+                  "cosas descritas por turno, claro y nada cursi."),
+    "contenida": ("Prosa cuidada pero contenida: vocabulario rico en gestos y sensaciones, sin recrearse en el "
+                  "paisaje; una sola cosa descrita por turno."),
 }
+# La prosa ya no se elige aparte (Miguel, 9 dic: «unificamos»): cada narrador lleva la suya. Lo que no está aquí
+# (clásico, acogedor), «equilibrada»
+STYLE_PROSE = {"noir": "directa", "bardo": "elaborada", "romántico": "contenida"}
+
+
+def prose_of(style: str) -> str:
+    return STYLE_PROSE.get(style, "equilibrada")
 
 
 # Una frase de ejemplo por estilo (las mismas que enseña el formulario): a un modelo pequeño le cambia más la voz
@@ -203,7 +211,7 @@ LENGTHS = {"corta": "corta, de 40 a 100 palabras: contesta a lo que dice o hace 
 LENGTH = LENGTHS["media"]
 
 
-def voice_block(style: str, level: str, register: str, intensity: str, rng, epilogue: bool = False,
+def voice_block(style: str, register: str, intensity: str, rng, epilogue: bool = False,
                 closing: str = "", shape: int | None = None, avoid: str = "", length: str = "",
                 strong: bool = False) -> str:
     """Lo último que lee el narrador antes de la acción del jugador, y el ÚNICO sitio donde van la voz (estilo,
@@ -212,7 +220,7 @@ def voice_block(style: str, level: str, register: str, intensity: str, rng, epil
     su propia voz de los mensajes anteriores). `intensity`: su descripción ya en palabras, o "". `strong`: intensidad
     «intensa», la única que pide los recursos propios de la voz (STYLE_TOUCHES)."""
     rule = NARRATOR_STYLES.get(style, "")
-    prose = PROSE_LEVELS.get(level, "")
+    prose = PROSE_LEVELS.get(prose_of(style), "")
     parts = []
     if rule or prose:
         voice = f"narrador {style}: {rule}" if rule else ""

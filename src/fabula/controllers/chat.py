@@ -149,10 +149,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         return True
 
     # Lo que se puede cambiar en el formulario sin crear otro mundo: cómo se cuenta y cómo se juega, no de qué va
-    SOFT_SETTINGS = ("narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos")
+    SOFT_SETTINGS = ("narrador", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos")
 
     def update_settings(self, conversation_id: int, setup: dict) -> bool:
-        """Vuelves al formulario y solo cambias opciones que no tocan el mundo (narrador, prosa, retratos…): se
+        """Vuelves al formulario y solo cambias opciones que no tocan el mundo (narrador, retratos…): se
         guardan sin borrar el mundo, los rostros ni tu personaje. False si la partida no existe o no tiene mundo."""
         story = self.story(conversation_id)
         current = story.load_setup()
@@ -228,14 +228,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 c.sections[ROLE] = plain(role)
                 story.characters.save(c)
 
-    VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
+    VOICE_DEFAULTS = {"narrador": "clásico", "intensidad": "media", "ritmo": "equilibrado"}
 
     def usage(self, conversation_id: int) -> list[dict]:
         """La media de lo que tarda y gasta cada tipo de llamada a la IA en esta partida (usage.py)."""
         return usage.view(self.story(conversation_id).folder / "consumo.json")
 
     def voice_settings(self, conversation_id: int) -> dict:
-        """Cómo se cuenta la partida ahora (narrador, prosa, intensidad, ritmo), para cambiarlo en mitad de la partida.
+        """Cómo se cuenta la partida ahora (narrador, intensidad, ritmo), para cambiarlo en mitad de la partida.
         «menor»: con protagonista menor, la intensidad no pasa de media."""
         setup = self.story(conversation_id).load_setup() or {}
         now = {k: setup.get(k) or v for k, v in self.VOICE_DEFAULTS.items()}

@@ -36,19 +36,18 @@ STYLE_OPENINGS = {
 }
 
 
-# Cuánto se describe el lugar al empezar y al llegar a uno nuevo, según el narrador (idea de Miguel); la prosa lo
-# mueve un punto: directa, uno menos; elaborada, uno más
+# Cuánto se describe el lugar al empezar y al llegar a uno nuevo, según el narrador (idea de Miguel), que ya lleva su
+# prosa (narrator_prompt.STYLE_PROSE): el noir, directo, pinta menos; el bardo, elaborado, más
 PLACE_DETAIL = [
     "del lugar, una o dos pinceladas",
     "sitúa el lugar en dos o tres frases",
     "un párrafo entero para pintar el lugar",
 ]
-STYLE_DETAIL = {"noir": 1, "bardo": 2, "acogedor": 1, "romántico": 0}
+STYLE_DETAIL = {"noir": 0, "bardo": 2, "acogedor": 1, "romántico": 0}  # con la prosa de cada uno (STYLE_PROSE)
 
 
-def place_detail(style: str = "", prose: str = "") -> str:
-    level = STYLE_DETAIL.get(style, 1) + {"directa": -1, "elaborada": 1}.get(prose, 0)
-    return PLACE_DETAIL[max(0, min(level, len(PLACE_DETAIL) - 1))]
+def place_detail(style: str = "") -> str:
+    return PLACE_DETAIL[STYLE_DETAIL.get(style, 1)]
 
 
 # A quién tienes al lado en la primera escena: antes el prólogo te soltaba sin nadie presentado (Miguel)
@@ -86,7 +85,7 @@ def contract(text: str) -> str:
                   if m.group(1).islower() else ("Al" if m.group(1) == "A" else "Del"), text)
 
 
-def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
+def prologue(world: dict, player: str, style: str = "") -> str:
     """La guía del primer turno, según el tipo de arranque del mundo (starts.py). La longitud la dice solo la voz
     (narrator_prompt.voice_block): aquí pedía 160-220 palabras y la voz, 200-300, en el mismo turno (auditoría, 9 dic)."""
     start = starts.TYPES.get(world.get("comienzo")) or starts.TYPES[starts.DEFAULT]
@@ -97,7 +96,7 @@ def prologue(world: dict, player: str, style: str = "", prose: str = "") -> str:
     # ahí; los mundos de antes no lo tienen
     where = (f" Que quede claro en las primeras frases, contado dentro de la escena y no como ficha, de dónde parte "
              f"{who}: {world['partida'].rstrip('. ')}." if world.get("partida") else "")
-    return (f"Abre {fill(opening(world, style))}; {place_detail(style, prose)}.{where} "
+    return (f"Abre {fill(opening(world, style))}; {place_detail(style)}.{where} "
             f"{fill(start['prologo'])} Termina con el arranque: {world['objetivo']} ({world['motivo']}).")
 
 
@@ -111,15 +110,13 @@ FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo qu
 
 
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
-                    cards: list[dict] = (), duration: str = "", style: str = "",
-                    prose: str = "") -> list[tuple[str, str]]:
+                    cards: list[dict] = (), duration: str = "", style: str = "") -> list[tuple[str, str]]:
     """Los pasos de la aventura: (título, guía para el narrador). Python lleva la cuenta de por cuál va.
     Con duración, las 9Qs (ver DURATIONS); sin ella (partidas de antes), la aventura clásica:
     Prólogo → rostro y misión → una escena por lugar → el giro → clímax → después.
     La trama principal pone los títulos y los giros; la segunda, un hilo en cada escena; la tercera, en el giro y el
     clímax (ver plots.py). `cards`: las cartas de los pasos; la de cada lugar decide qué pasa por el camino."""
-    return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration, style,
-                                                         prose)]
+    return [(title, guide) for title, guide, _ in _steps(world, player, romance_name, plot_keys, cards, duration, style)]
 
 
 def step_goal(title: str, guide: str, kind: str, happens: str = "") -> str:
@@ -155,7 +152,7 @@ def mission_index(kinds: list[str], step: int) -> int:
     return kinds[:step].count("mision")
 
 
-def _steps(world, player, romance_name, plot_keys, cards, duration, style="", prose="") -> list[tuple[str, str, str]]:
+def _steps(world, player, romance_name, plot_keys, cards, duration, style="") -> list[tuple[str, str, str]]:
     # las tramas llegan como plantillas (plots.resolve) o, en las comprobaciones, como claves de plots.PLOTS
     chosen = [p if isinstance(p, dict) else plots.PLOTS.get(p) for p in plot_keys]
     main, *threads = [p for p in chosen if p] or [plots.PLOTS[plots.DEFAULT]]
@@ -169,7 +166,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
         meet = f" Que este primer encuentro con {romance_name} deje huella: es también el interés romántico del protagonista."
     else:
         meet = f" Presenta también a {romance_name} en un primer encuentro que deje huella."
-    steps = [("Prólogo", prologue(world, player, style, prose), "prologo")]
+    steps = [("Prólogo", prologue(world, player, style), "prologo")]
     if alone_start(world, main):  # sin gente al momento (Miguel, 7 dic): la misión sale de la situación misma
         propose = (f"La misión sale de la propia situación, sin que nadie la traiga: {world['mision']}. Que el "
                    f"protagonista vea claro qué le falta o qué necesita y por qué. "
@@ -221,7 +218,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
             if i < len(places):
                 name, _, rest = places[i].partition(":")
                 title, goal = name.strip(), rest.partition("| Objetivo:")[2].strip()
-                guide = (f"Viaje hasta {title}; por el camino, {road(len(steps))}. Luego, escena allí (al llegar, " + place_detail(style, prose) + ")."
+                guide = (f"Viaje hasta {title}; por el camino, {road(len(steps))}. Luego, escena allí (al llegar, " + place_detail(style) + ")."
                          + (f" Objetivo: {goal}." if goal else ""))
             else:  # aún no preparada (se prepara al llegar a su acto): el narrador improvisa
                 title = f"Misión {i + 1}"

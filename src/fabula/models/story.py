@@ -41,7 +41,7 @@ SETUP_FIELDS = {
     "trama_matiz": (STORY, "Matiz de la trama"), "ambientacion_matiz": (STORY, "Matiz de la ambientación"), "registro": (STORY, "Tono general"),
     "tono": (STORY, "Tono"), "intensidad": (STORY, "Intensidad"), "fantasia": (STORY, "Fantasía"),
     "sobrenatural": (STORY, "Criaturas sobrenaturales"), "sobrenatural_tipos": (STORY, "Criaturas sobrenaturales permitidas"),
-    "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
+    "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "elemento_propio": (STORY, "Elemento propio"), "criaturas": (STORY, "Criaturas"),
     "ideas": (STORY, "Otras ideas del jugador"),

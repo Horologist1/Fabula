@@ -63,7 +63,7 @@ def test_cada_configuracion_se_convierte_en_opciones_de_la_partida(tmp_path):
     args = bench.args_for(bench.config_of(bench.CONFIGS[7]), 20, tmp_path)
     assert args.modelo == bench.LOCAL and args.mecanicas and not args.libre and args.perfil == "impulsivo"
     assert args.turnos == 20 and args.carpeta == str(tmp_path)
-    assert len({c[0] for c in bench.CONFIGS}) == 12 and {c[9] for c in bench.CONFIGS} == set(playtest.PROFILES)
+    assert len({c[0] for c in bench.CONFIGS}) == 12 and {c[8] for c in bench.CONFIGS} == set(playtest.PROFILES)
 
 
 def test_solo_el_que_intenta_romper_la_historia_puede_inventar():

@@ -539,7 +539,6 @@ const showRomance = () => {  // «Sin romance» apaga el interés romántico
 };
 $("noRomance").addEventListener("change", showRomance);
 $("suitors").addEventListener("change", showRomance);
-chips($("prose"), "radio", "prose", ["directa", "equilibrada", "elaborada"], ["equilibrada"]);
 chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], ["media"]);
 // elementos de la historia: la clave va al servidor; el nombre, en la casilla. La lista la pone el servidor al
 // servir la página (elements.NAMES), así solo se escribe en un sitio
@@ -713,7 +712,6 @@ storyForm.addEventListener("submit", async (e) => {
     ritmo: picked("rhythm", "equilibrado"),
     comienzo: "sorpresa",
     narrador: picked("narrator", "clásico"),
-    prosa: picked("prose", "equilibrada"),
     duracion: pickedDuration(),
     libre: isFree() ? "sí" : "no",
     elementos_modo: "tirada",
@@ -750,7 +748,7 @@ storyForm.addEventListener("submit", async (e) => {
     $("storyAgain").scrollIntoView({ block: "center" });
     return alert("Haz tu tirada antes de continuar.");
   }
-  // Vuelves del mundo: lo que no le toca (narrador, prosa, retratos…) se guarda sin crear otro; lo que sí le toca
+  // Vuelves del mundo: lo que no le toca (narrador, retratos…) se guarda sin crear otro; lo que sí le toca
   // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
   if (lastWorld && currentId !== null) {
     const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
@@ -799,7 +797,7 @@ storyForm.addEventListener("submit", async (e) => {
 });
 
 // lo que se puede cambiar sin otro mundo (como ChatController.SOFT_SETTINGS)
-const SOFT_SETTINGS = ["narrador", "prosa", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
+const SOFT_SETTINGS = ["narrador", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos"];
 
 // El mundo se genera una sola vez (unos segundos) y se guarda en historia.md; «Regenerar mundo» lo repite
 // Frases de ambiente mientras se crea el mundo: la IA lo genera de una vez, así que no hay progreso real que medir
@@ -1229,7 +1227,7 @@ function setupToStoryPreset(h) {
     portraitStyle: styleOption ? style : "otro", portraitStyleOther: styleOption ? "" : style,
   };
   const opciones = {
-    narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"], prose: [h.prosa || "equilibrada"],
+    narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"],
     intensity: [h.intensidad || "media"], fantasy: [h.fantasia || "contenida"], rhythm: [h.ritmo || "equilibrado"],
     duration: [yes(h.libre) ? "libre" : h.duracion || "media"], 
     supernaturalKind: h.sobrenatural === "sí" ? h.sobrenatural_tipos || [] : Object.keys(SUPERNATURAL),
@@ -1500,7 +1498,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   const marked = [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.parentElement.textContent.trim());
   if (s.elemento_propio) marked.push(s.elemento_propio + " (el tuyo)");
   grid.append(
-    panel("Narrador y tono", [["Estilo", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))], ["Prosa", cap(s.prosa)],
+    panel("Narrador y tono", [["Estilo", cap(s.narrador)], ["Tono", cap(pickedLabel("register"))],
                               ["Intensidad", cap(s.intensidad)], ["Detalles", s.tono]]),
     panel("Historia", [["Concepto", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
                        ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
@@ -3307,11 +3305,10 @@ async function renderSheets() {
 // ni las fichas dejan hueco para el retrato
 let sheetImages = false;
 const hasImages = (data) => (data.personajes || []).some((c) => c.retrato) || !!data.protagonista?.retrato;
-// Pestaña «Narrador»: cambiar cómo se cuenta en mitad de la partida (narrador, prosa, intensidad, ritmo).
+// Pestaña «Narrador»: cambiar cómo se cuenta en mitad de la partida (narrador, intensidad, ritmo; la prosa va con el narrador).
 // Se guarda al pulsar (PUT /ajustes, solo lo que cambia) y vale desde el siguiente turno; el mundo no se toca.
 const VOICE_OPTIONS = {
   narrador: ["Narrador", Object.keys(NARRATORS)],
-  prosa: ["Prosa", ["directa", "equilibrada", "elaborada"]],
   intensidad: ["Intensidad", ["suave", "media", "intensa"]],
   ritmo: ["Ritmo", ["tranquilo", "equilibrado", "trepidante"]],
 };

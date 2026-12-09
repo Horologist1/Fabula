@@ -1091,9 +1091,9 @@ def test_el_estilo_de_narrador_elegido_llega_al_narrador(tmp_path):
     client = StoryClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    assert controller.start_story(conv.id, ARIA | {"narrador": "noir", "prosa": "directa"})
+    assert controller.start_story(conv.id, ARIA | {"narrador": "noir"})
     setup = controller.story(conv.id).load_setup()
-    assert (setup["narrador"], setup["prosa"]) == ("noir", "directa")  # se guarda en historia.md
+    assert setup["narrador"] == "noir"  # se guarda en historia.md
     play(controller, conv.id, "Empieza la historia")
     setup_msg = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     voice = client.received[-2].content
@@ -1134,8 +1134,8 @@ def test_el_narrador_clasico_y_las_partidas_de_antes_no_cambian_nada():
     from fabula.models.narrator_prompt import voice_block
     import random as r
     for style, level in [("", ""), ("inventado", "")]:
-        assert "Voz de este turno" not in voice_block(style, level, "", "", r.Random(0))
-    assert "vocabulario neutro" in voice_block("clásico", "equilibrada", "", "", r.Random(0))  # Miguel, 6 dic
+        assert "Voz de este turno" not in voice_block(style, "", "", r.Random(0))
+    assert "vocabulario neutro" in voice_block("clásico", "", "", r.Random(0))  # Miguel, 6 dic
 
 
 def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
@@ -1347,11 +1347,14 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
 def test_la_voz_elegida_se_recuerda_al_final_de_cada_turno():
     from fabula.models.narrator_prompt import CLASSIC_SHAPES, voice_block, turn_shape
     import random as r
-    noir = voice_block("noir", "elaborada", "", "", r.Random(0))
-    assert "narrador noir" in noir and "Prosa elaborada" in noir and "buenas noticias" in noir
-    assert "Frases cortas" in noir and "frases más largas" not in noir  # noir + elaborada ya no se contradicen
+    noir = voice_block("noir", "", "", r.Random(0))
+    assert "narrador noir" in noir and "Prosa directa" in noir and "buenas noticias" in noir
+    assert "Frases cortas" in noir and "frases más largas" not in noir
+    # la prosa va con el narrador (Miguel, 9 dic: «unificamos»)
+    assert "Prosa elaborada" in voice_block("bardo", "", "", r.Random(0))
+    assert "Prosa" not in voice_block("clásico", "", "", r.Random(0)).split("Así suena")[0]
     assert "Mantenla aunque" in noir
-    assert "Forma de este turno" not in voice_block("noir", "", "", "", r.Random(0), epilogue=True)
+    assert "Forma de este turno" not in voice_block("noir", "", "", r.Random(0), epilogue=True)
     shapes = {turn_shape("clásico", "", r.Random(i)) for i in range(30)}
     assert len(shapes) > 4 and all(s.startswith(" Forma de este turno") for s in shapes)
     noir = {turn_shape("noir", "melancolico", r.Random(i)) for i in range(30)}
@@ -1553,7 +1556,7 @@ def test_cambiar_el_narrador_en_mitad_de_la_partida(tmp_path):
     client = WorldClient([])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"prosa": "elaborada", "mecanicas": "no"})
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})
     controller.create_world(conv.id)
     web.controller, before = controller, web.controller
     try:
@@ -1562,9 +1565,9 @@ def test_cambiar_el_narrador_en_mitad_de_la_partida(tmp_path):
         web.controller = before
     assert r["ajustes"]["narrador"] == "noir"
     setup = controller.story(conv.id).load_setup()
-    # solo cambia lo que se manda: la prosa y las mecánicas elegidas siguen igual (no vuelven a lo de por defecto)
-    assert setup["narrador"] == "noir" and setup["prosa"] == "elaborada" and setup["mecanicas"] == "no"
-    assert controller.voice_settings(conv.id) == {"narrador": "noir", "prosa": "elaborada", "intensidad": ARIA["intensidad"],
+    # solo cambia lo que se manda: las mecánicas elegidas siguen igual (no vuelven a lo de por defecto)
+    assert setup["narrador"] == "noir" and setup["mecanicas"] == "no"
+    assert controller.voice_settings(conv.id) == {"narrador": "noir", "intensidad": ARIA["intensidad"],
                                                  "ritmo": "equilibrado", "menor": False}
 
 
@@ -1701,7 +1704,7 @@ def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
     prompt = client.world_prompt
     assert "ideas de manías" in prompt and "Por ejemplo, del tipo" in prompt and "Para lo que se avecina" in prompt
     assert "solo ideas: varíalas" in prompt  # las bolsas son inspiración, no obligación
-    assert "sin abrir otro asunto" in voice_block("noir", "", "neutro", "", r.Random(1), closing="x")
+    assert "sin abrir otro asunto" in voice_block("noir", "neutro", "", r.Random(1), closing="x")
     assert "Un final posible" in w.ending_hint({"nombre": "Cendal"})
     from fabula.models import ideas as bags
     pools = bags.QUIRK_SEEDS + bags.SECRET_SEEDS + bags.THREAT_SEEDS + bags.ODD_SEEDS + bags.CLOSING_SEEDS + bags.ENDING_SEEDS
@@ -1713,12 +1716,12 @@ def test_cada_turno_sigue_al_anterior():
     import random
     from fabula.models.narrator_prompt import voice_block
     from fabula.models.world import intensities
-    block = voice_block("noir", "", "drama", intensities({})["intensa"], random.Random(1))
+    block = voice_block("noir", "drama", intensities({})["intensa"], random.Random(1))
     assert "donde acabó tu turno" in block and "no el hilo" in block
     assert block.index("Prioridad:") < block.index("Forma de este turno")
     assert "Intensa no es repetir" in block  # al narrador sí; al creador del mundo, no
     assert "Intensa no es repetir" not in intensities({}, turn=False)["intensa"]
-    assert "Continuidad" not in voice_block("noir", "", "drama", "", random.Random(1), epilogue=True)
+    assert "Continuidad" not in voice_block("noir", "drama", "", random.Random(1), epilogue=True)
 
 
 def test_el_dado_del_personaje_trae_ideas_variadas():
@@ -1751,12 +1754,11 @@ def test_el_analista_comprueba_un_objetivo_claro_y_el_narrador_no_lista_lugares(
     assert "La Abadía" not in narrator_view(world)
 
 
-def test_cuanto_se_describe_el_lugar_depende_del_narrador_y_la_prosa():
-    """Miguel: según el narrador, más o menos descripción de dónde estamos al empezar."""
+def test_cuanto_se_describe_el_lugar_depende_del_narrador():
+    """Miguel: según el narrador, más o menos descripción de dónde estamos al empezar (cada uno con su prosa)."""
     from fabula.models.steps import place_detail, PLACE_DETAIL
     assert place_detail("bardo") == PLACE_DETAIL[2] and place_detail("romántico") == PLACE_DETAIL[0]
-    assert place_detail("noir", "directa") == PLACE_DETAIL[0] and place_detail("", "elaborada") == PLACE_DETAIL[2]
-    assert place_detail("bardo", "elaborada") == PLACE_DETAIL[2]
+    assert place_detail("noir") == PLACE_DETAIL[0] and place_detail("clásico") == PLACE_DETAIL[1] == place_detail("")
 
 
 def test_el_interes_romantico_respeta_el_genero_pedido():

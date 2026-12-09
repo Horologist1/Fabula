@@ -6,7 +6,7 @@ con lo que hace el narrador: longitud, si repite arranques o palabras, si cambia
 turno y cuándo avanza la aventura. Junto al informe queda un .json con todo lo jugado, que lee la tanda de pruebas
 (bench.py) para juzgar y comparar versiones. La partida queda guardada: se puede abrir en Fábula.
 
-Opciones: --modelo gemma4:e4b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --prosa equilibrada --intensidad media --ritmo equilibrado
+Opciones: --modelo gemma4:e4b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --intensidad media --ritmo equilibrado
           --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro --libre (modo libre: rumores y capítulos)
           --perfil charla|impulsivo|rompe|ignora|ronda --mecanicas (con pruebas de cartas: el jugador juega una al azar)
 """
@@ -162,7 +162,6 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Partida de prueba automática con informe.")
     p.add_argument("--turnos", type=int, default=30)
     p.add_argument("--narrador", default="clásico")
-    p.add_argument("--prosa", default="equilibrada")
     p.add_argument("--intensidad", default="media")
     p.add_argument("--ritmo", default="equilibrado")
     p.add_argument("--trama", default="Aventura")
@@ -240,7 +239,7 @@ def play(args) -> dict | None:
 
     rng = random.Random()
     setup = web.StorySetup(generos=[args.trama], ambientacion=[args.ambientacion], registro=args.tono,
-                           narrador=args.narrador, prosa=args.prosa, intensidad=args.intensidad, ritmo=args.ritmo,
+                           narrador=args.narrador, intensidad=args.intensidad, ritmo=args.ritmo,
                            mecanicas="sí" if args.mecanicas else "no", imagenes="no", edad="25 a 30 años",
                            **({"libre": "sí", "duracion": "corta"} if args.libre else {"duracion": "corta"})).model_dump()
     setup |= controller.draw_story(setup)["cartas"]
@@ -367,7 +366,7 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
     phrases = Counter(p for i in range(len(narrations)) for p in repeats.phrases(narrations[max(0, i - 5):i + 1]))
     trials = [f"{r['n']} {r['prueba']}" for r in rows if r.get("prueba")]
     lines = [f"# Partida de prueba: {title}", "",
-             f"Modelo: {model}. Código: {commit()}. Narrador {args.narrador}, prosa {args.prosa}, intensidad {args.intensidad}, "
+             f"Modelo: {model}. Código: {commit()}. Narrador {args.narrador}, intensidad {args.intensidad}, "
              f"ritmo {args.ritmo}, tono {args.tono}. Modo {'libre' if getattr(args, 'libre', False) else 'guiado'}, "
              f"jugador «{getattr(args, 'perfil', 'ronda')}». {len(rows)} turnos, "
              f"{'con' if getattr(args, 'mecanicas', False) else 'sin'} mecánicas.", "",

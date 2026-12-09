@@ -915,7 +915,7 @@ corto de dónde vive cada cosa; el porqué de cada una está en el docstring de 
 - **Pasos del creador:** Tu historia → Tu mundo → Tu personaje → Antes de empezar (`static/index.html`, `fabula.js`).
   La tirada es obligatoria para pasar al mundo.
 - **Narrador y prosa:** cinco voces (`narrator_prompt.NARRATOR_STYLES`: clásico, noir, bardo, acogedor, romántico;
-  el cronista se quitó el 9 dic por parecerse al clásico, y sus partidas siguen con el clásico) y tres niveles de prosa (`PROSE_LEVELS`). Cada voz = vocabulario, tono y tiempo verbal (el bardo, en
+  el cronista se quitó el 9 dic por parecerse al clásico, y sus partidas siguen con el clásico) y su prosa fija (`STYLE_PROSE` → `PROSE_LEVELS`: noir directa, bardo elaborada, romántico contenida, el resto equilibrada; desde el 9 dic no se elige aparte). Cada voz = vocabulario, tono y tiempo verbal (el bardo, en
   pasado; el resto, en presente). Se pueden cambiar en mitad de la partida (pestaña «Ajustes», `PUT /ajustes`).
 - **Intensidad** (`world.intensities`, `can_die`): suave sin violencia ni sexo explícitos y sin muerte del PJ; media,
   violencia sin recrearse y fundido en negro; intensa, explícita (solo adultos, nunca con «Sin romance» ni menores).

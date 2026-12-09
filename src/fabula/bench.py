@@ -1,5 +1,5 @@
 """Tanda de pruebas: `python -m fabula.bench` juega varias partidas de prueba (playtest.py) en configuraciones
-repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas, prosa y perfil de jugador), las juzga con una
+repartidas (modelo, modo guiado o libre, narrador, trama, mecánicas y perfil de jugador), las juzga con una
 lista fija de fallos y escribe un informe que compara con la tanda anterior.
 
 El juez es la IA de internet elegida en Fábula (si la hay; si no, el narrador local): lee la partida entera y apunta
@@ -22,22 +22,22 @@ from fabula.models.conversation import Message
 
 LOCAL = "gemma4:e4b"  # el modelo local de las pruebas (la 12B no cabe en la tarjeta de 8 GB)
 
-# (id, modelo: "" = la API elegida en Fábula, modo, narrador, trama, ambientación, tono, mecánicas, prosa, perfil)
+# (id, modelo: "" = la API elegida en Fábula, modo, narrador, trama, ambientación, tono, mecánicas, perfil)
 CONFIGS = [
-    (1, "", "libre", "noir", "Misterio", "Contemporánea urbana", "oscuro", False, "directa", "ronda"),
-    (2, "", "guiado", "clásico", "Aventura", "Fantasía", "neutro", True, "equilibrada", "impulsivo"),
-    (3, "", "libre", "acogedor", "Cozy / slice of life", "Pueblo o vida rural", "amable", False, "elaborada", "ignora"),
-    (4, "", "guiado", "bardo", "Intriga política", "Histórica", "drama", False, "elaborada", "rompe"),
-    (5, "", "libre", "romántico", "Romance", "Cuento de hadas", "melancolico", False, "equilibrada", "charla"),
-    (6, "", "guiado", "noir", "Thriller", "Cyberpunk", "oscuro", True, "directa", "ronda"),
-    (7, LOCAL, "libre", "clásico", "Aventura", "Fantasía", "neutro", False, "equilibrada", "ronda"),
-    (8, LOCAL, "guiado", "noir", "Misterio", "Contemporánea urbana", "drama", True, "directa", "impulsivo"),
-    (9, LOCAL, "libre", "bardo", "Terror", "Pueblo o vida rural", "oscuro", False, "elaborada", "rompe"),
-    (10, LOCAL, "guiado", "acogedor", "Cozy / slice of life", "Fantasía", "amable", False, "equilibrada", "charla"),
-    (11, LOCAL, "libre", "bardo", "Supervivencia", "Postapocalíptica", "drama", True, "directa", "ignora"),
-    (12, LOCAL, "guiado", "romántico", "Romance", "Contemporánea urbana", "neutro", False, "elaborada", "ronda"),
+    (1, "", "libre", "noir", "Misterio", "Contemporánea urbana", "oscuro", False, "ronda"),
+    (2, "", "guiado", "clásico", "Aventura", "Fantasía", "neutro", True, "impulsivo"),
+    (3, "", "libre", "acogedor", "Cozy / slice of life", "Pueblo o vida rural", "amable", False, "ignora"),
+    (4, "", "guiado", "bardo", "Intriga política", "Histórica", "drama", False, "rompe"),
+    (5, "", "libre", "romántico", "Romance", "Cuento de hadas", "melancolico", False, "charla"),
+    (6, "", "guiado", "noir", "Thriller", "Cyberpunk", "oscuro", True, "ronda"),
+    (7, LOCAL, "libre", "clásico", "Aventura", "Fantasía", "neutro", False, "ronda"),
+    (8, LOCAL, "guiado", "noir", "Misterio", "Contemporánea urbana", "drama", True, "impulsivo"),
+    (9, LOCAL, "libre", "bardo", "Terror", "Pueblo o vida rural", "oscuro", False, "rompe"),
+    (10, LOCAL, "guiado", "acogedor", "Cozy / slice of life", "Fantasía", "amable", False, "charla"),
+    (11, LOCAL, "libre", "bardo", "Supervivencia", "Postapocalíptica", "drama", True, "ignora"),
+    (12, LOCAL, "guiado", "romántico", "Romance", "Contemporánea urbana", "neutro", False, "ronda"),
 ]
-FIELDS = ("id", "modelo", "modo", "narrador", "trama", "ambientacion", "tono", "mecanicas", "prosa", "perfil")
+FIELDS = ("id", "modelo", "modo", "narrador", "trama", "ambientacion", "tono", "mecanicas", "perfil")
 
 # la lista fija de fallos: siempre la misma, para poder comparar tandas
 FAULTS = {
@@ -110,7 +110,7 @@ def config_of(row: tuple) -> dict:
 
 
 def args_for(c: dict, turns: int, folder: Path) -> argparse.Namespace:
-    argv = ["--turnos", str(turns), "--narrador", c["narrador"], "--prosa", c["prosa"], "--trama", c["trama"],
+    argv = ["--turnos", str(turns), "--narrador", c["narrador"], "--trama", c["trama"],
             "--ambientacion", c["ambientacion"], "--tono", c["tono"], "--perfil", c["perfil"], "--carpeta", str(folder)]
     argv += ["--libre"] * (c["modo"] == "libre") + ["--mecanicas"] * c["mecanicas"]
     argv += ["--modelo", c["modelo"]] if c["modelo"] else []
@@ -208,19 +208,19 @@ def write_batch_report(folder: Path, results: list[dict]) -> Path:
         lines.append(f"\n- {model}: nota media {round(sum(r['notas']['global'] for r in mine) / len(mine), 1)} "
                      f"en {len(mine)} partidas; {sum(r['metricas']['segundos'] for r in mine) // len(mine)} s por turno.")
     lines += ["", "## Partida a partida", "",
-              "| # | Modelo | Modo | Narrador | Trama / ambientación | Mec. | Prosa | Jugador | Global | Peor fallo | Palabras/turno |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| # | Modelo | Modo | Narrador | Trama / ambientación | Mec. | Jugador | Global | Peor fallo | Palabras/turno |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         c = r["config"]
         if not r.get("notas"):
             lines.append(f"| {c['id']} | {c['modelo'] or 'API'} | {c['modo']} | {c['narrador']} | {c['trama']} / "
-                         f"{c['ambientacion']} | {'sí' if c['mecanicas'] else 'no'} | {c['prosa']} | {c['perfil']} | "
+                         f"{c['ambientacion']} | {'sí' if c['mecanicas'] else 'no'} | {c['perfil']} | "
                          f"— | {r.get('error', 'sin jugar')[:60]} | — |")
             continue
         worst = min(FAULTS, key=lambda k: r["notas"][k])
         before = prev_by_id.get(c["id"], {}).get("notas", {}).get("global")
         lines.append(f"| {c['id']} | {r['modelo']} | {c['modo']} | {c['narrador']} | {c['trama']} / {c['ambientacion']} | "
-                     f"{'sí' if c['mecanicas'] else 'no'} | {c['prosa']} | {c['perfil']} | "
+                     f"{'sí' if c['mecanicas'] else 'no'} | {c['perfil']} | "
                      f"{r['notas']['global']}{_delta(r['notas']['global'], before)} | {worst} ({r['notas'][worst]}) | "
                      f"{r['metricas']['palabras']} |")
     lines += ["", "## Fallos más repetidos", ""]

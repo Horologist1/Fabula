@@ -139,7 +139,6 @@ class StorySetup(BaseModel):
     sobrenatural_tipos: list[Literal[tuple(creatures.KINDS)]] = Field(default=list(creatures.KINDS), max_length=len(creatures.KINDS))
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     narrador: Literal["clásico", "noir", "bardo", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
-    prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
@@ -339,7 +338,7 @@ def start_story(conversation_id: int, setup: StorySetup):
 
 @app.put("/conversations/{conversation_id}/ajustes")
 def update_settings(conversation_id: int, setup: StorySetup):
-    """Cambios que no tocan el mundo (narrador, prosa, retratos…), desde el formulario o en mitad de la partida
+    """Cambios que no tocan el mundo (narrador, retratos…), desde el formulario o en mitad de la partida
     (pestaña «Narrador» de las fichas): solo cambia lo que se manda; lo demás se queda como estaba."""
     if not controller.update_settings(conversation_id, setup.model_dump(exclude_unset=True)):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
