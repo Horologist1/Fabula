@@ -690,7 +690,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "recursos": elements.resources(state.get("elementos", []), state.get("paso", 0),
                                                {c.name: c.sections.get(ROLE, "") for c in story.characters.all()
                                                 if c.sections.get(ROLE)}),
-                "lugares": self._places(world, state),
+                "lugares": self._places(setup, state, spoilers),
                 "lugar": state.get("lugar", ""), "paso": step if spoilers else "",
                 "objetivo": self._goal_view(setup, state), "objetivo_pendiente": bool(state.get("objetivo_oculto")),
                 "reloj": self._clock_view(setup, state),
@@ -843,17 +843,23 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             story.save_state(state)
             return self._diary_view(story, state)
 
-    @staticmethod
-    def _places(world: dict, state: dict) -> list[dict]:
-        """Lugares de la misión y los que el narrador ha ido añadiendo, con dónde está y dónde ha estado."""
+    def _places(self, setup: dict, state: dict, spoilers: bool = False) -> list[dict]:
+        """Lugares de la misión y los que el narrador ha ido añadiendo, con dónde está y dónde ha estado.
+        La misión de un lugar solo se ve cuando la historia ya la ha planteado (Miguel, partida de Mei: el globo de
+        «El Caldero» la contaba antes); si no, «por descubrir»."""
+        world = setup.get("mundo") or {}
         here = state.get("lugar", "").strip().lower()
         visited = {v.strip().lower() for v in state.get("visitados", [])}
+        missions = [k for k, kind in enumerate(self._kinds(setup)) if kind == "mision"]
+        step = state.get("paso", 0)
         places = []
-        for entry in world.get("localizaciones", []):
+        for k, entry in enumerate(world.get("localizaciones", [])):
             name, _, rest = entry.partition(":")
             desc, _, goal = rest.partition("| Objetivo:")
-            places.append({"nombre": name.strip(), "descripcion": desc.strip(), "objetivo": goal.strip(),
-                           "mision": True})
+            known = (spoilers or not missions or k < len(missions) and (
+                missions[k] < step or missions[k] == step and not state.get("objetivo_oculto")))
+            places.append({"nombre": name.strip(), "descripcion": desc.strip(), "objetivo": goal.strip() if known else "",
+                           "por_descubrir": bool(goal.strip()) and not known, "mision": True})
         known = {p["nombre"].lower() for p in places}
         places += [{"nombre": v, "descripcion": "", "objetivo": "", "mision": False}
                    for v in state.get("visitados", []) if v.strip().lower() not in known]
@@ -1261,10 +1267,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         # los hechos (facts.py): lo que llevas, dónde está cada uno y quién ya no está
         canon = lambda name: (c.name if (c := CharacterBook.find(name, characters)) else name)
         special = analysis.special if setup.get("mecanicas") != "no" else None  # objetos especiales: relics.py
+        # solo si de verdad lo consigues en este turno (partida de Mei: le dio «regulador» porque se lo pidieron
+        # arreglar, y el turno siguiente se lo quitó)
+        if special and not any(facts.same_item(special[0], g) for g in analysis.gained):
+            special = None
         if supplies.active(setup) and supplies.gain(state, analysis.gained):  # comida o agua: provisiones
             messages.append(("tarot", f"Provisiones: {supplies.view(state)}"))
-        gained = analysis.gained + ([special[0]] if special and not any(
-            facts.same_item(special[0], g) for g in analysis.gained) else [])
+        gained = analysis.gained
         had = list(facts.load(state)["llevas"])  # para anunciar lo que consigues (Miguel, 9 dic)
         state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
                                        analysis.place or state.get("lugar", ""),

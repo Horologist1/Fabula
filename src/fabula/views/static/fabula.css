@@ -871,12 +871,12 @@ aside #deleteAll:hover { color: #9b2c1f; }
 .pc-creature summary:hover { color: var(--accent); }
 .pc-creature[open] summary { margin-bottom: 6px; }
 .pc-creature label { display: inline-flex; flex-direction: column; gap: 4px; }
-/* hueco del retrato mientras no lo hay: marco discontinuo con el aviso; pintándose, late suave */
-.portrait-wait { flex: 0 0 120px; width: 120px; aspect-ratio: 300 / 527; box-sizing: border-box; display: grid; place-items: center;
-  padding: 10px; border: 1px dashed color-mix(in srgb, var(--alt) 60%, transparent); border-radius: 8px;
-  background: color-mix(in srgb, var(--alt) 6%, transparent); color: var(--muted); font-size: .75rem; line-height: 1.35; text-align: center; }
-.portrait-wait[hidden] { display: none; }
-.portrait-wait.busy { animation: portrait-wait 2.4s ease-in-out infinite; color: var(--fg); }
-@keyframes portrait-wait { 50% { background: color-mix(in srgb, var(--alt) 16%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .portrait-wait.busy { animation: none; } }
-.recap-wait { float: right; margin: 0 0 8px 12px; }
+/* tu retrato pintándose (Miguel, 9 dic): el botón en gris y un aviso al lado */
+#pcPaint:disabled { opacity: .5; filter: grayscale(1); cursor: default; }
+.paint-status { align-self: center; color: var(--muted); font-style: italic; }
+.paint-status.busy { animation: narrator-wait 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .paint-status.busy { animation: none; } }
+/* el turno mientras llega la primera palabra: qué pasa, en cursiva y latiendo suave */
+#log .assistant.waiting { font-style: italic; color: var(--muted); animation: narrator-wait 2.4s ease-in-out infinite; }
+@keyframes narrator-wait { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #log .assistant.waiting { animation: none; } }

@@ -115,7 +115,9 @@ una decisión: "".
 - lazos: si el turno deja ver cómo se lleva un personaje con OTRO personaje (no con el jugador): de (quién), a (con \
 quién) y lazo (menos de 8 palabras: «le debe dinero», «la protege», «no se soportan»). Como mucho dos; casi siempre [].
 - consigues: objetos que el jugador consigue y se queda en este turno (le dan, compra, roba, encuentra y coge), \
-en menos de 6 palabras cada uno («la llave de hierro»). Solo los que pueden importar; casi siempre [].
+en menos de 6 palabras cada uno («la llave de hierro»). Solo si pasa a ser suyo y se lo puede llevar: que se lo \
+enseñen, le pidan ayuda con ello, lo vea o lo arregle NO es conseguirlo (partida de Mei: «ayúdame con este regulador» \
+no le daba el regulador). Solo los que pueden importar; casi siempre [].
 - {special}
 - pierdes: de lo que lleva ({carried}), lo que en este turno entrega, gasta, rompe, pierde o le quitan, con el \
 mismo nombre. Casi siempre [].

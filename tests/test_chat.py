@@ -598,8 +598,12 @@ def test_lugares_del_panel_con_estas_aqui_visitados_y_descubiertos(tmp_path):
     play(controller, conv.id, "dos")
     places = {p["nombre"]: p for p in controller.sheets(conv.id)["lugares"]}
     assert places["El Muelle Mudo"] | {} == {"nombre": "El Muelle Mudo", "descripcion": "tablones húmedos y faroles apagados",
-                                            "objetivo": "recoger aceite", "mision": True, "aqui": False, "visitado": True}
+                                            "objetivo": "recoger aceite", "mision": True, "aqui": False, "visitado": True,
+                                            "por_descubrir": False}
     assert not places["La Abadía"]["visitado"]
+    # una misión aún no planteada no se cuenta en el panel ni en el globo (Miguel, partida de Mei)
+    assert places["La Abadía"]["objetivo"] == "" and places["La Abadía"]["por_descubrir"]
+    assert controller.sheets(conv.id, spoilers=True)["lugares"][1]["objetivo"]
     assert places["Taberna del Ahogado"]["aqui"] and not places["Taberna del Ahogado"]["mision"]  # descubierto
 
 
@@ -2292,6 +2296,19 @@ def test_objeto_especial_da_una_carta_mas_y_se_pierde(tmp_path):
     story.save_state(story.load_state() | {"prueba": {}})
     play(controller, conv.id, "Lo tiro al río")
     assert story.load_state()["especiales"] == []
+
+
+def test_no_hay_objeto_especial_si_no_lo_consigues(tmp_path):
+    """Partida de Mei: «ayúdame con este regulador» no te lo da; el analista lo marcó especial sin conseguirlo."""
+    client = WorldClient([analysis() | {"consigues": [], "especial": {"objeto": "regulador", "aptitud": "ingenio"}}])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "Le digo que le ayudo")
+    assert story.load_state().get("especiales", []) == []
+    assert "regulador" not in story.load_state()["hechos"]["llevas"]
 
 
 def test_el_narrador_ve_siempre_sus_dos_ultimos_turnos_aunque_esten_resumidos_o_no_quepan():

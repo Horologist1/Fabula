@@ -303,8 +303,6 @@
       <div id="playerSheet" class="spread" hidden></div>
       <div class="pc-portrait sheet-box" id="pcPortraitBox">
         <img id="pcPortrait" alt="Tu retrato" hidden>
-        <!-- hueco del retrato mientras no lo hay (Miguel, 9 dic: que se sepa cuándo sale) -->
-        <div id="pcPortraitWait" class="portrait-wait" hidden><span></span></div>
         <div>
           <h4>Tu retrato</h4>
           <small id="pcPortraitOff" class="portrait-off" hidden>La generación de imágenes está desactivada en «Tu historia».
@@ -312,6 +310,8 @@
           <div class="name-roll">
             <button type="button" class="ghost" id="pcPaint">Pintar mi retrato</button>
             <label class="ghost-file">Poner una imagen<input type="file" id="pcOwn" accept="image/*" hidden></label>
+            <!-- sin hueco (Miguel, 9 dic): el botón en gris y aquí «Retrato generándose…» o «Retrato generado» -->
+            <small id="pcPaintStatus" class="paint-status" aria-live="polite"></small>
           </div>
         </div>
       </div>

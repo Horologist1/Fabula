@@ -20,7 +20,7 @@ RULE = ("especial: si en este turno el jugador consigue y se queda un objeto ÚN
         "de usar y tirar) que de verdad le ayudaría (un arma con historia, un libro de saberes, una prenda que "
         "impone), objeto con el mismo nombre que en consigues y aptitud a la que ayuda: vigor (fuerza, pelea, "
         "agilidad), ingenio (resolver, engañar, pensar), empatía (convencer, impresionar, entender a la gente) o "
-        "saber (conocimientos, oficio). Casi siempre objeto \"\".")
+        "saber (conocimientos, oficio). Solo uno que también esté en consigues. Casi siempre objeto \"\".")
 ARBITER_RULE = ("objeto: si para lo que intenta usa uno de estos objetos suyos ({items}), su nombre tal cual; "
                 "si no, \"\".")
 
