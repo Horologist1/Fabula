@@ -623,12 +623,10 @@ class TurnPrompt:
                         else f"{head.rstrip()} Objetivo: {goal}.")
         return steps
 
-    def _deal_steps(self, setup: dict, decks: dict, chosen: list[str]) -> tuple[list[dict], list[dict]]:
+    def _deal_steps(self, setup: dict, decks: dict) -> tuple[list[dict], list[dict]]:
         """Las cartas de los pasos (una boca abajo por paso, menos «Después») y los elementos de la historia. Con la
-        tirada de la historia (Miguel), cada mini-misión lleva la carta de su posición y el elemento que trae; en las
-        partidas de antes, los elementos se reparten con su propia carta."""
+        tirada de la historia (Miguel), cada mini-misión lleva la carta de su posición y el elemento que trae."""
         from fabula.models import elements, omens
-        from fabula.models.steps import step_faces
         from fabula.models.tarot import draw_vision
         kinds = self._kinds(setup)
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup)[:-1]]
@@ -636,8 +634,7 @@ class TurnPrompt:
         if rumors.free(setup):  # modo libre: las cartas son rumores, no hay pasos que repartir
             return steps, []
         if not cards:
-            return steps, elements.deal(chosen, kinds, decks, self.rng,
-                                        step_faces(setup["mundo"], setup.get("duracion", "")))
+            return steps, []
         world = setup.get("mundo") or {}
         faces = [r.partition(":")[0].strip() for r in world.get("rostros", [])]
         dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),

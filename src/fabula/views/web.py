@@ -137,7 +137,7 @@ class StorySetup(BaseModel):
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
     narrador: Literal["clásico", "noir", "bardo", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
-    elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
+    elementos_modo: Literal["tirada"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
     ideas: str = Field(default="", max_length=condense.LONG)  # otras ideas del jugador para la historia (escritas a mano)
     elemento_propio: str = Field(default="", max_length=120)  # un elemento que escribe el jugador: ocupa un hueco (elements.OWN)

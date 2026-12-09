@@ -438,7 +438,7 @@ class Adventure:
         setup.pop("estructura_ambiente", None)
         starts.remember(self.recent_starts, world["comienzo"])
         self._cast_next(story, characters, faces, world, setup)
-        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
+        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks)
         healed = (conseq.heal(state.get("consecuencias") or [], "moderada")
                   + conseq.heal(state.get("consecuencias") or [], "leve"))
         if setup.get("intensidad") == "suave":  # en suave, ni las graves se quedan para siempre (Miguel)

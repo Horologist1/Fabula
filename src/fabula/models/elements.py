@@ -13,7 +13,7 @@ misma.
 import random
 import re
 
-from fabula.models.tarot import draw_vision, label
+from fabula.models.tarot import label
 
 # clave → (nombre, qué es, del derecho, invertida, cuándo encaja mejor: pronto, medio, tarde o cualquiera)
 ELEMENTS = {
@@ -116,7 +116,6 @@ CHARACTER_ROLES = {
 }
 CHARACTERS = tuple(CHARACTER_ROLES)
 TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES and k not in (OWN, STORY))
-NOT_IN_SURPRISE = ("fiesta",)  # salía demasiado (Miguel): en «sorpresa», nunca; se puede marcar con «elegir»
 
 
 def cast_roles(keys: list[str]) -> dict[str, tuple[str, str]]:
@@ -149,8 +148,6 @@ def seed_line(keys: list[str]) -> str:
     return ("Elementos de la historia que estallarán más adelante: siembra cada uno desde ya en el mundo (en la "
             "situación, una amenaza, un lugar o lo que oculta un rostro), sin resolverlo ni anunciarlo: "
             + "; ".join(f"{ELEMENTS[k][0].lower()} ({ELEMENTS[k][1]})" for k in twists) + ".")
-SURPRISE_COUNT = {"corta": 2}  # cuántos sortea «sorpresa» según la duración; el resto, 3
-SURPRISE_DEFAULT = 3
 # los pasos donde puede entrar un elemento: las mini-misiones y lo que mueve el mundo (no el prólogo ni el final)
 SLOT_KINDS = ("mision", "suceso")
 
@@ -163,46 +160,10 @@ def keys_from(names: list[str]) -> list[str]:
 
 
 def choose(setup: dict, rng: random.Random) -> list[str]:
-    """Qué elementos salen en esta aventura: los de la tirada de la historia (con los marcados dentro), o en las
-    partidas de antes, sorteados («sorpresa»), los marcados («elegir») o ninguno."""
+    """Qué elementos salen en esta aventura: los de las cartas de la tirada los inventa la IA; aquí, solo los que
+    marcó el jugador (sin tirada, ninguno)."""
     from fabula.models.omens import spread
-    if spread(setup):  # nueva estructura: los de las cartas los inventa la IA; aquí, solo los que marcó el jugador
-        return list(dict.fromkeys(marked(setup)))
-    mode = setup.get("elementos_modo", "")
-    if mode == "sorpresa":
-        count = SURPRISE_COUNT.get(setup.get("duracion", ""), SURPRISE_DEFAULT)
-        return rng.sample([k for k in ELEMENTS if k not in NOT_IN_SURPRISE], count)
-    if mode == "elegir":
-        return keys_from(setup.get("elementos", []))
-    return []  # partidas de antes de los elementos
-
-
-def deal(keys: list[str], kinds: list[str], decks: dict, rng: random.Random,
-         faces: dict[int, str] | None = None) -> list[dict]:
-    """Reparte los elementos por los pasos de la aventura y les da su carta. `kinds`: el tipo de cada paso
-    (steps.adventure_kinds). Cada elemento va al tercio de la aventura que mejor le encaja, a un paso libre si queda;
-    si hay más elementos que pasos, alguno comparte paso."""
-    slots = [i for i, kind in enumerate(kinds) if kind in SLOT_KINDS]
-    if not slots:
-        return []
-    third = max(1, len(slots) // 3)
-    zones = {"pronto": slots[:third], "medio": slots[third:len(slots) - third] or slots,
-             "tarde": slots[len(slots) - third:], "cualquiera": slots}
-    used, dealt = set(), []
-    slot_of = cast_keys(keys)
-    cast_keys_ = set(slot_of)
-    for key in keys:
-        zone = zones[ELEMENTS[key][4]]
-        if key in slot_of and faces:  # un elemento de personaje, en la mini-misión que protagoniza su rostro
-            own = [s for s, face in faces.items() if face == slot_of[key] and s in slots]
-            zone = [s for s in own if s in zone] or own or zone
-        free = [s for s in zone if s not in used] or [s for s in slots if s not in used] or zone
-        step = rng.choice(free)
-        used.add(step)
-        dealt.append({"clave": key, "paso": step} | draw_vision(decks, rng))
-        if key in cast_keys_:  # es uno de los rostros: en su paso llega su momento, no aparece de la nada
-            dealt[-1]["rostro"] = True
-    return sorted(dealt, key=lambda e: e["paso"])
+    return list(dict.fromkeys(marked(setup))) if spread(setup) else []
 
 
 # --- La tirada de la historia trae los elementos (Miguel): cada carta, el de su mini-misión ---
@@ -491,8 +452,9 @@ def narrator_lines(elements: list[dict], step: int, told: list[str] = ()) -> lis
     return lines
 
 
-def panel(elements: list[dict], step: int, mode: str, spoilers: bool, told: list[str] = ()) -> list[dict]:
-    """Para el panel: {"titulo", "carta"}. Los que aún no han llegado van boca abajo; con «sorpresa», ni el nombre.
+def panel(elements: list[dict], step: int, spoilers: bool, told: list[str] = ()) -> list[dict]:
+    """Para el panel: {"titulo", "carta"}. Los que aún no han llegado van boca abajo y, si no los marcó el jugador,
+    sin nombre.
     Los de la tirada nueva se destapan cuando el relato ya los ha sacado (state "contado")."""
     rows = []
     for e in elements:
@@ -500,7 +462,7 @@ def panel(elements: list[dict], step: int, mode: str, spoilers: bool, told: list
             continue
         seen = (tell_key(e) in told or e.get("rostro") and e["paso"] <= step) if e.get("nombre") else e["paso"] <= step
         seen = seen or spoilers
-        known = seen or e.get("elegido") or mode == "elegir"  # de la tirada o sorteados: se descubren al llegar
+        known = seen or e.get("elegido")  # los de la tirada se descubren al llegar
         rows.append({"titulo": name(e) if known else "Elemento sorpresa",
                      "carta": label(e["carta"], e["invertida"]) if seen else ""})
     return rows

@@ -2,32 +2,18 @@
 import random
 
 from fabula.models import elements
-from fabula.models.tarot import new_decks
-from fabula.models.steps import adventure_kinds
 from tests.fakes import ARIA, StoryClient, make
 from tests.test_nueve_preguntas import world
 
 
-def test_sorpresa_sortea_unos_pocos_y_elegir_respeta_lo_marcado():
+def test_con_la_tirada_salen_los_marcados_y_sin_ella_ninguno():
+    from fabula.models import omens
     rng = random.Random(1)
-    assert len(elements.choose({"elementos_modo": "sorpresa", "duracion": "corta"}, rng)) == 2
-    assert len(set(elements.choose({"elementos_modo": "sorpresa", "duracion": "larga"}, rng))) == 3
-    marked = {"elementos_modo": "elegir", "elementos": ["rival", "Un mentor", "rival", "no existe"]}
-    assert elements.choose(marked, rng) == ["rival", "mentor"]
-    assert elements.choose({"elementos_modo": "elegir", "elementos": []}, rng) == []
-    assert elements.choose({}, rng) == []  # partidas de antes: sin elementos
+    marked = {"duracion": "larga", "elementos": ["rival", "Un mentor", "rival", "no existe"]}
+    assert elements.choose(marked, rng) == []  # sin tirada todavía
+    assert elements.choose(marked | omens.draw_story(marked, rng), rng) == ["rival", "mentor"]
 
 
-def test_cada_elemento_va_a_un_paso_de_la_aventura_con_su_carta():
-    kinds = adventure_kinds(world(), "media")
-    rng = random.Random(3)
-    dealt = elements.deal(list(elements.ELEMENTS), kinds, new_decks(rng), rng)
-    assert len(dealt) == len(elements.ELEMENTS)
-    assert all(kinds[e["paso"]] in elements.SLOT_KINDS for e in dealt)  # nunca en el prólogo, el clímax ni después
-    assert len({e["carta"] for e in dealt}) == len(dealt)  # cada uno con su carta
-    few = elements.deal(["mentor", "traicion"], kinds, new_decks(rng), rng)
-    assert few[0]["clave"] == "mentor" and few[0]["paso"] < few[1]["paso"]  # el mentor pronto, la traición tarde
-    assert elements.deal(["mentor"], ["prologo", "climax", "despues"], new_decks(rng), rng) == []
 
 
 def test_el_narrador_recibe_el_elemento_de_su_paso_y_recuerda_los_anteriores():
@@ -37,10 +23,11 @@ def test_el_narrador_recibe_el_elemento_de_su_paso_y_recuerda_los_anteriores():
     assert "un mentor" in now and "El Sol" not in now and "sincera" in now and "traición" not in now  # sin el significado de la carta: tiñe solo la del paso
     later = " ".join(elements.narrator_lines(dealt, 3))
     assert "La Luna" not in later and "el peor momento" in later and "historia aparte" in later
-    # en el panel, con «sorpresa» no se sabe qué hay hasta que llega; con «elegir», se ve el nombre pero no la carta
-    assert elements.panel(dealt, 1, "sorpresa", False)[1] == {"titulo": "Elemento sorpresa", "carta": ""}
-    assert elements.panel(dealt, 1, "elegir", False)[1] == {"titulo": "Una traición", "carta": ""}
-    assert elements.panel(dealt, 1, "sorpresa", False)[0]["carta"].startswith("El Sol")
+    # en el panel, el que trae una carta no se sabe hasta que llega; el que marcó el jugador, el nombre sin la carta
+    assert elements.panel(dealt, 1, False)[1] == {"titulo": "Elemento sorpresa", "carta": ""}
+    marked = [dealt[0], dealt[1] | {"elegido": True}]
+    assert elements.panel(marked, 1, False)[1] == {"titulo": "Una traición", "carta": ""}
+    assert elements.panel(dealt, 1, False)[0]["carta"].startswith("El Sol")
 
 
 def test_el_paso_con_elemento_llega_al_narrador(tmp_path):
@@ -57,8 +44,7 @@ def test_al_crear_el_mundo_se_reparten_los_elementos_y_se_guardan(tmp_path):
     controller, _ = make(tmp_path, client)
     client.controller = controller
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"duracion": "media", "elementos_modo": "elegir",
-                                            "elementos": ["mentor", "dilema"]})
+    controller.start_story(conv.id, ARIA | {"duracion": "media", "elementos": ["mentor", "dilema"]})
     assert controller.story(conv.id).load_setup()["elementos"] == ["mentor", "dilema"]  # se guarda en historia.md
     controller.create_world(conv.id)
     dealt = controller.story(conv.id).load_state()["elementos"]
@@ -100,5 +86,5 @@ def test_el_elemento_propio_ocupa_un_hueco_y_llega_con_su_texto():
     assert elements.name(step) == "un dragón que me debe un favor"
     assert "un dragón que me debe un favor" in elements.reveal_line(step)
     assert any("un dragón que me debe un favor" in line for line in elements.narrator_lines(placed, step["paso"]))
-    assert elements.panel(placed, 0, "tirada", False)[[e["clave"] for e in placed].index(elements.OWN)]["titulo"] \
+    assert elements.panel(placed, 0, False)[[e["clave"] for e in placed].index(elements.OWN)]["titulo"] \
         == "un dragón que me debe un favor"

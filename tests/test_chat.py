@@ -1615,40 +1615,27 @@ def test_crear_el_mundo_guarda_los_papeles_sorteados(tmp_path):
 
 
 def test_elementos_de_giro_sembrados_en_el_mundo_y_personajes_como_rostros(tmp_path):
-    import random as r
     from fabula.models import elements
-    assert "fiesta" not in {k for i in range(200) for k in elements.choose({"elementos_modo": "sorpresa"}, r.Random(i))}
     line = elements.seed_line(["mentor", "objeto", "cuenta_atras"])
     assert "objeto misterioso" in line and "cuenta atrás" in line and "mentor" not in line
     assert elements.seed_line(["mentor"]) == ""
-    decks = {"visiones": [f"c{i}" for i in range(50)], "descarte_visiones": []}
-    dealt = elements.deal(["mentor", "objeto"], ["mision", "mision", "suceso"], decks, r.Random(1))
-    assert {e["clave"]: e.get("rostro", False) for e in dealt} == {"mentor": True, "objeto": False}
-    step = next(e["paso"] for e in dealt if e["clave"] == "mentor")
-    assert "uno de los rostros" in " ".join(elements.narrator_lines(dealt, step))
+    assert set(elements.cast_keys(["mentor", "objeto"])) == {"mentor"}  # el mentor es uno de los rostros; el objeto, no
     client = WorldClient([])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"elementos_modo": "elegir", "elementos": ["mentor", "objeto"]})
+    controller.start_story(conv.id, ARIA | {"elementos": ["mentor", "objeto"]})
     controller.create_world(conv.id)
     assert "objeto misterioso" in client.world_prompt  # el giro, sembrado desde el principio
     assert controller.story(conv.id).load_setup()["papeles"]["rostro_cambia"] == elements.CHARACTER_ROLES["mentor"][0][1]
 
 
 def test_auditoria_creacion_sin_contradicciones_y_papeles_sin_destripar(tmp_path):
-    import random as r
-    from fabula.models import elements, world as w
+    from fabula.models import world as w
     assert w.cliches({}, ["fiesta"]) == "" and w.cliches({}, []) != ""  # si sale la fiesta, no se prohíbe
-    # el rival (rostro_acecho) cae en la mini-misión de su rostro
-    faces = {1: "rostro_cambia", 2: "rostro_acecho", 4: "rostro_aprovecha"}
-    decks = {"visiones": [f"c{i}" for i in range(50)], "descarte_visiones": []}
-    for i in range(10):
-        dealt = elements.deal(["rival"], ["prologo", "mision", "mision", "suceso", "mision", "climax"], decks, r.Random(i), faces)
-        assert dealt[0]["paso"] == 2
     client = WorldClient([])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"elementos_modo": "elegir", "elementos": ["profecia", "fiesta"]})
+    controller.start_story(conv.id, ARIA | {"elementos": ["profecia", "fiesta"]})
     controller.create_world(conv.id)
     assert "ni profecías" not in client.world_prompt and "nada de fiestas" not in client.world_prompt
     hidden = controller.sheets(conv.id)["personajes"]

@@ -124,7 +124,7 @@ def test_el_prologo_juega_tu_primera_carta():
     with mock.patch.object(omens, "spread", lambda s: cards), mock.patch.object(tp.rumors, "free", lambda s: False), \
          mock.patch.object(elements, "deal_spread", lambda *a, **k: []), \
          mock.patch.object(elements, "from_spread", lambda *a, **k: []):
-        steps, _ = TurnPrompt._deal_steps(fake, {"mundo": {}}, new_decks(random.Random(2)), [])
+        steps, _ = TurnPrompt._deal_steps(fake, {"mundo": {}}, new_decks(random.Random(2)))
     assert steps[0]["carta"] == "La Torre" and steps[1]["carta"] == "La Torre"  # el detonante abre y lanza la 1.ª misión
 
 

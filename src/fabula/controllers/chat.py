@@ -449,7 +449,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             character.set_feelings(start | {name: feel.CUSTOM_START for name, _ in custom})
             story.characters.save(character)
         # una carta boca abajo por cada paso de la aventura (menos «Después», que es juego libre); se revelan al llegar
-        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks, chosen)
+        steps, dealt = self._deal_steps(setup | {"mundo": world}, decks)
         # la Influencia: cartas de Números que el jugador guarda (y ve) entre turnos; en una prueba puede jugarlas
         influence = []  # se empieza sin Influencia: se gana con éxitos totales y misiones cumplidas (Miguel, 7 dic)
         state = {"mazos": decks, "tirada": spread, "cartas_pasos": steps,  # la aventura empieza en el primer paso
@@ -734,7 +734,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "tu_tirada": self._played_spread(setup, state, spoilers) if setup.get("mundo") else None,
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
-                                            setup.get("elementos_modo", ""), spoilers, state.get("contado", [])),
+                                            spoilers, state.get("contado", [])),
                 # «Lo que tienes» (Miguel: los elementos son recursos que puedes usar, no tramas)
                 "recursos": elements.resources(state.get("elementos", []), state.get("paso", 0),
                                                {c.name: c.sections.get(ROLE, "") for c in story.characters.all()
