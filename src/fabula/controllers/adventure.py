@@ -425,7 +425,7 @@ class Adventure:
         # aventura nueva, arranque nuevo (starts.py): sorteado siempre, sin repetir el de la anterior
         setup["comienzo_tipo"] = starts.choose({k: v for k, v in setup.items() if k != "comienzo"}, main_key, self.rng,
                                                [setup["mundo"].get("comienzo", ""), *starts.recent(self.recent_starts)[-1:]],
-                                               elements=chosen)
+                                               elements=chosen, following=True)
         try:
             world, faces, changed = generate_next(self.client, setup, "\n".join(told), people, change, spread,
                                                   self.used_names.recent(), seeded=chosen, here=state.get("lugar", ""))

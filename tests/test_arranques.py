@@ -102,3 +102,29 @@ def test_sin_repetir_pero_sin_perder_los_de_la_trama():
     rng = random.Random(2)
     drawn = [starts.choose({}, "cozy", rng, avoid=["rutina", "grupo"]) for _ in range(300)]
     assert drawn.count("rutina") > 50 and "grupo" not in drawn  # vuelve el más antiguo, el último no
+
+
+def test_el_final_responde_al_arranque_y_la_siguiente_aventura_no_desorienta():
+    """Miguel, 9 dic: el clímax responde a cómo empezó; en la siguiente aventura ya te conocen."""
+    for key, start in starts.TYPES.items():
+        assert start["cierre"] and start["cierre"] in starts.closing_line({"comienzo": key})
+    assert starts.closing_line({}) == ""  # los mundos de antes
+    rng = random.Random(4)
+    nxt = {starts.choose({"trama": ["misterio"]}, "misterio", rng, following=True) for _ in range(300)}
+    assert not nxt & {"forastero", "despertar"} and "rutina" in nxt
+
+
+def test_el_prologo_juega_tu_primera_carta():
+    from types import SimpleNamespace
+    from fabula.controllers.turn_prompt import TurnPrompt
+    cards = [{"carta": "La Torre", "invertida": False}, {"carta": "As de Copas", "invertida": True}]
+    fake = SimpleNamespace(rng=random.Random(1), _kinds=lambda s: ["prologo", "mision", "mision", "climax", "despues"],
+                           _steps=lambda s: [0] * 5)
+    import fabula.models.omens as omens, fabula.models.elements as elements, fabula.controllers.turn_prompt as tp
+    from unittest import mock
+    from fabula.models.tarot import new_decks
+    with mock.patch.object(omens, "spread", lambda s: cards), mock.patch.object(tp.rumors, "free", lambda s: False), \
+         mock.patch.object(elements, "deal_spread", lambda *a, **k: []), \
+         mock.patch.object(elements, "from_spread", lambda *a, **k: []):
+        steps, _ = TurnPrompt._deal_steps(fake, {"mundo": {}}, new_decks(random.Random(2)), [])
+    assert steps[0]["carta"] == "La Torre" and steps[1]["carta"] == "La Torre"  # el detonante abre y lanza la 1.ª misión

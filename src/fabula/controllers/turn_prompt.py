@@ -629,6 +629,8 @@ class TurnPrompt:
         for step, card in zip(missions, cards):  # una sola carta tiñe cada misión: la suya de la tirada
             if step < len(steps):
                 steps[step] = {"carta": card["carta"], "invertida": card["invertida"]}
+        if kinds and kinds[0] == "prologo" and steps:  # el prólogo juega tu primera carta, el detonante (Miguel, 9 dic)
+            steps[0] = {"carta": cards[0]["carta"], "invertida": cards[0]["invertida"]}
         if "climax" in kinds and kinds.index("climax") < len(steps):  # el clímax vuelve a leer la carta final (Miguel)
             steps[kinds.index("climax")] = {"carta": cards[-1]["carta"], "invertida": cards[-1]["invertida"]}
         for e in dealt:  # (y si hay más misiones que cartas, la del elemento)

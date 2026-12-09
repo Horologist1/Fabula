@@ -178,7 +178,7 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="", pr
     final = f" Lo que está en juego: {world['objetivo_final'].rstrip('.')}." if world.get("objetivo_final") else ""
     endings = (" Finales posibles según lo vivido (decisiones, cómo le has tratado): " + "; ".join(main["finales"]) + "."
                if main.get("finales") and romance_name else "")
-    climax = (main["pasos"][2], fill(main["climax"]) + final + endings + end_thread + ending_hint(world) + " Cuando se resuelva, cierra la historia "
+    climax = (main["pasos"][2], fill(main["climax"]) + final + endings + end_thread + ending_hint(world) + starts.closing_line(world) + " Cuando se resuelva, cierra la historia "
                                                                             "con sus consecuencias.", "climax")
     # el vínculo por fases en las misiones antes del giro (tipos de romance, romance.py)
     loving = next((p for p in [main, *threads] if p.get("fases")), None) if romance_name else None

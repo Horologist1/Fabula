@@ -19,6 +19,7 @@ SURPRISE = "sorpresa"
 DEFAULT = "rutina"  # el de siempre: los mundos de antes de los tipos de arranque
 
 # nombre y ayuda: lo que ve el jugador · mundo: cómo es el arranque (va al prompt del mundo) ·
+# cierre: lo que el final responde al arranque (Miguel, 9 dic) ·
 # partida: lo que el punto de partida del protagonista tiene que contar en este tipo (world "partida": Miguel, 9 dic:
 # «que el prólogo te dé contexto: si eres un recién llegado, si vives aquí, qué estabas haciendo») ·
 # prologo: la guía del primer turno ({player}, {place}, {people}, {threat}) · aperturas: cómo puede abrir
@@ -26,6 +27,7 @@ DEFAULT = "rutina"  # el de siempre: los mundos de antes de los tipos de arranqu
 TYPES = {
     "rutina": {
         "nombre": "Tu rutina se rompe",
+        "cierre": "su vida de siempre ya no es la misma: qué ha cambiado en su día a día",
         "partida": "cuánto lleva viviendo allí, de qué vive y qué estaba haciendo cuando empieza todo",
         "ayuda": "un día normal en tu casa o tu trabajo, hasta que algo lo rompe",
         "mundo": "empieza en su casa o su trabajo, en un día normal que la amenaza rompe; la ubicacion es ese sitio de siempre",
@@ -36,6 +38,7 @@ TYPES = {
     },
     "solo": {
         "nombre": "Solo y en apuros",
+        "cierre": "con quién sale de esto, o si elige seguir por su cuenta",
         "partida": "cómo ha acabado así: qué estaba haciendo antes y qué salió mal",
         "ayuda": "perdido, herido, escondido o encerrado, sin nadie a tu lado; la primera persona llega después",
         "mundo": "empieza solo y en apuros (perdido, herido, escondido, encerrado o huyendo) por culpa de la amenaza; "
@@ -48,6 +51,7 @@ TYPES = {
     },
     "accion": {
         "nombre": "En plena acción",
+        "cierre": "lo que empezó a la carrera se resuelve, y se entiende por fin todo lo que estaba en juego aquel primer día",
         "partida": "qué estaba haciendo y por qué se ha metido en esto",
         "ayuda": "a mitad de una huida, una pelea o un robo; lo que ha pasado se entiende sobre la marcha",
         "mundo": "empieza en mitad de algo que ya está pasando (una huida, una pelea, un robo, un rescate) por culpa de la "
@@ -61,6 +65,7 @@ TYPES = {
     },
     "grupo": {
         "nombre": "Con tu grupo",
+        "cierre": "el grupo sale de esto unido o roto, y qué lugar ocupa ahora en él",
         "partida": "qué es el grupo, qué hacen juntos y qué pinta el protagonista en él",
         "ayuda": "ya vas con otros (una caravana, una tripulación, tu banda, tu clase) desde la primera línea",
         "mundo": "empieza con su grupo (una caravana, una tripulación, su banda, su clase o su cuadrilla); uno de los "
@@ -73,6 +78,7 @@ TYPES = {
     },
     "forastero": {
         "nombre": "Forastero",
+        "cierre": "si se queda o se va, y qué es ahora para la gente de aquí",
         "partida": "de dónde viene, a qué ha venido (de paso, por trabajo, huyendo, buscando a alguien o para quedarse) y cuándo llegó",
         "ayuda": "acabas de llegar a un sitio donde nadie te conoce",
         "mundo": "acaba de llegar a un sitio donde nadie le conoce (de paso, por trabajo, huyendo o buscando a alguien); "
@@ -85,6 +91,7 @@ TYPES = {
     },
     "encargo": {
         "nombre": "El encargo",
+        "cierre": "si cumple el trato, lo rompe o lo cambia, y qué le cuesta",
         "partida": "a qué se dedica y por qué le buscan precisamente a él",
         "ayuda": "alguien que no conoces, o alguien con poder, te cita y te ofrece un trato",
         "mundo": "alguien que no conoce bien, o alguien con poder, le ha citado para ofrecerle un trato o un trabajo; la "
@@ -97,6 +104,7 @@ TYPES = {
     },
     "regreso": {
         "nombre": "El regreso",
+        "cierre": "si vuelve a irse o se queda, y si ha cerrado lo que dejó atrás",
         "ayuda": "vuelves a un sitio de tu pasado después de años: tu pueblo, tu antigua casa, tu vieja escuela",
         "partida": "por qué se fue, cuánto tiempo ha pasado y por qué vuelve ahora",
         "mundo": "vuelve a casa o a un lugar de su pasado después de mucho tiempo, y sabe dónde está; la ubicacion es "
@@ -111,6 +119,7 @@ TYPES = {
     # aparecido sin saber dónde estaba»). Solo sale al azar donde es favorito (ver ONLY_FAVORITE)
     "despertar": {
         "nombre": "Despiertas sin saber dónde",
+        "cierre": "recuerda por fin qué pasó antes de despertar, y qué hace con ello",
         "ayuda": "despiertas en un sitio que no reconoces y no recuerdas cómo has llegado",
         "partida": "lo último que recuerda antes de despertar y qué era su vida hasta entonces",
         "mundo": "despierta en un sitio sin recordar cómo llegó (tras un golpe, una fiebre, un sueño o algo peor) y "
@@ -124,6 +133,7 @@ TYPES = {
     },
     "publico": {
         "nombre": "En público",
+        "cierre": "vuelve a estar delante de la gente, y ahora le miran de otra forma",
         "partida": "por qué está delante de toda esa gente y qué se juega ahí",
         "ayuda": "delante de mucha gente: un juicio, un examen, una competición o un mercado",
         "mundo": "empieza delante de mucha gente (un juicio, un examen, una competición, un mercado o una asamblea; nada "
@@ -221,12 +231,14 @@ def settings_of(setup: dict) -> list[str]:
     return found
 
 
-def weights(setup: dict, plot: str, elements=()) -> dict[str, float]:
-    """Lo que pesa cada arranque en el sorteo (ver FAVORITES): {clave: peso}, sin los que no van."""
+def weights(setup: dict, plot: str, elements=(), following: bool = False) -> dict[str, float]:
+    """Lo que pesa cada arranque en el sorteo (ver FAVORITES): {clave: peso}, sin los que no van. `following`: la
+    siguiente aventura en el mismo mundo (sin NEXT_BANNED; NEXT_FAVORITES pesan x1.5)."""
     second = [p for p in setup.get("trama") or [] if p != plot][:1]
     settings = settings_of(setup)
     liked = set(FAVORITES.get(plot, ())) | {k for s in settings for k in SETTING_FAVORITES[s]}
     banned = set(CLASHES.get(plot, ())) | {k for s in settings for k in SETTING_CLASHES.get(s, ())}
+    banned |= set(NEXT_BANNED) if following else set()
     found = {}
     for key in TYPES:
         if key in ONLY_FAVORITE and key not in liked:
@@ -235,17 +247,18 @@ def weights(setup: dict, plot: str, elements=()) -> dict[str, float]:
         w *= 1.5 if second and key in FAVORITES.get(second[0], ()) else 1
         w *= 2 if any(key in SETTING_FAVORITES[s] for s in settings) else 1
         w *= 1.5 if any(key in ELEMENT_FAVORITES.get(e, ()) for e in elements) else 1
+        w *= 1.5 if following and key in NEXT_FAVORITES else 1
         found[key] = w
     # una trama y una ambientación que no dejan nada: mejor sin prohibiciones que sin arranque
     return {k: w for k, w in found.items() if k not in banned} or found
 
 
-def choose(setup: dict, plot: str, rng=random, avoid=(), elements=()) -> str:
+def choose(setup: dict, plot: str, rng=random, avoid=(), elements=(), following: bool = False) -> str:
     """El arranque de este mundo: el que se pidió (setup "comienzo") o uno sorteado según la trama, la ambientación y
     los elementos marcados (ver weights), sin los de `avoid` (los últimos) salvo que no quede otro."""
     if setup.get("comienzo") in TYPES:
         return setup["comienzo"]
-    found = weights(setup, plot, elements)
+    found = weights(setup, plot, elements, following)
     avoid = list(avoid)
     liked = [k for k in FAVORITES.get(plot, ()) if k in found]
     if liked and all(k in avoid for k in liked):  # sin repetir, pero sin quedarse sin los de la trama (acogedor:
@@ -253,6 +266,17 @@ def choose(setup: dict, plot: str, rng=random, avoid=(), elements=()) -> str:
     pool = {k: w for k, w in found.items() if k not in avoid} or found
     keys = list(pool)
     return rng.choices(keys, weights=[pool[k] for k in keys])[0]
+
+
+def closing_line(world: dict) -> str:
+    """El final responde a cómo empezó (Miguel, 9 dic): una frase para la guía del clímax; "" en los mundos de antes."""
+    t = TYPES.get(world.get("comienzo", ""))
+    return f" El final responde a cómo empezó todo ({t['nombre'].lower()}): {t['cierre']}." if t else ""
+
+
+# en la siguiente aventura sigues en el mismo mundo: ya te conocen y sabes dónde estás (Miguel, 9 dic)
+NEXT_BANNED = ("forastero", "despertar")
+NEXT_FAVORITES = ("rutina", "grupo", "encargo")
 
 
 FESTIVE_BAN = "; nada de fiestas ni festivales"
