@@ -659,9 +659,9 @@ function showWorldProgress() {  // barra animada + segundos: así se ve que no s
   const hint = document.createElement("small"), started = Date.now();
   box.className = "world-progress";
   // que se sepa que esta espera es solo una vez (Miguel, 9 dic)
-  hint.textContent = (modelState?.usar_api ? "Suele tardar entre 20 segundos y un minuto."
-    : "En este ordenador puede tardar de uno a varios minutos, según tu tarjeta gráfica.")
-    + " Solo pasa al crear el mundo: después, cada turno tarda mucho menos.";
+  // sin cifras (Miguel, 9 dic: con Gemma tardó 30 s y la cifra se quedaba larga): depende del ordenador y del modelo
+  hint.textContent = "Crear el mundo lleva un rato, según tu ordenador y el modelo elegido. "
+    + "Solo pasa esta vez: después, cada turno va mucho más rápido.";
   box.append(text, bar, hint);  // <progress> sin valor: el navegador lo anima solo
   inWorld("worldText").replaceChildren(box);
   let percent = null, plot = null, plotHint = false;
@@ -675,8 +675,7 @@ function showWorldProgress() {  // barra animada + segundos: así se ve que no s
         plot = p.trama;
         if (plot && !plotHint) {  // una trama sin plantilla: la IA la inventa antes del mundo, y eso alarga la espera
           plotHint = true;
-          hint.textContent = "Tu trama no tiene plantilla: Fábula la inventa primero y después crea el mundo. "
-            + (modelState?.usar_api ? "Tardará unos segundos más." : "En este ordenador puede tardar un minuto más.");
+          hint.textContent = "Tu trama no tiene plantilla: Fábula la inventa primero y después crea el mundo, así que tardará un poco más.";
         }
         if (!p.caracteres) return;
         percent = Math.min(99, Math.round(p.caracteres / p.esperados * 100));
@@ -2262,7 +2261,7 @@ async function finishHere() {
 
 async function nextAdventure() {
   trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-  const wait = bubble("note", "Preparando la siguiente aventura… (suele tardar entre 20 segundos y un minuto)");
+  const wait = bubble("note", "Preparando la siguiente aventura… (lleva un rato, según tu ordenador)");
   const started = Date.now();
   const timer = setInterval(() => {
     wait.textContent = "Preparando la siguiente aventura… (" + Math.floor((Date.now() - started) / 1000) + " s)";
