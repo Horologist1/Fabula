@@ -886,11 +886,6 @@ aside #deleteAll:hover { color: #9b2c1f; }
 .view-sample { margin: 2px auto 0; padding: 10px 14px; border-left: 3px solid var(--alt); border-radius: 6px;
                background: color-mix(in srgb, var(--alt) 6%, transparent); font-size: 1.0625rem; }
 /* «¿No eres humano?»: opcional y discreto (por defecto, humano) */
-.pc-creature { margin-top: 8px; font-size: .875rem; }
-.pc-creature summary { cursor: pointer; color: var(--muted); width: fit-content; }
-.pc-creature summary:hover { color: var(--accent); }
-.pc-creature[open] summary { margin-bottom: 6px; }
-.pc-creature label { display: inline-flex; flex-direction: column; gap: 4px; }
 /* tu retrato pintándose (Miguel, 9 dic): el botón en gris y un aviso al lado */
 #pcPaint:disabled { opacity: .5; filter: grayscale(1); cursor: default; }
 .paint-status { align-self: center; color: var(--muted); font-style: italic; }

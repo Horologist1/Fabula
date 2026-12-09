@@ -767,9 +767,10 @@ FANTASY = {
     "contenida": "Fantasía contenida: en fantasía, terror, ciencia ficción o cuento hay UN solo elemento fantástico "
                  "o sobrenatural (una magia, una criatura, una maldición, una tecnología…). Tiene reglas claras y un "
                  "precio, está en el centro de las amenazas y se ve desde el principio. Lo demás es cotidiano y creíble.",
-    "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales, cada uno con reglas, límites "
-                   "y un precio; la vida diaria sigue siendo creíble.",
-    "desbordante": "Fantasía libre y extraña, pero coherente: cada maravilla tiene reglas y consecuencias concretas.",
+    "equilibrada": "Fantasía equilibrada: varios elementos fantásticos o sobrenaturales (magia, criaturas…), cada uno "
+                   "con reglas, límites y un precio; la vida diaria sigue siendo creíble.",
+    "desbordante": "Fantasía libre y extraña, pero coherente: magia y criaturas por todas partes; cada maravilla tiene "
+                   "reglas y consecuencias concretas.",
 }
 
 
