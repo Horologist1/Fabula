@@ -169,4 +169,4 @@ def test_si_la_ia_no_da_un_objetivo_de_verdad_se_queda_el_planeado(tmp_path):
     controller.create_world(conv.id)
     play(controller, conv.id, "prólogo")
     state = controller.story(conv.id).load_state()
-    assert "objetivos_paso" not in state and goal_ok(state["objetivo"])
+    assert "objetivos_paso" not in state and state["objetivo"] == "Recoger aceite"  # el de la misión, no «El pliego»

@@ -171,8 +171,8 @@ def test_cada_objetivo_lleva_su_porque_y_al_cambiar_de_paso_se_avisa(tmp_path):
     assert controller.sheets(conv.id)["objetivo"] == "" and controller.sheets(conv.id)["objetivo_pendiente"]
     result = play(controller, conv.id, "Miro a mi alrededor")  # el narrador ya lo ha planteado: ahora sí
     notes = [m["content"] for m in result["messages"] if m["role"] == "note"]
-    assert "Ahora: Encender la vieja campana del valle." in notes
-    assert result["objetivo"] == "Encender la vieja campana del valle" and not result["objetivo_pendiente"]
+    assert "Ahora: Recoger aceite." in notes
+    assert result["objetivo"] == "Recoger aceite" and not result["objetivo_pendiente"]
     assert "Ahora: " not in " ".join(m["content"] for m in play(controller, conv.id, "Sigo")["messages"])
 
 

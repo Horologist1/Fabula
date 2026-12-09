@@ -247,7 +247,7 @@ def test_una_trama_sin_plantilla_la_inventa_la_ia_y_se_guarda(tmp_path):
     assert plot["roles"]["rostro_aprovecha"] == PLOTS["aventura"]["roles"]["rostro_aprovecha"]  # el rol que no valía
     assert plot["camino"]["Copas"] == list(PLOTS["aventura"]["camino"]["Copas"])  # lo que faltaba, de la base
     titles = [t for t, _ in controller._steps(setup)]
-    assert "La herida" in titles and "El precio" in titles
+    assert titles[-2] == "El precio"  # el clímax lleva el título de la trama inventada
     faces = {c.name: c.sections.get("Pronombres") for c in controller.story(conv.id).characters.all()}
     assert faces["Tieva"] == "ella" and faces["Orsk"] == "él"  # el género, en la ficha (y de ahí, al retrato)
 
@@ -305,7 +305,7 @@ def test_el_mundo_sigue_la_maquina_y_crea_los_rostros(tmp_path):
     second = next(m.content for m in client.received if m.content.startswith("Tipo de historia"))
     assert second == first  # la parte fija no cambia entre turnos: Ollama la reutiliza (caché)
     scene = scene_of(client)
-    assert "El encuentro" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
+    assert "(2/9), El Muelle Mudo" in scene and "Bram" in scene and "Nela en un primer encuentro" in scene  # el prólogo duró 1 turno
     assert "Lugar actual" in scene and "El Muelle Mudo: tablones húmedos" in scene
     kind, streak = story.load_state()["pulso"]  # tras el prólogo, Python echa el pulso y apunta la racha
     # una sola orden por turno: el pulso, o el suceso del director en su lugar (aquí, una pista del secreto)
@@ -352,15 +352,15 @@ def test_tirada_del_mundo_y_cartas_de_cada_paso(tmp_path):
     assert "Cartas del tarot" in client.world_prompt and result["tirada"][0]["carta"].split(" —")[0] in client.world_prompt
     story = controller.story(conv.id)
     state = story.load_state()
-    assert len(state["cartas_pasos"]) == 6 and result["prologo"]  # prólogo, misión, 2 lugares, amenaza y clímax
+    assert len(state["cartas_pasos"]) == 8 and result["prologo"]  # una por paso menos «Después» (media: 9 pasos)
     assert len(story.load_setup()["mundo"]["tirada"]) == 8  # también en historia.md, legible
 
     panel = controller.sheets(conv.id)["cartas_pasos"]
     assert panel[0]["carta"] and not panel[1]["carta"]  # solo el prólogo está boca arriba
-    shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a «El encuentro»
+    shown = play(controller, conv.id, "Empieza")  # el prólogo dura un turno: se llega a la primera misión
     cards = story.load_state()["cartas_pasos"]
     assert f"Carta de este paso: {cards[0]['carta']}" in client.received[-3].content
-    assert any(m["role"] == "tarot" and "· El encuentro**" in m["content"] and cards[1]["carta"] in m["content"]
+    assert any(m["role"] == "tarot" and "· El Muelle Mudo**" in m["content"] and cards[1]["carta"] in m["content"]
                for m in shown["messages"])  # la carta del paso entra en juego
     assert controller.sheets(conv.id)["cartas_pasos"][1]["carta"]  # y en el panel ya se ve
 
@@ -454,7 +454,7 @@ def test_fichas_para_el_panel_sin_spoilers_salvo_que_se_pidan(tmp_path):
 
     secret = controller.sheets(conv.id, spoilers=True)
     assert secret["mundo"]["secreto"] == "La protagonista ya murió una vez."
-    assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "El encuentro"
+    assert secret["personajes"][0]["oculta"] == "trabaja para Orsk" and secret["paso"] == "El Muelle Mudo"
     assert secret["personajes"][0]["choque"].startswith("cree que") and secret["por_conocer"] == 0
     assert controller.sheets(999) is None
 
@@ -829,16 +829,16 @@ def test_el_objetivo_actual_empieza_en_el_arranque_y_lo_actualiza_el_analista(tm
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     assert controller.sheets(conv.id)["objetivo"] == "conseguir aceite para el farol de casa"  # el del arranque
-    assert controller.sheets(conv.id)["progreso"] == {"aventura": 1, "paso": 1, "total": 6}  # sin contar «Después»
-    # tras el prólogo, en el encuentro con quien la propone, el objetivo es la misión misma (Miguel, 6 dic: no
+    assert controller.sheets(conv.id)["progreso"] == {"aventura": 1, "paso": 1, "total": 8}  # sin contar «Después»
+    # tras el prólogo, en la primera misión, el objetivo es el de su lugar (Miguel, 6 dic: no
     # saltar de objetivo con cada cosa que haces; antes el analista lo reescribía cada turno)
     first = play(controller, conv.id, "Empieza")  # aún no te lo ha planteado la historia: «por descubrir»
     assert first["objetivo"] == "" and first["objetivo_pendiente"]
-    assert controller.story(conv.id).load_state()["objetivo"] == "Encender la vieja campana del valle"
+    assert controller.story(conv.id).load_state()["objetivo"] == "Recoger aceite"
     assert "cópialo: «conseguir aceite para el farol de casa»" in client.analyst_calls[-1]
-    assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Encender la vieja campana del valle"
+    assert play(controller, conv.id, "Voy a la abadía")["objetivo"] == "Recoger aceite"
     play(controller, conv.id, "Sigo")
-    assert controller.sheets(conv.id)["objetivo"] == "Encender la vieja campana del valle"  # se mantiene
+    assert controller.sheets(conv.id)["objetivo"] == "Recoger aceite"  # se mantiene
     assert controller.sheets(conv.id)["progreso"]["paso"] == 2  # el prólogo duró un turno
 
 
@@ -1141,7 +1141,6 @@ def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
     controller, _ = make(tmp_path, StoryClient([]))
     world, _ = parse(WORLD_JSON)
     setup = ARIA | {"mundo": world}
-    n = len(controller._steps(setup))
     controller.rng.random = lambda: 0.0  # el azar diría siempre «tensión»
     assert controller._pulse(setup, {"paso": 2}) == "tension"
     assert controller._pulse(setup, {"paso": 2, "pulso": ["tension", 2]}) == "respiro"  # equilibrado: 2 seguidas
@@ -1151,8 +1150,9 @@ def test_el_pulso_lo_echa_python_con_topes_segun_el_ritmo(tmp_path):
     assert controller._pulse(setup, {"paso": 2, "pulso": ["respiro", 1]}) == "respiro"
     assert controller._pulse(setup, {"paso": 2, "pulso": ["respiro", 2]}) == "tension"  # el conflicto no tarda
     assert controller._pulse(setup | {"ritmo": "trepidante"}, {"paso": 2, "pulso": ["respiro", 1]}) == "tension"
-    # el prólogo, el giro, el clímax y las pruebas traen su propio pulso
-    for state in ({"paso": 0}, {"paso": n - 3}, {"paso": n - 2}, {"paso": 2, "prueba": {"resultado": "fallo"}}):
+    # el prólogo, los sucesos y las pruebas traen su propio pulso (el clímax, el suyo)
+    kinds = controller._kinds(setup)
+    for state in ({"paso": 0}, {"paso": kinds.index("suceso")}, {"paso": 2, "prueba": {"resultado": "fallo"}}):
         assert controller._pulse(setup, state) == ""
 
 
