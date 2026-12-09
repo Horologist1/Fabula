@@ -1522,6 +1522,7 @@ def idea_kept(data: dict, setup: dict) -> bool:
 
 IDEA_PROMPT = """En este mundo de una historia interactiva, lo que pidió el jugador se ha quedado de decorado. Reescribe solo el conflicto para que gire en torno a ello: amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion y partida, la misma relación con el lugar), mision (descripcion y rostro), objetivo_final, resumen (dos frases, la misma forma) y los objetivos de las localizaciones (mismos nombres y mismo número). La misión, a la altura de ese mundo: nada de recados menores.
 Lo que pidió el jugador: «{wish}»
+El protagonista (lo creó el jugador: el arranque y la misión encajan con quién es, su oficio y su pasado): {player}
 Conserva los nombres de los rostros y de los lugares, la situación y el secreto; usa solo los nombres que ya existen.
 El mundo ahora:
 {world}
@@ -1538,7 +1539,8 @@ def respect_idea(client, data: dict, setup: dict) -> dict:
     props = schema(False)["properties"]
     world = {k: data.get(k) for k in ("nombre", "situacion", "secreto", *keys) if k in data}
     world["rostros"] = [f"{p.get('nombre', '')} ({p.get('oficio', '')})" for k in ROLES if isinstance(p := data.get(k), dict)]
-    prompt = IDEA_PROMPT.format(wish=wished(setup), world=json.dumps(world, ensure_ascii=False), language=LANGUAGE)
+    prompt = IDEA_PROMPT.format(wish=wished(setup), world=json.dumps(world, ensure_ascii=False),
+                                player=player_line(setup) or "sin describir", language=LANGUAGE)
     try:
         new = client.chat_json([Message("user", prompt)], {"type": "object", "properties": {k: props[k] for k in keys},
                                                            "required": list(keys)}, temperature=0.7, max_tokens=1200)
@@ -1555,6 +1557,7 @@ def respect_idea(client, data: dict, setup: dict) -> dict:
 
 ROMANCE_FIT_PROMPT = """Reescribe este personaje de una historia para que sea el interés romántico que pidió el jugador: «{wish}». Conserva su nombre, sus pronombres, su edad y su papel en la historia ({role}); cambia lo que haga falta de oficio, contigo, quien, aspecto, aparenta, quiere, oculta y brujula para que encaje con lo pedido y con este mundo.
 El mundo: {situation}
+El protagonista (su «contigo» tiene que encajar con quién es y su pasado): {player}
 El personaje: {person}
 Devuelve solo JSON con los mismos campos.
 {language}"""
@@ -1586,7 +1589,7 @@ def respect_romance_wish(client, data: dict, setup: dict, roles: dict[str, str])
     if client is None:
         return data
     prompt = ROMANCE_FIT_PROMPT.format(wish=setup["interes"].strip(), role=roles.get(loved, ""),
-                                       situation=data.get("situacion", ""),
+                                       situation=data.get("situacion", ""), player=player_line(setup) or "sin describir",
                                        person=json.dumps(person, ensure_ascii=False), language=LANGUAGE)
     try:
         new = client.chat_json([Message("user", prompt)], _PERSON, temperature=0.7, max_tokens=500)
@@ -1707,7 +1710,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         data = respect_romance_wish(client, data, setup, plots.main(setup)["roles"])
         data = respect_romance_age(data, setup)  # después de lo pedido: si cambia, a uno que también encaje
     data = respect_idea(client, data, setup)
-    data, hook = central.check(client, data, idea)  # ¿sigue el mundo la idea central? si no, se reescribe en torno a ella
+    data, hook = central.check(client, data, idea, player_line(setup))  # ¿sigue el mundo la idea central? si no, se reescribe en torno a ella
     data = respect_mix(client, data, setup)
     mission = data.get("mision") if isinstance(data.get("mision"), dict) else {}
     data = data | {"localizaciones": fix_objectives(client, data.get("localizaciones"), str(mission.get("descripcion", "")))}
@@ -1966,13 +1969,15 @@ def definer_seeds(setup: dict, keys: list[str], rng=random) -> str:
     return "".join(lines)
 
 
-def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], rng=random) -> tuple[dict, dict]:
+def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], rng=random,
+                  base: dict | None = None) -> tuple[dict, dict]:
     """La tirada del personaje (el botón «Tirar cartas»): cada definidor sin escribir, a partir de su carta.
     `cards`: [{"posicion": "eres"|"pesa", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
     Devuelve (definidores, lecturas). Lanza OSError si la IA falla y ValueError si no responde JSON."""
     # sin mundo todavía (Tu personaje va antes): la ambientación, la idea del jugador y su tirada
     prompt = DEFINERS_PROMPT.format(
-        kinds=kinds(setup), world=looks_setting(setup) + (f". Idea: {setup['concepto'][:200]}" if setup.get("concepto") else ""),
+        kinds=kinds(setup), world=looks_setting(setup) + (f". Idea: {setup['concepto'][:200]}" if setup.get("concepto") else "")
+        + (f". Se llama {base['nombre']}; {base.get('para_ti', '')}" if (base or {}).get("nombre") else ""),
         player=player_line({k: v for k, v in setup.items() if k not in DEFINERS} | {"mundo": None}) or "aún sin describir",
         cards=CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in cards) + "\n",
         keep=("Ya escrito por el jugador (respétalo y que lo nuevo encaje): "

@@ -282,7 +282,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             return {"tirada": [], "definidores": keep}
         try:
             with self._text_turn():
-                new, readings = roll_definers(self.client, setup, cards, keep, self.rng)
+                new, readings = roll_definers(self.client, setup, cards, keep, self.rng, central.load_base(story.folder))
         except ValueError:
             new, readings = {}, {}
         for c in cards:

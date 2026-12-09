@@ -172,6 +172,7 @@ HOOK_WORDS = 45
 CHECK_TOKENS = 1400
 
 CHECK_PROMPT = """Este es el mundo recién creado de una historia interactiva. Tiene que seguir esta IDEA CENTRAL: «{idea}»
+El protagonista lo creó el jugador y manda: {player}
 El mundo:
 {world}
 1. gancho: en 1 o 2 frases (como mucho {words} palabras), de qué va la historia para quien la va a jugar, hablándole \
@@ -180,13 +181,14 @@ de tú: qué está en juego y por qué le toca. Sin desvelar el secreto, lo que 
 fuera o de decorado.
 3. Solo si encaja es false, reescribe en torno a la idea: situacion (2 frases: cómo está el mundo y qué está en juego), \
 amenaza_vigente (1 frase), amenaza_acecho (1 frase), arranque (objetivo, motivo, ubicacion y partida), mision (descripcion y \
-rostro), objetivo_final y resumen (2 frases). Conserva los nombres de los rostros y de los lugares y el secreto; usa \
+rostro), objetivo_final y resumen (2 frases), sin darle al protagonista otro oficio, otro pasado ni otra relación \
+con el lugar. Conserva los nombres de los rostros y de los lugares y el secreto; usa \
 solo nombres que ya existen. Si encaja es true, no los escribas.
 Devuelve solo JSON.
 {language}"""
 
 
-def check(client, data: dict, idea: str) -> tuple[dict, str]:
+def check(client, data: dict, idea: str, player: str = "") -> tuple[dict, str]:
     """(mundo, gancho): el mundo reescrito en torno a la idea central si no la sigue, y la idea para el jugador.
     Sin idea, o si la llamada falla, el mundo como estaba y sin gancho."""
     if client is None or not idea:
@@ -197,7 +199,7 @@ def check(client, data: dict, idea: str) -> tuple[dict, str]:
     world["rostros"] = [f"{p.get('nombre', '')} ({p.get('oficio', '')})" for k in ROLES if isinstance(p := data.get(k), dict)]
     places = data.get("localizaciones") if isinstance(data.get("localizaciones"), list) else []
     world["lugares"] = [p.get("nombre", "") for p in places if isinstance(p, dict)]
-    prompt = CHECK_PROMPT.format(idea=idea, world=json.dumps(world, ensure_ascii=False), words=HOOK_WORDS,
+    prompt = CHECK_PROMPT.format(idea=idea, player=player or "sin describir", world=json.dumps(world, ensure_ascii=False), words=HOOK_WORDS,
                                  language=LANGUAGE)
     answer = {"type": "object", "properties": {"gancho": {"type": "string"}, "encaja": {"type": "boolean"},
                                                **{k: props[k] for k in CHECK_KEYS}},

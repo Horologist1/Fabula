@@ -17,6 +17,7 @@ class BaseClient(WorldClient):
             self.base_prompt = messages[0].content
             return BASE
         if messages[0].content.startswith("Este es el mundo recién creado"):  # premise.check: lo sigue
+            self.check_prompt = messages[0].content
             return {"gancho": "La niebla vuelve.", "encaja": True}
         return super().chat_json(messages, schema, temperature, max_tokens)
 
@@ -40,6 +41,7 @@ def test_el_primer_repaso_va_antes_que_tu_personaje(tmp_path):
     assert world["nombre"] == "Cala Muda" and world["idea_central"] == BASE["idea"]
     assert "enciendo el faro del cabo" in client.world_prompt and "farera que no sabe mentir" in client.world_prompt
     assert "«Cala Muda»" in client.world_prompt and BASE["estilo_nombres"] in client.world_prompt
+    assert "enciendo el faro del cabo" in client.check_prompt  # el repaso de después también ve a tu personaje
 
 
 def test_cambiar_la_historia_borra_la_base(tmp_path):
