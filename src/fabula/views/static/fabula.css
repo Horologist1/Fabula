@@ -834,9 +834,10 @@ aside #deleteAll:hover { color: #9b2c1f; }
 @font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-700-normal.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("/static/fonts/opendyslexic-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
-:root { --story-font: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --story-lh: 1.6; }
+/* por defecto, la sencilla (Miguel, 9 dic) */
+:root { --story-font: "Segoe UI", system-ui, sans-serif; --story-lh: 1.6; }
+:root[data-font="libro"] { --story-font: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
 :root[data-font="clasica"] { --story-font: Georgia, Cambria, "Times New Roman", serif; }
-:root[data-font="sencilla"] { --story-font: "Segoe UI", system-ui, sans-serif; }
 :root[data-font="dislexia"] { --story-font: "OpenDyslexic", "Comic Sans MS", sans-serif; --story-lh: 1.75; }
 :root[data-leading="compacto"] { --story-lh: 1.45; }
 :root[data-leading="amplio"] { --story-lh: 1.9; }

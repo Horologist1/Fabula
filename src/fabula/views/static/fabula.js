@@ -3361,7 +3361,7 @@ const VIEW_SAVE = {  // lo que se guarda de cada grupo, con el nombre que usa FÃ
   viewTheme: (v) => ({ tema: v === "dark" ? "oscuro" : "claro" }),
 };
 function showView() {
-  const now = { viewFont: root.dataset.font || "libro", viewLeading: root.dataset.leading || "normal",
+  const now = { viewFont: root.dataset.font || "sencilla", viewLeading: root.dataset.leading || "normal",
                 viewTheme: isDark() ? "dark" : "light" };
   for (const [name, value] of Object.entries(now))
     document.querySelectorAll(`input[name="${name}"]`).forEach((i) => { i.checked = i.value === value; });
