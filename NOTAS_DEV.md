@@ -1116,3 +1116,4 @@ hay código para partidas o configuraciones de antes (d7c4591).
 - **Pensamientos enteros** (66ba724): el analista ya no los corta a 25 palabras con «…»; tope de 45 y corte en frase
   entera.
 - **Pasos**: solo la forma 3 (actos); sin duración, la media.
+- **Los tres Definidores de Paloma** (9 dic, noche): `world.DEFINERS` = eres «Lo que eres», pesa «Lo que te pesa», busca «Lo que buscas». «Lo que buscas»: `TurnPrompt._seek_line`, una tentación por parte (state `tentado`, `_seek_part`), desde el turno `SEEK_FIRST`. Fuera «Cómo es tu personaje» (`pcWho`). Sustituye a «Quién eres y Tu pasado con mecánica».
