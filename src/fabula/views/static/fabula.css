@@ -752,7 +752,9 @@ body.creating #clear { display: none; }
 #pcPortraitBox { display: flex; padding: 12px 14px; border-top: 1px solid var(--line); }
 #pcPortraitBox h4 { margin: 0 0 4px; }
 /* Globos de «?»: la idea arriba y, debajo, cada opción con su explicación en dos columnas */
-.help .tip { max-width: 380px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
+/* anchos, para que cada opción quepa en una línea y no salten palabras sueltas a la siguiente (Miguel, 9 dic) */
+.help .tip { max-width: min(620px, calc(100vw - 24px)); display: grid; grid-template-columns: auto 1fr; gap: 3px 10px;
+             align-items: baseline; text-wrap: pretty; }
 .help .tip .tip-line { grid-column: 1 / -1; }
 .help .tip .tip-name { font-weight: 600; white-space: nowrap; color: var(--accent); }
 /* Tu tirada: la mesa y su lectura, enlazadas por el número */
