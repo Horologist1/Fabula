@@ -2165,6 +2165,30 @@ def test_no_hay_objeto_especial_si_no_lo_consigues(tmp_path):
     assert "regulador" not in story.load_state()["hechos"]["llevas"]
 
 
+def test_solo_los_objetos_clave_llevan_aviso_y_el_narrador_los_conoce(tmp_path):
+    """Miguel, 9 dic: solo cuentan los objetos clave; lo demás se apunta sin aviso. Una llave de la trama es clave
+    aunque no ayude a ninguna aptitud (sin carta de más)."""
+    from fabula.models import relics
+    assert relics.parse({"objeto": "la llave del faro", "aptitud": ""}) == ("la llave del faro", "")
+    assert relics.used([{"objeto": "la llave del faro", "palo": ""}], "la llave del faro", "Bastos") == ""
+    assert "el Cáliz Negro" in relics.rule(["el Cáliz Negro"])
+    got = analysis() | {"consigues": ["una cuerda", "la llave del faro"],
+                        "especial": {"objeto": "la llave del faro", "aptitud": ""}}
+    client = WorldClient([got])
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    play(controller, conv.id, "Cojo la cuerda y la llave")
+    texts = " ".join(m.content for m in controller.get(conv.id).messages)
+    assert "Consigues" not in texts and "objeto clave: la llave del faro" in texts
+    assert "sacas una carta" not in texts  # no ayuda a ninguna aptitud
+    assert "una cuerda" in story.load_state()["hechos"]["llevas"]  # se apunta igual, para la coherencia
+    assert story.load_state()["especiales"] == [{"objeto": "la llave del faro", "palo": ""}]
+    assert "Objetos clave del protagonista: la llave del faro" in relics.narrator_line(story.load_state()["especiales"])
+
+
 def test_el_narrador_ve_siempre_sus_dos_ultimos_turnos_aunque_esten_resumidos_o_no_quepan():
     # tanda 3 con Gemma: el resumen cubría casi todo y lo fijo «llenaba» la ventana; el narrador no veía su turno anterior
     conv = Conversation("x" * 30000)

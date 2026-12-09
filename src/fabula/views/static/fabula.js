@@ -2868,13 +2868,13 @@ function worldCards(data) {
     }
     // quién eres arriba del todo (Miguel: la ficha tiene que decir quién es, no solo su aspecto): tus tres frases,
     // por qué estás en esta historia y lo que llevas; luego tus datos de juego. La carta de personalidad, aparte
-    const carried = (data.diario?.llevas || []).map((r) => r.texto).join("; ");
+    // lo que llevas: los objetos clave, con su carta de más (Miguel, 9 dic); lo demás, en el Diario
+    const carried = (p.especiales || []).map((o) => o.objeto + (o.aptitud ? " (+1 carta en " + o.aptitud + ")" : "")).join("; ");
     cards.push(card(playerPortrait(p), el("span", "label", "Tu personaje"), h,
       p.quien && el("p", null, p.quien),
       ...Object.entries(DEFINERS).map(([key, title]) => field(title, defs[key])),
-      field("De dónde partes", up1(w?.partida || "")), field("Por qué estás aquí", w?.motivo), field("Llevas", carried),
+      field("De dónde partes", up1(w?.partida || "")), field("Por qué estás aquí", w?.motivo), field("Objetos clave", carried),
       shortField("Aspecto", p.aspecto), apt,
-      field("Objetos especiales", (p.especiales || []).map((o) => o.objeto + " (+1 carta en " + o.aptitud + ")").join("; ")),
       field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
@@ -3195,9 +3195,9 @@ function renderStage(data) {
   const me = data.protagonista?.nombre ? [{ ...data.protagonista, tu: true }] : [];
   const present = (data.personajes || []).filter((c) => c.en_escena);
   const here = (data.lugares || []).find((p) => p.aqui);  // dónde estáis ahora (Miguel); su ficha, al pulsarlo
-  // lo que llevas (Miguel, 9 dic), con los especiales marcados
-  const carried = (data.diario?.llevas || []).map((r) => r.texto);
-  const specials = (data.protagonista?.especiales || []).map((s) => (s.objeto || "").toLowerCase());
+  // lo que llevas: solo los objetos clave (Miguel, 9 dic); lo demás, en el Diario
+  const keyItems = data.protagonista?.especiales || [];
+  const carried = keyItems.map((s) => s.objeto);
   $("stagePlace").hidden = !here && !data.plazo && !carried.length;
   $("stagePlace").replaceChildren();
   if (here) {
@@ -3209,10 +3209,9 @@ function renderStage(data) {
   if (data.plazo) $("stagePlace").append(el("span", "pin deadline", "Plazo"), el("span", "deadline-text", data.plazo));
   if (carried.length) {
     const list = el("ul", "carried");
-    for (const item of carried) {
-      const special = specials.includes(item.toLowerCase());
-      const li = el("li", special ? "special" : null, item);
-      if (special) li.title = "Objeto especial: una carta más en sus pruebas";
+    for (const s of keyItems) {
+      const li = el("li", null, s.objeto);
+      li.title = s.aptitud ? "Objeto clave: una carta más en las pruebas de " + s.aptitud : "Objeto clave";
       list.append(li);
     }
     $("stagePlace").append(el("span", "pin carried-pin", "Llevas"), list);

@@ -185,7 +185,7 @@ class Analysis:
     deadline: str = ""                   # un plazo nuevo para lo que busca el jugador (state "plazo")
     moment: str = ""                     # día y hora al acabar la escena (state "momento")
     mentioned: list[tuple[str, str]] = field(default_factory=list)  # (nombre, lo dicho) de quien solo se nombra
-    special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto especial (ver relics.py)
+    special: tuple[str, str] | None = None  # (objeto, palo) si consigues un objeto clave (ver relics.py)
     moved: list[tuple[str, str]] = field(default_factory=list)  # (objeto, quién lo tiene ahora) (facts.update)
     told: bool = False                   # ha salido en el relato lo que el paso tenía que contar (TurnPrompt._to_tell)
     also_told: list[int] = field(default_factory=list)  # cuáles de `also_tell` también han salido (desde 1)
@@ -273,7 +273,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             personality: str = "", secret: str = "", carried: str = "",
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
             moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "",
-            also_tell: list[str] = (), thought: "ThoughtAsk | None" = None) -> Analysis:
+            also_tell: list[str] = (), thought: "ThoughtAsk | None" = None,
+            story_items: list[str] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -294,7 +295,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                            deadline=(f"ya hay uno en marcha («{deadline}»): \"\" salvo que cambie." if deadline else
                                      "si en este turno queda fijado un plazo para lo que busca el jugador (una hora, "
                                      "un día, antes de que pase algo), dilo en menos de 10 palabras; si no, \"\"."),
-                           moment=moment or "sin datos", special=relics.RULE,
+                           moment=moment or "sin datos", special=relics.rule(story_items),
                            goal=goal or "ninguno todavía", threads=threads or "(ninguno)",
                            carried=carried or "nada que conste", hands=hands or "nada que conste",
                            # quien, aspecto y quiere de quien ya tiene ficha no se usan: que no gaste en escribirlos

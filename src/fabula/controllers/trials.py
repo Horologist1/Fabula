@@ -43,7 +43,7 @@ class Trials:
         state = story.load_state()
         state["no_cuadra"] = {"texto": text, "motivo": verdict.pop("no_cuadra", "")}
         state["contra_reto"] = verdict.pop("reto", False)  # si sale la prueba, es contra el obstáculo de la misión
-        state["con_objeto"] = verdict.pop("objeto", "")  # un objeto especial que usa (relics.py): una carta más
+        state["con_objeto"] = verdict.pop("objeto", "")  # un objeto clave que usa (relics.py): una carta más
         story.save_state(state)
         return verdict
 
@@ -70,7 +70,7 @@ class Trials:
         challenge = reto.get("texto", "") if reto.get("paso") == now.get("paso", 0) and not reto.get("superado") else ""
         return story, (text, scene, apt, burdens, self._climax_clock(setup, now) is not None,
                        self._facts_text(story, now), now.get("objetivo", ""), challenge,
-                       [s["objeto"] for s in now.get("especiales", [])])
+                       [s["objeto"] for s in now.get("especiales", []) if s.get("palo")])
 
     # --- el árbitro adelantado: mira la jugada mientras el jugador deja de escribir (auditoría de velocidad, 9 dic) ---
 

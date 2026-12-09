@@ -15,7 +15,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import label
 from fabula.models import trial
 from fabula.models import consequences as conseq
-from fabula.models import arcs, cast, decisions, elements, facts, memory, offscreen, persona, plots, threads
+from fabula.models import arcs, cast, decisions, elements, facts, memory, offscreen, persona, plots, relics, threads
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
@@ -1124,7 +1124,7 @@ class TurnPrompt:
                                    self._core_line(setup, pulse, text),
                                    event, place_line(setup.get("mundo"), state.get("lugar", "")),
                                    self._time_line(state),
-                                   facts.carried_line(facts.load(state)), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
+                                   facts.carried_line(facts.load(state)), relics.narrator_line(state.get("especiales", [])), facts.hands_line(facts.load(state)), facts.clues_line(state.get("halladas", [])), facts.objects_line(state.get("objetos", [])),
                                    self._consequences_line(state)] if line]
         characters = story.characters.all()
         present = [c for c in self._in_scene(characters, state, text)

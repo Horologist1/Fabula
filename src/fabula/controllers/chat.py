@@ -720,7 +720,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                       "lectura": persona.meaning(setup["personalidad"]),
                                       "cambios": state.get("caracter", [])}
         player |= (self._player_sheet(setup) | {"influencia": state.get("influencia", []),
-                                                "especiales": [s | {"aptitud": APTITUDES.get(s["palo"], "")}
+                                                # la aptitud solo con mecánicas: es la carta de más
+                                                "especiales": [s | {"aptitud": APTITUDES.get(s["palo"], "")
+                                                                    if setup.get("mecanicas") != "no" else ""}
                                                                for s in state.get("especiales", [])],
                                                 "consecuencias": self._consequences_view(state),
                                                 # en un misterio, las pistas halladas se ven: «Lo que sabes»
@@ -781,6 +783,13 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
                 "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15],
                 "llevas": rows(facts.load(state)["llevas"]), "paradero": rows(ChatController._whereabouts(state))}
+
+    @staticmethod
+    def _story_items(state: dict) -> list[str]:
+        """Los objetos que la tirada ha puesto en juego (elementos de tipo objeto con nombre): si los consigues, son
+        objetos clave (relics.py)."""
+        return [e["nombre"] for e in state.get("elementos", []) if isinstance(e, dict) and e.get("nombre")
+                and "objeto" in (e.get("tipo", ""), e.get("clave", ""))][:4]
 
     @staticmethod
     def _whereabouts(state: dict) -> list[str]:
@@ -1248,6 +1257,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    (state.get("plazo") or {}).get("texto", ""), state.get("momento", ""),
                                    hands="; ".join(f"{o}: {h}" for o, h in facts.load(state)["manos"].items()),
                                    thought=thought_ask,
+                                   story_items=self._story_items(state),
                                    to_tell=(telling := ((queue := self._tell_queue(state)) or [("", "")])[0])[1],
                                    also_tell=[what for _, what in queue[1:1 + ALSO_TELL]])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
@@ -1340,24 +1350,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         state["presentes"] = [c.name for c in present]
         # los hechos (facts.py): lo que llevas, dónde está cada uno y quién ya no está
         canon = lambda name: (c.name if (c := CharacterBook.find(name, characters)) else name)
-        special = analysis.special if setup.get("mecanicas") != "no" else None  # objetos especiales: relics.py
+        special = analysis.special  # objetos clave: relics.py (con o sin mecánicas; la carta de más, solo con ellas)
         # solo si de verdad lo consigues en este turno (partida de Mei: le dio «regulador» porque se lo pidieron
         # arreglar, y el turno siguiente se lo quitó)
         if special and not any(facts.same_item(special[0], g) for g in analysis.gained):
             special = None
         gained = analysis.gained
-        had = list(facts.load(state)["llevas"])  # para anunciar lo que consigues (Miguel, 9 dic)
         state["hechos"] = facts.update(facts.load(state), gained, analysis.lost, state["presentes"],
                                        analysis.place or state.get("lugar", ""),
                                        [(canon(n), to) for n, to in analysis.left], [canon(n) for n in analysis.dead],
                                        [(o, canon(h)) for o, h in analysis.moved], setup.get("nombre", ""))
-        # lo que consigues, en su propio aviso (el especial ya tiene el suyo, en relics.update)
-        messages += [("tarot", f"**Consigues:** {item}") for item in state["hechos"]["llevas"]
-                     if not any(facts.same_item(item, h) for h in had)
-                     and not (special and facts.same_item(item, special[0]))]
+        # solo los objetos clave llevan aviso (Miguel, 9 dic: «solo objetos clave y Recursos»); lo demás que
+        # consigues se apunta en «Lo que llevas» (Diario) para la coherencia, sin aviso
         if special or state.get("especiales"):
             state["especiales"], notes = relics.update(state.get("especiales", []), special,
-                                                       state["hechos"]["llevas"])
+                                                       state["hechos"]["llevas"], setup.get("mecanicas") != "no")
             messages += [("tarot", n) for n in notes]
         for name in analysis.dead:
             messages.append(("note", f"Ha muerto: **{canon(name)}**"))
