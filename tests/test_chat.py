@@ -663,43 +663,28 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
     from fabula.models.world import definers, fix_points
     assert fix_points([3, 3, 3, 3]) == [1, 1, 1, 1] and fix_points([0, 0, 0, 0]) == [1, 1, 1, 1]
     assert fix_points([9, 0, -2, 0]) == [3, 1, 0, 0] and sum(fix_points([2, 5, 1, 0])) == 4
-
-    class Client(WorldClient):
-        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-            data = super().chat_json(messages, schema, temperature, max_tokens)
-            if "Diseñas el mundo" in messages[0].content:
-                data = data | {"aptitudes": {"ingenio": 3, "empatía": 3},  # faltan dos y se pasa de 4
-                               "definidores": {"eres": "otra cosa", "pesa": "Vendí a mi hermano"}}
-            return data
-    client = Client([analysis()])
+    client = WorldClient([analysis()])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA)
-    sheet = controller.create_world(conv.id)["ficha"]
-    assert "ladrona que huye de su gremio" in client.world_prompt and "pelo rapado" in client.world_prompt
+    controller.start_story(conv.id, ARIA | {"pesa": ""})
+    # «Tu personaje» va antes que el mundo (Miguel, 9 dic): un punto en cada aptitud hasta que los repartas
+    sheet = controller.player_sheet(conv.id)
     assert [a["palo"] for a in sheet["aptitudes"]] == ["Espadas", "Bastos", "Copas", "Oros"]
     assert [a["nombre"] for a in sheet["aptitudes"]] == ["Ingenio", "Vigor", "Empatía", "Saber"]  # nombres fijos
-    assert sum(a["puntos"] for a in sheet["aptitudes"]) == 4 and all(0 <= a["puntos"] <= 3 for a in sheet["aptitudes"])
-    # lo que escribió el jugador manda; lo que dejó vacío lo propone la IA
-    assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano"}
-    # en «Tu personaje», lo tuyo (vacío por defecto) y la propuesta de la IA aparte, para enseñarla en gris
-    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": ""}
-    assert sheet["propuestas"]["pesa"] == "Vendí a mi hermano"
-    # lo que dejas vacío al guardar se queda vacío: nadie lo inventa (Miguel, 9 dic)
+    assert [a["puntos"] for a in sheet["aptitudes"]] == [1, 1, 1, 1]
+    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": ""}  # nadie inventa lo vacío
     assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "", "", ""], {"eres": "ladrona", "pesa": "", "aspecto": ""})
     assert definers(controller.story(conv.id).load_setup())["pesa"] == ""
 
     assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
                                   {"eres": "ladrona", "pesa": "Vendí a mi hermano y quiero irme al sur",
                                    "aspecto": "pelo rapado"})
+    controller.start_story(conv.id, ARIA | {"eres": "", "aspecto": ""})  # «Cambiar historia» no borra tu personaje
     setup = controller.story(conv.id).load_setup()
-    assert setup["pesa"] == "Vendí a mi hermano y quiero irme al sur" and setup["def_mios"]
-    controller.start_story(conv.id, ARIA | {"eres": "", "aspecto": ""})  # «Cambiar datos» no borra tu personaje
-    assert controller.story(conv.id).load_setup()["eres"] == "ladrona"
-    controller.create_world(conv.id)
-    controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
-                           {"eres": "ladrona", "pesa": "Vendí a mi hermano y quiero irme al sur",
-                            "aspecto": "pelo rapado"})
+    assert setup["eres"] == "ladrona" and setup["pesa"] == "Vendí a mi hermano y quiero irme al sur"
+    controller.create_world(conv.id)  # el mundo se crea con tu personaje y tus puntos
+    assert "ladrona" in client.world_prompt and "pelo rapado" in client.world_prompt and "No le inventes otro" in client.world_prompt
+    assert "- definidores:" not in client.world_prompt and "- aptitudes:" not in client.world_prompt  # ya no los propone
     shown = controller.sheets(conv.id)["protagonista"]
     assert [(a["puntos"], a["descripcion"]) for a in shown["aptitudes"]] == [
         (0, ""), (1, "sobre todo con las manos"), (3, ""), (0, "")]
@@ -1187,7 +1172,7 @@ def test_la_descripcion_del_protagonista_guia_el_mundo_y_su_retrato(tmp_path):
     who = "la cartera del pueblo, que lee a escondidas las cartas ajenas; pelo rapado"
     controller.start_story(conv.id, ARIA | {"quien": who, "aspecto": ""})
     controller.create_world(conv.id)
-    assert who in client.world_prompt and "deben encajar con ello" in client.world_prompt
+    assert who in client.world_prompt and "Lo ha creado el jugador y manda" in client.world_prompt
     setup = controller.story(conv.id).load_setup()
     assert setup["quien"] == who  # se guarda en historia.md
     assert controller._protagonist(setup).sections["Aspecto"] == who  # sin aspecto en la ficha, su retrato la usa
@@ -1202,7 +1187,8 @@ def test_sugerir_nombres_para_el_protagonista(tmp_path):
     assert "Misterio, Años 20" in client.prompts[0] and "no marquen género" in client.prompts[0]
 
 
-def test_el_personaje_se_crea_despues_del_mundo(tmp_path):
+def test_el_personaje_se_crea_antes_que_el_mundo(tmp_path):
+    """Miguel, 9 dic: el mundo le daba un oficio y luego él escribía otro. Ahora «Tu personaje» va antes."""
     from fabula.models.world import parse
     client = NamesClient(["Tadeo", "Brisa"])
     controller, store = make(tmp_path, client)
@@ -1210,16 +1196,25 @@ def test_el_personaje_se_crea_despues_del_mundo(tmp_path):
     sin_pj = ARIA | {"nombre": "", "quien": ""}
     assert controller.start_story(conv.id, sin_pj)
     assert store.get(conv.id).title == "Fantasía oscura / Dark romance"  # aún sin protagonista
-    assert not controller.save_protagonist(conv.id, "Aria", "ella", "")  # sin mundo, todavía no
-    world, _ = parse(WORLD_JSON)
+    assert controller.save_protagonist(conv.id, " Aria ", "ella", "ladrona que huye", "35 a 40 años")  # sin mundo
     story = controller.story(conv.id)
-    story.save_setup(story.load_setup() | {"mundo": world})
-    assert controller.save_protagonist(conv.id, " Aria ", "ella", "ladrona que huye", "35 a 50 años")
     setup = story.load_setup()
-    assert (setup["nombre"], setup["quien"], setup["edad"]) == ("Aria", "ladrona que huye", "35 a 50 años") and setup["mundo"]  # el mundo sigue
+    assert (setup["nombre"], setup["quien"], setup["edad"]) == ("Aria", "ladrona que huye", "35 a 40 años")
     assert store.get(conv.id).title == "Aria · Fantasía oscura / Dark romance"
+    world, _ = parse(WORLD_JSON)
+    story.save_setup(story.load_setup() | {"mundo": world})
+    # el nombre y la carta no tocan el mundo; la edad, cómo es o tus frases piden otro
+    assert controller.save_protagonist(conv.id, "Ariadna", "ella", "ladrona que huye", "35 a 40 años", "La Luna")
+    assert story.load_setup()["mundo"]
     assert controller.suggest_names({"pronombres": "él"}, conv.id) == ["Tadeo", "Brisa"]
-    assert world["estilo_nombres"] in client.prompts[0]  # los nombres suenan como los del mundo
+    assert world["estilo_nombres"] in client.prompts[0]  # con mundo, los nombres suenan como los suyos
+    assert controller.save_protagonist(conv.id, "Ariadna", "ella", "ladrona que huye", "20 a 25 años")
+    assert not story.load_setup()["mundo"]
+    story.save_setup(story.load_setup() | {"mundo": world})
+    assert controller.save_player(conv.id, [1, 1, 1, 1], ["", "", "", ""], {"aspecto": "pelo blanco"})
+    assert story.load_setup()["mundo"]  # el aspecto y los puntos, tampoco
+    assert controller.save_player(conv.id, [1, 1, 1, 1], ["", "", "", ""], {"eres": "farera"})
+    assert not story.load_setup()["mundo"]
 
 
 def test_el_concepto_de_la_partida_llega_al_narrador(tmp_path):
@@ -1267,12 +1262,10 @@ def test_proponer_la_descripcion_del_protagonista(tmp_path):
     client = LooksClient()
     controller, _ = make(tmp_path, client)
     conv = controller.create()
+    assert controller.describe_protagonist(99) is None  # sin partida
     assert controller.start_story(conv.id, ARIA)
-    assert controller.describe_protagonist(conv.id) is None  # sin mundo, todavía no
     world, _ = parse(WORLD_JSON)
-    story = controller.story(conv.id)
-    story.save_setup(story.load_setup() | {"mundo": world})
-    assert controller.describe_protagonist(conv.id).startswith("Treinta años")
+    assert controller.describe_protagonist(conv.id).startswith("Treinta años")  # sin mundo: va antes
     prompt = client.prompts[0]
     # solo la ambientación (Miguel, 9 dic): ni la situación del mundo (va con la voz del narrador), ni el tono, ni el
     # narrador, ni las frases de «Tu personaje» o la carta de personalidad, que se tiñen del tono
@@ -1331,16 +1324,14 @@ def test_tirar_cartas_para_los_definidores(tmp_path):
     client = DefinersClient()
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    assert controller.start_story(conv.id, ARIA)
-    assert controller.roll_definers(conv.id, {}) is None  # sin mundo, todavía no
-    world, _ = parse(WORLD_JSON)
+    assert controller.roll_definers(99, {}) is None  # sin partida
+    assert controller.start_story(conv.id, ARIA | {"concepto": "un mapa que miente"})
     story = controller.story(conv.id)
-    story.save_setup(story.load_setup() | {"mundo": world})
-    result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})
+    result = controller.roll_definers(conv.id, {"eres": "cartógrafa sin mapa"})  # sin mundo: va antes
     assert [c["posicion"] for c in result["tirada"]] == ["pesa"]  # lo escrito no saca carta
     assert result["definidores"] == {"eres": "cartógrafa sin mapa", "pesa": "frase de pesa"}
     assert result["tirada"][0]["titulo"] == "Tu pasado" and result["tirada"][0]["lectura"] == "lectura de pesa"
-    assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0]
+    assert "cartógrafa sin mapa" in client.prompts[0] and "pesa:" in client.prompts[0] and "un mapa que miente" in client.prompts[0]
     assert len(story.load_state()["tirada_personaje"]) == 1  # se guarda para el resumen
 
 
@@ -2246,54 +2237,19 @@ def test_quien_eres_no_es_solo_oficio_y_las_frases_siguen_el_tono():
     assert "tono" not in definer_seeds({"registro": "neutro"}, ["pesa"], random.Random(1))
 
 
-def test_cambiar_tu_edad_adulta_no_rehace_el_mundo():
-    """Miguel, 9 dic: cambiar la edad solo mueve lo que depende de ella (las franjas de los rostros)."""
-    from fabula.controllers.chat import ChatController
-    setup = {"edad": "25 a 30 años", "mundo": {"nombre": "X"},
-             "edades_rostros": {"rostro_acecho": "25 a 30 años", "rostro_cambia": "40 a 50 años", "rostro_aprovecha": "20 a 25 años"}}
-    new = ChatController._set_age(setup, "35 a 40 años")
-    assert new["mundo"] is setup["mundo"] and new["edad"] == "35 a 40 años"
-    assert new["edades_rostros"] == {"rostro_acecho": "35 a 40 años", "rostro_cambia": "60 a 70 años",
-                                     "rostro_aprovecha": "30 a 35 años"}
-    minor = ChatController._set_age(setup | {"romance": "sí", "intensidad": "intensa"}, "14 a 17 años")
-    assert minor["mundo"] is setup["mundo"] and minor["intensidad"] == "media"
-    low = ChatController._set_age(setup, "18 a 20 años")["edades_rostros"]
-    assert "14 a 17 años" not in low.values()  # los rostros nunca bajan de adultos
-
-
-def test_tu_interes_romantico_pasa_contigo_a_tu_edad_nueva():
-    """Miguel, 9 dic: al cruzar los 18, el interés romántico «que se genere, pero del grupo de edad nuevo»."""
-    from fabula.controllers.chat import ChatController
-    from fabula.models.world import retouch_age
-    setup = {"edad": "25 a 30 años", "romance": "sí",
-             "mundo": {"rostros": ["Teo: el rival y interés romántico", "Ana: la mentora"]},
-             "papeles": {"rostro_acecho": "el rival", "rostro_cambia": "la mentora"},
-             "edades_rostros": {"rostro_acecho": "25 a 30 años", "rostro_cambia": "40 a 50 años"}}
-    teen = ChatController._set_age(setup, "14 a 17 años")
-    assert teen["romance"] == "sí" and teen["edades_rostros"] == {"rostro_acecho": "14 a 17 años", "rostro_cambia": "25 a 30 años"}
-    back = ChatController._set_age(teen, "20 a 25 años")
-    assert back["romance"] == "sí" and back["edades_rostros"]["rostro_acecho"] == "20 a 25 años"
-    # si el interés romántico no queda de tu edad, nunca un adulto con un menor: sin romance
-    odd = setup | {"edades_rostros": {"rostro_acecho": "40 a 50 años", "rostro_cambia": "25 a 30 años"}}
-    assert ChatController._set_age(odd, "14 a 17 años")["romance"] == "no"
-    assert retouch_age("Un chico de unos 28 años, pelo corto", "14 a 17 años") == "Un chico de unos 15 años, pelo corto"
-
-
-def test_pasar_a_menor_quita_el_romance_y_la_muerte_sin_otro_mundo(tmp_path):
-    """Miguel, 9 dic: «¿no puede simplemente quitar el love interest y la posibilidad de morirse?»"""
-    from fabula.models.characters import ROLE
-    from fabula.models.world import can_die, ROMANCE_ROLE
+def test_con_14_a_17_anos_el_mundo_se_crea_ya_para_tu_edad(tmp_path):
+    """La edad se decide una vez, en «Tu personaje», antes que el mundo: nada que reajustar después."""
+    from fabula.models.world import can_die
     client = WorldClient([])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"muerte": "sí", "intensidad": "media", "edad": "25 a 30 años"})
-    controller.create_world(conv.id)
-    story = controller.story(conv.id)
-    world = story.load_setup()["mundo"]
-    assert any(r.endswith(ROMANCE_ROLE[1]) for r in world["rostros"])
+    controller.start_story(conv.id, ARIA | {"muerte": "sí", "intensidad": "intensa", "edad": "25 a 30 años"})
     assert controller.save_protagonist(conv.id, "Aria", "ella", "", "14 a 17 años")
-    setup = story.load_setup()
-    assert setup["mundo"]["nombre"] == world["nombre"] and setup["edad"] == "14 a 17 años"  # el mismo mundo
-    assert not any(r.endswith(ROMANCE_ROLE[1]) for r in setup["mundo"]["rostros"]) and setup["romance"] == "no"
-    assert not any(c.sections.get(ROLE, "").endswith(ROMANCE_ROLE[1]) for c in story.characters.all())
-    assert not can_die(setup)
+    setup = controller.story(conv.id).load_setup()
+    assert setup["edad"] == "14 a 17 años" and setup["intensidad"] == "media" and not can_die(setup)
+    controller.create_world(conv.id)
+    setup = controller.story(conv.id).load_setup()
+    assert "14 a 17 años" in client.world_prompt.split("Edad de cada rostro")[1][:200]  # sus rostros, de su edad
+    assert "El protagonista es menor de edad" in client.world_prompt
+
+

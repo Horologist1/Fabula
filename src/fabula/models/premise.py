@@ -11,7 +11,9 @@ idea va arriba del todo en el prompt del mundo y manda. Se guarda en el mundo (�
 estructura de depuración. Si la llamada falla, el mundo se crea como antes.
 """
 import json
+from pathlib import Path
 
+from fabula.models import files
 from fabula.models.conversation import Message
 from fabula.models.narrator_prompt import LANGUAGE
 
@@ -86,6 +88,75 @@ def generate(client, setup: dict, spread: list[dict] = (), seeded: list[str] = (
         return ""
     words = " ".join(idea.split()).split(" ")
     return " ".join(words[:WORDS + 20]).strip()
+
+
+# El primer repaso (Miguel, 9 dic: «input del mundo, check, nombres, input del PJ, hacemos la historia»): la idea
+# central se escribe ANTES de «Tu personaje», sin él, y de paso el nombre del mundo y su estilo de nombres. Así los
+# nombres que te sugiere «Tu personaje» ya suenan al mundo, y el mundo entero se crea después, con tu personaje
+BASE_FILE = "base.json"
+BASE_WORDS = 35
+BASE_TOKENS = 600
+
+BASE_PROMPT = """Antes de crear el mundo de una historia interactiva, junta lo que eligió el jugador en una sola idea central coherente.
+{choices}
+El protagonista lo crea el jugador después: no digas quién es, a qué se dedica ni de dónde viene.
+- idea: 2 o 3 frases sencillas y concretas (como mucho {words} palabras): de qué va la historia, qué está en juego y cómo encajan en ella los elementos y las cartas. Todo tiene que tener que ver con todo: si algo choca con lo demás, di cómo encaja o déjalo en segundo plano. Respeta lo que pidió el jugador por encima de las cartas. Sin nombres de personas, sin metáforas ni frases hechas.
+- nombre: {world_name}
+- estilo_nombres: {names_style}
+- para_ti: la idea para quien la va a jugar, en 1 frase (como mucho {hook} palabras), sin secretos, traiciones ni giros.
+No uses estos nombres: {banned}.
+Devuelve solo JSON.
+{language}"""
+
+BASE_SCHEMA = {"type": "object", "properties": {k: {"type": "string"} for k in ("idea", "nombre", "estilo_nombres", "para_ti")},
+               "required": ["idea", "nombre", "estilo_nombres", "para_ti"]}
+
+
+def base(client, setup: dict, spread: list[dict] = (), seeded: list[str] = (), used: list[str] = ()) -> dict:
+    """{"idea", "nombre", "estilo_nombres", "para_ti"} antes de «Tu personaje». Lanza OSError si la IA falla y
+    ValueError si no responde JSON (sin base no se sigue: es el primer paso del mundo)."""
+    from fabula.models.world import BANNED_NAMES, names_fields
+    names = names_fields(setup)
+    prompt = BASE_PROMPT.format(choices=choices(setup, list(spread), list(seeded)), words=WORDS, hook=BASE_WORDS,
+                                world_name=names["world_name"], names_style=names["names_style"],
+                                banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE)
+    data = client.chat_json([Message("user", prompt)], BASE_SCHEMA, temperature=0.7, max_tokens=BASE_TOKENS)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    cut = lambda key, n: " ".join(" ".join(str(data.get(key) or "").split()).split(" ")[:n]).strip()
+    return {"idea": cut("idea", WORDS + 20), "nombre": cut("nombre", 4).rstrip("."),
+            "estilo_nombres": cut("estilo_nombres", 30), "para_ti": cut("para_ti", BASE_WORDS + 15)}
+
+
+def save_base(folder: Path, found: dict) -> None:
+    """Guarda la base en la carpeta de la partida; vacía, la borra (la historia ha cambiado)."""
+    path = Path(folder) / BASE_FILE
+    if not found:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    files.write_text(path, json.dumps(found, indent=2, ensure_ascii=False))
+
+
+def load_base(folder: Path) -> dict:
+    try:
+        data = json.loads((Path(folder) / BASE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) and data.get("idea") else {}
+
+
+def view(found: dict) -> dict:
+    """Lo que el jugador ve de la base, sin la idea central (puede adelantar giros): el nombre y para ti."""
+    return {"nombre": found.get("nombre", ""), "para_ti": found.get("para_ti", "")}
+
+
+def base_rule(found: dict) -> str:
+    """Para el creador del mundo: el nombre y el estilo ya decididos en la base."""
+    if not found or not found.get("nombre"):
+        return ""
+    return (f"El mundo ya tiene nombre: «{found['nombre']}» (úsalo en nombre). Estilo de nombres: "
+            f"{found.get('estilo_nombres', '')} (cópialo en estilo_nombres y síguelo en todos los nombres).\n")
 
 
 def rule(idea: str) -> str:

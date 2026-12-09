@@ -37,25 +37,25 @@ def test_sin_quien_eres_el_arbitro_no_lo_pregunta(tmp_path):
     client = WorldClient([verdict])
     controller, _ = make(tmp_path, client)
     conv = controller.create()
-    controller.start_story(conv.id, ARIA | {"eres": "", "def_mios": "sí"})
+    controller.start_story(conv.id, ARIA | {"eres": ""})
     controller.create_world(conv.id)
     assert controller.judge(conv.id, "Abro la cerradura")["oficio"] is False
     assert "- oficio:" not in client.analyst_calls[-1]
 
 
 def test_tu_pasado_vuelve_de_vez_en_cuando():
-    setup = {"pesa": "dejé a mi hermano en la cárcel y quiero sacarlo", "def_mios": "sí"}
+    setup = {"pesa": "dejé a mi hermano en la cárcel y quiero sacarlo"}
     assert TurnPrompt._past_line(setup, {"turno": PAST_FIRST - 2}) == ""  # aún no
     line = TurnPrompt._past_line(setup, {"turno": PAST_FIRST - 1})
     assert "dejé a mi hermano" in line and "afronta" in line
     told = PAST_FIRST
     assert TurnPrompt._past_line(setup, {"turno": told, "pasado": {"turno": told}}) == ""  # no tan seguido
     assert TurnPrompt._past_line(setup, {"turno": told + PAST_EVERY - 1, "pasado": {"turno": told}})
-    assert TurnPrompt._past_line({"pesa": "", "def_mios": "sí"}, {"turno": 20}) == ""  # sin pasado, nada
+    assert TurnPrompt._past_line({"pesa": ""}, {"turno": 20}) == ""  # sin pasado, nada
 
 
 def test_afrontar_tu_pasado_da_influencia_y_esquivarlo_no(tmp_path):
-    setup = {"pesa": "dejé a mi hermano en la cárcel", "def_mios": "sí"}
+    setup = {"pesa": "dejé a mi hermano en la cárcel"}
     controller, _ = make(tmp_path)
     state = {"pasado": {"turno": 5, "abierto": True}, "mazos": {"numeros": [], "descarte_numeros": []}}
     from fabula.models.tarot import new_decks

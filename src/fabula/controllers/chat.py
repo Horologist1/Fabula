@@ -26,12 +26,13 @@ from fabula.models import consequences as conseq
 from fabula.models import arcs, cast, decisions, elements, memory, offscreen, omens, persona, plots, threads
 from fabula.models import plot_types, relics, thoughts, romance, spine, starts, suitors, usage, tidy
 from fabula.models.used_names import UsedNames
+from fabula.models import premise as central
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
-from fabula.models.world import (face_key_names, retouch_age, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
+from fabula.models.world import (player_line, player_aptitudes, APTITUDE_SEP, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
 
@@ -141,12 +142,19 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             return False
         story = self.story(conversation_id)
         setup = minor_safe(setup)
-        before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
-        kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto", "def_mios") if not setup.get(k) and before.get(k)}
+        before = story.load_setup() or {}  # «Cambiar historia»: lo que el jugador ya hizo de su personaje se conserva
+        kept = {k: before[k] for k in self.PLAYER_KEYS if not setup.get(k) and before.get(k)}
         story.save_setup(setup | kept | {"mundo": None})
+        central.save_base(story.folder, {})  # la historia ha cambiado: hay que repasarla otra vez
         story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
         return True
+
+    # «Tu personaje» (Miguel, 9 dic: va antes que el mundo). Si cambia algo de lo que el mundo usa, hay que crearlo
+    # otra vez; el aspecto, la carta de personalidad y los puntos, no (save_protagonist, save_player)
+    PLAYER_KEYS = ("nombre", "pronombres", "edad", "quien", "criatura", "personalidad", *DEFINERS, "aspecto", "aptitudes")
+    WORLD_PLAYER_KEYS = ("pronombres", "edad", "quien", "criatura", *DEFINERS)
+    MINOR_STORY_KEYS = ("generos", "trama_matiz", "registro")  # lo que minor_safe cambia y la base ya usó
 
     # Lo que se puede cambiar en el formulario sin crear otro mundo: cómo se cuenta y cómo se juega, no de qué va
     SOFT_SETTINGS = ("narrador", "intensidad", "ritmo", "mecanicas", "muerte", "imagenes", "estilo_retratos")
@@ -159,74 +167,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if not current or not current.get("mundo") or self.store.get(conversation_id) is None:
             return False
         new = current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}
-        if setup.get("edad"):  # tu edad, sin otro mundo (_set_age)
-            new = self._set_age(new, setup["edad"])
-            self._age_cast(story, current, new)
-            self._minor_cast(story, new)
         story.save_setup(minor_safe(new))
         return True
-
-    @staticmethod
-    def _set_age(setup: dict, age: str) -> dict:
-        """Tu edad nueva sin rehacer el mundo (Miguel, 9 dic): solo cambia lo que depende de ella, las franjas de los
-        rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasas a 14-17 años,
-        minor_safe quita la obsesión, lo oscuro, lo intenso y la muerte. Tu interés romántico pasa contigo a tu franja
-        nueva (Miguel, 9 dic: «que se genere, pero del grupo de edad nuevo»; _age_cast le cambia el aspecto). Solo si
-        cruzas los 18 y no se sabe quién es o no queda de tu edad, el romance se quita (nunca un adulto con un menor)."""
-        age = " ".join(str(age).split())
-        if not age or age == setup.get("edad"):
-            return setup
-        faces = shift_face_ages(setup.get("edades_rostros") or {}, setup.get("edad", ""), age)
-        new = setup | {"edad": age} | ({"edades_rostros": faces} if faces else {})
-        if is_minor(new) != is_minor(setup) and new.get("romance") != "no":
-            world, loved = new.get("mundo") or {}, ROMANCE_ROLE[1]
-            names = face_key_names(world, new.get("papeles") or {})
-            lovers = {r.partition(":")[0].strip() for r in world.get("rostros", []) if r.rstrip().endswith(loved)}
-            keys = [k for k, n in names.items() if n in lovers]
-            if any(faces.get(k) != age for k in keys) or len(keys) != len(lovers):
-                new |= {"romance": "no", "interes": "", "interes_pronombres": ""}
-            new |= {"pretendientes": "no", "pretendientes_quien": ""}
-        return minor_safe(new)
-
-    def _age_cast(self, story, before: dict, after: dict) -> None:
-        """Los rostros que han cambiado de franja con tu edad (_set_age): su aspecto dice la edad nueva y su retrato,
-        si lo había, se borra para pintarse otra vez con ella."""
-        old, new = before.get("edades_rostros") or {}, after.get("edades_rostros") or {}
-        names = face_key_names(after.get("mundo") or {}, after.get("papeles") or {})
-        for key, band in new.items():
-            c = CharacterBook.find(names.get(key, ""), story.characters.all()) if old.get(key) != band else None
-            if c is None:
-                continue
-            c.sections[LOOKS] = retouch_age(c.sections.get(LOOKS, ""), band)
-            story.characters.save(c)
-            self._portrait_path(story, c).unlink(missing_ok=True)
-
-    @staticmethod
-    def _minor_cast(story, setup: dict) -> None:
-        """Sin romance (o con protagonista menor, que no tiene otros pretendientes), nadie es su interés romántico ni
-        le pretende: se quita del papel de los rostros (en el mundo y en sus fichas) y de la partida (pretendientes,
-        obsesivos). Con un menor y romance, el interés romántico (de su edad) se queda."""
-        if not is_minor(setup) and setup.get("romance") != "no":
-            return
-        state = story.load_state()
-        if any(state.get(k) for k in ("pretendientes", "obsesivos", "insistencia")):
-            story.save_state({k: v for k, v in state.items() if k not in ("pretendientes", "obsesivos", "insistencia")})
-        if setup.get("romance") != "no":
-            return
-        loved = ROMANCE_ROLE[1]
-
-        def plain(role: str) -> str:  # «… y interés romántico» → «…»; solo «interés romántico» → una amistad
-            role = role.rstrip()
-            if role.endswith(" y " + loved):
-                return role[:-len(" y " + loved)]
-            return role[:-len(loved)] + "una amistad cercana" if role.endswith(loved) else role
-        world = setup.get("mundo") or {}
-        world["rostros"] = [plain(r) for r in world.get("rostros", [])]
-        for c in story.characters.all():
-            role = c.sections.get(ROLE, "")
-            if plain(role) != role:
-                c.sections[ROLE] = plain(role)
-                story.characters.save(c)
 
     VOICE_DEFAULTS = {"narrador": "clásico", "intensidad": "media", "ritmo": "equilibrado"}
 
@@ -249,22 +191,33 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     def save_protagonist(self, conversation_id: int, name: str, pronouns: str, who: str, age: str = "",
                          personality: str = "", creature: str = "") -> bool:
-        """El paso «Tu personaje», con el mundo ya aceptado: guarda nombre, pronombres y cómo es sin tocar el mundo.
-        False si la partida no existe o aún no tiene mundo."""
+        """El paso «Tu personaje», antes que el mundo (Miguel, 9 dic): nombre, pronombres, edad y cómo es. Si ya había
+        mundo y cambia algo que él usa (WORLD_PLAYER_KEYS), se borra: hay que crearlo otra vez con tu personaje.
+        False si la partida no existe o no tiene historia elegida."""
         story = self.story(conversation_id)
         setup = story.load_setup()
-        if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
+        if not setup or self.store.get(conversation_id) is None:
             return False
-        before, setup = setup, self._set_age(setup, age)  # el mundo no cambia; con 14-17 años, sin muerte
-        self._age_cast(story, before, setup)
-        self._minor_cast(story, setup)
-        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
-                  "personalidad": persona.clean(personality),
-                  "criatura": creatures.clean(creature)}  # o humano; también una escrita (Miguel, 9 dic)
-        story.save_setup(setup)
-        self.store.rename(conversation_id, self._title(setup))
-        self.plan_spine(conversation_id)  # el esqueleto (spine.py); si luego cambian tus frases, se rehace
+        new = setup | {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
+                       "personalidad": persona.clean(personality),
+                       "criatura": creatures.clean(creature)}  # o humano; también una escrita (Miguel, 9 dic)
+        age = " ".join(str(age).split())
+        if age:
+            new["edad"] = age
+        self._save_player_setup(story, setup, minor_safe(new))  # con 14 a 17 años: sin muerte, sin obsesión…
+        self.store.rename(conversation_id, self._title(new))
         return True
+
+    def _save_player_setup(self, story, before: dict, after: dict) -> None:
+        """Guarda tu personaje; si el mundo ya estaba hecho con otro (otra edad, otro oficio…), se quita con sus
+        rostros y retratos, como al cambiar la historia (start_story)."""
+        if any(before.get(k) != after.get(k) for k in self.MINOR_STORY_KEYS):  # pasar a 14-17 años cambia la historia
+            central.save_base(story.folder, {})
+        if before.get("mundo") and any(before.get(k, "") != after.get(k, "") for k in self.WORLD_PLAYER_KEYS):
+            after = after | {"mundo": None}
+            story.characters.clear()
+            shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
+        story.save_setup(after)
 
     def _need_model(self) -> None:
         """Para los botones que piden algo a la IA: OSError si aún no hay modelo elegido."""
@@ -272,10 +225,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             raise OSError("no hay modelo de IA elegido")
 
     def describe_protagonist(self, conversation_id: int) -> str | None:
-        """Propone el aspecto del protagonista según el mundo y su ficha. None si la partida no tiene mundo.
+        """Propone el aspecto del protagonista según la ambientación y su ficha. None si la partida no existe.
         Lanza OSError si la IA falla."""
         setup = self.story(conversation_id).load_setup()
-        if not setup or not setup.get("mundo"):
+        if not setup:
             return None
         self._need_model()
         with self._text_turn():  # tras el retrato que se esté pintando
@@ -306,10 +259,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def roll_definers(self, conversation_id: int, written: dict[str, str]) -> dict | None:
         """«Tirar cartas» en «Tu personaje»: una carta por cada definidor que el jugador no ha escrito, y la IA
         escribe cada uno a partir de su carta. Las cartas se guardan (estado.json) para el resumen y las fichas.
-        Devuelve {"tirada": [...], "definidores": {...}}; None si la partida no tiene mundo. Lanza OSError si la IA falla."""
+        Devuelve {"tirada": [...], "definidores": {...}}; None si la partida no existe. Lanza OSError si la IA falla."""
         story = self.story(conversation_id)
         setup = story.load_setup()
-        if not setup or not setup.get("mundo"):
+        if not setup:
             return None
         self._need_model()
         state = story.load_state()
@@ -343,8 +296,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self._need_model()
         taken = []
         saved = self.story(conversation_id).load_setup() if conversation_id is not None else None
-        if saved and saved.get("mundo"):
+        found = central.load_base(self.story(conversation_id).folder) if saved else {}
+        if saved and (saved.get("mundo") or found):  # con mundo, o con su base (va antes que «Tu personaje»)
             setup = saved | {"pronombres": setup.get("pronombres", saved.get("pronombres", ""))}
+            if not saved.get("mundo"):
+                setup["mundo"] = {k: found.get(k, "") for k in ("nombre", "estilo_nombres")}
             taken = [c.name for c in self.story(conversation_id).characters.all()]
         with self._text_turn():
             return suggest_names(self.client, setup, [*taken, *self.used_names.recent()])
@@ -357,19 +313,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup = story.load_setup()
         if setup is None or self.store.get(conversation_id) is None:
             return None
-        if not self.client.model:
-            return {"error": "Primero elige un modelo de IA."}
-        # la trama se decide una vez, aquí, y se guarda: así la partida no cambia de estructura a mitad
+        result = self._create_world(conversation_id, story, setup)
+        if "world" in result:  # con el mundo y tu personaje ya hechos, el esqueleto (spine.py), mientras miras el mundo
+            self.plan_spine(conversation_id)
+        return result
+
+    def _prepare(self, conversation_id: int, setup: dict) -> tuple[dict, list[str]]:
+        """Lo que se decide de la historia antes del mundo y sin tu personaje: la trama (una vez, para que la partida
+        no cambie de estructura a mitad), la tirada si falta, los elementos, los textos largos resumidos, las tramas
+        libres, el tipo de trama y de romance, los papeles de los rostros y cómo empieza. Devuelve (setup, elementos).
+        Lanza OSError/ValueError/TimeoutError si la IA falla."""
         setup["trama"] = plots.detect(setup["generos"], wants_romance(setup))
-        decks = new_decks(self.rng)
         if setup.get("elementos_modo") == "tirada" and not omens.spread(setup):  # sin «Hacer tirada»: se tira ahora
             setup |= omens.draw_story(setup, self.rng)
         # los elementos se eligen antes del mundo: algunos (mentor, rival…) dan papel a un rostro
         chosen = elements.choose(setup, self.rng)
-        # una sola tirada (Miguel): el mundo, las amenazas y los rostros salen de la de la historia, que ya ha visto
-        spread = omens.world_spread(setup)
-        decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in spread}]
-        self.world_progress[conversation_id] = 0
         try:
             # ideas largas (pegadas de otro sitio): una llamada corta las resume sin perder nada; el texto entero se guarda
             setup = condense.apply(self.client, setup)
@@ -377,22 +335,71 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if setup["trama"][0] not in plots.PLOTS:  # la principal es libre: tarda, y la página lo dice
                 self.inventing[conversation_id] = setup["trama"][0]
             setup["tramas_libres"] = plots.invent(self.client, setup, kinds(setup), scale_rule(setup))
+        finally:
             self.inventing.pop(conversation_id, None)
-            setup["trama_tipo"] = plot_types.choose(setup["trama"][0], setup, self.rng, chosen_elements=chosen)  # mundo nuevo: tipo nuevo
-            setup.pop("romance_tipo", None)  # mundo nuevo: tipo de romance nuevo (o el que delate «interés romántico»)
-            if wants_romance(setup):
-                setup["romance_tipo"] = romance.choose(setup, self.rng)
-            setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada mundo, papeles distintos
-            setup["edades_rostros"] = face_ages(setup, self.rng)  # y edades: dos cerca de la tuya, uno libre
+        setup["trama_tipo"] = plot_types.choose(setup["trama"][0], setup, self.rng, chosen_elements=chosen)  # tipo nuevo
+        setup.pop("romance_tipo", None)  # tipo de romance nuevo (o el que delate «interés romántico»)
+        if wants_romance(setup):
+            setup["romance_tipo"] = romance.choose(setup, self.rng)
+        setup["papeles"] = plots.deal_roles(setup, chosen, self.rng)  # cada historia, papeles distintos
+        # y cómo empieza (starts.py): el que pidió el jugador o uno que encaje, distinto de los últimos
+        setup["comienzo_tipo"] = starts.choose(setup, setup["trama"][0], self.rng, starts.recent(self.recent_starts)[-starts.RECENT_AVOID:],
+                                               elements=chosen, card=next(iter(omens.spread(setup)), None))
+        return setup, chosen
+
+    def prepare_base(self, conversation_id: int) -> dict | None:
+        """El primer repaso, antes de «Tu personaje» (Miguel, 9 dic: «input del mundo, check, nombres, input del PJ,
+        hacemos la historia»): lo de _prepare y una llamada corta (premise.base) con la idea central, el nombre del
+        mundo y su estilo de nombres, sin nada del protagonista. Se guarda en base.json; el mundo se crea después,
+        con tu personaje, a partir de ella. Devuelve {"base": vista} o {"error"}; None si la partida no existe."""
+        story = self.story(conversation_id)
+        setup = story.load_setup()
+        if setup is None or self.store.get(conversation_id) is None:
+            return None
+        if not self.client.model:
+            return {"error": "Primero elige un modelo de IA."}
+        try:
+            setup, chosen = self._prepare(conversation_id, setup)
+            with self._text_turn():
+                found = central.base(self.client, setup, omens.world_spread(setup), chosen, self.used_names.recent())
+        except TimeoutError:
+            return {"error": SLOW_WORLD}
+        except (OSError, ValueError) as e:
+            return {"error": SLOW_WORLD if "timed out" in str(e) else f"No se pudo preparar la historia: {e}"}
+        start = setup.pop("comienzo_tipo", "")
+        story.save_plots(setup.get("tramas_libres") or {})
+        story.save_setup(setup)
+        central.save_base(story.folder, found | {"comienzo_tipo": start, "elementos": chosen})
+        return {"base": central.view(found)}
+
+    def base_view(self, conversation_id: int) -> dict:
+        """La base guardada, para enseñarla arriba de «Tu personaje» ({} si no hay)."""
+        found = central.load_base(self.story(conversation_id).folder)
+        return central.view(found) if found else {}
+
+    def _create_world(self, conversation_id: int, story, setup: dict) -> dict:
+        if not self.client.model:
+            return {"error": "Primero elige un modelo de IA."}
+        decks = new_decks(self.rng)
+        self.world_progress[conversation_id] = 0
+        found = central.load_base(story.folder)  # el primer repaso (prepare_base); sin él, se prepara ahora
+        try:
+            if found:
+                chosen = list(found.get("elementos") or [])
+                setup["comienzo_tipo"] = found.get("comienzo_tipo", "")
+            else:
+                setup, chosen = self._prepare(conversation_id, setup)
+            # una sola tirada (Miguel): el mundo, las amenazas y los rostros salen de la de la historia, que ya ha visto
+            spread = omens.world_spread(setup)
+            decks["visiones"] = [v for v in decks["visiones"] if v not in {c["carta"] for c in spread}]
+            setup["edades_rostros"] = face_ages(setup, self.rng)  # con tu edad ya decidida: dos cerca, uno libre
             shape = new_shape(setup.get("duracion", ""), self.rng, setup)  # y su forma: orden de rostros, revelación
             setup["rotacion"] = shape["rotacion"]
             setup["estructura_ambiente"] = shape.get("estructura_ambiente", "")  # el mundo se crea con ella
-            # y cómo empieza (starts.py): el que pidió el jugador o uno que encaje, distinto de los últimos
-            setup["comienzo_tipo"] = starts.choose(setup, setup["trama"][0], self.rng, starts.recent(self.recent_starts)[-starts.RECENT_AVOID:],
-                                                   elements=chosen, card=next(iter(omens.spread(setup)), None))
             with self._text_turn():  # «Regenerar mundo» mientras se pintan retratos: tras el que esté a medias
                 world, faces = generate_world(self.client, setup, spread, used=self.used_names.recent(), seeded=chosen,
-                                              on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n))
+                                              on_progress=lambda n: self.world_progress.__setitem__(conversation_id, n),
+                                              base=found)
         except TimeoutError:
             return {"error": SLOW_WORLD}
         except (OSError, ValueError) as e:
@@ -404,6 +411,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup.pop("rotacion", None)  # vive en el mundo
         setup.pop("estructura_ambiente", None)
         starts.remember(self.recent_starts, world["comienzo"])
+        setup["aptitudes"] = APTITUDE_SEP.join(world["aptitudes"])
         free = rumors.free(setup)
         if free:  # modo libre: ni misión ni meta final; la tirada son rumores (rumors.py)
             world |= {"mision": "", "rostro_mision": "", "objetivo_final": ""}
@@ -474,7 +482,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                          | ({"rumores": rumors.view(state)} if free else {}),
                 "tirada": self._spread_view(spread, setup),
                 "historia": self.draw_story(setup, draw=False),  # tu tirada, con el elemento de cada carta
-                "ficha": self._player_sheet(setup | {"mundo": world}),
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
 
     def structure(self, conversation_id: int) -> dict | None:
@@ -513,32 +520,34 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "trama_tipo": plot_types.name(plots.of(setup)[0], setup.get("trama_tipo", "")),
                 "romance": romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre", "")}
 
+    def player_sheet(self, conversation_id: int) -> dict | None:
+        """«Tu personaje», antes que el mundo: aptitudes (un punto en cada una hasta que las repartas), tus dos
+        frases y tu aspecto. None si la partida no existe o no tiene historia elegida."""
+        setup = self.story(conversation_id).load_setup()
+        if not setup or self.store.get(conversation_id) is None:
+            return None
+        return self._player_sheet(setup)
+
     @staticmethod
     def _player_sheet(setup: dict) -> dict:
-        """Lo que el jugador puede ver y cambiar de su personaje: aptitudes, Definidores y aspecto."""
-        world = setup.get("mundo") or {}
-        return {"aptitudes": aptitudes(world), "definidores": definers(setup),
-                # en «Tu personaje»: lo que escribiste (vacío por defecto) y la propuesta de la IA, en gris
-                "escritos": {k: setup.get(k, "") for k in DEFINERS},
-                "propuestas": {k: world.get(f"def_{k}", "") for k in DEFINERS},
-                "aspecto": setup.get("aspecto", "")}
+        """Tus aptitudes (en partida, las del mundo, que suben al mejorar), tus dos frases y tu aspecto."""
+        return {"aptitudes": aptitudes(setup.get("mundo")) or aptitudes({"aptitudes": player_aptitudes(setup)}),
+                "definidores": definers(setup), "escritos": definers(setup), "aspecto": setup.get("aspecto", "")}
 
     def save_player(self, conversation_id: int, points: list[int], notes: list[str], defs: dict[str, str]) -> bool:
-        """Guarda los cambios del jugador a su ficha en la vista previa del mundo: reparto de las aptitudes
-        (se corrige si no suma 4), su descripción, el aspecto y los Definidores. Los Definidores son ya solo los
-        del jugador (def_mios): uno vacío se queda vacío (Miguel, 9 dic). False si no hay mundo."""
+        """Guarda tu ficha en «Tu personaje»: reparto de las aptitudes (se corrige si no suma 4), su descripción, el
+        aspecto y tus dos frases (una vacía se queda vacía). Si ya había mundo y cambian tus frases, se borra
+        (_save_player_setup); los puntos y el aspecto no lo tocan. False si la partida no existe."""
         story = self.story(conversation_id)
         setup = story.load_setup()
-        if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
+        if not setup or self.store.get(conversation_id) is None:
             return False
-        setup["mundo"]["aptitudes"] = aptitude_lines(points, notes)
-        for k in DEFINERS:
-            setup[k] = " ".join(defs.get(k, "").split())
-        setup["def_mios"] = "sí"
-        setup["aspecto"] = " ".join(defs.get("aspecto", "").split())
-        story.save_setup(setup)
-        # con el mundo y tu personaje ya hechos, el esqueleto de la aventura (spine.py), mientras miras el resumen
-        self.plan_spine(conversation_id)
+        lines = aptitude_lines(points, notes)
+        new = setup | {"aptitudes": APTITUDE_SEP.join(lines)}  # lo que no llega se queda como estaba
+        new |= {k: " ".join(str(defs[k]).split()) for k in (*DEFINERS, "aspecto") if k in defs}
+        if new.get("mundo"):
+            new["mundo"] = new["mundo"] | {"aptitudes": lines}
+        self._save_player_setup(story, setup, new)
         return True
 
     @staticmethod

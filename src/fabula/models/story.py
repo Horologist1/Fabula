@@ -74,7 +74,8 @@ SETUP_FIELDS = {
     "eres": (PLAYER, "Quién eres"), "pesa": (PLAYER, "Tu pasado"),
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"), "criatura": (PLAYER, "Qué eres"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
-    "def_mios": (PLAYER, "Frases solo tuyas"),  # «sí»: lo vacío se queda vacío (world.definers)
+    # tus puntos, repartidos en «Tu personaje» antes que el mundo (world.player_aptitudes), separados por « | »
+    "aptitudes": (PLAYER, "Aptitudes"),
 }
 # los papeles de los rostros sorteados para esta partida (plots.deal_roles): setup["papeles"] = {clave: papel}
 ROLE_FIELDS = {"rostro_aprovecha": "Papel del adversario", "rostro_acecho": "Papel de quien espera lo que acecha",
@@ -85,7 +86,6 @@ WORLD_FIELDS = {"nombre": "Nombre", "situacion": "Situación", "amenaza_vigente"
                 "partida": "De dónde partes",
                 "mision": "Misión", "rostro_mision": "Rostro de la misión",
                 "secreto": "Secreto (solo lo sabe el narrador)", "causa": "Qué llevó a esta situación", "criaturas": "Las criaturas de este mundo", "idea_central": "Idea central", "gancho": "De qué va tu historia", "objetivo_final": "Objetivo final", "resumen": "Resumen",
-                "def_eres": "Quién eres (propuesto)", "def_pesa": "Tu pasado (propuesto)",
                 # la forma sorteada de la aventura (world.new_shape; ver SHAPE_FIELDS)
                 "rotacion": "Orden de los rostros", "revelacion_en": "Revelación tras la misión",
                 "revelacion": "Tipo de revelación", "forma": "Forma",

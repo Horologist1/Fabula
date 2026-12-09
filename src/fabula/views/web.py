@@ -159,7 +159,7 @@ class StorySetup(BaseModel):
     romance: Literal["sí", "no"] = "sí"  # «no»: sin interés romántico ni flirteos
     pretendientes: Literal["sí", "no"] = "no"  # «sí»: uno o dos rostros más coquetean contigo (suitors.py)
     pretendientes_quien: str = Field(default="", max_length=200)  # quiénes (opcional; vacío: según la trama)
-    # el protagonista se crea después del mundo (paso «Tu personaje»): al crear el mundo puede no tener nombre aún
+    # el protagonista se crea después del formulario (paso «Tu personaje») y antes que el mundo
     nombre: str = Field(default="", max_length=60)
     pronombres: Literal["ella", "él", "elle"] = "ella"
     # la tirada de la historia (omens.py): 3, 5 o 10 cartas según la duración, «La Luna, invertida»
@@ -202,7 +202,7 @@ class PlayerSheet(BaseModel):
 
 
 class Protagonist(BaseModel):
-    """El paso «Tu personaje», después de aceptar el mundo."""
+    """El paso «Tu personaje», antes de crear el mundo (Miguel, 9 dic)."""
     nombre: str = Field(min_length=1, max_length=60)
     pronombres: Literal["ella", "él", "elle"]
     quien: str = Field(default="", max_length=200)
@@ -215,7 +215,7 @@ class Protagonist(BaseModel):
 def save_protagonist(conversation_id: int, pc: Protagonist):
     if not controller.save_protagonist(conversation_id, pc.nombre, pc.pronombres, pc.quien, pc.edad,
                                        pc.personalidad, pc.criatura):
-        raise HTTPException(404, "Partida no encontrada o sin mundo")
+        raise HTTPException(404, "Partida no encontrada")
     return {"ok": True}
 
 
@@ -337,6 +337,15 @@ def update_settings(conversation_id: int, setup: StorySetup):
     if not controller.update_settings(conversation_id, setup.model_dump(exclude_unset=True)):
         raise HTTPException(404, "Partida no encontrada o sin mundo")
     return {"ok": True, "ajustes": controller.voice_settings(conversation_id)}
+
+
+@app.get("/conversations/{conversation_id}/player")
+def player_sheet(conversation_id: int):
+    """«Tu personaje», antes que el mundo: tus aptitudes, tus dos frases y tu aspecto."""
+    sheet = controller.player_sheet(conversation_id)
+    if sheet is None:
+        raise HTTPException(404, "Partida no encontrada")
+    return sheet
 
 
 @app.put("/conversations/{conversation_id}/player")
@@ -474,6 +483,21 @@ def create_world(conversation_id: int):
     if result is None:
         raise HTTPException(404, "Partida no encontrada o sin historia elegida")
     return result
+
+
+@app.post("/conversations/{conversation_id}/base")
+def prepare_base(conversation_id: int):
+    """El primer repaso, antes de «Tu personaje»: la idea central, el nombre del mundo y su estilo de nombres."""
+    result = controller.prepare_base(conversation_id)
+    if result is None:
+        raise HTTPException(404, "Partida no encontrada o sin historia elegida")
+    return result
+
+
+@app.get("/conversations/{conversation_id}/base")
+def base_view(conversation_id: int):
+    """La base ya hecha ({"nombre", "para_ti"}, o {} si no hay)."""
+    return {"base": controller.base_view(conversation_id)}
 
 
 @app.get("/conversations/{conversation_id}/world/progress")

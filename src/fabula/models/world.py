@@ -296,9 +296,6 @@ def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings
         "secreto": _TEXT,
         "objetivo_final": _TEXT,
         "resumen": _TEXT,
-        "aptitudes": {"type": "object", "properties": {n.lower(): {"type": "integer"} for n in APTITUDES.values()},
-                      "required": [n.lower() for n in APTITUDES.values()]},
-        "definidores": {"type": "object", "properties": {k: _TEXT for k in DEFINERS}, "required": list(DEFINERS)},
         "sentimientos_propios": {"type": "array", "items": _FEELING},
         "nombres_libres": {"type": "array", "items": _TEXT},
     }
@@ -360,8 +357,6 @@ distinta en cada rostro); pronombres (solo «ella», «él» o «elle»).
 - secreto: una verdad oculta del mundo que el protagonista descubrirá poco a poco (1 frase). Por ejemplo, del tipo: {secrets}.
 - objetivo_final: {final}
 - resumen: dos frases con esta forma: {resumen}
-- aptitudes: puntos de 0 a 3 del protagonista en cada aptitud, que entre las cuatro suman 4, según quién es: ingenio (resolución, inteligencia), vigor (fuerza, agilidad, habilidad manual), empatía (carisma, persuasión, entender a la gente) y saber (conocimientos prácticos, oficio).
-- definidores: dos frases sencillas en primera persona, de 4 a 14 palabras, dichas como las diría alguien normal (sin metáforas, paradojas ni frases de póster), sin describir su aspecto: eres (a qué se dedica o qué sabe hacer, algo que le sirva al actuar: «remiendo redes en el puerto») y pesa (algo concreto de su pasado, con alguien o algo de entonces que aún existe, y lo que quiere por ello: «dejé a mi hermano en la cárcel y quiero sacarlo»). Si el protagonista ya los tiene, cópialos.
 - nombres_libres: {spare} nombres de pila de repuesto para la gente que aparezca después, la mitad de mujer y la \
 mitad de hombre, cada uno con su género así: «Nela (ella)», «Bram (él)»; con el estilo de nombres y distintos de \
 todos los demás de este mundo.
@@ -832,35 +827,6 @@ def face_ages(setup: dict, rng) -> dict[str, str]:
     return ages
 
 
-def shift_face_ages(faces: dict[str, str], old: str, new: str) -> dict[str, str]:
-    """Cambias tu edad sin otro mundo (Miguel, 9 dic: «que solo cambie lo que depende de la edad»): quien era de tu
-    franja (el interés romántico, tus amigos) pasa a la nueva, también si es la de 14 a 17; los demás se mueven tantas
-    franjas como tú, sin bajar de adulto (el mentor sigue siendo mayor). Sin franjas, igual que estaba."""
-    if old not in AGE_BANDS or new not in AGE_BANDS or not faces:
-        return dict(faces or {})
-    delta = AGE_BANDS.index(new) - AGE_BANDS.index(old)
-    return {k: new if v == old else AGE_BANDS[max(1, min(len(AGE_BANDS) - 1, AGE_BANDS.index(v) + delta))]
-            if v in AGE_BANDS else v for k, v in faces.items()}
-
-
-def retouch_age(look: str, band: str) -> str:
-    """El aspecto de un rostro que cambia de franja (shift_face_ages): «de unos 28 años» → «de unos 16 años»."""
-    years = _band_years(band)
-    if not years:
-        return look
-    age = str((years[0] + min(years[1], years[0] + 10)) // 2)
-    return re.sub(rf"\b(?:\d{{1,3}}|{AGE_WORDS})(?= años)", age, look or "")
-
-
-def face_key_names(world: dict, roles: dict[str, str]) -> dict[str, str]:
-    """{clave del rostro: nombre}, por su papel (también «… y interés romántico», que face_name no encuentra)."""
-    names = {}
-    for key, role in roles.items():
-        names[key] = next((r.partition(":")[0].strip() for r in world.get("rostros", [])
-                           if role and role in r.partition(":")[2]), "")
-    return {k: v for k, v in names.items() if v}
-
-
 def romance_keys(setup: dict) -> list[str]:
     """Los rostros que pueden ser el interés romántico: los de la franja del protagonista (todos si no hay franjas)."""
     faces = setup.get("edades_rostros") or {}
@@ -1126,13 +1092,9 @@ def titles(setup: dict) -> dict[str, str]:
 
 
 def definers(setup: dict) -> dict[str, str]:
-    """Los Definidores del protagonista. Desde que el jugador guarda su ficha (setup "def_mios", Miguel, 9 dic) son
-    solo los suyos: lo que deja vacío se queda vacío y nadie lo inventa; la propuesta de la IA es solo una sugerencia
-    en gris. En partidas de antes, lo vacío sigue tomando la propuesta del mundo."""
-    if setup.get("def_mios"):
-        return {k: setup.get(k, "") for k in DEFINERS}
-    world = setup.get("mundo") or {}
-    return {k: setup.get(k) or world.get(f"def_{k}", "") for k in DEFINERS}
+    """Los Definidores del protagonista: solo los que escribió el jugador en «Tu personaje», que va antes que el
+    mundo (Miguel, 9 dic). Lo que deja vacío se queda vacío y nadie lo inventa."""
+    return {k: " ".join(str(setup.get(k, "")).split()) for k in DEFINERS}
 
 
 def player_line(setup: dict) -> str:
@@ -1364,10 +1326,18 @@ def aptitudes(world: dict | None) -> list[dict]:
     return out
 
 
-def _aptitudes(data) -> list[str]:
-    data = data if isinstance(data, dict) else {}
-    return aptitude_lines([data.get(n.lower()) if isinstance(data.get(n.lower()), int) else 1
-                           for n in APTITUDES.values()])
+DEFAULT_POINTS = [1, 1, 1, 1]  # «Tu ficha» antes de que el jugador reparta sus 4 puntos
+
+
+def player_aptitudes(setup: dict) -> list[str]:
+    """Las aptitudes del protagonista en «Tu personaje», antes que el mundo (Miguel, 9 dic): las que repartió el
+    jugador (setup "aptitudes"); si aún no, un punto en cada una."""
+    lines = setup.get("aptitudes") or []
+    lines = [x.strip() for x in lines.split(APTITUDE_SEP)] if isinstance(lines, str) else list(lines)
+    return lines if len(aptitudes({"aptitudes": lines})) == len(APTITUDES) else aptitude_lines(DEFAULT_POINTS)
+
+
+APTITUDE_SEP = " | "  # así se guardan en historia.md, en una línea de «Tu personaje»
 
 
 def _custom_feelings(items) -> list[str]:
@@ -1662,10 +1632,7 @@ def parse(data: dict, roles: dict[str, str] = ROLES) -> tuple[dict, list[dict]]:
         "sentimientos": _custom_feelings(data.get("sentimientos_propios")),
         "nombres_libres": _spare_names(data.get("nombres_libres"), faces),
         "tirada": [],  # la pone quien sacó las cartas (ver generate)
-        "aptitudes": _aptitudes(data.get("aptitudes")),
-        # Definidores que propone la IA: solo cuentan los que el jugador dejó vacíos (ver definers)
-        **{f"def_{k}": _text((data.get("definidores") or {}).get(k, "") if isinstance(data.get("definidores"), dict)
-                             else "", 30) for k in DEFINERS},
+        "aptitudes": aptitude_lines(DEFAULT_POINTS),  # las del jugador (setup "aptitudes"): las pone generate
     }
     return world, faces
 
@@ -1680,12 +1647,13 @@ def _progress(client, on_progress) -> dict:
 
 
 def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
-             on_progress=None, seeded: list[str] = ()) -> tuple[dict, list[dict]]:
+             on_progress=None, seeded: list[str] = (), base: dict | None = None) -> tuple[dict, list[dict]]:
     """Crea un mundo nuevo para la historia. `spread`: la tirada, [{"posicion", "carta", "invertida"}];
     `used`: nombres de otras partidas que no debe repetir.
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     tone = tone_line(setup)
-    idea = central.generate(client, setup, spread, seeded)  # antes: todo lo elegido junto en una idea coherente
+    # la idea central: la del primer repaso, antes de «Tu personaje» (premise.base); sin ella, se escribe ahora
+    idea = (base or {}).get("idea") or central.generate(client, setup, spread, seeded)
     answers = [f"{label}: {setup[key]}" for key, label in (
         ("concepto", "Concepto de la historia (todo gira en torno a esta idea: el mundo, la amenaza, los rostros y la misión)"),
         ("ideas", "Lo que el jugador quiere que salga sí o sí (lugares, criaturas, grupos o escenas: siémbralo en el mundo y en la aventura)"),
@@ -1697,12 +1665,13 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     if setup.get("interes_pronombres"):  # como el protagonista: el género lo elige el jugador
         pref += (f"; sus pronombres son «{setup['interes_pronombres']}» (concuerda el género gramatical en todo "
                  "lo que escribas de este personaje)")
-    player = player_line(setup | {"mundo": None})  # sin las propuestas del mundo anterior («Otro mundo»)
-    if not player:  # el jugador crea su personaje después, a partir de lo que propongas
-        player = "aún por crear: el jugador lo hará después de ver el mundo, partiendo de los definidores que propongas"
-    if setup.get("quien"):  # lo describió el jugador: todo lo demás se crea alrededor
-        player += (". El jugador lo ha descrito así; el mundo, los rostros, la misión y los definidores que propongas "
-                   "deben encajar con ello, sea su aspecto, su carácter o el papel que tiene en la historia")
+    # el personaje se crea antes que el mundo (Miguel, 9 dic: el mundo le daba un oficio y luego él escribía otro)
+    player = player_line(setup) or "sin describir"
+    if setup.get("pronombres"):
+        player += f" (sus pronombres: «{setup['pronombres']}»)"
+    player += (". Lo ha creado el jugador y manda: el mundo, los rostros (también su «contigo»), la misión y el "
+               "arranque (sobre todo «partida») encajan con quién es, su oficio y su pasado. No le inventes otro "
+               "oficio, otro pasado ni otra relación con el lugar que choquen con lo que ha escrito")
     prompt = PROMPT.format(
         genres=kinds(setup), tone=tone,
         fantasy=fantasy_rule(setup),
@@ -1711,7 +1680,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         quirks=ideas(QUIRK_SEEDS, 4), voice_rule=voice_rule(), looks_rule=looks_rule(), secrets=ideas(SECRET_SEEDS, 2),
         prophecy="" if "profecia" in seeded else "ni profecías, ",  # con el elemento «profecía», sí la hay
         answers=("Ideas del jugador (respétalas y complétalas):\n" + "\n".join(answers) + "\n") if answers else "",
-        core=central.rule(idea) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else "")
+        core=central.rule(idea) + central.base_rule(base or {}) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else "")
         + creatures.rule(setup),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
         partida=PARTIDA_RULE[0].upper() + PARTIDA_RULE[1:],
@@ -1731,6 +1700,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
                             temperature=0.8, max_tokens=WORLD_TOKENS + ELEMENT_TOKENS * len(spread) * story_mode(setup, spread), **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
+    if base and base.get("nombre"):  # el nombre y el estilo ya se vieron en «Tu personaje»
+        data |= {"nombre": base["nombre"], "estilo_nombres": base.get("estilo_nombres") or data.get("estilo_nombres", "")}
     if romance:
         data = respect_romance_gender(client, data, setup, plots.main(setup)["roles"])
         data = respect_romance_wish(client, data, setup, plots.main(setup)["roles"])
@@ -1756,6 +1727,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     for c in spread:
         c["lectura"] = world["lecturas"].get(c["posicion"], "")
     del world["lecturas"]
+    world["aptitudes"] = player_aptitudes(setup)  # las de «Tu personaje», que ya está hecho
     world["tirada"] = spread_lines(spread, titles(setup))  # después de renombrar: «La Luna» es una carta, no un nombre prohibido
     return world, faces
 
@@ -1998,9 +1970,9 @@ def roll_definers(client, setup: dict, cards: list[dict], keep: dict[str, str], 
     """La tirada del personaje (el botón «Tirar cartas»): cada definidor sin escribir, a partir de su carta.
     `cards`: [{"posicion": "eres"|"pesa", "carta", "invertida"}]; `keep`: los que el jugador ya escribió.
     Devuelve (definidores, lecturas). Lanza OSError si la IA falla y ValueError si no responde JSON."""
-    world = setup.get("mundo") or {}
+    # sin mundo todavía (Tu personaje va antes): la ambientación, la idea del jugador y su tirada
     prompt = DEFINERS_PROMPT.format(
-        kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
+        kinds=kinds(setup), world=looks_setting(setup) + (f". Idea: {setup['concepto'][:200]}" if setup.get("concepto") else ""),
         player=player_line({k: v for k, v in setup.items() if k not in DEFINERS} | {"mundo": None}) or "aún sin describir",
         cards=CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" for c in cards) + "\n",
         keep=("Ya escrito por el jugador (respétalo y que lo nuevo encaje): "
