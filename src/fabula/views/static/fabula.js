@@ -204,13 +204,15 @@ $("register").querySelectorAll("label").forEach((l) => {  // «melancolico» es 
 // el valor marcado de un grupo de opciones del formulario (radio), o el de por defecto
 const picked = (name, fallback) => storyForm.querySelector('input[name="' + name + '"]:checked')?.value || fallback;
 const pickedRegister = () => picked("register", "neutro");
-// Protagonista de 14 a 17 años (como world.is_minor): fuera el romance, la obsesión, lo oscuro y lo intenso
+// Protagonista de 14 a 17 años (como world.is_minor): fuera la obsesión, los otros pretendientes, lo oscuro y lo
+// intenso; el romance se queda, inocente y solo con alguien de su edad (Miguel, 9 dic)
 const isMinor = (age) => /^1[0-7]\b/.test(age || "");
 function showAges() {
   const minor = isMinor($("age").value);
   $("minorNote").hidden = !minor;
   $("minorRomance").hidden = !minor;
-  $("romanceBox").hidden = minor;
+  $("suitorsOption").hidden = minor;
+  if (minor && $("suitors").checked) { $("suitors").checked = false; $("suitors").dispatchEvent(new Event("change")); }
   $("obsessionBox").hidden = minor;  // está en «Elementos de la historia»: con un menor, tampoco
   const block = (name, values) => storyForm.querySelectorAll('input[name="' + name + '"]').forEach((i) => {
     const off = minor && values.includes(i.value);
@@ -222,7 +224,6 @@ function showAges() {
   });
   block("register", ["oscuro"]);
   block("intensity", ["intensa"]);
-  block("genre", ["Romance"]);
   showIntensity();
   limitGenres();
   // en «Tu personaje» la edad se cambia sin otro mundo entre edades adultas (Miguel, 9 dic): ver showPcAge
@@ -516,9 +517,8 @@ function limitGenres() {  // pone al día el orden y, al llegar a MAX_GENRES, bl
   showOtherNote($("genreOtherNote"), $("genreOther").value.trim(), genreOrder, MAX_GENRES,
                 genreOrder.length ? "Cuenta como tu segunda trama: le da un toque a la primera." : "Es tu trama principal.",
                 (m) => { storyForm.querySelector(`input[name="genre"][value="${CSS.escape(m)}"]`).checked = false; limitGenres(); });
-  const minor = isMinor($("age")?.value);
   storyForm.querySelectorAll('input[name="genre"]').forEach((i) => {
-    i.disabled = (full && !i.checked) || (minor && i.value === "Romance");
+    i.disabled = full && !i.checked;
     const n = genreOrder.indexOf(i.value);
     if (n < 0) delete i.parentElement.dataset.n;
     else i.parentElement.dataset.n = n + 1;
@@ -1276,8 +1276,7 @@ function applyWorld(result) {
     if (result.mundo) inWorld("worldText").replaceChildren(worldView(result.mundo,  // libre: sin actos
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
-    if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
-    showPcAge();
+    pcAgeShown();  // la edad del formulario manda en «Tu personaje»
     showPcCreatures();
     if (result.world) {
       lastSpread = result.tirada || [];
@@ -1334,8 +1333,7 @@ function showPhase(next) {
     // sin «Con retratos», avisa de por qué no hay «Pintar mi retrato» (Miguel, 7 dic); sin motor de imágenes, no hay enlace
     inWorld("pcPortraitOff").hidden = paints;
     inWorld("pcPortraitTurnOn").hidden = !imagesReady;
-    if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;
-    showPcAge();
+    pcAgeShown();
     inWorld("pcName").focus();
   }
   if (next === "resumen") paintBeforeStart();
@@ -1544,21 +1542,37 @@ function playerSoFar() {
 // (Miguel, 9 dic: también a menor y vuelta, sin otro mundo: con 14 a 17 años se quitan el romance y la muerte)
 const MINOR_AGE = "14 a 17 años";
 const ROMANCE_KEYS = ["romance", "interes", "interes_pronombres", "obsesion", "pretendientes", "pretendientes_quien"];
-function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 14 a 17 años
+function minorSafe(s) {  // como world.minor_safe: lo que cambia solo al tener 14 a 17 años (el romance se queda)
   if (s.edad !== MINOR_AGE) return s;
-  return { ...s, romance: "no", interes: "", interes_pronombres: "", obsesion: "nunca", pretendientes: "no", pretendientes_quien: "",
-           generos: (s.generos || []).filter((g) => !/romance|romántic|dark|erótic|sensual|sexo|sexual|gore/i.test(g)),
-           trama_matiz: /romance|romántic|dark|erótic|sensual|sexo|sexual|gore/i.test(s.trama_matiz || "") ? "" : s.trama_matiz,
+  return { ...s, obsesion: "nunca", pretendientes: "no", pretendientes_quien: "",
+           generos: (s.generos || []).filter((g) => !/dark|erótic|sensual|sexo|sexual|gore/i.test(g)),
+           trama_matiz: /dark|erótic|sensual|sexo|sexual|gore/i.test(s.trama_matiz || "") ? "" : s.trama_matiz,
            registro: s.registro === "oscuro" ? "drama" : s.registro, intensidad: s.intensidad === "intensa" ? "media" : s.intensidad };
 }
+// como ChatController._set_age: si cruzas los 18 (en un sentido u otro), el romance se quita, porque tu interés
+// romántico era de tu edad de antes. pcAgeBase: lo guardado al entrar en «Tu personaje»
+let pcAgeBase = {};
+function ageSwitch(base, edad) {
+  const crossed = isMinor(base.edad) !== isMinor(edad);
+  return minorSafe({ ...base, edad, ...(crossed ? { romance: "no", interes: "", interes_pronombres: "", pretendientes: "no",
+                                                   pretendientes_quien: "" } : {}) });
+}
+function pcAgeShown() {  // al entrar en «Tu personaje»: la edad de la partida
+  if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;
+  pcAgeBase = { ...lastSetup };
+  showPcAge();
+}
 function showPcAge() {
-  const note = inWorld("pcAgeNote");
-  note.hidden = inWorld("pcAge").value !== MINOR_AGE;
-  note.textContent = "Con 14 a 17 años, la historia es para todos los públicos: sin romance, sin contenido intenso y tu "
-    + "personaje no puede morir. El mundo se queda.";
+  const note = inWorld("pcAgeNote"), age = inWorld("pcAge").value;
+  const lost = pcAgeBase.romance && pcAgeBase.romance !== "no" && isMinor(pcAgeBase.edad) !== isMinor(age);
+  note.hidden = age !== MINOR_AGE && !lost;
+  note.textContent = (age === MINOR_AGE ? "Con 14 a 17 años, la historia es para todos los públicos: sin contenido "
+    + "intenso y tu personaje no puede morir; el romance, inocente y solo con alguien de tu edad. " : "")
+    + (lost ? "Al cambiar a esta edad se quita el romance: tu interés romántico era de tu edad de antes. " : "")
+    + "El mundo se queda.";
 }
 inWorld("pcAge").addEventListener("change", () => {
-  lastSetup = minorSafe({ ...lastSetup, edad: inWorld("pcAge").value });  // que no vuelva la del formulario
+  lastSetup = ageSwitch(pcAgeBase, inWorld("pcAge").value);  // que no vuelva la del formulario
   if ($("age")) { $("age").value = lastSetup.edad; showAges(); }
   showPcAge();
 });

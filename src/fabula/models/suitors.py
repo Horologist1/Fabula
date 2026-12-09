@@ -29,8 +29,8 @@ def wanted(setup: dict) -> bool:
 def can_insist(setup: dict) -> bool:
     """¿Insistir puede ablandar a alguien? Siempre que haya romance (Miguel: también sin la casilla; la casilla solo
     añade quién da el primer paso). Nunca con «Sin romance» ni un menor."""
-    from fabula.models.world import romance_allowed
-    return romance_allowed(setup)
+    from fabula.models.world import is_minor, romance_allowed
+    return romance_allowed(setup) and not is_minor(setup)
 
 
 def how_many(setup: dict) -> int:

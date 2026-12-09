@@ -19,7 +19,7 @@ from fabula.models import arcs, cast, decisions, elements, facts, memory, offscr
 from fabula.models.narrator_prompt import beat_intensity, deal_shape, voice_block
 from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
-from fabula.models.world import (face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
+from fabula.models.world import (MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, FANTASY, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish, DURATIONS)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, outcome_line, step_faces
 from fabula.models import romance, rumors, spine, suitors
 
@@ -268,9 +268,13 @@ def is_romantic(text: str) -> bool:
     return bool(ROMANCE_WORDS.search(text))
 
 
-def romance_line(name: str, attraction: float) -> str:
-    """Hasta dónde llega la escena romántica con `name`, según cuánto le atraes (sin números para el narrador)."""
+def romance_line(name: str, attraction: float, minor: bool = False) -> str:
+    """Hasta dónde llega la escena romántica con `name`, según cuánto le atraes (sin números para el narrador).
+    `minor`: protagonista de 14 a 17 años, un primer amor inocente (como mucho un beso)."""
     how = feel.word("atracción", attraction)
+    if attraction >= ROMANCE_FREE and minor:
+        return (f"Momento romántico con {name} ({how}): corresponde, con la timidez de un primer amor (confidencias, "
+                "cogerse de la mano, como mucho un beso). Nada más íntimo. Este turno nadie lo interrumpe.")
     if attraction >= ROMANCE_FREE:
         return (f"Momento romántico con {name} ({how}): corresponde y deja que la escena se desarrolle sin prisa, al "
                 "ritmo del jugador (besos, caricias, confidencias). Este turno nadie lo interrumpe ni lo aplaza: sin "
@@ -497,9 +501,11 @@ class TurnPrompt:
         """(nombre, atracción) de con quién es el gesto romántico del jugador: quien nombra o, si no nombra a nadie, el
         de la escena a quien más atrae. ("", 0) si no es un gesto romántico, no hay nadie o la partida no lo permite
         (sin romance o protagonista menor)."""
-        if not is_romantic(text) or setup.get("romance") == "no" or is_minor(setup):
+        if not is_romantic(text) or setup.get("romance") == "no":
             return "", 0.0
         present = self._in_scene(story.characters.all(), state, text)
+        if is_minor(setup):  # un primer amor, solo con su interés romántico, que es de su edad (Miguel, 9 dic)
+            present = [c for c in present if ROMANCE_ROLE[1] in c.sections.get(ROLE, "")]
         named = [c for c in present if mentioned(c.name, text)]
         target = max(named or present, key=lambda c: c.feelings.get("atracción", 0.0), default=None)
         return (target.name, target.feelings.get("atracción", 0.0)) if target else ("", 0.0)
@@ -514,10 +520,10 @@ class TurnPrompt:
             target = next((c for c in story.characters.all() if c.name == name), None)
             if target and target.feelings.get("afinidad", 0) >= suitors.INSIST_LIKE:
                 return suitors.insist_line(name)
-        line = romance_line(name, attraction)
+        line = romance_line(name, attraction, is_minor(setup))
         if romance.is_main(setup) and name == TurnPrompt._romance_name(setup):  # historia de amor: es la trama
             line += " " + romance.MAIN_SCENE.format(name=name)
-        return line
+        return line + (" " + MINOR_LOVE if is_minor(setup) else "")
 
     def _flirt_line(self, setup: dict, state: dict, present: list) -> str:
         """Un pretendiente en escena coquetea de vez en cuando (suitors.py); no si es la escena de otro gesto."""

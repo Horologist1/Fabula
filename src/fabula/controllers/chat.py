@@ -169,18 +169,29 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _set_age(setup: dict, age: str) -> dict:
         """Tu edad nueva sin rehacer el mundo (Miguel, 9 dic): solo cambia lo que depende de ella, las franjas de los
         rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasas a 14-17 años,
-        minor_safe quita el romance, la obsesión, lo oscuro, lo intenso y la muerte; _minor_cast, el interés romántico."""
+        minor_safe quita la obsesión, lo oscuro, lo intenso y la muerte. Si cruzas los 18 (en un sentido u otro), el
+        romance se quita (Sin romance): tu interés romántico era de tu edad de antes; _minor_cast lo quita del reparto."""
         age = " ".join(str(age).split())
         if not age or age == setup.get("edad"):
             return setup
         faces = shift_face_ages(setup.get("edades_rostros") or {}, setup.get("edad", ""), age)
-        return minor_safe(setup | {"edad": age} | ({"edades_rostros": faces} if faces else {}))
+        new = setup | {"edad": age} | ({"edades_rostros": faces} if faces else {})
+        if is_minor(new) != is_minor(setup):
+            new |= {"romance": "no", "interes": "", "interes_pronombres": "", "pretendientes": "no",
+                    "pretendientes_quien": ""}
+        return minor_safe(new)
 
     @staticmethod
     def _minor_cast(story, setup: dict) -> None:
-        """Con protagonista menor, nadie es su interés romántico ni le pretende: se quita del papel de los rostros (en
-        el mundo y en sus fichas) y de la partida (pretendientes, obsesivos)."""
-        if not is_minor(setup):
+        """Sin romance (o con protagonista menor, que no tiene otros pretendientes), nadie es su interés romántico ni
+        le pretende: se quita del papel de los rostros (en el mundo y en sus fichas) y de la partida (pretendientes,
+        obsesivos). Con un menor y romance, el interés romántico (de su edad) se queda."""
+        if not is_minor(setup) and setup.get("romance") != "no":
+            return
+        state = story.load_state()
+        if any(state.get(k) for k in ("pretendientes", "obsesivos", "insistencia")):
+            story.save_state({k: v for k, v in state.items() if k not in ("pretendientes", "obsesivos", "insistencia")})
+        if setup.get("romance") != "no":
             return
         loved = ROMANCE_ROLE[1]
 
@@ -196,9 +207,6 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             if plain(role) != role:
                 c.sections[ROLE] = plain(role)
                 story.characters.save(c)
-        state = story.load_state()
-        if any(state.get(k) for k in ("pretendientes", "obsesivos", "insistencia")):
-            story.save_state({k: v for k, v in state.items() if k not in ("pretendientes", "obsesivos", "insistencia")})
 
     VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
 
@@ -1718,8 +1726,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         for c in present:
             signals = next((p["hacia_ti"] for p in analysis.present
                             if CharacterBook.find(p["nombre"], [c]) is not None), {})
-            if is_minor(setup):  # con protagonista menor, ni atracción ni obsesión
-                signals = {k: v for k, v in signals.items() if k not in ("atracción", "obsesión")}
+            if is_minor(setup):  # con protagonista menor, sin obsesión; atracción, solo su interés romántico (de su edad)
+                loved = ROMANCE_ROLE[1] in c.sections.get(ROLE, "") and setup.get("romance") != "no"
+                signals = {k: v for k, v in signals.items() if k != "obsesión" and (k != "atracción" or loved)}
             current = c.feelings
             current = {name: current.get(name, feel.START.get(name, feel.CUSTOM_START)) for name in names}
             moved = feel.apply(current, signals, steady={"obsesión"} if c.name in obsessive else set())

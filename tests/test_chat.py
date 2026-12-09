@@ -1292,8 +1292,16 @@ def test_protagonista_menor_historia_para_todos_los_publicos():
     assert not is_minor({"edad": "25 a 35 años"}) and not is_minor({})
     teen = minor_safe(ARIA | {"edad": "14 a 17 años", "registro": "oscuro", "obsesion": "siempre", "interes": "mi rival"})
     assert teen["generos"] == ["Fantasía oscura"]  # fuera Dark romance
-    assert (teen["registro"], teen["intensidad"], teen["obsesion"], teen["romance"]) == ("drama", "media", "nunca", "no")
-    assert not wants_romance(teen) and "menor de edad" in age_rule(teen)
+    assert (teen["registro"], teen["intensidad"], teen["obsesion"], teen["pretendientes"]) == ("drama", "media", "nunca", "no")
+    # romance inocente y entre iguales (Miguel, 9 dic): se queda, pero nada sexual y nada con adultos
+    from fabula.models.world import intensities, respect_romance_age
+    assert wants_romance(teen) and "solo con alguien de su misma edad" in age_rule(teen)
+    assert "fundido a negro" not in intensities(teen)["media"] and "nada de sexo" in intensities(teen)["media"]
+    from fabula.controllers.turn_prompt import ROMANCE_FREE, romance_line
+    data = {"interes_romantico": "rostro_cambia", "rostro_cambia": {"edad": "28", "aspecto": "de 28 años"}}
+    assert respect_romance_age(data, teen)["rostro_cambia"]["edad"] == "17"
+    assert "Primer amor" not in romance_line("Teo", ROMANCE_FREE) and "como mucho un beso" in romance_line("Teo", ROMANCE_FREE, True)
+    assert not wants_romance(teen | {"romance": "no"}) and "sin romance" in age_rule(teen | {"romance": "no"})
     assert minor_safe(ARIA) == ARIA  # adulto: nada cambia
 
 

@@ -470,7 +470,7 @@ def intensities(setup: dict, turn: bool = True) -> dict[str, str]:
     """Qué significa cada intensidad en esta partida: lo sexual solo si hay romance y el protagonista es adulto
     (con «Sin romance» o un menor, nada de sexo en ninguna), y, si no puede morir, que no muera. `turn`: para el
     narrador (con INTENSE_TURN); False para el creador del mundo."""
-    sex = romance_allowed(setup)
+    sex = romance_allowed(setup) and not is_minor(setup)  # un menor puede tener un primer amor, nunca nada sexual
     tail = "" if can_die(setup) else f". {NO_DEATH[:-1]}"
     return {level: text + (INTENSE_TURN if turn and level == "intensa" else "")
             + (f"; {INTENSITY_SEX[level] if sex else NO_SEX}" if level in INTENSITY_SEX else "") + tail
@@ -860,7 +860,8 @@ def respect_romance_age(data: dict, setup: dict) -> dict:
     person = data.get(loved) if isinstance(loved, str) else None
     if not band or not isinstance(person, dict):
         return data
-    lo, hi = max(18, band[0]), max(18, band[1])
+    # adulto; con protagonista de 14 a 17 (Miguel, 9 dic: romance inocente entre iguales), de su misma franja
+    lo, hi = band if is_minor(setup) else (max(18, band[0]), max(18, band[1]))
     years = lambda p: _band_years(str(p.get("edad", ""))) if isinstance(p, dict) else None
     fits = lambda p: (y := years(p)) is not None and lo <= y[0] <= hi
     if fits(person):
@@ -883,6 +884,9 @@ def age_rule(setup: dict) -> str:
     faces = setup.get("edades_rostros") or {}
     told = (" Edad de cada rostro: " + "; ".join(f"{k}, {v}" for k, v in faces.items()) + ".") if faces else ""
     if is_minor(setup):
+        if wants_romance(setup):  # un primer amor inocente, con alguien de su franja (Miguel, 9 dic)
+            loved = f" El interés romántico, uno de los de su edad: {', '.join(romance_keys(setup))}." if faces else ""
+            return MINOR_ROMANCE_RULE + told + loved + " " + RACE_RULE
         return MINOR_RULE + told + " " + RACE_RULE
     if faces and wants_romance(setup):
         told += f" El interés romántico, uno de los de la edad del protagonista: {', '.join(romance_keys(setup))}."
@@ -911,7 +915,9 @@ def premise(setup: dict) -> str:
 ROMANCE_RULE = ("- interes_romantico: la clave del rostro (rostro_aprovecha, rostro_acecho o rostro_cambia) que además es "
                 "el interés romántico del protagonista: siempre uno de los tres. {wish}{side}Diseña ese rostro para "
                 "los dos papeles a la vez: romanceable, atractivo y complejo, no perfecto (que su quien, quiere y oculta "
-                "encajen con ambos){pref}, de la edad del protagonista ({age}) y adulto.\n")
+                "encajen con ambos){pref}, de la edad del protagonista ({age}) y {adult}.\n")
+ROMANCE_ADULT = "adulto"
+ROMANCE_TEEN = ("menor como el protagonista, de 14 a 17 años: un primer amor inocente, sin nada sexual ni sensual")
 
 
 def kinds(setup: dict) -> str:
@@ -960,6 +966,18 @@ MINOR_RULE = ("El protagonista es menor de edad: historia apta para todos los p�
               "una edad parecida (amigos, hermanos, rivales del instituto o del barrio) y los adultos tienen un papel "
               "secundario.")
 ADULT_PLOT_WORDS = ("romance", "romántic", "dark", "erótic", "sensual", "sexo", "sexual", "gore")
+# Miguel, 9 dic: con 14 a 17 años puede haber romance, inocente y solo con alguien de su misma edad. Nada sexual,
+# ningún adulto, sin obsesiones ni otros pretendientes; la intensidad sigue sin pasar de media y no puede morir
+MINOR_ROMANCE_RULE = ("El protagonista es menor de edad: historia apta para todos los públicos, sin sensualidad, "
+                      "obsesiones ni violencia explícita. Puede haber un romance inocente, de primer amor, solo con "
+                      "alguien de su misma edad (14 a 17 años): nervios, miradas, conversaciones, celos, cogerse de la "
+                      "mano y como mucho un beso; nunca nada sexual ni sensual, y ningún adulto se siente atraído por el "
+                      "protagonista ni coquetea con él. Su mundo es el de su edad: al menos dos rostros son de una edad "
+                      "parecida (amigos, hermanos, rivales del instituto o del barrio) y los adultos tienen un papel "
+                      "secundario.")
+MINOR_LOVE = ("Es un primer amor entre menores: inocente, como mucho un beso; nada sexual ni sensual, sin fundido a "
+              "negro de nada más.")
+TEEN_PLOT_WORDS = tuple(w for w in ADULT_PLOT_WORDS if w not in ("romance", "romántic"))  # «Dark romance», no
 
 
 # Los nombres. Antes se pedían siempre «inventados, raros y con personalidad», y una historia de terror en una ciudad
@@ -1019,10 +1037,10 @@ def minor_safe(setup: dict) -> dict:
     limite: así vale también para lo que se escriba a mano)."""
     if not is_minor(setup):
         return setup
-    safe = dict(setup, romance="no", interes="", interes_pronombres="", obsesion="nunca", pretendientes="no",
-                pretendientes_quien="")
-    safe["generos"] = [g for g in setup.get("generos") or [] if not any(w in g.lower() for w in ADULT_PLOT_WORDS)]
-    if any(w in (setup.get("trama_matiz") or "").lower() for w in ADULT_PLOT_WORDS):
+    # el romance se queda (inocente y entre iguales, Miguel 9 dic); la obsesión y los otros pretendientes, no
+    safe = dict(setup, obsesion="nunca", pretendientes="no", pretendientes_quien="")
+    safe["generos"] = [g for g in setup.get("generos") or [] if not any(w in g.lower() for w in TEEN_PLOT_WORDS)]
+    if any(w in (setup.get("trama_matiz") or "").lower() for w in TEEN_PLOT_WORDS):
         safe["trama_matiz"] = ""
     if setup.get("registro") == "oscuro":
         safe["registro"] = "drama"
@@ -1032,8 +1050,9 @@ def minor_safe(setup: dict) -> dict:
 
 
 def romance_allowed(setup: dict) -> bool:
-    """¿Cabe algo romántico? Nunca con «Sin romance» (manda sobre todo lo demás) ni con un protagonista menor."""
-    return setup.get("romance") != "no" and not is_minor(setup)
+    """¿Cabe algo romántico? Nunca con «Sin romance» (manda sobre todo lo demás). Con un protagonista menor, solo un
+    primer amor inocente con alguien de su edad (MINOR_ROMANCE_RULE): nada sexual (intensities) ni pretendientes."""
+    return setup.get("romance") != "no"
 
 
 def wants_romance(setup: dict) -> bool:
@@ -1678,7 +1697,8 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         partida=PARTIDA_RULE[0].upper() + PARTIDA_RULE[1:],
         cards=cards_block(setup, spread),
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
-                                    side=ROMANCE_SIDE, age=age_of(setup)) if romance else "",
+                                    side=ROMANCE_SIDE, age=age_of(setup),
+                                    adult=ROMANCE_TEEN if is_minor(setup) else ROMANCE_ADULT) if romance else "",
         ages=age_rule(setup),
         banned=", ".join(BANNED_NAMES), banned_words=", ".join(BANNED_WORDS), language=LANGUAGE,
         **names_fields(setup),
