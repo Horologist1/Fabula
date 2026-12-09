@@ -82,11 +82,12 @@ const SETTINGS = ["Fantasía", "Ciencia ficción", "Cuento de hadas", "Postapoca
 const MAX_SETTINGS = 2;
 // el tono (world.REGISTERS): marca la escala de los conflictos
 const REGISTERS = {
-  neutro: "Equilibrado: hay tensión y peligro, pero también humor y respiro. Ni amable ni oscuro.",
-  amable: "Calidez, humor y asombro. Problemas pequeños y cercanos; nadie muere y nadie es del todo malo.",
-  drama: "Tensión y peligro reales, con motivos como poder, amor, culpa o venganza.",
-  melancolico: "Pérdida, nostalgia y belleza triste. Ritmo pausado y pequeños consuelos.",
-  oscuro: "Peligro y crueldad reales, con consecuencias. Decisiones con un precio terrible.",
+  // en lenguaje de jugador: qué clase de cosas pasan, cómo te trata la gente y cuánto duele (Miguel, 9 dic)
+  neutro: "Equilibrado. Hay peligro de verdad, pero también humor y momentos de calma. Unos te echan una mano y otros te la juegan, y casi todo tiene arreglo si te esfuerzas.",
+  amable: "Problemas pequeños y cercanos: un favor, un malentendido, algo que se ha perdido. La gente tiene sus manías, pero nadie es cruel y nadie muere; hasta los rivales tienen sus razones. Mucho humor y pequeñas maravillas.",
+  drama: "Peligro y tensión de verdad, movidos por pasiones: poder, amor, culpa, venganza. Hay quien te quiere mal y lo que decides tiene consecuencias. La historia aprieta y te deja respirar antes del golpe.",
+  melancolico: "Una historia de pérdida y recuerdos: lo que importa ya se perdió o se está perdiendo. Hay peligro, pero pesa más la nostalgia que el miedo. Ritmo pausado, silencios y pequeños consuelos.",
+  oscuro: "Peligro y crueldad de verdad: hay gente cruel, las pérdidas duelen y algunas decisiones tienen un precio terrible. En un cuento, un cuento oscuro de los de antes. Lo explícito que se cuente lo marca la intensidad.",
 };
 // un ejemplo de cómo suena cada narrador (models/narrator_prompt.py: NARRATOR_STYLES)
 const NARRATORS = {
