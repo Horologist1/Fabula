@@ -1559,6 +1559,7 @@ function newConversation() {
   clock = null;
   progress = null;
   ended = false;
+  newFaces = 0;
   showInfluence([]);
   $("sheets").hidden = true;
   showStorySetup();
@@ -1588,6 +1589,7 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   clock = conv.reloj || null;
   progress = conv.progreso || null;
   ended = false;
+  newFaces = 0;
   showInfluence(conv.influencia);
   portraitsOn = !!conv.imagenes;
   if (conv.terminada) endStory();
@@ -1859,10 +1861,20 @@ async function chooseModel() {
   }
 }
 
+// Mientras el analista repasa el turno se puede escribir la jugada siguiente (auditoría, 9 dic): «Enviar» la deja en
+// cola y sale sola en cuanto acaba. Mientras el narrador escribe o el árbitro mira, Intro no manda nada.
+let analysing = false, queued = false;
+function queueSend(on) {
+  queued = on;
+  send.textContent = on ? "En cola…" : "Enviar";
+  send.title = on ? "Se enviará en cuanto el analista acabe de repasar el turno" : "";
+}
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const question = text.value.trim();
   if (!question) return;
+  if (analysing) return queueSend(true);
+  if (send.disabled) return;
   text.value = "";
   if (mechanics && currentId !== null) judgeAndPlay(question, false); else playTurn(question);
 });
@@ -2275,7 +2287,12 @@ async function nextAdventure() {
 
 // Retratos: se pintan en una tanda los que falten. No bloquea la página: si se manda un turno mientras tanto,
 // el servidor espera a que acaben (la tarjeta gráfica no da para las dos cosas a la vez)
-let portraitsOn = false, painting = false, portraitsPending = false;
+let portraitsOn = false, painting = false;
+// Durante la partida, los personajes nuevos no se pintan en cuanto salen (auditoría, 9 dic): cada tanda saca a Gemma de
+// la tarjeta y alarga la jugada siguiente. Se apuntan y se pintan juntos en una pausa: al cerrar escena, al acabar una
+// parte o una aventura, o cuando ya esperan PAINT_BATCH. Tu retrato y los rostros, antes de empezar, como siempre.
+const PAINT_BATCH = 2;
+let newFaces = 0;
 async function paintPortraits() {
   if (!portraitsOn || painting || currentId === null) return;
   painting = true;
@@ -2289,7 +2306,7 @@ async function paintPortraits() {
   try {
     const r = await (await api("POST", "/conversations/" + currentId + "/retratos")).json();
     if (r.protagonista) showPcPortrait(r.protagonista);
-    portraitsPending = (r.faltan || 0) > 0;  // el narrador cortó la tanda: el resto, tras el próximo turno
+    newFaces = r.faltan || 0;  // el narrador cortó la tanda: el resto, en la próxima pausa
     if (r.error) note.textContent = r.error;
     else if (r.pintados.length) note.textContent = "Retratos nuevos: " + r.pintados.join(", ") + " (míralos en Fichas).";
     else note.remove();
@@ -2487,16 +2504,23 @@ async function playTurn(question, extra = {}) {  // extra: lo elegido tras una p
       return;
     }
     if (extra.final) endStory();
+    analysing = true;
+    send.disabled = false;  // ya se puede escribir y dejar en cola la jugada siguiente
     await updateCharacters(out);
   } catch (err) {
     stopWait();
     out.textContent = "No se pudo contactar con el servidor (" + err.message + ").";
   } finally {
     done();
+    analysing = false;
     send.disabled = false;
     text.focus();
   }
   if (openNext && trialBox.hidden) showContinue();  // fin de escena: aviso y «Continuar» (si hay mejora, tras ella)
+  if (queued) {  // la jugada que se escribió mientras tanto; si ahora toca una prueba o «Continuar», se queda en la caja
+    queueSend(false);
+    if (trialBox.hidden && !ended && text.value.trim()) form.requestSubmit();
+  }
 }
 
 // Paso 2 del turno: el analista lee lo narrado y se actualizan las fichas (personajes nuevos, pensamientos, recuerdos).
@@ -2512,7 +2536,7 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
       markNames(turn);
     }
     result.messages.forEach((m) => bubble(m.role, m.content));
-    if (portraitsPending || result.messages.some((m) => m.role === "note" && m.content.startsWith("Nueva ficha"))) paintPortraits();
+    newFaces += result.messages.filter((m) => m.role === "note" && m.content.startsWith("Nueva ficha")).length;
     if (result.error) bubble("note", result.error);
     if (result.consecuencias) hurts = result.consecuencias;  // ya con su nombre, o curadas
     clock = result.reloj || null;
@@ -2524,6 +2548,9 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     if (result.influencia) influence = result.influencia;  // una misión cumplida da Influencia
     if (result.objetivo !== undefined) showGoal(result.objetivo, result.objetivo_pendiente);
     if (result.tejer) await weaveStory(id);  // fin de una parte: la IA repasa todo antes de seguir
+    const pause = result.abrir || result.tejer || result.fin_aventura;  // la escena se cierra: buen momento para pintar
+    // si no falta ninguno, el servidor no hace nada; con una jugada en cola, se espera a la próxima pausa (la cortaría)
+    if (pause || (newFaces >= PAINT_BATCH && !queued)) paintPortraits();
     openNext = !!result.abrir;
     closedScene = result.abrir ? { texto: result.cerrado || "", logrado: !!result.logrado, carta: result.carta_cerrada || "" } : null;
     await renderSheets();  // quién está en escena (izquierda) y, si el panel está abierto, sus fichas al día
