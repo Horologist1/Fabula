@@ -186,11 +186,6 @@
             <input type="text" id="ownElement" maxlength="120" placeholder="Por ejemplo: un dragón que me debe un favor, el mapa robado de mi padre, una tormenta que no acaba…">
           </div>
         </fieldset>
-        <!-- antes en «Romance y relaciones» (Miguel, 7 dic): es un personaje más, pero no ocupa hueco de carta -->
-        <fieldset id="obsessionBox">
-          <legend>Obsesión secreta <small>(un personaje más: alguien se obsesiona contigo y lo esconde; no sabrás quién · no ocupa hueco de carta)</small></legend>
-          <div class="genres" id="obsession"></div>
-        </fieldset>
       </details>
     </section>
     <section class="step-box">
@@ -204,6 +199,10 @@
         </label>
         <label class="check" id="suitorsOption"><input type="checkbox" id="suitors">
           <span>Otros intereses románticos <small>(opcional: además de tu interés romántico, una o dos personas más se sienten atraídas por ti y coquetean contigo de vez en cuando, sin quitarle su sitio)</small></span>
+        </label>
+        <!-- antes en «Elementos de la historia», con nunca / a veces / siempre (Miguel, 9 dic: sí o no, junto a estas) -->
+        <label class="check" id="obsessionOption"><input type="checkbox" id="obsession">
+          <span>Obsesión secreta <small>(alguien se obsesiona contigo y lo esconde; no sabrás quién · no ocupa hueco de carta)</small></span>
         </label>
       </div>
       <div class="row" id="interestRow">
@@ -300,6 +299,8 @@
         <details class="pc-creature" id="pcCreatureBox">
           <summary>¿No eres humano?</summary>
           <label title="Puedes ser una de las criaturas de tu mundo (o cualquiera): el narrador lo tendrá en cuenta y los demás no lo sabrán salvo que lo cuentes"><span>Qué eres</span><select id="pcCreature"><option value="">Humano</option></select></label>
+          <!-- «Otra» (Miguel, 9 dic): un hueco para escribirla (un elfo, una sirena…) -->
+          <label id="pcCreatureOtherRow" hidden><span>Escríbela</span><input type="text" id="pcCreatureOther" maxlength="60" placeholder="Por ejemplo: una sirena, un elfo, un gólem…"></label>
         </details>
       </section>
       <div class="persona-pick" id="personaPick">

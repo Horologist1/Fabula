@@ -214,7 +214,7 @@ class Protagonist(BaseModel):
     quien: str = Field(default="", max_length=200)
     edad: str = Field(default="", max_length=40)
     personalidad: str = Field(default="", max_length=40)  # una carta de los Arcanos Mayores (persona.py)
-    criatura: Literal[("",) + tuple(creatures.CREATURES)] = ""  # qué eres: humano ("") o una criatura (creatures.py)
+    criatura: str = Field(default="", max_length=60)  # qué eres: humano (""), una de creatures.CREATURES o escrita
 
 
 @app.put("/conversations/{conversation_id}/protagonist")

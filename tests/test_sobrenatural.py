@@ -60,3 +60,9 @@ def test_el_formulario_manda_todas_por_defecto():
     from fabula.views.web import StorySetup
     s = StorySetup()
     assert s.sobrenatural == "sí" and s.sobrenatural_tipos == ALL
+
+
+def test_el_retrato_y_el_narrador_entienden_una_criatura_escrita():
+    assert "a selkie" in creatures.look({}, "", "a selkie")
+    assert "un gólem" in creatures.player_rule({"criatura": "un gólem"})
+    assert creatures.clean("  Otra ") == "" and creatures.clean("Humano") == ""

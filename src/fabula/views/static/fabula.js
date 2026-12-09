@@ -213,7 +213,7 @@ function showAges() {
   $("minorRomance").hidden = !minor;
   $("suitorsOption").hidden = minor;
   if (minor && $("suitors").checked) { $("suitors").checked = false; $("suitors").dispatchEvent(new Event("change")); }
-  $("obsessionBox").hidden = minor;  // está en «Elementos de la historia»: con un menor, tampoco
+  $("obsessionOption").hidden = minor;  // con un menor, tampoco (está en «Romance»)
   const block = (name, values) => storyForm.querySelectorAll('input[name="' + name + '"]').forEach((i) => {
     const off = minor && values.includes(i.value);
     if (off && i.checked) {
@@ -534,6 +534,8 @@ const showRomance = () => {  // «Sin romance» apaga el interés romántico
   $("suitors").disabled = off;  // «Más de un pretendiente» (suitors.py): sin romance, tampoco
   $("suitorsOption").style.opacity = off ? 0.5 : "";
   $("suitorsRow").hidden = off || !$("suitors").checked;
+  $("obsession").disabled = off;  // sin romance, tampoco obsesión
+  $("obsessionOption").style.opacity = off ? 0.5 : "";
 };
 $("noRomance").addEventListener("change", showRomance);
 $("suitors").addEventListener("change", showRomance);
@@ -550,6 +552,12 @@ const pickedCreatures = () => [...storyForm.querySelectorAll('input[name="creatu
 // no se puede pedir «sí o sí» ni ser en «Tu personaje»; con la fantasía en «ninguna», no hay ninguna (creatures.py)
 chips($("supernaturalKinds"), "checkbox", "supernaturalKind", Object.keys(SUPERNATURAL), Object.keys(SUPERNATURAL));
 $("supernaturalKinds").querySelectorAll("label").forEach((l) => { l.lastChild.textContent = SUPERNATURAL[l.firstChild.value]; });
+{  // «Todas» delante, con otro color: marca o quita todas de una vez
+  const label = el("label", "all-chip"), input = document.createElement("input");
+  input.type = "checkbox"; input.id = "supernaturalAll"; input.defaultChecked = true;
+  label.append(input, "Todas");
+  $("supernaturalKinds").prepend(label);
+}
 const kindBoxes = () => [...storyForm.querySelectorAll('input[name="supernaturalKind"]')];
 const allowedKinds = () => (picked("fantasy", "contenida") === "ninguna" || !$("supernatural").checked) ? []
   : kindBoxes().filter((i) => i.checked).map((i) => i.value);
@@ -558,6 +566,7 @@ function showSupernatural() {
   $("supernatural").disabled = none;
   $("supernaturalNote").hidden = !none;
   $("supernaturalKinds").hidden = none || !$("supernatural").checked;
+  $("supernaturalAll").checked = kindBoxes().every((i) => i.checked);
   const ok = allowedKinds();
   storyForm.querySelectorAll('input[name="creature"]').forEach((i) => {
     i.disabled = !ok.includes(i.value);
@@ -568,7 +577,8 @@ $("supernatural").addEventListener("change", () => {  // al volver a marcarla si
   if ($("supernatural").checked && !kindBoxes().some((i) => i.checked)) kindBoxes().forEach((i) => { i.checked = true; });
   showSupernatural();
 });
-$("supernaturalKinds").addEventListener("change", () => {  // sin ninguna marcada, es lo mismo que desmarcar la casilla
+$("supernaturalKinds").addEventListener("change", (e) => {  // sin ninguna marcada, es lo mismo que desmarcar la casilla
+  if (e.target.id === "supernaturalAll") kindBoxes().forEach((i) => { i.checked = e.target.checked; });
   if (!kindBoxes().some((i) => i.checked)) $("supernatural").checked = false;
   showSupernatural();
 });
@@ -582,15 +592,30 @@ const supernaturalLabel = (s) => {  // para el resumen: «Todas», «No» o cuá
 const supernaturalOf = (setup) => setup?.fantasia === "ninguna" || setup?.sobrenatural === "no" ? []
   : setup?.sobrenatural === "sí" ? setup.sobrenatural_tipos || [] : Object.keys(SUPERNATURAL);
 function showPcCreatures() {
-  const box = inWorld("pcCreature"), now = box.value, marked = lastSetup?.criaturas || [];
+  const box = inWorld("pcCreature"), now = pcCreatureValue(), marked = lastSetup?.criaturas || [];
   const ok = supernaturalOf(lastSetup);  // solo las que permiten las reglas, y las que pidió «sí o sí»
+  // sin criaturas sobrenaturales (Miguel, 9 dic), ni se ofrece: eres humano
+  inWorld("pcCreatureBox").hidden = !ok.length && !marked.length;
   const keys = [...marked, ...Object.keys(CREATURES).filter((k) => !marked.includes(k) && ok.includes(k))];
-  box.replaceChildren(el("option", null, "Humano"), ...keys.map((k) => { const o = el("option", null, CREATURES[k]); o.value = k; return o; }));
-  box.firstChild.value = "";
-  box.value = keys.includes(now) ? now : "";
-  if (box.value) box.closest("details").open = true;  // si ya eres otra cosa, que se vea
+  const option = (value, text) => { const o = el("option", null, text); o.value = value; return o; };
+  box.replaceChildren(option("", "Humano"), ...keys.map((k) => option(k, CREATURES[k])), option("otra", "Otra (escríbela)"));
+  setPcCreature(CREATURES[now] && !keys.includes(now) ? "" : now);  // una que ya no está permitida: humano
 }
-chips($("obsession"), "radio", "obsession", ["nunca", "a veces", "siempre"], ["a veces"]);
+// lo que eres: una de la lista o lo escrito en «Otra»; humano ("") si no se ofrece
+function pcCreatureValue() {
+  if (inWorld("pcCreatureBox").hidden) return "";
+  const v = inWorld("pcCreature").value;
+  return v === "otra" ? inWorld("pcCreatureOther").value.trim() : v;
+}
+function setPcCreature(value) {
+  const box = inWorld("pcCreature"), listed = [...box.options].some((o) => o.value === value && value !== "otra");
+  box.value = listed ? value : value ? "otra" : "";
+  inWorld("pcCreatureOther").value = listed ? "" : value;
+  showPcCreatureOther();
+  if (value) box.closest("details").open = true;  // si ya eres otra cosa, que se vea
+}
+function showPcCreatureOther() { inWorld("pcCreatureOtherRow").hidden = inWorld("pcCreature").value !== "otra"; }
+inWorld("pcCreature").addEventListener("change", showPcCreatureOther);
 
 // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
 let genreOrder = [];
@@ -708,7 +733,7 @@ storyForm.addEventListener("submit", async (e) => {
     situacion: $("wSituation").value.trim(), amenaza_vigente: $("wThreat").value.trim(),
     amenaza_acecho: "",  // ya no se pregunta (Miguel, 7 dic): lo que acecha es la sorpresa y lo pone Fábula
     mecanicas: $("mechanics").checked ? "sí" : "no",
-    obsesion: picked("obsession", "a veces"),
+    obsesion: $("obsession").checked && !$("noRomance").checked ? "siempre" : "nunca",
     muerte: $("death").checked ? "sí" : "no",
     imagenes: imagesReady && $("portraits").checked ? "sí" : $("ownPortraits").checked ? "propias" : "no",
     estilo_retratos: pickedPortraitStyle(),
@@ -1096,7 +1121,7 @@ const storyPresets = presetBar("mundo", { what: "esta configuración", collect: 
 function collectPlayer() {
   const sheet = inWorld("playerSheet"), pc = {
     nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
-    personalidad: pcPersona, criatura: inWorld("pcCreature").value,
+    personalidad: pcPersona, criatura: pcCreatureValue(),
   };
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { pc[i.dataset.definer] = i.value.trim(); });
   if (!sheet.hidden) {
@@ -1110,8 +1135,7 @@ function applyPlayer(pc) {
   if (pc.nombre) inWorld("pcName").value = pc.nombre;
   if (pc.pronombres) inWorld("pcPron").value = pc.pronombres;
   showPcCreatures();
-  inWorld("pcCreature").value = pc.criatura || "";
-  if (pc.criatura) inWorld("pcCreature").closest("details").open = true;
+  setPcCreature(pc.criatura || "");
   inWorld("pcWho").value = pc.quien || "";
   if (pc.personalidad) { personaPicked = true; showPersona(pc.personalidad); }
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (pc[i.dataset.definer] !== undefined) i.value = pc[i.dataset.definer]; });
@@ -1203,13 +1227,14 @@ function setupToStoryPreset(h) {
     supernatural: h.sobrenatural !== "no",
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
     suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
+    obsession: (h.obsesion || "nunca") !== "nunca",  // las de antes con «a veces», marcada
     portraits: yes(h.imagenes), ownPortraits: h.imagenes === "propias",
     portraitStyle: styleOption ? style : "otro", portraitStyleOther: styleOption ? "" : style,
   };
   const opciones = {
     narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"], prose: [h.prosa || "equilibrada"],
     intensity: [h.intensidad || "media"], fantasy: [h.fantasia || "contenida"], rhythm: [h.ritmo || "equilibrado"],
-    duration: [yes(h.libre) ? "libre" : h.duracion || "media"], obsession: [h.obsesion || "a veces"],
+    duration: [yes(h.libre) ? "libre" : h.duracion || "media"], 
     supernaturalKind: h.sobrenatural === "sí" ? h.sobrenatural_tipos || [] : Object.keys(SUPERNATURAL),
     genre: known, setting: places.filter((g) => SETTINGS.includes(g)), element: h.elementos || [],
   };
@@ -1489,7 +1514,7 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
                                  ["Elementos", s.libre === "sí" ? "" : marked.join(", ") || "Sorpresa (de tu tirada)"],
                                  ["Criaturas sobrenaturales", supernaturalLabel(s)],
                                  ["Criaturas", (s.criaturas || []).map((k) => CREATURES[k] || k).join(", ")],
-                                 ["Obsesión secreta", s.romance === "no" ? "" : cap(s.obsesion)]]),
+                                 ["Obsesión secreta", s.romance === "no" ? "" : yesNo(s.obsesion && s.obsesion !== "nunca" ? "sí" : "no")]]),
     panel("Romance", [["Romance", s.romance === "no" ? "Sin romance" : s.interes || "Sí, según la historia"],
                       ["Sus pronombres", s.romance === "no" ? "" : s.interes_pronombres],
                       ["Otros intereses", s.pretendientes === "sí" ? s.pretendientes_quien || "Sí" : ""]]));
@@ -1646,7 +1671,7 @@ function playerSoFar() {
   if (name) Object.assign(pc, { nombre: name, pronombres: inWorld("pcPron").value });  // la edad, la del formulario
   if (inWorld("pcWho").value.trim()) pc.quien = inWorld("pcWho").value.trim();
   if (pcPersona && personaPicked) pc.personalidad = pcPersona;  // la del azar inicial aún no la has elegido tú
-  if (inWorld("pcCreature").value) pc.criatura = inWorld("pcCreature").value;
+  if (pcCreatureValue()) pc.criatura = pcCreatureValue();
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
   return pc;
 }
@@ -1694,7 +1719,7 @@ inWorld("pcAge").addEventListener("change", () => {
 
 async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
   const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),
-               edad: inWorld("pcAge").value, personalidad: pcPersona, criatura: inWorld("pcCreature").value };
+               edad: inWorld("pcAge").value, personalidad: pcPersona, criatura: pcCreatureValue() };
   if (lastWorld) {
     await api("PUT", "/conversations/" + currentId + "/protagonist", pc);
     await savePlayerSheet();

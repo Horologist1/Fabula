@@ -26,7 +26,9 @@ def test_el_mundo_guarda_sus_reglas_y_el_narrador_las_recibe():
 
 
 def test_el_jugador_puede_ser_criatura():
-    assert creatures.player({"criatura": "lobos"}) == "lobos" and creatures.player({"criatura": "orco"}) == ""
+    assert creatures.player({"criatura": "lobos"}) == "lobos" and creatures.player({"criatura": "humano"}) == ""
+    # una escrita en «Otra» (Miguel, 9 dic): cuenta tal cual
+    assert creatures.player({"criatura": "un orco"}) == "un orco" and "un orco" in player_line({"nombre": "Aria", "criatura": "un orco"})
     line = player_line({"nombre": "Aria", "criatura": "vampiros"})
     assert "un vampiro" in line and "no lo saben" in line
     assert "vampiro" not in player_line({"nombre": "Aria"})
@@ -41,7 +43,9 @@ def test_el_personaje_criatura_se_guarda(tmp_path):
     assert controller.save_protagonist(conv.id, "Aria", "ella", "ladrona", "", "", "fantasmas")
     assert story.load_setup()["criatura"] == "fantasmas"
     assert controller.save_protagonist(conv.id, "Aria", "ella", "ladrona", "", "", "orco")
-    assert story.load_setup()["criatura"] == ""  # lo que no existe, humano
+    assert story.load_setup()["criatura"] == "orco"  # escrita en «Otra»: se guarda tal cual (Miguel, 9 dic)
+    assert controller.save_protagonist(conv.id, "Aria", "ella", "ladrona", "", "", "")
+    assert story.load_setup()["criatura"] == ""  # humano
 
 
 def test_el_retrato_deja_ver_la_criatura():

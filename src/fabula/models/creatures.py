@@ -131,15 +131,27 @@ SINGULAR = {"vampiros": "un vampiro", "lobos": "un hombre lobo", "zombis": "un i
             "demonios": "un demonio", "cambiaformas": "un cambiaformas"}
 
 
+OWN_IDEAS = "lo que sea en este mundo: sus poderes, sus límites y lo que la delata"  # una escrita por el jugador
+
+
+def clean(text: str) -> str:
+    """Lo que eres, tal cual se guarda: la clave de una de la lista o lo escrito en «Otra», en una línea."""
+    text = " ".join(str(text or "").split())[:60]
+    return "" if _fold(text) in ("", "humano", "humana", "otra") else text
+
+
 def player(setup: dict) -> str:
-    """La criatura que es el protagonista («criatura» en «Tu personaje»); "" si es humano."""
-    return setup.get("criatura", "") if setup.get("criatura") in CREATURES else ""
+    """La criatura que es el protagonista («criatura» en «Tu personaje»): una clave de CREATURES o lo que escribió
+    (Miguel, 9 dic: «un hueco para escribir»); "" si es humano."""
+    return clean(setup.get("criatura", ""))
 
 
 def player_rule(setup: dict) -> str:
     """Para el narrador y el creador del mundo: qué es el protagonista; "" si es humano."""
     key = player(setup)
-    return PLAYER_RULE.format(what=SINGULAR[key], ideas=CREATURES[key][2]) if key else ""
+    if key in CREATURES:
+        return PLAYER_RULE.format(what=SINGULAR[key], ideas=CREATURES[key][2])
+    return PLAYER_RULE.format(what=key, ideas=OWN_IDEAS) if key else ""
 
 
 def look(setup: dict, text: str, key: str = "") -> str:
@@ -147,6 +159,8 @@ def look(setup: dict, text: str, key: str = "") -> str:
     ficha), la que diga; "" si no."""
     if key in CREATURES:
         return f"They are one of the {name_en(key)} of this world: {CREATURES[key][3]}, still attractive and clearly a person."
+    if key := clean(key):  # una escrita por el jugador: tal cual, que el modelo de imagen la entienda como pueda
+        return f"They are not human but {key}: one subtle detail in their look hints at it, still clearly a person."
     low = _fold(text)
     for key in wanted(setup):
         name, words, _, en = CREATURES[key]

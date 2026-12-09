@@ -262,7 +262,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         self._minor_cast(story, setup)
         setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
                   "personalidad": persona.clean(personality),
-                  "criatura": creature if creature in creatures.CREATURES else ""}  # o humano (Miguel, 9 dic)
+                  "criatura": creatures.clean(creature)}  # o humano; también una escrita (Miguel, 9 dic)
         story.save_setup(setup)
         self.store.rename(conversation_id, self._title(setup))
         self.plan_spine(conversation_id)  # el esqueleto (spine.py); si luego cambian tus frases, se rehace
