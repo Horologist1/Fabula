@@ -225,7 +225,7 @@ function showAges() {
   block("genre", ["Romance"]);
   showIntensity();
   limitGenres();
-  // en «Tu personaje» la edad no se cambia (Miguel, 7 dic): sale la del formulario, bloqueada
+  // en «Tu personaje» la edad se cambia sin otro mundo entre edades adultas (Miguel, 9 dic): ver showPcAge
 }
 $("age").addEventListener("change", showAges);
 // La tirada de tu historia, al final del formulario, justo antes de «Crear mundo»: 3, 5 o 10 cartas según la duración,
@@ -608,12 +608,15 @@ storyForm.addEventListener("submit", async (e) => {
   // (trama, ambientación, tono, tirada…) pide un mundo nuevo, y se pregunta antes de perder el actual
   if (lastWorld && currentId !== null) {
     const changed = Object.keys(setup).filter((k) => JSON.stringify(setup[k]) !== JSON.stringify(lastSetup[k]));
-    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k));
+    // la edad, sin otro mundo salvo que pases de menor a adulto o al revés (Miguel, 9 dic)
+    const ageSoft = (setup.edad === MINOR_AGE) === (lastSetup.edad === MINOR_AGE);
+    const worldChanges = changed.filter((k) => !SOFT_SETTINGS.includes(k) && !(k === "edad" && ageSoft));
     if (!worldChanges.length) {
       if (changed.length) {
         try { await api("PUT", "/conversations/" + currentId + "/ajustes", setup); }
         catch (err) { return alert("No se pudieron guardar los cambios (" + err.message + ")."); }
         lastSetup = setup;
+        if (changed.includes("edad")) inWorld("pcAge").value = setup.edad;
         portraitsOn = $("portraits").checked && imagesReady;
         if (changed.includes("imagenes")) {
           paintPortraits();
@@ -1232,6 +1235,7 @@ function applyWorld(result) {
       result.mundo.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion)), result.historia));
     else inWorld("worldText").innerHTML = render(result.world || ("*" + result.error + "*"));
     if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;  // la edad del formulario manda en «Tu personaje»
+    showPcAge();
     showPcCreatures();
     if (result.world) {
       lastSpread = result.tirada || [];
@@ -1288,6 +1292,8 @@ function showPhase(next) {
     // sin «Con retratos», avisa de por qué no hay «Pintar mi retrato» (Miguel, 7 dic); sin motor de imágenes, no hay enlace
     inWorld("pcPortraitOff").hidden = paints;
     inWorld("pcPortraitTurnOn").hidden = !imagesReady;
+    if (lastSetup.edad) inWorld("pcAge").value = lastSetup.edad;
+    showPcAge();
     inWorld("pcName").focus();
   }
   if (next === "resumen") paintBeforeStart();
@@ -1488,6 +1494,23 @@ function playerSoFar() {
   inWorld("pcStep").querySelectorAll("[data-definer]").forEach((i) => { if (i.value.trim()) pc[i.dataset.definer] = i.value.trim(); });
   return pc;
 }
+
+// La edad en «Tu personaje» (Miguel, 9 dic): de adulto, se cambia aquí y el mundo se queda (solo se mueven las edades
+// de los rostros); pasar a menor o dejar de serlo pide otro mundo, y eso se dice junto a la opción
+const MINOR_AGE = "14 a 17 años";
+function showPcAge() {
+  const box = inWorld("pcAge"), note = inWorld("pcAgeNote"), minor = (lastSetup.edad || box.value) === MINOR_AGE;
+  box.disabled = minor;
+  [...box.options].forEach((o) => { o.disabled = !minor && o.value === MINOR_AGE; });
+  note.hidden = false;
+  note.textContent = minor
+    ? "Con 14 a 17 años, el mundo está hecho para un menor: para cambiar la edad, vuelve a «Tu historia» (se crea otro mundo)."
+    : "Puedes cambiarla sin otro mundo. Para tener 14 a 17 años, vuelve a «Tu historia» (se crea otro mundo).";
+}
+inWorld("pcAge").addEventListener("change", () => {
+  lastSetup.edad = inWorld("pcAge").value;  // que no vuelva la del formulario
+  if ($("age")) $("age").value = lastSetup.edad;
+});
 
 async function savePlayer() {  // nombre, pronombres y cómo es; y la ficha si hay mundo
   const pc = { nombre: inWorld("pcName").value.trim(), pronombres: inWorld("pcPron").value, quien: inWorld("pcWho").value.trim(),

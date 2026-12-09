@@ -2212,3 +2212,18 @@ def test_quien_eres_no_es_solo_oficio_y_las_frases_siguen_el_tono():
     assert "tono oscuro" in dark and dark.count("inventa otras") == 3
     assert any(i in dark for i in DEFINER_TONES["oscuro"]["pesa"])
     assert "tono" not in definer_seeds({"registro": "neutro"}, ["pesa"], random.Random(1))
+
+
+def test_cambiar_tu_edad_adulta_no_rehace_el_mundo():
+    """Miguel, 9 dic: cambiar la edad solo mueve lo que depende de ella (las franjas de los rostros)."""
+    from fabula.controllers.chat import ChatController
+    setup = {"edad": "25 a 30 años", "mundo": {"nombre": "X"},
+             "edades_rostros": {"rostro_acecho": "25 a 30 años", "rostro_cambia": "40 a 50 años", "rostro_aprovecha": "20 a 25 años"}}
+    new = ChatController._set_age(setup, "35 a 40 años")
+    assert new["mundo"] is setup["mundo"] and new["edad"] == "35 a 40 años"
+    assert new["edades_rostros"] == {"rostro_acecho": "35 a 40 años", "rostro_cambia": "60 a 70 años",
+                                     "rostro_aprovecha": "30 a 35 años"}
+    assert ChatController._set_age(setup, "14 a 17 años") == setup  # a menor: pide otro mundo
+    low = ChatController._set_age(setup, "18 a 20 años")["edades_rostros"]
+    assert "14 a 17 años" not in low.values()  # los rostros nunca bajan de adultos
+

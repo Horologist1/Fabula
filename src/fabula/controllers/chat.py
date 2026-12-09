@@ -30,7 +30,7 @@ from fabula.controllers.painting import PROTAGONIST_FILE, Painting
 from fabula.controllers.trials import Trials
 from fabula.controllers.turn_prompt import (ALSO_TELL, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
                                             TurnPrompt, is_roleplay)
-from fabula.models.world import (can_die, player_line, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
+from fabula.models.world import (can_die, player_line, world_card, face_ages, shift_face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, spread_positions, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
 
 
@@ -158,8 +158,22 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         current = story.load_setup()
         if not current or not current.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        story.save_setup(minor_safe(current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}))
+        new = current | {k: setup[k] for k in self.SOFT_SETTINGS if k in setup}
+        if setup.get("edad"):  # tu edad, sin otro mundo si no pasas de menor a adulto o al revés (_set_age)
+            new = self._set_age(new, setup["edad"])
+        story.save_setup(minor_safe(new))
         return True
+
+    @staticmethod
+    def _set_age(setup: dict, age: str) -> dict:
+        """Tu edad nueva sin rehacer el mundo (Miguel, 9 dic): solo cambia lo que depende de ella, las franjas de los
+        rostros (world.shift_face_ages); tu retrato se repinta solo (su marca lleva la edad). Si pasa de menor a adulto
+        o al revés, no se cambia: el mundo se hizo para uno u otro y eso pide otro mundo."""
+        age = " ".join(str(age).split())
+        if not age or age == setup.get("edad") or is_minor({"edad": age}) != is_minor(setup):
+            return setup
+        faces = shift_face_ages(setup.get("edades_rostros") or {}, setup.get("edad", ""), age)
+        return setup | {"edad": age} | ({"edades_rostros": faces} if faces else {})
 
     VOICE_DEFAULTS = {"narrador": "clásico", "prosa": "equilibrada", "intensidad": "media", "ritmo": "equilibrado"}
 
@@ -187,10 +201,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
-        age = " ".join(age.split())
-        if is_minor({"edad": age}) != is_minor(setup):  # el mundo ya se creó para un adulto o para un menor
-            age = setup.get("edad", "")
-        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()), "edad": age,
+        setup = self._set_age(setup, age)  # solo entre edades adultas (o menores): el mundo no cambia
+        setup |= {"nombre": " ".join(name.split()), "pronombres": pronouns, "quien": " ".join(who.split()),
                   "personalidad": persona.clean(personality),
                   "criatura": creature if creature in creatures.CREATURES else ""}  # o humano (Miguel, 9 dic)
         story.save_setup(setup)

@@ -819,6 +819,17 @@ def face_ages(setup: dict, rng) -> dict[str, str]:
     return ages
 
 
+def shift_face_ages(faces: dict[str, str], old: str, new: str) -> dict[str, str]:
+    """Cambias tu edad sin otro mundo (Miguel, 9 dic: «que solo cambie lo que depende de la edad»): cada rostro se
+    mueve tantas franjas como tú, sin bajar de adulto; así quien era de tu edad (el interés romántico) lo sigue siendo
+    y el mentor sigue siendo mayor. Sin franjas, igual que estaba."""
+    if old not in AGE_BANDS or new not in AGE_BANDS or not faces:
+        return dict(faces or {})
+    delta = AGE_BANDS.index(new) - AGE_BANDS.index(old)
+    return {k: AGE_BANDS[max(1, min(len(AGE_BANDS) - 1, AGE_BANDS.index(v) + delta))] if v in AGE_BANDS else v
+            for k, v in faces.items()}
+
+
 def romance_keys(setup: dict) -> list[str]:
     """Los rostros que pueden ser el interés romántico: los de la franja del protagonista (todos si no hay franjas)."""
     faces = setup.get("edades_rostros") or {}
