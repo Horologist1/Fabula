@@ -18,6 +18,8 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
   - Funciones: `draw()`, `profile()`, `voice()`, `narrator_line()`
 - `src/fabula/models/characters.py`: Fichas de personajes: un .md por personaje, legible y editable a mano.
   - Clases: `Character`, `CharacterBook`
+- `src/fabula/models/condense.py`: Ideas largas en el formulario (Miguel, 9 dic: «¿hay máximo en "De qué va tu historia"? por si alguien pega un prompt hecho en otro sitio»).
+  - Funciones: `full()`, `cut()`, `long_fields()`, `apply()`
 - `src/fabula/models/consequences.py`: Consecuencias: las marcas que dejan los fallos y los precios (PLAN.md, apartado 5). Python las lleva; la IA las cuenta.
   - Funciones: `severity()`, `lasts()`, `empty()`, `add()`, `heal()`, `label()`
 - `src/fabula/models/conversation.py`
@@ -25,7 +27,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 - `src/fabula/models/conversation_store.py`: Guarda las conversaciones en un archivo SQLite (sqlite3 viene con Python).
   - Clases: `ConversationStore`
 - `src/fabula/models/creatures.py`: Criaturas (Miguel, 8 dic): vampiros, hombres lobo, zombis… como tercer grupo de «lo que quieres sí o sí», junto a personajes y giros. Se combinan con cualquier trama y ambientación (romance con vampiros,…
-  - Funciones: `wanted()`, `rule()`, `line()`, `player()`, `player_rule()`, `look()`
+  - Funciones: `allowed()`, `limit()`, `other_peoples()`, `wanted()`, `rule()`, `line()`
 - `src/fabula/models/decisions.py`: Las decisiones del protagonista: lo que elige con un coste (perdonar, traicionar, prometer, elegir bando, mentir, sacrificar algo) no se queda en ese turno. Vuelve unos turnos después, a favor o en contra según una…
   - Funciones: `add()`, `due()`, `narrator_line()`, `reveal_line()`, `story_line()`, `panel()`
 - `src/fabula/models/elements.py`: Los elementos de la historia: piezas sueltas (un mentor, una traición, una cuenta atrás…) que se reparten por los pasos de la aventura, cada una con su carta de Visión. Así cada partida se siente distinta aunque la…
@@ -155,331 +157,337 @@ flowchart LR
     n2["arcs.py"]
     n3["cast.py"]
     n4["characters.py"]
-    n5["consequences.py"]
-    n6["conversation.py"]
-    n7["conversation#95;store.py"]
-    n8["creatures.py"]
-    n9["decisions.py"]
-    n10["elements.py"]
-    n11["facts.py"]
-    n12["feedback.py"]
-    n13["feelings.py"]
-    n14["files.py"]
-    n15["ideas.py"]
-    n16["layers.py"]
-    n17["llm#95;client.py"]
-    n18["memory.py"]
-    n19["model#95;catalog.py"]
-    n20["narrator#95;prompt.py"]
-    n21["offscreen.py"]
-    n22["omens.py"]
-    n23["persona.py"]
-    n24["plot#95;types.py"]
-    n25["plot#95;types#95;more.py"]
-    n26["plots.py"]
-    n27["plots#95;more.py"]
-    n28["portraits.py"]
-    n29["premise.py"]
-    n30["presets.py"]
-    n31["relics.py"]
-    n32["repeats.py"]
-    n33["review.py"]
-    n34["revise.py"]
-    n35["romance.py"]
-    n36["rumors.py"]
-    n37["settings.py"]
-    n38["share.py"]
-    n39["spine.py"]
-    n40["starts.py"]
-    n41["steps.py"]
-    n42["story.py"]
-    n43["suitors.py"]
-    n44["tarot.py"]
-    n45["thoughts.py"]
-    n46["threads.py"]
-    n47["tidy.py"]
-    n48["trial.py"]
-    n49["usage.py"]
-    n50["used#95;names.py"]
-    n51["world.py"]
+    n5["condense.py"]
+    n6["consequences.py"]
+    n7["conversation.py"]
+    n8["conversation#95;store.py"]
+    n9["creatures.py"]
+    n10["decisions.py"]
+    n11["elements.py"]
+    n12["facts.py"]
+    n13["feedback.py"]
+    n14["feelings.py"]
+    n15["files.py"]
+    n16["ideas.py"]
+    n17["layers.py"]
+    n18["llm#95;client.py"]
+    n19["memory.py"]
+    n20["model#95;catalog.py"]
+    n21["narrator#95;prompt.py"]
+    n22["offscreen.py"]
+    n23["omens.py"]
+    n24["persona.py"]
+    n25["plot#95;types.py"]
+    n26["plot#95;types#95;more.py"]
+    n27["plots.py"]
+    n28["plots#95;more.py"]
+    n29["portraits.py"]
+    n30["premise.py"]
+    n31["presets.py"]
+    n32["relics.py"]
+    n33["repeats.py"]
+    n34["review.py"]
+    n35["revise.py"]
+    n36["romance.py"]
+    n37["rumors.py"]
+    n38["settings.py"]
+    n39["share.py"]
+    n40["spine.py"]
+    n41["starts.py"]
+    n42["steps.py"]
+    n43["story.py"]
+    n44["suitors.py"]
+    n45["tarot.py"]
+    n46["thoughts.py"]
+    n47["threads.py"]
+    n48["tidy.py"]
+    n49["trial.py"]
+    n50["usage.py"]
+    n51["used#95;names.py"]
+    n52["world.py"]
   end
   subgraph Controlador
-    n52["adventure.py"]
-    n53["ai#95;model.py"]
-    n54["chat.py"]
-    n55["painting.py"]
-    n56["trials.py"]
-    n57["turn#95;prompt.py"]
+    n53["adventure.py"]
+    n54["ai#95;model.py"]
+    n55["chat.py"]
+    n56["painting.py"]
+    n57["trials.py"]
+    n58["turn#95;prompt.py"]
   end
   subgraph Vista
-    n58["web.py"]
+    n59["web.py"]
   end
   subgraph Otros
-    n59["#95;#95;main#95;#95;.py"]
-    n60["bench.py"]
-    n61["config.py"]
-    n62["image#95;setup.py"]
-    n63["ollama#95;setup.py"]
-    n64["playtest.py"]
+    n60["#95;#95;main#95;#95;.py"]
+    n61["bench.py"]
+    n62["config.py"]
+    n63["image#95;setup.py"]
+    n64["ollama#95;setup.py"]
+    n65["playtest.py"]
   end
-  n0 --> n6
-  n0 --> n13
-  n0 --> n20
-  n0 --> n31
-  n0 --> n45
-  n0 --> n51
-  n1 --> n6
+  n0 --> n7
+  n0 --> n14
+  n0 --> n21
+  n0 --> n32
+  n0 --> n46
+  n0 --> n52
+  n1 --> n7
   n2 --> n4
-  n3 --> n44
-  n4 --> n14
+  n3 --> n45
+  n4 --> n15
   n4 --> n3
-  n7 --> n6
-  n9 --> n44
-  n10 --> n44
-  n10 --> n22
-  n11 --> n6
-  n11 --> n20
-  n17 --> n16
-  n17 --> n6
-  n18 --> n14
-  n21 --> n44
-  n22 --> n44
-  n22 --> n10
-  n23 --> n44
-  n24 --> n25
-  n26 --> n10
-  n26 --> n24
-  n26 --> n27
-  n26 --> n35
-  n26 --> n6
-  n26 --> n44
-  n28 --> n4
-  n28 --> n8
-  n28 --> n51
-  n28 --> n6
-  n28 --> n1
-  n29 --> n6
-  n29 --> n20
-  n29 --> n10
-  n29 --> n22
-  n29 --> n26
-  n29 --> n35
-  n29 --> n40
-  n29 --> n44
-  n29 --> n51
-  n29 --> n8
-  n30 --> n14
-  n31 --> n11
-  n31 --> n51
-  n33 --> n6
-  n33 --> n20
-  n34 --> n6
-  n34 --> n20
-  n35 --> n24
-  n36 --> n46
-  n36 --> n6
-  n36 --> n20
-  n36 --> n18
-  n36 --> n4
-  n37 --> n14
-  n39 --> n6
-  n39 --> n20
-  n39 --> n14
-  n39 --> n51
-  n40 --> n14
-  n41 --> n6
-  n41 --> n26
-  n41 --> n35
-  n41 --> n40
-  n41 --> n20
-  n41 --> n51
-  n42 --> n4
-  n42 --> n14
-  n43 --> n13
-  n43 --> n51
-  n45 --> n4
-  n46 --> n14
-  n46 --> n18
-  n47 --> n6
-  n47 --> n20
-  n47 --> n18
-  n47 --> n33
-  n48 --> n11
-  n48 --> n31
-  n48 --> n6
-  n48 --> n20
-  n48 --> n44
-  n48 --> n51
-  n49 --> n14
-  n50 --> n14
-  n51 --> n6
-  n51 --> n13
-  n51 --> n8
-  n51 --> n10
-  n51 --> n23
-  n51 --> n22
-  n51 --> n26
-  n51 --> n35
-  n51 --> n36
-  n51 --> n40
-  n51 --> n29
-  n51 --> n20
-  n51 --> n44
+  n5 --> n7
+  n5 --> n21
+  n8 --> n7
+  n10 --> n45
+  n11 --> n45
+  n11 --> n23
+  n12 --> n7
+  n12 --> n21
+  n18 --> n17
+  n18 --> n7
+  n19 --> n15
+  n22 --> n45
+  n23 --> n45
+  n23 --> n11
+  n24 --> n45
+  n25 --> n26
+  n27 --> n11
+  n27 --> n25
+  n27 --> n28
+  n27 --> n36
+  n27 --> n7
+  n27 --> n45
+  n29 --> n4
+  n29 --> n9
+  n29 --> n52
+  n29 --> n7
+  n29 --> n1
+  n30 --> n7
+  n30 --> n21
+  n30 --> n11
+  n30 --> n23
+  n30 --> n27
+  n30 --> n36
+  n30 --> n41
+  n30 --> n45
+  n30 --> n52
+  n30 --> n5
+  n30 --> n9
+  n31 --> n15
+  n32 --> n12
+  n32 --> n52
+  n34 --> n7
+  n34 --> n21
+  n35 --> n7
+  n35 --> n21
+  n36 --> n25
+  n37 --> n47
+  n37 --> n7
+  n37 --> n21
+  n37 --> n19
+  n37 --> n4
+  n38 --> n15
+  n40 --> n7
+  n40 --> n21
+  n40 --> n15
+  n40 --> n52
+  n41 --> n15
+  n42 --> n7
+  n42 --> n27
+  n42 --> n36
+  n42 --> n41
+  n42 --> n21
+  n42 --> n52
+  n43 --> n4
+  n43 --> n15
+  n44 --> n14
+  n44 --> n52
+  n46 --> n4
+  n47 --> n15
+  n47 --> n19
+  n48 --> n7
+  n48 --> n21
+  n48 --> n19
+  n48 --> n34
+  n49 --> n12
+  n49 --> n32
+  n49 --> n7
+  n49 --> n21
+  n49 --> n45
+  n49 --> n52
+  n50 --> n15
   n51 --> n15
-  n52 --> n4
-  n52 --> n13
-  n52 --> n42
-  n52 --> n44
-  n52 --> n5
-  n52 --> n2
+  n52 --> n7
+  n52 --> n14
   n52 --> n9
-  n52 --> n10
-  n52 --> n18
-  n52 --> n21
-  n52 --> n22
-  n52 --> n26
-  n52 --> n46
+  n52 --> n11
   n52 --> n24
-  n52 --> n33
-  n52 --> n35
+  n52 --> n23
+  n52 --> n27
   n52 --> n36
-  n52 --> n39
-  n52 --> n40
-  n52 --> n47
-  n52 --> n57
-  n52 --> n51
+  n52 --> n37
   n52 --> n41
-  n53 --> n1
+  n52 --> n30
+  n52 --> n21
+  n52 --> n45
+  n52 --> n16
+  n53 --> n4
+  n53 --> n14
+  n53 --> n43
+  n53 --> n45
   n53 --> n6
-  n53 --> n17
+  n53 --> n2
+  n53 --> n10
+  n53 --> n11
   n53 --> n19
+  n53 --> n22
+  n53 --> n23
+  n53 --> n27
+  n53 --> n47
+  n53 --> n25
+  n53 --> n34
+  n53 --> n36
   n53 --> n37
-  n54 --> n0
-  n54 --> n4
-  n54 --> n6
-  n54 --> n20
-  n54 --> n8
-  n54 --> n16
-  n54 --> n36
-  n54 --> n13
+  n53 --> n40
+  n53 --> n41
+  n53 --> n48
+  n53 --> n58
+  n53 --> n52
+  n53 --> n42
+  n54 --> n1
   n54 --> n7
-  n54 --> n17
-  n54 --> n42
-  n54 --> n44
-  n54 --> n11
-  n54 --> n32
-  n54 --> n34
-  n54 --> n15
-  n54 --> n5
-  n54 --> n2
-  n54 --> n3
-  n54 --> n9
-  n54 --> n10
   n54 --> n18
-  n54 --> n21
-  n54 --> n22
-  n54 --> n23
-  n54 --> n26
-  n54 --> n46
-  n54 --> n24
-  n54 --> n31
-  n54 --> n45
-  n54 --> n35
-  n54 --> n39
-  n54 --> n40
-  n54 --> n43
-  n54 --> n49
-  n54 --> n47
-  n54 --> n50
-  n54 --> n52
-  n54 --> n55
-  n54 --> n56
-  n54 --> n57
-  n54 --> n51
-  n54 --> n41
+  n54 --> n20
+  n54 --> n38
+  n55 --> n0
   n55 --> n4
-  n55 --> n42
+  n55 --> n7
+  n55 --> n21
+  n55 --> n5
+  n55 --> n9
+  n55 --> n17
+  n55 --> n37
+  n55 --> n14
+  n55 --> n8
+  n55 --> n18
+  n55 --> n43
+  n55 --> n45
+  n55 --> n12
+  n55 --> n33
+  n55 --> n35
+  n55 --> n16
+  n55 --> n6
+  n55 --> n2
+  n55 --> n3
+  n55 --> n10
+  n55 --> n11
+  n55 --> n19
+  n55 --> n22
   n55 --> n23
-  n55 --> n28
+  n55 --> n24
+  n55 --> n27
+  n55 --> n47
+  n55 --> n25
+  n55 --> n32
+  n55 --> n46
+  n55 --> n36
+  n55 --> n40
+  n55 --> n41
+  n55 --> n44
+  n55 --> n50
+  n55 --> n48
   n55 --> n51
-  n56 --> n6
-  n56 --> n42
-  n56 --> n44
-  n56 --> n48
-  n56 --> n11
-  n56 --> n5
-  n56 --> n21
-  n56 --> n31
-  n56 --> n57
-  n56 --> n51
-  n57 --> n4
-  n57 --> n6
-  n57 --> n13
-  n57 --> n42
-  n57 --> n44
-  n57 --> n48
-  n57 --> n5
-  n57 --> n2
-  n57 --> n3
-  n57 --> n9
-  n57 --> n10
-  n57 --> n11
-  n57 --> n18
-  n57 --> n21
-  n57 --> n23
-  n57 --> n26
-  n57 --> n31
-  n57 --> n46
-  n57 --> n20
-  n57 --> n16
-  n57 --> n32
-  n57 --> n15
-  n57 --> n51
-  n57 --> n41
-  n57 --> n35
-  n57 --> n36
-  n57 --> n39
+  n55 --> n53
+  n55 --> n56
+  n55 --> n57
+  n55 --> n58
+  n55 --> n52
+  n55 --> n42
+  n56 --> n4
+  n56 --> n43
+  n56 --> n24
+  n56 --> n29
+  n56 --> n52
+  n57 --> n7
   n57 --> n43
+  n57 --> n45
+  n57 --> n49
+  n57 --> n12
+  n57 --> n6
   n57 --> n22
-  n58 --> n61
-  n58 --> n54
-  n58 --> n53
-  n58 --> n37
-  n58 --> n12
-  n58 --> n63
-  n58 --> n62
+  n57 --> n32
+  n57 --> n58
+  n57 --> n52
+  n58 --> n4
   n58 --> n7
-  n58 --> n1
-  n58 --> n17
-  n58 --> n19
-  n58 --> n8
+  n58 --> n14
+  n58 --> n43
+  n58 --> n45
+  n58 --> n49
+  n58 --> n6
+  n58 --> n2
+  n58 --> n3
   n58 --> n10
-  n58 --> n23
-  n58 --> n38
+  n58 --> n11
+  n58 --> n12
+  n58 --> n19
+  n58 --> n22
+  n58 --> n24
+  n58 --> n27
+  n58 --> n32
+  n58 --> n47
+  n58 --> n21
+  n58 --> n17
+  n58 --> n33
+  n58 --> n16
+  n58 --> n52
+  n58 --> n42
+  n58 --> n36
+  n58 --> n37
+  n58 --> n40
   n58 --> n44
-  n58 --> n20
-  n58 --> n28
-  n58 --> n30
-  n58 --> n51
-  n59 --> n61
+  n58 --> n23
+  n59 --> n62
+  n59 --> n55
+  n59 --> n54
+  n59 --> n38
+  n59 --> n5
+  n59 --> n13
+  n59 --> n64
   n59 --> n63
-  n59 --> n17
-  n59 --> n37
-  n59 --> n58
-  n60 --> n61
+  n59 --> n8
+  n59 --> n1
+  n59 --> n18
+  n59 --> n20
+  n59 --> n9
+  n59 --> n11
+  n59 --> n24
+  n59 --> n39
+  n59 --> n45
+  n59 --> n21
+  n59 --> n29
+  n59 --> n31
+  n59 --> n52
+  n60 --> n62
   n60 --> n64
-  n60 --> n6
-  n60 --> n12
-  n60 --> n58
-  n62 --> n61
-  n62 --> n28
-  n64 --> n61
-  n64 --> n63
-  n64 --> n23
-  n64 --> n32
-  n64 --> n6
-  n64 --> n58
-  n64 --> n53
+  n60 --> n18
+  n60 --> n38
+  n60 --> n59
+  n61 --> n62
+  n61 --> n65
+  n61 --> n7
+  n61 --> n13
+  n61 --> n59
+  n63 --> n62
+  n63 --> n29
+  n65 --> n62
+  n65 --> n64
+  n65 --> n24
+  n65 --> n33
+  n65 --> n7
+  n65 --> n59
+  n65 --> n54
 ```
 
 ## Reglas de arquitectura
