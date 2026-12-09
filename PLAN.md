@@ -53,11 +53,15 @@ Cada apartado indica su estado:
 
 ⚠️ **Obsoleto (6 dic):** ya no hay tirada aparte para el mundo, ni la tabla de 9 posiciones de abajo. El mundo sale de **tu tirada** del formulario, según la duración: corta, tres cartas (Pasado, Presente, Futuro); media, la cruz (5); larga, la cruz celta (10) (`omens.SPREADS`). Cada carta es una mini-misión y la que abre cada acto trae un elemento (`elements.py`). La tirada es obligatoria.
 
-🆕 **Nueva estructura (9 dic):** los huecos se llaman por la pieza de historia que crean (⚠️ **Obsoleto** en los nombres de la corta y la media: corta: El detonante, El obstáculo, Lo que está en juego; media: El aliado, El antagonista, La llave, El precio, El corazón; los sustituyen las tiradas anidadas, abajo; larga: El detonante, El antagonista, El secreto, La herida, La promesa, La amenaza, Tu carga, Tu gente, La tentación, El desenlace). **Cada carta** se convierte en un elemento de esta historia (persona, lugar, objeto, suceso o dilema) que inventa la IA al crear el mundo (`world.cards_block`, `mundo["elementos"]`); del derecho va a favor, invertida en contra. La carta N debuta en la misión N, el esqueleto escribe una línea por misión (`spine.py`, «plan»), el juego empuja los que no han salido (`elements.pending`) y los destapa cuando el relato los saca. El clímax vuelve a leer la última carta. La lista fija (mentor, rival…) queda solo para lo que marca el jugador. El modo libre aún no usa elementos.
+🆕 **Nueva estructura (9 dic):** los huecos se llaman por la pieza de historia que crean (⚠️ **Obsoleto** en los nombres de la corta y la media: corta: El detonante, El obstáculo, Lo que está en juego; media: El aliado, El antagonista, La llave, El precio, El corazón; los sustituyen las tiradas anidadas, abajo; larga: El detonante, El antagonista, El secreto, La herida, La promesa, La amenaza, Tu carga, Tu gente, La tentación, El desenlace). **Cada carta** se convierte en un elemento de esta historia (persona, lugar, objeto, suceso o dilema) que inventa la IA al crear el mundo (`world.cards_block`, `mundo["elementos"]`); del derecho va a favor, invertida en contra. La carta N debuta en la misión N, el esqueleto escribe una línea por misión (`spine.py`, «plan»), el juego empuja los que no han salido (`elements.pending`) y los destapa cuando el relato los saca. El clímax vuelve a leer la última carta. La lista fija (mentor, rival…) queda solo para lo que marca el jugador (⚠️ **Obsoleto (9 dic):** ya no se marcan elementos; solo se escribe «Un elemento tuyo», y lo demás lo trae la tirada). El modo libre aún no usa elementos.
 
 🆕 9 dic **Tiradas anidadas** (`omens.NESTED`): la corta y la media son trozos de la larga, con los mismos nombres y en el mismo orden, para que una carta signifique lo mismo en cualquier duración. Corta: El detonante, El antagonista, El desenlace. Media: El detonante, El antagonista, El secreto, La promesa, El desenlace. La orientación **matiza** el hueco en vez de darle la vuelta (`omens.SLOT_SIDES`: «El antagonista» del derecho es un rival con un punto débil, no un aliado).
 
 🆕 9 dic **Arranque y prólogo:** el tipo de arranque se sortea con peso según la trama, la ambientación, los elementos marcados y la primera carta (`starts.py`); «Despiertas sin saber dónde» solo sale donde encaja. El prólogo juega la carta 1 (el detonante) y cuenta de dónde partes, qué hacías y por qué estás ahí (`arranque.partida`); el clímax responde al arranque.
+
+🆕 9 dic **Tu personaje antes que el mundo:** Tu historia → Tu personaje → Tu mundo → Antes de empezar. Al salir del formulario, una llamada corta (`premise.base`) da la idea central, el nombre del mundo y su estilo de nombres, sin nada del protagonista; se ven arriba de «Tu personaje» («Otra idea» la repite) y los nombres sugeridos ya suenan a ese mundo. Después el mundo se crea **con** tu personaje (edad, cómo es, quién eres, tu pasado), así que ya no te inventa un oficio ni un pasado, ni propone frases ni aptitudes. Los repasos del mundo (idea central, lo pedido, interés romántico) también lo ven. ⚠️ **Obsoleto:** el orden anterior (Tu mundo antes que Tu personaje).
+
+🆕 9 dic **Criaturas sin control propio:** la fantasía decide cuántas hay (en todos sus niveles) y las que nombras en tu idea, en «¿Qué más quieres ver?» o en tu elemento salen sí o sí. ⚠️ **Obsoleto:** la casilla «Criaturas sobrenaturales» con «Todas» y «¿Cuáles?».
 
 🆕 8 dic **El mundo sigue la idea central** (`premise.check`) y la cuenta en «De qué va tu historia». Los nombres de lugar varían (formas sorteadas, palabras gastadas prohibidas) y los de la gente salen de la ambientación.
 
@@ -95,7 +99,7 @@ Cada apartado indica su estado:
 | ♥ Copas | **Empatía** | Carisma, persuasión, entender a la gente |
 | ♦ Oros | **Saber** | Conocimientos prácticos, oficio |
 
-- ✅ **Reparto:** 4 puntos (0 a 3 en cada una). Lo propone la IA según tu personaje y lo cambias en la vista previa.
+- ✅ **Reparto:** 4 puntos (0 a 3 en cada una). Lo propone la IA según tu personaje y lo cambias en la vista previa. ⚠️ **Obsoleto (9 dic):** el mundo ya no propone aptitudes; los repartes tú en «Tu personaje», antes de crear el mundo.
 - ✅ **Especialidad:** cada aptitud tiene una descripción opcional que escribes tú («Vigor: sobre todo con las manos, forzar cerraduras»). Da color y el árbitro la tiene en cuenta.
 - ~~Nombres según la historia~~: se probó, pero Gemma mezclaba los palos y los nombres eran confusos.
 
@@ -112,9 +116,10 @@ Cada apartado indica su estado:
 
 - ✅ **Aspecto físico:** un campo corto y opcional, solo descriptivo, para que el narrador pueda aludir a él («Pelo rapado y una cicatriz en la ceja»). No tiene efecto en las mecánicas.
 - ✅ **Todo es opcional:** si dejas los Definidores vacíos, los propone la IA a partir del tipo de historia; el aspecto, si lo dejas vacío, no se inventa.
-- 🆕 9 dic Quién eres / Tu pasado / Qué quieres salen **vacíos por defecto**, con la propuesta en gris: lo que dejas vacío se queda vacío.
-- 🆕 9 dic **Edad editable** sin rehacer el mundo: los rostros se mueven contigo de franja y tu retrato se repinta. De 14 a 17 años, **romance inocente** y solo con alguien de su edad (nada sexual, ningún adulto); al cruzar los 18, tu interés romántico pasa contigo a la franja nueva.
-- 🆕 8 dic **Qué eres** (plegado, «¿No eres humano?»): puedes ser una criatura (`models/creatures.py`); el narrador lo sabe y los demás no, salvo que se lo cuentes.
+- 🆕 9 dic Quién eres / Tu pasado / Qué quieres (⚠️ **Obsoleto:** «Qué quieres» ya no va aparte, ver arriba) salen **vacíos por defecto**, con la propuesta en gris: lo que dejas vacío se queda vacío.
+- 🆕 9 dic **Edad editable** sin rehacer el mundo: los rostros se mueven contigo de franja y tu retrato se repinta. ⚠️ **Obsoleto (9 dic, noche):** con el personaje antes que el mundo, cambiar la edad, cómo es o tus frases con el mundo ya hecho pide crear otro (se confirma); el nombre, la carta, el aspecto y los puntos se cambian sin rehacerlo. De 14 a 17 años, **romance inocente** y solo con alguien de su edad (nada sexual, ningún adulto); al cruzar los 18, tu interés romántico pasa contigo a la franja nueva.
+- 🆕 8 dic **Qué eres** (plegado, «¿No eres humano?»): puedes ser una criatura (`models/creatures.py`); el narrador lo sabe y los demás no, salvo que se lo cuentes. ⚠️ **Obsoleto (9 dic):** fuera «¿No eres humano?»; qué es tu personaje se escribe en «Cómo es tu personaje».
+- 🆕 9 dic **Descripción llana:** «Proponer descripción» solo mira la ambientación, la idea del mundo, la edad y los pronombres: ropa y peinado según la ambientación, cuerpo y cara neutros, 30 palabras como mucho.
 - **Para qué sirven los Definidores:**
   - A favor: si uno encaja con lo que intentas, puedes **gastar Influencia** para tener ventaja (ver 3.4).
   - En contra: Fábula puede proponerte que uno **te complique** las cosas, sobre todo «Lo que te pesa». Si lo aceptas, recuperas Influencia (ver 3.4).
@@ -291,6 +296,9 @@ Cada fase se puede jugar por sí sola, se prueba con Gemma y se publica como ver
 - **Lazos y tensión entre personajes** (no solo hacia el protagonista). 🆕 Hecho: el esqueleto de la aventura (`spine.py`) los escribe al empezar («## Lazos»).
 - **Probar el modelo «Ligero»** (`gemma4:e4b`). 🆕 Probado el 6 dic: jugable (~16 s por turno), más abstracto que DeepSeek.
 - 🆕 **Pendiente:** probar con Gemma los cambios del 7 dic (voz propia de los personajes, revisión de diálogos). 🆕 8 dic: **Hecho** en la tanda del 8 dic; con Gemma pensando antes de narrar la nota sube de 8,1 a 8,9.
+- 🆕 9 dic **Clímax que se juega:** su objetivo es la meta final, el rival entra al tercer turno y el último turno narra un resultado que ya decide el juego (según los objetivos logrados o el reloj); «Conseguido» solo si el analista lo ve hecho.
+- 🆕 9 dic **Pensamientos enteros:** ya no se cortan a 25 palabras con «…»; el tope es de 45 y, si se pasa, se corta en frase entera.
+- 🆕 9 dic **La prosa va con el narrador** (noir directa, bardo elaborada, romántico contenida, el resto equilibrada). ⚠️ **Obsoleto:** la opción «Prosa» aparte.
 - 🆕 9 dic **Pendiente:** jugar partidas enteras con Gemma sobre lo del 9 dic (tramas con dilema y plazos, objetos clave, tiradas anidadas, arranques) y ver si las historias llegan a acabar.
 - 🆕 9 dic **Velocidad, hecho:** Gemma se carga al abrir Fábula, revisión y analista a la vez, árbitro adelantado mientras escribes, retratos en las pausas y jugada en cola mientras el analista trabaja.
 - 🆕 9 dic 💡 **Aparcado:** ambientación *solarpunk* (conflicto por dilemas, escasez y comunidades enfrentadas; se gana con ingenio y acuerdos). No se hace hasta que Miguel lo pida.

@@ -1076,3 +1076,43 @@ generada». Todas las plantillas (`plots.py`, `plots_more.py`) tienen las mismas
 - **Tests**: `tests/test_comprobaciones.py` corre las comprobaciones de los 16 módulos con `__main__`;
   `tests/fakes.py` reúne los clientes falsos; `test_cartas_pagina.py` compara `cardOutcome` (JS) con `trial.resolve`;
   `test_web_partida.py` prueba un turno por la web. `.github/workflows/tests.yml` pasa los tests en cada subida y PR.
+
+
+## Lo que cambió la noche del 9 de diciembre (resumen para ponerse al día)
+
+Lo que sustituye a algo de los resúmenes anteriores lo dice. Las partidas no se guardan entre versiones, así que ya no
+hay código para partidas o configuraciones de antes (d7c4591).
+
+### Crear la partida
+- **Tu personaje antes que el mundo** (77748da, de833b4, 9765b47): Tu historia → Tu personaje → Tu mundo → Antes de
+  empezar. `POST /base` (`ChatController.prepare_base`, `premise.base`, `base.json`) da la idea central, el nombre del
+  mundo, su estilo de nombres y «para ti», sin el protagonista; sale arriba de «Tu personaje» y «Otra idea» la repite.
+  `POST /world` crea el mundo con tu personaje (edad, cómo es, quién eres, tu pasado, pronombres): el mundo ya no te
+  inventa oficio ni pasado y no propone frases ni aptitudes (tus puntos van en `historia.md`, «Aptitudes»). Los
+  repasos del mundo (`premise.check`, lo pedido, interés romántico) y el dado de tus frases ven a tu personaje.
+  Sustituye a «Tu mundo → Tu personaje» y a «Edad: se cambia sin rehacer el mundo»: fuera `_set_age`,
+  `shift_face_ages`, `retouch_age`; cambiar edad, cómo es o tus frases con el mundo hecho pide otro (se confirma).
+  Tu retrato, pintado en «Tu personaje», sobrevive a crear el mundo.
+- **Quién eres y Tu pasado con mecánica** (c5c2247): «Qué quieres» se funde en «Tu pasado». Quién eres: el árbitro
+  dice en su misma llamada si la acción se apoya en ello (campo `oficio`) y da una carta más. Tu pasado: suceso del
+  director desde el turno 4, como mucho cada 10; si lo afrontas en los 2 turnos siguientes (campo `pasado` del
+  analista), una carta de Influencia. Sustituye a «Quién eres / Tu pasado / Qué quieres» y a «contexto, no trama».
+- **Descripción del PJ llana** (1119fce): «Proponer descripción» solo lee ambientación, matiz, idea del mundo, edad,
+  pronombres y lo escrito; ficha de 30 palabras como mucho. En «Tu personaje» y el resumen ya no salen cartas en tus
+  frases.
+- **La prosa va con el narrador** (0a20c43): fuera la opción «Prosa» del formulario, Ajustes y pruebas.
+- **Criaturas sin control propio** (4739ffa, ddddfce): fuera la casilla «Criaturas sobrenaturales», «Todas» y
+  «¿Cuáles?», y «¿No eres humano?». La fantasía nombra las criaturas en todos sus niveles y las que escribas en tu
+  idea, en «¿Qué más quieres ver?» o en tu elemento salen sí o sí (`creatures.wanted`). Qué es tu personaje se escribe
+  en «Cómo es». Sustituye a «Criaturas: tercer grupo de sí o sí».
+- **Elementos: solo los de la tirada** (669ba9d, e03eb17): fuera las casillas de personajes y giros y los modos
+  «sorpresa» y «elegir» (`elements.deal`); queda «Un elemento tuyo».
+
+### Jugar
+- **Clímax que se juega** (d28b64d, e0a1499, be3b92c): objetivo fijo (la meta final), el rival entra al tercer turno
+  y el último lo decide (pulsos «enfrenta», «climax», «decide»); «decide» trae un resultado ya escrito según el reloj o
+  los objetivos logrados, y es lo último que lee el narrador. «Conseguido» solo si el analista lo ve hecho.
+- **Lengua**: diálogos con raya, «a el», comas dobles y erratas fijas; la revisión devuelve aparte la ortografía.
+- **Pensamientos enteros** (66ba724): el analista ya no los corta a 25 palabras con «…»; tope de 45 y corte en frase
+  entera.
+- **Pasos**: solo la forma 3 (actos); sin duración, la media.
