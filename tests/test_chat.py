@@ -669,7 +669,7 @@ def test_si_gemma_repite_un_nombre_prohibido_se_le_pide_otro_y_se_sustituye_en_t
 
 
 def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
-    from fabula.models.world import fix_points
+    from fabula.models.world import definers, fix_points
     assert fix_points([3, 3, 3, 3]) == [1, 1, 1, 1] and fix_points([0, 0, 0, 0]) == [1, 1, 1, 1]
     assert fix_points([9, 0, -2, 0]) == [3, 1, 0, 0] and sum(fix_points([2, 5, 1, 0])) == 4
 
@@ -691,12 +691,18 @@ def test_ficha_del_protagonista_aptitudes_y_definidores(tmp_path):
     assert sum(a["puntos"] for a in sheet["aptitudes"]) == 4 and all(0 <= a["puntos"] <= 3 for a in sheet["aptitudes"])
     # lo que escribió el jugador manda; lo que dejó vacío lo propone la IA
     assert sheet["definidores"] == {"eres": "ladrona que huye de su gremio", "pesa": "Vendí a mi hermano", "buscas": ""}
+    # en «Tu personaje», lo tuyo (vacío por defecto) y la propuesta de la IA aparte, para enseñarla en gris
+    assert sheet["escritos"] == {"eres": "ladrona que huye de su gremio", "pesa": "", "buscas": ""}
+    assert sheet["propuestas"]["pesa"] == "Vendí a mi hermano"
+    # lo que dejas vacío al guardar se queda vacío: nadie lo inventa (Miguel, 9 dic)
+    assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "", "", ""], {"eres": "ladrona", "pesa": "", "buscas": "", "aspecto": ""})
+    assert definers(controller.story(conv.id).load_setup())["pesa"] == ""
 
     assert controller.save_player(conv.id, [0, 1, 3, 0], ["", "sobre todo con las manos", "", ""],
                                   {"eres": "ladrona", "pesa": "Vendí a mi hermano", "buscas": "Irme al sur",
                                    "aspecto": "pelo rapado"})
     setup = controller.story(conv.id).load_setup()
-    assert setup["pesa"] == "" and setup["buscas"] == "Irme al sur"  # sin tocar, sigue siendo propuesta del mundo
+    assert setup["pesa"] == "Vendí a mi hermano" and setup["buscas"] == "Irme al sur" and setup["def_mios"]
     controller.start_story(conv.id, ARIA | {"eres": "", "aspecto": ""})  # «Cambiar datos» no borra tu personaje
     assert controller.story(conv.id).load_setup()["eres"] == "ladrona"
     controller.create_world(conv.id)

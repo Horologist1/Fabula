@@ -813,12 +813,23 @@ function showPlayerSheet(sheet) {
     inWorld("worldGo").disabled = !ok;
   };
   points.forEach((p) => { p.oninput = count; });
-  const values = { ...sheet.definidores, aspecto: sheet.aspecto };
+  // tus tres frases empiezan vacías (Miguel, 9 dic): la propuesta de la IA sale en gris y un clic la usa
+  const values = { ...(sheet.escritos || sheet.definidores), aspecto: sheet.aspecto };
+  const proposed = sheet.propuestas || {};
   const defs = Object.entries({ ...DEFINERS, aspecto: "Descripción (lo que Fábula recordará de tu aspecto)" }).map(([key, title]) => {
     const label = el("label"), input = el(key === "aspecto" ? "textarea" : "input");
     if (key === "aspecto") { input.rows = 3; input.maxLength = 400; } else { input.type = "text"; input.maxLength = 200; }
     input.value = values[key] || ""; input.dataset.definer = key;
-    input.placeholder = PLAYER_HINTS[key];
+    input.placeholder = proposed[key] ? "Propuesta: " + proposed[key] : PLAYER_HINTS[key];
+    if (proposed[key]) {
+      input.title = "Haz clic para usar la propuesta, escribe la tuya o déjalo vacío";
+      input.addEventListener("click", () => {  // la primera vez, la propuesta entra seleccionada: escribir la sustituye
+        if (input.value || input.dataset.offered) return;
+        input.dataset.offered = "1";
+        input.value = proposed[key];
+        input.select();
+      });
+    }
     if (key === "aspecto") { label.append(el("span", "label", title), input); return label; }
     const die = el("button", "ghost die", "⚄");  // borra esta frase y la vuelve a sortear con una carta nueva
     die.type = "button";

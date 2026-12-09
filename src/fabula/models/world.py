@@ -1049,7 +1049,11 @@ def titles(setup: dict) -> dict[str, str]:
 
 
 def definers(setup: dict) -> dict[str, str]:
-    """Los Definidores del protagonista: los que escribió el jugador y, si dejó alguno vacío, el que propuso la IA."""
+    """Los Definidores del protagonista. Desde que el jugador guarda su ficha (setup "def_mios", Miguel, 9 dic) son
+    solo los suyos: lo que deja vacío se queda vacío y nadie lo inventa; la propuesta de la IA es solo una sugerencia
+    en gris. En partidas de antes, lo vacío sigue tomando la propuesta del mundo."""
+    if setup.get("def_mios"):
+        return {k: setup.get(k, "") for k in DEFINERS}
     world = setup.get("mundo") or {}
     return {k: setup.get(k) or world.get(f"def_{k}", "") for k in DEFINERS}
 

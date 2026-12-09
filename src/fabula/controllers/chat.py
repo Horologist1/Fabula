@@ -142,7 +142,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         story = self.story(conversation_id)
         setup = minor_safe(setup)
         before = story.load_setup() or {}  # «Cambiar datos»: lo que el jugador ya escribió de su personaje se conserva
-        kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto") if not setup.get(k) and before.get(k)}
+        kept = {k: before.get(k, "") for k in (*DEFINERS, "aspecto", "def_mios") if not setup.get(k) and before.get(k)}
         story.save_setup(setup | kept | {"mundo": None})
         story.characters.clear()  # los rostros pertenecen al mundo, que hay que crear de nuevo
         shutil.rmtree(self._portraits_dir(story), ignore_errors=True)
@@ -486,24 +486,25 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     @staticmethod
     def _player_sheet(setup: dict) -> dict:
         """Lo que el jugador puede ver y cambiar de su personaje: aptitudes, Definidores y aspecto."""
-        return {"aptitudes": aptitudes(setup.get("mundo")), "definidores": definers(setup),
+        world = setup.get("mundo") or {}
+        return {"aptitudes": aptitudes(world), "definidores": definers(setup),
+                # en «Tu personaje»: lo que escribiste (vacío por defecto) y la propuesta de la IA, en gris
+                "escritos": {k: setup.get(k, "") for k in DEFINERS},
+                "propuestas": {k: world.get(f"def_{k}", "") for k in DEFINERS},
                 "aspecto": setup.get("aspecto", "")}
 
     def save_player(self, conversation_id: int, points: list[int], notes: list[str], defs: dict[str, str]) -> bool:
         """Guarda los cambios del jugador a su ficha en la vista previa del mundo: reparto de las aptitudes
-        (se corrige si no suma 4), su descripción, el aspecto y los Definidores. Un Definidor pasa a ser del
-        jugador solo si lo ha cambiado: los que no toca siguen siendo propuesta del mundo y «Otro mundo» los renueva.
-        False si no hay mundo."""
+        (se corrige si no suma 4), su descripción, el aspecto y los Definidores. Los Definidores son ya solo los
+        del jugador (def_mios): uno vacío se queda vacío (Miguel, 9 dic). False si no hay mundo."""
         story = self.story(conversation_id)
         setup = story.load_setup()
         if not setup or not setup.get("mundo") or self.store.get(conversation_id) is None:
             return False
         setup["mundo"]["aptitudes"] = aptitude_lines(points, notes)
-        shown = definers(setup)
         for k in DEFINERS:
-            value = " ".join(defs.get(k, "").split())
-            if value != shown[k]:
-                setup[k] = value
+            setup[k] = " ".join(defs.get(k, "").split())
+        setup["def_mios"] = "sí"
         setup["aspecto"] = " ".join(defs.get("aspecto", "").split())
         story.save_setup(setup)
         # con el mundo y tu personaje ya hechos, el esqueleto de la aventura (spine.py), mientras miras el resumen

@@ -73,6 +73,7 @@ SETUP_FIELDS = {
     "eres": (PLAYER, "Lo que eres"), "pesa": (PLAYER, "Lo que te pesa"), "buscas": (PLAYER, "Lo que buscas"),
     "aspecto": (PLAYER, "Aspecto"), "personalidad": (PLAYER, "Personalidad (carta)"), "criatura": (PLAYER, "Qué eres"),
     "quien": (PLAYER, "Quién es"),  # partidas de antes de los Definidores
+    "def_mios": (PLAYER, "Frases solo tuyas"),  # «sí»: lo vacío se queda vacío (world.definers)
 }
 # los papeles de los rostros sorteados para esta partida (plots.deal_roles): setup["papeles"] = {clave: papel}
 ROLE_FIELDS = {"rostro_aprovecha": "Papel del adversario", "rostro_acecho": "Papel de quien espera lo que acecha",
