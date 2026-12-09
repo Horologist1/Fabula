@@ -17,6 +17,7 @@ from fabula import config
 from fabula.controllers.chat import WORLD_CHARS, ChatController
 from fabula.controllers.ai_model import AIModelController
 from fabula.models.settings import Settings
+from fabula.models import condense
 from fabula.models.feedback import Feedback
 from fabula.ollama_setup import gpu_memory_gb, ram_gb
 from fabula import image_setup
@@ -129,8 +130,8 @@ class StorySetup(BaseModel):
     trama_matiz: str = Field(default="", max_length=40)
     ambientacion_matiz: str = Field(default="", max_length=60)
     registro: Literal["", "neutro", "amable", "drama", "melancolico", "oscuro"] = ""  # el tono (world.REGISTERS); vacío: se deduce
-    concepto: str = Field(default="", max_length=300)  # la idea de la historia en una frase: el mundo gira en torno a ella
-    tono: str = Field(default="", max_length=300)  # detalles y estilo, con sus palabras
+    concepto: str = Field(default="", max_length=condense.LONG)  # la idea de la historia en una frase: el mundo gira en torno a ella
+    tono: str = Field(default="", max_length=condense.LONG)  # detalles y estilo, con sus palabras
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
@@ -139,7 +140,7 @@ class StorySetup(BaseModel):
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)
     elementos: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default=[], max_length=16)  # marcados: ocupan un hueco
-    ideas: str = Field(default="", max_length=300)  # otras ideas del jugador para la historia (escritas a mano)
+    ideas: str = Field(default="", max_length=condense.LONG)  # otras ideas del jugador para la historia (escritas a mano)
     elemento_propio: str = Field(default="", max_length=120)  # un elemento que escribe el jugador: ocupa un hueco (elements.OWN)
     criaturas: list[Literal[tuple(creatures.CREATURES)]] = Field(default=[], max_length=8)  # creatures.py: no ocupan hueco
     evitar: str = Field(default="", max_length=300)  # temas que no deben aparecer
@@ -151,7 +152,7 @@ class StorySetup(BaseModel):
     imagenes: Literal["sí", "no", "propias"] = "no"  # retratos: «sí», los pinta la IA; «propias», los pone el jugador
     estilo_retratos: str = Field(default="", max_length=120)  # uno de portraits.ART_STYLES o uno escrito; vacío: óleo
     # ideas del jugador para el mundo (opcionales): la IA las respeta y completa lo demás
-    situacion: str = Field(default="", max_length=300)
+    situacion: str = Field(default="", max_length=condense.LONG)  # condense.py los resume al crear el mundo
     amenaza_vigente: str = Field(default="", max_length=300)
     amenaza_acecho: str = Field(default="", max_length=300)
     interes: str = Field(default="", max_length=200)  # interés romántico deseado
@@ -296,7 +297,7 @@ class ConceptRequest(BaseModel):
     ambientacion: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=3)
     registro: str = Field(default="", max_length=20)
     narrador: str = Field(default="", max_length=20)
-    tono: str = Field(default="", max_length=300)
+    tono: str = Field(default="", max_length=condense.LONG)
 
 
 @app.post("/conceptos")
@@ -312,7 +313,7 @@ class NameRequest(BaseModel):
     """Lo elegido en el formulario hasta ahora, para sugerir nombres que encajen."""
     generos: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=4)
     ambientacion: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=3)
-    tono: str = Field(default="", max_length=300)
+    tono: str = Field(default="", max_length=condense.LONG)
     pronombres: Literal["ella", "él", "elle"] = "ella"
     partida: int | None = None  # con mundo ya creado, los nombres siguen su estilo
 
@@ -418,6 +419,9 @@ def game_preset(conversation_id: int):
         player["puntos"] = [a["puntos"] for a in sheet]
     story = {k: v for k, v in setup.items() if k not in ("mundo", "papeles") and k not in ("nombre", "pronombres", "quien",
                                                                                          "personalidad", "aspecto", "eres", "pesa", "buscas")}
+    for key in condense.SHORT:  # lo que escribiste, entero (condense.py): al recrearla se vuelve a resumir
+        if whole := story.pop(key + condense.FULL, ""):
+            story[key] = whole
     return {"titulo": controller.get(conversation_id).title if controller.get(conversation_id) else "",
             "historia": story, "personaje": player}
 

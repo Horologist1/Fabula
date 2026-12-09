@@ -554,6 +554,7 @@ function showStorySetup(keepAnswers = false) {
   limitElements();
   limitSettings();
   showFree();
+  showCounts();
   showAges();
   showPortraitStyle();
   if (!formStory.carta_1) drawStory(false);  // los huecos, vacíos: la tirada la hace el jugador
@@ -975,9 +976,26 @@ function applyStoryForm(data) {
                                                                 : i.type !== "radio" && i.value.trim()))) d.open = true;
   });
   formStory = { ...(data.tirada || {}) }; formSpread = [];  // la tirada solo viene en la de una partida empezada; si no, huecos vacíos
-  showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance();
+  showAges(); limitGenres(); limitElements(); limitSettings(); showFree(); showPortraitStyle(); showRegister(); showNarrator(); showRomance(); showCounts();
   drawStory(false);
 }
+// Textos largos (Miguel, 9 dic: por si alguien pega una idea hecha en otro sitio): hasta 1500 caracteres, con contador
+// cerca del tope corto; lo que pase de él lo resume Fábula al crear el mundo sin perder lo pedido (condense.py)
+function countText(area) {
+  let count = area.nextElementSibling;
+  if (!count?.classList.contains("char-count")) {
+    count = el("small", "char-count");
+    area.after(count);
+    area.addEventListener("input", () => countText(area));
+  }
+  const n = area.value.length, short = +area.dataset.short, max = +area.maxLength;
+  count.hidden = n < short * 0.8;
+  count.textContent = n.toLocaleString("es") + " / " + max.toLocaleString("es")
+    + (n >= max ? " · Has llegado al máximo." : n > short ? " · Es largo: Fábula lo resumirá sin perder nada de lo que pides." : "");
+  count.classList.toggle("over", n >= max);
+}
+function showCounts() { storyForm.querySelectorAll("textarea[data-short]").forEach(countText); }
+showCounts();
 const storyPresets = presetBar("mundo", { what: "esta configuración", collect: collectStoryForm, apply: applyStoryForm });
 
 

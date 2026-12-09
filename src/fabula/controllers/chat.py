@@ -12,7 +12,7 @@ from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB
                                       mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
-from fabula.models import creatures, layers, rumors, feelings as feel
+from fabula.models import condense, creatures, layers, rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
@@ -375,6 +375,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             spread = [{"posicion": key} | draw_vision(decks, self.rng) for key in spread_positions(setup)]
         self.world_progress[conversation_id] = 0
         try:
+            # ideas largas (pegadas de otro sitio): una llamada corta las resume sin perder nada; el texto entero se guarda
+            setup = condense.apply(self.client, setup)
             # las tramas sin plantilla las inventa la IA antes del mundo, que ya se crea con ellas
             if setup["trama"][0] not in plots.PLOTS:  # la principal es libre: tarda, y la página lo dice
                 self.inventing[conversation_id] = setup["trama"][0]

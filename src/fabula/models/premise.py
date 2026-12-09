@@ -47,13 +47,14 @@ def choices(setup: dict, spread: list[dict], seeded: list[str]) -> str:
         lines.append("Segunda trama (solo un toque): " + ", ".join(keys[1:]) + ".")
     from fabula.models.world import nuance_lines, WRITTEN_RULE
     lines += nuance_lines(setup)
-    if setup.get("tono") or setup.get("registro"):
-        lines.append(f"Tono: {' · '.join(x for x in (setup.get('registro', ''), setup.get('tono', '')) if x)}.")
+    from fabula.models.condense import full  # lo escrito, entero aunque se haya resumido: aquí cabe y no se pierde nada
+    if full(setup, "tono") or setup.get("registro"):
+        lines.append(f"Tono: {' · '.join(x for x in (setup.get('registro', ''), full(setup, 'tono')) if x)}.")
     for key, name in (("concepto", "Idea del jugador"), ("situacion", "Cómo quiere el mundo"),
                       ("amenaza_vigente", "El problema que quiere"), ("ideas", "Lo que quiere ver"),
                       ("elemento_propio", "Su elemento propio")):
-        if setup.get(key):
-            lines.append(f"{name}: {setup[key]}")
+        if full(setup, key):
+            lines.append(f"{name}: {full(setup, key)}")
     if wants_romance(setup):
         kind = romance.TYPES.get(setup.get("romance_tipo", ""), {}).get("nombre", "")
         lines.append(("Romance" + (f" ({kind})" if kind else "") + (": " + romance_wish(setup) if romance_wish(setup) else "")).rstrip(".") + ".")

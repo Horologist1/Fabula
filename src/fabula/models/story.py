@@ -43,7 +43,10 @@ SETUP_FIELDS = {
     "ritmo": (STORY, "Ritmo"), "narrador": (STORY, "Estilo del narrador"), "prosa": (STORY, "Prosa"), "duracion": (STORY, "Duración de la aventura"),
     "elementos_modo": (STORY, "Elementos de la historia"), "elementos": (STORY, "Elementos elegidos"),
     "elemento_propio": (STORY, "Elemento propio"), "criaturas": (STORY, "Criaturas"),
-    "ideas": (STORY, "Otras ideas del jugador"), "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
+    "ideas": (STORY, "Otras ideas del jugador"),
+    # los textos largos, enteros (condense.py): arriba va su resumen, que es lo que leen los prompts
+    "concepto_jugador": (STORY, "Concepto (entero)"), "tono_jugador": (STORY, "Tono (entero)"),
+    "situacion_jugador": (STORY, "Tu idea del mundo (entera)"), "ideas_jugador": (STORY, "Otras ideas del jugador (enteras)"), "evitar": (STORY, "Evitar"), "mecanicas": (STORY, "Mecánicas de juego"),
     "libre": (STORY, "Modo libre"),
     "obsesion": (STORY, "Obsesión secreta"), "muerte": (STORY, "El protagonista puede morir"),
     "imagenes": (STORY, "Retratos"), "estilo_retratos": (STORY, "Estilo de los retratos"),
@@ -186,7 +189,8 @@ class Story:
         for key in ("generos", "ambientacion", "trama", "elementos", "criaturas"):
             setup[key] = [g.strip() for g in setup[key].split(",") if g.strip()]
         # solo en las partidas con tipo (romance.py, plot_types.py, starts.py) o con matiz escrito (world.kinds)
-        for key in ("romance_tipo", "trama_tipo", "comienzo", "trama_matiz", "ambientacion_matiz"):
+        for key in ("romance_tipo", "trama_tipo", "comienzo", "trama_matiz", "ambientacion_matiz",
+                    "concepto_jugador", "tono_jugador", "situacion_jugador", "ideas_jugador"):  # condense.py: solo si se resumió
             if not setup[key]:
                 del setup[key]
         story_fields = sections.get(STORY, empty)["fields"]

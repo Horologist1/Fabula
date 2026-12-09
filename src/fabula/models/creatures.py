@@ -55,7 +55,8 @@ def wanted(setup: dict) -> list[str]:
     """Las criaturas de la partida: las marcadas y las que el jugador nombra en su idea, concepto o mundo."""
     chosen = [k for k in setup.get("criaturas") or [] if k in CREATURES]
     text = _fold(" ".join(str(setup.get(k, "")) for k in ("concepto", "ideas", "situacion", "amenaza_vigente",
-                                                           "interes", "elemento_propio")))
+                                                           "interes", "elemento_propio", "concepto_jugador",
+                                                           "ideas_jugador", "situacion_jugador")))
     for key, (_, words, _, _) in CREATURES.items():
         if key not in chosen and any(re.search(r"\b" + re.escape(_fold(w)), text) for w in words):
             chosen.append(key)

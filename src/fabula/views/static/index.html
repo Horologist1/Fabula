@@ -81,7 +81,7 @@
     <section class="step-box" id="ideaBox">
       <h3 class="step">Tu idea <small>(opcional: si la dejas vacía, es sorpresa)</small></h3>
       <label class="concept"><span>¿De qué va tu historia?</span>
-        <textarea id="concept" maxlength="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
+        <textarea id="concept" maxlength="1500" data-short="300" rows="2" placeholder="La idea en una frase: una contrabandista busca a su hermano en un puerto donde la niebla nunca se levanta…"></textarea>
       </label>
     </section>
     <section class="step-box">
@@ -107,7 +107,7 @@
         <small id="softNote" hidden>En suave, el protagonista no puede morir.</small>
       </fieldset>
       <label><span>Detalles y estilo</span>
-        <textarea id="tone" maxlength="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
+        <textarea id="tone" maxlength="1500" data-short="300" rows="2" placeholder="Romance lento, con mucho terror psicológico; diálogos con humor seco…"></textarea>
         <small>Opcional. Cuanto más concreto, más se parecerá a lo que imaginas.</small>
       </label>
     </section>
@@ -144,11 +144,11 @@
       <details class="machine">
         <summary>Diseña tú el mundo <small>(opcional: responde las que quieras y Fábula completa el resto)</small></summary>
         <!-- preguntas de jugador, no de diseñador (Miguel, 7 dic); sin «amenaza al acecho»: es la sorpresa y la pone Fábula -->
-        <label><span>¿Cómo es tu mundo?</span><textarea id="wSituation" maxlength="400" rows="3" placeholder="Lo que tiene que tener: la oscuridad lo cubre todo, hay monstruos y algunos mestizos tienen sus poderes; una academia los vigila…"></textarea></label>
+        <label><span>¿Cómo es tu mundo?</span><textarea id="wSituation" maxlength="1500" data-short="400" rows="3" placeholder="Lo que tiene que tener: la oscuridad lo cubre todo, hay monstruos y algunos mestizos tienen sus poderes; una academia los vigila…"></textarea></label>
         <label><span>¿Qué problema hay ahora?</span><input type="text" id="wThreat" maxlength="300" placeholder="Lo que ya está pasando cuando empiezas: los monstruos han cruzado la muralla…"></label>
         <!-- distinto del elemento propio (en «Elementos de la historia»): esto se siembra por todo el mundo, sin hueco ni carta -->
         <label><span>¿Qué más quieres ver en tu mundo?</span>
-          <textarea id="ownIdeas" maxlength="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas que aparezcan aquí y allá: un mercado nocturno, dragones en las montañas, un gremio de ladrones…"></textarea>
+          <textarea id="ownIdeas" maxlength="1500" data-short="300" rows="2" placeholder="Lugares, criaturas, grupos o escenas que aparezcan aquí y allá: un mercado nocturno, dragones en las montañas, un gremio de ladrones…"></textarea>
         </label>
       </details>
       <label><span>Evitar</span>

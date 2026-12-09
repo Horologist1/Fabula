@@ -396,7 +396,7 @@ def choose(plot: str, setup: dict, rng=random, avoid: str = "", chosen_elements=
     `avoid`: el de la aventura anterior, que no se repite al azar. `chosen_elements`: los de la tirada; al azar no sale
     un tipo que los repita (un thriller de cuenta atrás con el elemento «Una cuenta atrás»)."""
     types = TYPES.get(plot, {})
-    if found := detect(plot, setup.get("concepto", "")):
+    if found := detect(plot, setup.get("concepto_jugador") or setup.get("concepto", "")):
         return found
     kinds = [k for k in types if k != avoid and types[k].get("elemento") not in set(chosen_elements)] \
         or [k for k in types if k != avoid] or list(types)

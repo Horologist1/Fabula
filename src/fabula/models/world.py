@@ -183,7 +183,8 @@ def worn_words(used: list[str], setup: dict | None = None, limit: int = 16) -> l
         for x in words:
             shown.setdefault(x.lower(), x)
     common = sorted((w for w, c in counts.items() if c >= 2), key=lambda w: -counts[w])
-    asked = " ".join(str(v) for k, v in (setup or {}).items() if k in ("concepto", "ideas", "tono", "situacion")).lower()
+    asked = " ".join(str(v) for k, v in (setup or {}).items() if k in ("concepto", "ideas", "tono", "situacion", "concepto_jugador", "ideas_jugador",
+                                                                          "tono_jugador", "situacion_jugador")).lower()
     out = [w for w in dict.fromkeys([*PLACE_WORN, *(shown[w] for w in common)]) if w.lower() not in asked]
     return out[:limit + len(PLACE_WORN)]
 
@@ -386,7 +387,8 @@ def cliches(setup: dict, seeded: list[str] = ()) -> str:
     """La regla contra los tópicos, salvo que el jugador haya pedido justo eso (también con el elemento «fiesta»)."""
     if "fiesta" in seeded:
         return ""
-    asked = " ".join(str(setup.get(k, "")) for k in ("concepto", "tono", "situacion", "amenaza_vigente",
+    asked = " ".join(str(setup.get(k, "")) for k in ("concepto_jugador", "tono_jugador", "situacion_jugador",  # condense.py
+                                                      "concepto", "tono", "situacion", "amenaza_vigente",
                                                       "amenaza_acecho", "generos", "ambientacion")).lower()
     return "" if any(w in asked for w in FESTIVE_WORDS) else CLICHES
 
