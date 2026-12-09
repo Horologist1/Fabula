@@ -1,3 +1,5 @@
+import random
+
 from fabula.controllers.turn_prompt import PULSE
 from fabula.models.conversation import Conversation, Message
 from fabula.models.plots import PLOTS
@@ -1271,7 +1273,27 @@ def test_proponer_la_descripcion_del_protagonista(tmp_path):
     story = controller.story(conv.id)
     story.save_setup(story.load_setup() | {"mundo": world})
     assert controller.describe_protagonist(conv.id).startswith("Treinta años")
-    assert world["nombre"] in client.prompts[0] and "Aria" in client.prompts[0]
+    prompt = client.prompts[0]
+    # solo la ambientación (Miguel, 9 dic): ni la situación del mundo (va con la voz del narrador), ni el tono, ni el
+    # narrador, ni las frases de «Tu personaje» o la carta de personalidad, que se tiñen del tono
+    assert "Ambientación: " in prompt and "como mucho 30 palabras" in prompt and "Aria" not in prompt
+    assert world["situacion"] not in prompt and "Tono" not in prompt and "Personalidad" not in prompt
+
+
+def test_la_descripcion_del_protagonista_solo_depende_de_la_ambientacion():
+    from fabula.models.world import describe_protagonist
+    base = {"ambientacion": ["Fantasía"], "pronombres": "ella", "edad": "25-30",
+            "mundo": {"nombre": "Albaflor", "situacion": "La niebla susurra secretos olvidados."}}
+    prompts = []
+    for extra in ({}, {"registro": "oscuro", "narrador": "noir", "generos": ["Venganza"], "eres": "soy la hija del verdugo"},
+                  {"registro": "amable", "narrador": "acogedor", "personalidad": "La Luna"}):
+        client = LooksClient()
+        describe_protagonist(client, base | extra, rng=random.Random(1))
+        prompts.append(client.prompts[0])
+    assert len(set(prompts)) == 1 and "Fantasía (magia" in prompts[0] and "Edad: 25-30" in prompts[0]
+    client = LooksClient()
+    describe_protagonist(client, base | {"aspecto": "pelo blanco", "situacion": "Japón feudal"}, rng=random.Random(1))
+    assert "pelo blanco" in client.prompts[0] and "idea del jugador: Japón feudal" in client.prompts[0]
 
 
 def test_protagonista_menor_historia_para_todos_los_publicos():

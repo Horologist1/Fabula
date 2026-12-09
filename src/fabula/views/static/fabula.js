@@ -977,9 +977,9 @@ function showPlayerSheet(sheet) {
       });
     }
     if (key === "aspecto") { label.append(el("span", "label", title), input); return label; }
-    const die = el("button", "ghost die", "⚄");  // borra esta frase y la vuelve a sortear con una carta nueva
+    const die = el("button", "ghost die", "⚄");  // borra esta frase y la vuelve a sortear
     die.type = "button";
-    die.title = "Borrar y volver a sortear «" + title + "» con una carta nueva";
+    die.title = "Borrar y proponer otra «" + title + "»";
     die.setAttribute("aria-label", die.title);
     die.onclick = (e) => { e.preventDefault(); rollDefiner(key, die); };
     const line = el("div", "die-row");
@@ -987,15 +987,12 @@ function showPlayerSheet(sheet) {
     label.append(el("span", "label", title), line);
     return label;
   });
-  const pcSpread = el("div");
-  pcSpread.id = "pcSpread";
-  if (lastPcSpread.length) pcSpread.append(cardRow(lastPcSpread));
   const describe = el("button", "ghost describe-btn", "Proponer descripción");
   describe.type = "button";
   describe.onclick = () => proposeLooks(describe);
   // dos cajas separadas (Miguel): tu forma de ser (carta y las tres frases) y tu ficha de juego (puntos y aspecto)
   const being = el("section", "sheet-box"), stats = el("section", "sheet-box");
-  being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, 3), pcSpread);
+  being.append(el("h4", null, "Tu forma de ser"), personaPick, ...defs.slice(0, 3));  // sin las cartas de tus frases (Miguel, 9 dic)
   stats.append(el("h4", null, "Tu ficha"), grid, left);
   box.replaceChildren(being, stats);
   // tu descripción, arriba en «Lo básico» con «Proponer descripción» (Miguel, 7 dic), lejos del retrato
@@ -1419,7 +1416,6 @@ function applyWorld(result) {
     if (result.world) {
       lastSpread = result.tirada || [];
       lastStory = result.historia || null;
-      lastPcSpread = [];
       showPlayerSheet(result.ficha);
       portraitsOn = storyForm.querySelector("#portraits").checked && imagesReady;  // se pintan en el resumen
       if (storyForm.querySelector("#ownPortraits").checked) showWorldFaces();
@@ -1531,11 +1527,11 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
     ["Descripción", val("aspecto")], ["Aptitudes", points.join(" · ")]], true);
   grid.prepend(world, me);
   inWorld("recap").replaceChildren(grid);
-  // en el resumen, como cartas solo lo que salió de una tirada: el mundo y, si la hiciste, la de tu personaje
+  // en el resumen, como cartas solo lo que salió de una tirada: el mundo y tu personalidad (las cartas de tus frases no se enseñan)
   // tus cartas en un solo panel: tu personalidad al lado de la tirada de tu historia (antes, dos tapetes grandes)
   const cards = el("section", "recap-box wide recap-cards");
   const table = el("div", "recap-table");
-  const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ...lastPcSpread];
+  const mine = [...(pcPersona ? [{ carta: pcPersona, titulo: "Personalidad", lectura: personaMeaning(pcPersona) }] : []), ];
   const column = (title, ...parts) => { const col = el("div", "recap-col"); col.append(el("small", null, title), ...parts); return col; };
   if (mine.length) {  // tu carta con su lectura al lado, en el mismo estilo que la tirada
     const line = el("div", "persona-line");
@@ -1563,8 +1559,8 @@ function showRecap() {  // todo lo elegido, en una sola vista, antes de empezar
   }
 }
 
-// El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear con una carta (las demás se quedan)
-let lastPcSpread = [], lastSpread = [];
+// El dado de cada frase de «Tu ficha»: la borra y la vuelve a sortear (las demás se quedan); su carta no se enseña
+let lastSpread = [];
 async function rollDefiner(key, button) {
   const box = inWorld("playerSheet");
   const input = (k) => box.querySelector('input[data-definer="' + k + '"]');
@@ -1574,8 +1570,6 @@ async function rollDefiner(key, button) {
   try {
     const result = await (await api("POST", "/conversations/" + currentId + "/definidores", written)).json();
     input(key).value = result.definidores[key] || "";
-    lastPcSpread = result.tirada;
-    inWorld("pcSpread").replaceChildren(cardRow(lastPcSpread));
   } catch (err) {
     alert("No se pudo hacer la tirada (" + err.message + ").");
   } finally {
@@ -1758,7 +1752,7 @@ inWorld("worldGo").onclick = async () => {
 
 // El creador, limpio: ni el mundo, ni el personaje, ni los retratos de otra partida
 function resetCreator() {
-  lastWorld = ""; lastSetup = {}; lastSpread = []; lastPcSpread = []; lastStory = null;
+  lastWorld = ""; lastSetup = {}; lastSpread = []; lastStory = null;
   personaHome();  // antes de vaciar la ficha: la carta de personalidad no se puede perder con ella
   // nada del mundo, la ficha ni el resumen de la creación anterior
   for (const id of ["worldText", "worldSpread", "worldFaces", "playerSheet", "recap"]) inWorld(id).replaceChildren();

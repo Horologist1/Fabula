@@ -1912,15 +1912,22 @@ Tipo de historia: {kinds}.{tone} Pronombres del protagonista: {pron}.
 Solo el nombre de pila, sin apellidos ni títulos."""
 
 
+# La descripción del protagonista (Miguel, 9 dic: «menos lírica y más concisa; no depende del tono ni del narrador,
+# solo de la ambientación»; «neutras, que sirvan de prompt: solo vestuario y peinado según la ambientación»): una
+# ficha llana de lo que se ve. Ya no lee la situación del mundo (va con la voz del
+# narrador), ni el tipo de historia, la carta de personalidad o las frases de «Tu personaje» (se tiñen del tono)
 LOOKS_PROMPT = """\
-Describe el aspecto del protagonista de una historia de rol, para que el narrador y el retratista lo recuerden igual \
-toda la partida. Dos o tres frases, como mucho 45 palabras, en tercera persona y sin su nombre: rasgos físicos \
-concretos (edad aparente, cara, pelo, complexión), ropa propia de este mundo y un detalle que lo distinga, y {tell}. \
-Empieza por {start}; {formulas}.
-Tipo de historia: {kinds}. Mundo: {world}.
-Protagonista: {player}. Pronombres: {pron}: concuerda el género gramatical.
-Respeta lo que ya diga de su aspecto y complétalo. Nada de metáforas ni adjetivos vacíos («misterioso», «enigmático»).
+Describe el aspecto del protagonista de una historia de rol como en una ficha, para que el narrador y el retratista \
+lo recuerden igual toda la partida. Una o dos frases, como mucho 30 palabras, en tercera persona y sin su nombre: \
+edad aparente, complexión, cara, peinado, ropa y un rasgo que lo distinga. La ambientación decide solo la ropa, el \
+peinado y lo que lleva encima; cuerpo y cara, descritos de forma neutra. Empieza por {start}.
+Ambientación: {setting}.
+{player}Pronombres: {pron}: concuerda el género gramatical.
+Estilo llano y concreto, solo lo que se ve: sin metáforas, comparaciones ni adjetivos vacíos («misterioso», \
+«enigmático»), y sin hablar de su carácter, su pasado, sus gestos ni su forma de moverse. El tono de la historia y la \
+voz del narrador no cuentan aquí.
 {language}"""
+LOOKS_STARTS = ["su edad y su complexión", "su cara y su peinado", "su ropa"]
 
 
 def _ask(client, prompt: str, key: str, value: dict, temperature: float, max_tokens: int):
@@ -1939,15 +1946,29 @@ def _list_of(n: int) -> dict:
     return {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n}
 
 
-def describe_protagonist(client, setup: dict) -> str:
-    """Una descripción del aspecto del protagonista que encaja con el mundo (el botón «Proponer descripción»):
-    queda en historia.md como su aspecto, la referencia del narrador y de su retrato. Lanza OSError si la IA falla."""
-    world = setup.get("mundo") or {}
-    prompt = LOOKS_PROMPT.format(tell=LOOKS_TELL, start=random.choice(LOOK_OPENINGS), formulas=LOOKS_FORMULAS,
-                                 kinds=kinds(setup), world=f"{world.get('nombre', '')}. {world.get('situacion', '')}",
-                                 player=player_line(setup) or "aún sin describir", pron=setup.get("pronombres") or "ella",
-                                 language=LANGUAGE)
-    return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.9, 300) or "", 60)
+def looks_setting(setup: dict) -> str:
+    """La ambientación para la descripción del protagonista: las elegidas (con cómo se nota cada una), el matiz y la
+    idea del mundo que escribió el jugador (portraits.own_world). Sin el tipo de historia ni el tono."""
+    parts = setting_looks(setup)
+    if setup.get("ambientacion_matiz"):
+        parts.append(f"matiz: {setup['ambientacion_matiz']}")
+    idea = str(setup.get("situacion") or "").strip()
+    if idea:
+        parts.append(f"idea del jugador: {idea[:200]}")
+    return "; ".join(parts) or "libre"
+
+
+def describe_protagonist(client, setup: dict, rng=random) -> str:
+    """Una descripción del aspecto del protagonista que encaja con la ambientación (el botón «Proponer descripción»):
+    queda en historia.md como su aspecto, la referencia del narrador y de su retrato. Llana y corta, sin el tono ni la
+    voz del narrador (Miguel, 9 dic). Lanza OSError si la IA falla."""
+    known = [f"Edad: {setup['edad']}" if setup.get("edad") else "",
+             f"Lo que ya dice de su aspecto (respétalo y complétalo): {setup['aspecto']}" if setup.get("aspecto") else "",
+             creatures.player_rule(setup)]
+    prompt = LOOKS_PROMPT.format(start=rng.choice(LOOKS_STARTS), setting=looks_setting(setup),
+                                 player="".join(f"{k.rstrip('. ')}.\n" for k in known if k),
+                                 pron=setup.get("pronombres") or "ella", language=LANGUAGE)
+    return _text(_ask(client, prompt, "descripcion", {"type": "string"}, 0.8, 200) or "", 40)
 
 
 DEFINERS_PROMPT = """\
