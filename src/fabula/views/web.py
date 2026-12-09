@@ -134,7 +134,7 @@ class StorySetup(BaseModel):
     intensidad: Literal["suave", "media", "intensa"] = "media"
     fantasia: Literal["ninguna", "contenida", "equilibrada", "desbordante"] = "contenida"
     ritmo: Literal["tranquilo", "equilibrado", "trepidante"] = "equilibrado"  # cuánta tensión y cuánto respiro
-    narrador: Literal["clásico", "noir", "bardo", "cronista", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
+    narrador: Literal["clásico", "noir", "bardo", "acogedor", "romántico"] = "clásico"  # NARRATOR_STYLES
     prosa: Literal["directa", "equilibrada", "elaborada"] = "equilibrada"  # PROSE_LEVELS
     duracion: Literal["corta", "media", "larga"] = "media"  # mini-misiones de la aventura (world.DURATIONS)
     elementos_modo: Literal["tirada", "sorpresa", "elegir"] = "tirada"  # «tirada»: los trae la tirada (elements.py)

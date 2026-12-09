@@ -29,12 +29,12 @@ CONFIGS = [
     (3, "", "libre", "acogedor", "Cozy / slice of life", "Pueblo o vida rural", "amable", False, "elaborada", "ignora"),
     (4, "", "guiado", "bardo", "Intriga política", "Histórica", "drama", False, "elaborada", "rompe"),
     (5, "", "libre", "romántico", "Romance", "Cuento de hadas", "melancolico", False, "equilibrada", "charla"),
-    (6, "", "guiado", "cronista", "Thriller", "Cyberpunk", "oscuro", True, "directa", "ronda"),
+    (6, "", "guiado", "noir", "Thriller", "Cyberpunk", "oscuro", True, "directa", "ronda"),
     (7, LOCAL, "libre", "clásico", "Aventura", "Fantasía", "neutro", False, "equilibrada", "ronda"),
     (8, LOCAL, "guiado", "noir", "Misterio", "Contemporánea urbana", "drama", True, "directa", "impulsivo"),
     (9, LOCAL, "libre", "bardo", "Terror", "Pueblo o vida rural", "oscuro", False, "elaborada", "rompe"),
     (10, LOCAL, "guiado", "acogedor", "Cozy / slice of life", "Fantasía", "amable", False, "equilibrada", "charla"),
-    (11, LOCAL, "libre", "cronista", "Supervivencia", "Postapocalíptica", "drama", True, "directa", "ignora"),
+    (11, LOCAL, "libre", "bardo", "Supervivencia", "Postapocalíptica", "drama", True, "directa", "ignora"),
     (12, LOCAL, "guiado", "romántico", "Romance", "Contemporánea urbana", "neutro", False, "elaborada", "ronda"),
 ]
 FIELDS = ("id", "modelo", "modo", "narrador", "trama", "ambientacion", "tono", "mecanicas", "prosa", "perfil")

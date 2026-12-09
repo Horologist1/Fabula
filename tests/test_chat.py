@@ -1698,18 +1698,18 @@ def test_tono_neutro_y_bolsas_de_ideas(tmp_path):
     assert not any(word in p for p in pools for word in w.FESTIVE_WORDS)
 
 
-def test_cada_turno_sigue_al_anterior_y_el_cronista_no_repite_la_hora():
-    """Miguel: los turnos no hilaban y el cronista citaba la hora en cada turno."""
+def test_cada_turno_sigue_al_anterior():
+    """Miguel: los turnos no hilaban (y el cronista, ya quitado, citaba la hora en cada turno)."""
     import random
     from fabula.models.narrator_prompt import NARRATOR_STYLES, STYLE_EXAMPLES, voice_block
     from fabula.models.world import intensities
-    block = voice_block("cronista", "", "drama", intensities({})["intensa"], random.Random(1))
+    block = voice_block("noir", "", "drama", intensities({})["intensa"], random.Random(1))
     assert "donde acabó tu turno" in block and "no el hilo" in block
     assert block.index("Prioridad:") < block.index("Forma de este turno")
     assert "Intensa no es repetir" in block  # al narrador sí; al creador del mundo, no
     assert "Intensa no es repetir" not in intensities({}, turn=False)["intensa"]
-    assert "horas" not in NARRATOR_STYLES["cronista"] and "medianoche" not in STYLE_EXAMPLES["cronista"]
-    assert "Continuidad" not in voice_block("cronista", "", "drama", "", random.Random(1), epilogue=True)
+    assert "cronista" not in NARRATOR_STYLES and "cronista" not in STYLE_EXAMPLES
+    assert "Continuidad" not in voice_block("noir", "", "drama", "", random.Random(1), epilogue=True)
 
 
 def test_el_dado_del_personaje_trae_ideas_variadas():
@@ -2304,3 +2304,13 @@ def test_pasar_a_menor_quita_el_romance_y_la_muerte_sin_otro_mundo(tmp_path):
     assert not any(c.sections.get(ROLE, "").endswith(ROMANCE_ROLE[1]) for c in story.characters.all())
     assert not can_die(setup)
 
+
+
+def test_partida_con_el_cronista_quitado_sigue_con_el_clasico(tmp_path):
+    """Miguel (9 dic) quitó el cronista: una partida guardada con él se ve y se cuenta con el clásico."""
+    from fabula.models.narrator_prompt import NARRATOR_STYLES
+    controller, _ = make(tmp_path, WorldClient([]))
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"narrador": "cronista"})
+    assert "cronista" not in NARRATOR_STYLES
+    assert controller.voice_settings(conv.id)["narrador"] == "clásico"

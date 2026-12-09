@@ -11,7 +11,7 @@ from fabula.models.analyst import analyze, summarize
 from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB, LOOKS, MEMORIES, PROFILE, PRONOUNS, ROLE, SEEMS, THOUGHTS, WANTS, Character, CharacterBook,
                                       mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
-from fabula.models.narrator_prompt import LANGUAGE
+from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models import creatures, layers, rumors, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
@@ -238,7 +238,10 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         """Cómo se cuenta la partida ahora (narrador, prosa, intensidad, ritmo), para cambiarlo en mitad de la partida.
         «menor»: con protagonista menor, la intensidad no pasa de media."""
         setup = self.story(conversation_id).load_setup() or {}
-        return {k: setup.get(k) or v for k, v in self.VOICE_DEFAULTS.items()} | {"menor": is_minor(setup)}
+        now = {k: setup.get(k) or v for k, v in self.VOICE_DEFAULTS.items()}
+        if now["narrador"] not in NARRATOR_STYLES:  # un estilo ya quitado (el cronista, 9 dic)
+            now["narrador"] = "clásico"
+        return now | {"menor": is_minor(setup)}
 
     @staticmethod
     def _title(setup: dict) -> str:

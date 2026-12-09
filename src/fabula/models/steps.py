@@ -30,7 +30,6 @@ STYLE_OPENINGS = {
     "noir": ["con un detalle sucio o cansado del lugar, antes que nada", "con una réplica seca de alguien que no se fía"],
     "bardo": ["como quien empieza a contar algo que vivió, con el lugar y el día en que empezó todo",
               "con una frase de leyenda que promete más de lo que cuenta"],
-    "cronista": ["con un dato preciso del lugar (cuántos viven allí, de qué viven, qué se paga)", "con una costumbre del lugar que hoy se rompe"],
     "acogedor": ["con un pequeño ritual cotidiano (el desayuno, abrir la tienda, una visita de siempre)",
                  "con alguien que te pide un favor pequeño"],
     "romántico": ["con alguien que está más cerca de lo normal", "con una mirada que se sostiene un segundo de más"],
@@ -44,7 +43,7 @@ PLACE_DETAIL = [
     "sitúa el lugar en dos o tres frases",
     "un párrafo entero para pintar el lugar",
 ]
-STYLE_DETAIL = {"noir": 1, "bardo": 2, "cronista": 1, "acogedor": 1, "romántico": 0}
+STYLE_DETAIL = {"noir": 1, "bardo": 2, "acogedor": 1, "romántico": 0}
 
 
 def place_detail(style: str = "", prose: str = "") -> str:
@@ -55,7 +54,7 @@ def place_detail(style: str = "", prose: str = "") -> str:
 # A quién tienes al lado en la primera escena: antes el prólogo te soltaba sin nadie presentado (Miguel)
 PEOPLE_DETAIL = ["quién es y qué es para ti, en una línea", "quién es, qué es para ti y un rasgo que lo defina",
                  "quién es, qué es para ti, cómo es y cómo te trata, con un gesto suyo"]
-STYLE_PEOPLE = {"noir": 0, "cronista": 1, "bardo": 1, "acogedor": 2, "romántico": 2}
+STYLE_PEOPLE = {"noir": 0, "bardo": 1, "acogedor": 2, "romántico": 2}
 
 
 def people_detail(style: str = "") -> str:

@@ -42,6 +42,7 @@ NARRATOR_PROMPT += LANGUAGE + "\n"
 # Para añadir un estilo: una línea aquí, su valor en StorySetup.narrador (views/web.py) y en el formulario (index.html).
 # Cada estilo cambia la VOZ: vocabulario, tono y tiempo verbal (Miguel, 6 dic: «que la diferencia esté en eso y no en
 # repetir estructuras»). No cambia el mundo ni el tono de la historia (eso lo deciden el formulario y las fichas).
+# «cronista» se quitó (Miguel, 9 dic): era casi igual que el clásico. Sus partidas siguen con el clásico (no añade nada)
 NARRATOR_STYLES = {
     # el de siempre, con vocabulario neutro (Miguel, 6 dic): ni arcaísmos ni jerga, que suene a novela actual. Decía
     # «Tono sereno» y chocaba con el tono de la partida («lento y opresivo»): auditoría, 9 dic
@@ -55,9 +56,6 @@ NARRATOR_STYLES = {
               "Tono cercano, con humor y orgullo; épico solo en las hazañas y los momentos decisivos. En PASADO y siempre "
               "en pasado (entraste, te miró, dijo), salvo en los diálogos, en segunda persona. Empieza cada turno "
               "en orden natural, por quién hace qué o por lo que se oye; nunca con «Y»."),
-    "cronista": ("vocabulario preciso y sobrio, de quien deja constancia: nombres exactos, cantidades, oficios, "
-                 "costumbres; la hora, solo cuando cambie o importe. Tono contenido, con poca emoción en la voz: la "
-                 "emoción está en lo que hacen y dicen los personajes. En presente."),
     # Miguel (8 dic): «no suena muy acogedor ni diferente de los otros». Miguel (9 dic): aventura amable entre un paseo
     # tranquilo con charlas y una fantasía de bosque bondadosa (A Short Hike, Humblewood); ni de viajes ni de un lugar
     "acogedor": ("voz cálida y pausada, de aventura amable: como quien cuenta una excursión que salió mejor de lo "
@@ -77,7 +75,6 @@ NARRATOR_STYLES = {
 STYLE_TOUCHES = {
     "noir": "una frase de una sola palabra, una comparación dura y cotidiana o un diálogo con segundas",
     "bardo": "una exageración épica que luego baja con humor",
-    "cronista": "un apunte de cómo esto pesará después (sin desvelar el futuro) o un dato exacto",
     "acogedor": "un pequeño placer (algo caliente, un buen rincón), una maravilla pequeña o una broma cariñosa",
     "romántico": "una mirada que se sostiene o se aparta, o algo que dos personas se callan",
 }
@@ -102,7 +99,6 @@ STYLE_EXAMPLES = {
     # la misma escena en cada voz (alguien te espera en tu puerta: vale para cualquier época y lugar)
     "noir": "Llueve, como siempre que alguien viene a pedir algo. En tu puerta hay una figura con una mano a la espalda. Nadie esconde así las buenas noticias.",
     "bardo": "Llovía aquella tarde como llueve cuando algo va a empezar, y en tu misma puerta te esperaba alguien con una mano escondida a la espalda. Tardó en sonreír, y bien que hizo: lo que traía no era para recibirlo con prisas.",
-    "cronista": "Lleva lloviendo desde las seis. En tu puerta espera alguien con el abrigo empapado y la mano derecha a la espalda desde que te ha visto doblar la esquina.",
     "acogedor": "Llueve con ganas, y en tu puerta te espera alguien con el pelo pegado a la frente y algo escondido a la espalda. —¡Por fin! Te traigo una cosa —dice, y se le escapa la risa—. Pero entra, que te calas, que hay algo caliente esperando y esto se abre mejor sentados.",
     "romántico": "Te espera en tu puerta, empapada y sin prisa. Cuando te acercas no da un paso atrás, y no sabes si tiembla por el frío o por lo que esconde a la espalda.",
 }
