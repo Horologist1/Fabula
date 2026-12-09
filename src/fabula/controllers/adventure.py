@@ -219,12 +219,14 @@ class Adventure:
             told.append(fixed)
         part = {} if event and kinds[step] == "suceso" else None  # empieza una parte nueva
         # el esqueleto (spine.py): hacia dónde lleva la parte que empieza (o en la que está, en el clímax)
-        toward = spine.toward_line(self._spine(story, setup), kinds[:step + 1].count("suceso") + 1)
+        sp = self._spine(story, setup)
+        toward = spine.toward_line(sp, kinds[:step + 1].count("suceso") + 1)
         try:
             act = omens.act_card(setup, kinds[:step + 1].count("suceso") + 1) if part is not None else ""
             with self._measure(story, "parte"):
                 new, happens = prepare_event(self.client, setup, "\n".join(told), first, missing, moment,
-                                             self.used_names.recent(), event, part, act, toward)
+                                             self.used_names.recent(), event, part, act, toward,
+                                             sp.get("plan", []))
         except (OSError, ValueError):
             return setup
         if happens:
@@ -266,6 +268,22 @@ class Adventure:
                 out.append(f"el clímax: {climax}")
         return out
 
+    def _spine_missions(self, setup: dict) -> list[str]:
+        """Para el plan del esqueleto (nueva estructura): una línea por misión con su parte y el elemento de la tirada
+        que debuta en ella («Misión 2 (parte 1), el antagonista: Oslo (persona: …), en tu contra»). [] sin elementos."""
+        made = {e.get("n"): e for e in (setup.get("mundo") or {}).get("elementos", []) if isinstance(e, dict)}
+        if not made:
+            return []
+        kinds, cards, out = self._kinds(setup), omens.spread(setup), []
+        missions = [i for i, kind in enumerate(kinds) if kind == "mision"]
+        for k, step in enumerate(missions):
+            part = kinds[:step].count("suceso") + 1
+            card = cards[k] if k < len(cards) else None
+            e = made.get(card["n"]) if card else None
+            out.append(f"Misión {k + 1} (parte {part})" + (f", {card['posicion'].lower()}: {elements.story_text(e)}"
+                                                         if e else ""))
+        return out
+
     def _ensure_spine(self, conversation_id: int, story: Story, locked: bool = False, keep: bool = False) -> dict:
         """Escribe el esqueleto si falta o es de otro mundo o de otras frases de «Tu personaje». `locked`: quien
         llama ya tiene la tarjeta (la pausa entre partes); `keep`: si ya hay uno de este mundo, se queda aunque
@@ -285,7 +303,7 @@ class Adventure:
                  for c in story.characters.all()]
         try:
             with contextlib.nullcontext() if locked else self._text_turn(), self._measure(story, "esqueleto"):
-                new = spine.generate(self.client, setup, faces, parts)
+                new = spine.generate(self.client, setup, faces, parts, self._spine_missions(setup))
         except (OSError, ValueError):
             return {}
         with contextlib.nullcontext() if locked else self._analysis_lock:

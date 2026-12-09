@@ -27,6 +27,7 @@ historia.md se lee por secciones, porque «Nombre:» aparece en el protagonista 
     - Puerto Ceniza: muelles donde ... | Objetivo: ...
 """
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -95,6 +96,25 @@ WORLD_LISTS = {"rostros": "Rostros", "localizaciones": "Lugares de la misión", 
                "nombres_libres": "Nombres libres (para la gente nueva)"}
 
 
+# los elementos de la tirada (nueva estructura, elements.py): uno por carta, en una línea legible de historia.md
+ELEMENTS_LABEL = "Elementos de la tirada"
+_ELEMENT_LINE = re.compile(r"Carta (\d+) · (.*?) · (\w*) · (a favor|en contra) · (.*?)(?: — (.*))?$")
+
+
+def element_line(e: dict) -> str:
+    """«Carta 2 · El antagonista · persona · en contra · Orsk — cobra la luz cada vez más cara»."""
+    return (f"Carta {e.get('n', 0)} · {e.get('posicion', '')} · {e.get('tipo', '')} · {e.get('lado', 'a favor')} · "
+            f"{e.get('nombre', '')}" + (f" — {e['que_es']}" if e.get("que_es") else ""))
+
+
+def parse_element(line: str) -> dict | None:
+    m = _ELEMENT_LINE.match(line.strip())
+    if not m:
+        return None
+    n, slot, kind, side, name, what = m.groups()
+    return {"n": int(n), "posicion": slot, "tipo": kind, "nombre": name, "que_es": what or "", "lado": side}
+
+
 def _one_line(value) -> str:
     return " ".join(str(value).split())
 
@@ -145,6 +165,9 @@ class Story:
             lines += ["", f"## {WORLD}", ""] + [f"{label}: {_one_line(world.get(k, ''))}" for k, label in WORLD_FIELDS.items()]
             for key, label in WORLD_LISTS.items():
                 lines += ["", f"### {label}"] + [f"- {_one_line(item)}" for item in world.get(key, [])]
+            if world.get("elementos"):
+                lines += ["", f"### {ELEMENTS_LABEL}"] + [f"- {_one_line(element_line(e))}" for e in world["elementos"]
+                                                          if isinstance(e, dict)]
         self.setup_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def load_setup(self) -> dict | None:
@@ -169,6 +192,8 @@ class Story:
             fields = sections[WORLD]["fields"]
             world = {key: fields.get(label.lower(), "") for key, label in WORLD_FIELDS.items()}
             world |= {key: sections.get(label, empty)["items"] for key, label in WORLD_LISTS.items()}
+            if made := [e for e in map(parse_element, sections.get(ELEMENTS_LABEL, empty)["items"]) if e]:
+                world["elementos"] = made
             for key in SHAPE_FIELDS:  # la forma sorteada solo está en los mundos nuevos
                 if not world[key]:
                     del world[key]

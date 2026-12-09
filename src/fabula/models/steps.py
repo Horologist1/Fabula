@@ -326,12 +326,12 @@ MOMENTS = {"enlace": "acaban de descubrir que lo extraño y la amenaza están un
 
 def prepare_event(client, setup: dict, story: str, start: int, count: int, moment: str, used: list[str] = (),
                   event: tuple[str, str] = (), part: dict | None = None, act: str = "",
-                  toward: str = "") -> tuple[list[str], str]:
+                  toward: str = "", plan: list[str] = ()) -> tuple[list[str], str]:
     """Al llegar a un gran momento: (lugares de las mini-misiones `start`..`start+count-1`, «Nombre: descripción | Objetivo: …»; cómo
     ocurre ese momento en esta historia, según lo vivido). `event`: (título, guía de la plantilla); sin él, "".
     Con count 0 solo se escribe el momento. `part`: si llega (un dict), se pide además el cierre de la parte anterior y
     el objetivo de la nueva, y se guardan en él («cierre», «objetivo» y, con esqueleto, «hito»). `toward`: el
-    esqueleto de esta parte (spine.toward_line).
+    esqueleto de esta parte (spine.toward_line); `plan`: una línea por misión (spine.py), para sus lugares.
     Lanza OSError si la IA falla y ValueError si no responde JSON."""
     world, main = setup["mundo"], plots.main(setup)
     prompt = MISSIONS_PROMPT.format(
@@ -339,7 +339,7 @@ def prepare_event(client, setup: dict, story: str, start: int, count: int, momen
         plot=plot_fields(setup)["plot"], world=narrator_view(world, titles(setup)), premise=premise(setup),
         player=player_line(setup),
         old_places=", ".join(_place_names(world)) or "ninguno", story=story or "(sin resumen)",
-        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start) if count else
+        moment=MOMENTS.get(moment, ""), places=places_rule(setup, count, main["roles"], start=start, plan=plan) if count else
         "una lista vacía (no hacen falta lugares).",
         event=EVENT_PROMPT.format(title=event[0], guide=event[1], final=(
             f"El objetivo final de la aventura, que no cambia: {world['objetivo_final']} Que este momento acerque o "

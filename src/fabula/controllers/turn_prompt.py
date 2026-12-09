@@ -605,13 +605,17 @@ class TurnPrompt:
         if not cards:
             return steps, elements.deal(chosen, kinds, decks, self.rng,
                                         step_faces(setup["mundo"], setup.get("duracion", "")))
+        world = setup.get("mundo") or {}
+        faces = [r.partition(":")[0].strip() for r in world.get("rostros", [])]
         dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
-                                                          elements.own(setup)),
-                                     kinds)
+                                                          elements.own(setup), world.get("elementos", [])),
+                                     kinds, faces)
         missions = [i for i, kind in enumerate(kinds) if kind == "mision"]
         for step, card in zip(missions, cards):  # una sola carta tiñe cada misión: la suya de la tirada
             if step < len(steps):
                 steps[step] = {"carta": card["carta"], "invertida": card["invertida"]}
+        if "climax" in kinds and kinds.index("climax") < len(steps):  # el clímax vuelve a leer la carta final (Miguel)
+            steps[kinds.index("climax")] = {"carta": cards[-1]["carta"], "invertida": cards[-1]["invertida"]}
         for e in dealt:  # (y si hay más misiones que cartas, la del elemento)
             if e["paso"] < len(steps) and e["paso"] not in missions[:len(cards)]:
                 steps[e["paso"]] = {"carta": e["carta"], "invertida": e["invertida"]}
@@ -658,6 +662,9 @@ class TurnPrompt:
         if odd := self._odd_event(setup, state, i):
             guide += " " + odd
         kinds = self._kinds(setup)
+        plan = (sp or {}).get("plan") or []  # la línea de esta misión en el plan del esqueleto (nueva estructura)
+        if i < len(kinds) and kinds[i] == "mision" and (k := kinds[:i].count("mision")) < len(plan) and plan[k]:
+            guide += f" Lo previsto para esta misión, si aún encaja con lo vivido: {plan[k]}."
         if i < len(kinds) and kinds[i] == "mision" and not rumors.free(setup):  # la respuesta escrita de la misión
             if clue := clue_line((state.get("claves_paso") or {}).get(str(i), {}), self._step_age(state),
                                  step_turns(setup)[1], guide.partition("Objetivo: ")[2].partition(".")[0]):
@@ -669,7 +676,8 @@ class TurnPrompt:
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *(elements.narrator_lines(state.get("elementos", []), i) if layers.on("elementos") else [])])
+                         *(elements.narrator_lines(state.get("elementos", []), i, state.get("contado", []))
+                           if layers.on("elementos") else [])])
 
     def _odd_event(self, setup: dict, state: dict, i: int) -> str:
         """«Lo extraño» (plots.py), en la última mini-misión del acto I (la que va antes del enlace). Salía siempre
@@ -837,8 +845,12 @@ class TurnPrompt:
         i, told = state.get("paso", 0), state.get("contado", [])
         if (happens := state.get("momentos", {}).get(str(i), "")) and f"momento:{i}" not in told:
             return f"momento:{i}", happens.rstrip(". ")
+        for e in elements.pending(state.get("elementos", []), i, told)[:1]:  # uno de antes que no salió: primero
+            return elements.tell_key(e), f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")
         for e in state.get("elementos", []):
-            key = f"elemento:{i}:{e.get('clave', '')}"
+            key = elements.tell_key(e)
+            if e.get("paso") == i and e.get("nombre") and not e.get("rostro") and key not in told:
+                return key, f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")
             if e.get("paso") == i and e.get("clave") in elements.ELEMENTS and not e.get("rostro") and key not in told:
                 name, what = elements.ELEMENTS[e["clave"]][:2]
                 return key, (e.get("texto", "") if e["clave"] == elements.OWN else f"{name.lower()} ({what})").rstrip(". ")
@@ -853,7 +865,9 @@ class TurnPrompt:
         if key.startswith("momento"):
             return key, what, (f"Suceso de este turno, lo principal: {what}. Que ocurra en escena y se entienda en este "
                                "turno; no lo dejes para luego ni lo cambies por otra conversación.")
-        if self._step_age(state) >= max(1, step_turns(setup)[1] // 2):
+        late = any(elements.tell_key(e) == key  # de una misión anterior: ya llega tarde, desde el primer turno
+                   for e in elements.pending(state.get("elementos", []), state.get("paso", 0), state.get("contado", [])))
+        if late or self._step_age(state) >= max(1, step_turns(setup)[1] // 2):
             return key, what, (f"Suceso de este turno: que salga ya, en escena y claro, {what}, y que pese en el "
                                "objetivo de la misión.")
         return "", "", ""

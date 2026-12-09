@@ -2,9 +2,9 @@
 
 1. «Echar las cartas» (formulario): cada opción que el jugador no ha tocado (trama, ambientación, tono, fantasía) sale
    de una carta. La carta decide la opción por su arcano y su palo, y su sentido explica por qué salió.
-2. La tirada de la historia (en el formulario): 3, 5 o 10 cartas según la duración, una por mini-misión. Tres de
-   ellas abren los actos: la del acto I la lee el creador del mundo y la del acto III inspira el objetivo final; cada
-   una se vuelve a leer al empezar su acto (steps.prepare_event). Cada carta trae además el elemento de su misión.
+2. La tirada de la historia (en el formulario): 3, 5 o 10 cartas según la duración, una por mini-misión. Cada carta se
+   convierte en un elemento de la historia (elements.py) que debuta en su misión. Tres de ellas abren los actos y se
+   vuelven a leer al empezar su acto (steps.prepare_event); la última da forma al objetivo final y vuelve en el clímax.
 """
 import random
 
@@ -83,21 +83,31 @@ def cast_form(fields: list[str], rng: random.Random, minor: bool = False, deck: 
 
 
 # --- 2. La tirada de la historia: una sola, al final del formulario, del tamaño de la aventura ---
-# (Miguel) La duración elige la tirada, como en el tarot: corta, tres cartas (pasado, presente, futuro); media, la
-# tirada de la cruz (5); larga, la cruz celta (10). Cada carta es una
-# mini-misión, en orden: su posición dice qué papel tiene esa misión y la carta, qué elemento entra en ella
-# (elements.from_card; del derecho a favor, invertida en contra). Tres de ellas abren los actos.
-SPREADS = {  # tiradas de tarot de verdad, con el sentido de cada posición llevado a la historia
-    "corta": [("Pasado", "lo que viene de atrás y pone todo en marcha"), ("Presente", "lo que está en juego ahora"),
-              ("Futuro", "hacia dónde va y cómo puede acabar")],
-    "media": [("Lo que te favorece", "con qué o con quién cuentas"), ("Lo que se opone", "el obstáculo que se interpone"),
-              ("El consejo", "lo que hay que aprender o hacer"), ("El resultado", "adónde lleva todo"),
-              ("La síntesis", "el corazón del asunto, donde se decide")],
-    "larga": [("Situación", "dónde estás al empezar"), ("Lo que se cruza", "el obstáculo que se interpone"),
-              ("La raíz", "de dónde viene el problema"), ("El pasado reciente", "lo que acaba de pasar y aún pesa"),
-              ("Lo que puedes lograr", "lo mejor que puede salir"), ("Lo que viene", "lo que se acerca"),
-              ("Tú", "cómo afrontas todo esto"), ("Tu entorno", "la gente y el lugar que te rodean"),
-              ("Esperanzas y miedos", "lo que deseas y lo que temes"), ("Desenlace", "cómo puede acabar")],
+# (Miguel) La duración elige la tirada, con la forma del tarot: corta, tres cartas en fila; media, la cruz (5); larga,
+# la cruz celta (10). Nueva estructura (9 dic): cada carta se convierte en un elemento de esta historia (persona, lugar,
+# objeto, suceso o dilema), inventado por la IA al crear el mundo: el hueco dice su papel, la carta cómo es, y la
+# orientación si va a favor (del derecho) o en contra (invertida). La carta N debuta en la misión N; el esqueleto
+# (spine.py) escribe una línea por misión con sus elementos. Tres de ellas abren los actos.
+SPREADS = {  # (Miguel, 9 dic) la forma viene del tarot (fila, cruz y cruz celta), pero cada hueco se llama por la
+    # pieza de historia que crea, no por su lectura de tarot: «el consejo» no le decía a la IA qué tenía que inventar
+    "corta": [("El detonante", "lo que pone todo en marcha"), ("El obstáculo", "lo que se interpone ahora"),
+              ("Lo que está en juego", "lo que se gana o se pierde al final")],
+    "media": [("El aliado", "quién o qué te ayuda"), ("El antagonista", "quién o qué se opone"),
+              ("La llave", "lo que hay que encontrar, aprender o convencer para avanzar"),
+              ("El precio", "lo que cuesta llegar o lo que puede perderse por el camino"),
+              ("El corazón", "el dilema o la verdad que se decide en el clímax")],
+    "larga": [("El detonante", "lo que pone todo en marcha"), ("El antagonista", "quién o qué se cruza en tu camino"),
+              ("El secreto", "lo oculto que lo explica todo"), ("La herida", "algo que acaba de pasar y aún pesa"),
+              ("La promesa", "la recompensa que se ve a lo lejos"), ("La amenaza", "lo que se acerca, a menudo con plazo"),
+              ("Tu carga", "lo que el protagonista arrastra"), ("Tu gente", "un aliado o una comunidad"),
+              ("La tentación", "lo que deseas y te puede perder"), ("El desenlace", "cómo puede acabar")],
+}
+# qué tipo de elemento suele salir de cada hueco (elements.TYPES): una guía para la IA, no una regla
+SLOT_TYPES = {
+    "corta": ["suceso, persona u objeto", "persona, lugar o suceso", "objeto, persona o dilema"],
+    "media": ["persona u objeto", "persona", "lugar, objeto o persona", "suceso u objeto", "dilema"],
+    "larga": ["suceso o persona", "persona", "objeto, lugar o persona", "suceso", "objeto o lugar", "suceso",
+              "dilema u objeto", "persona o lugar", "dilema", "dilema o suceso"],
 }
 SPREAD_NAMES = {"corta": "Tirada de tres cartas", "media": "Tirada de la cruz", "larga": "Cruz celta"}
 SPREAD_DEFAULT = "media"  # partidas sin duración
@@ -227,10 +237,33 @@ def world_spread(setup: dict) -> list[dict]:
              "sentido": c["sentido"], "carta": c["carta"], "invertida": c["invertida"]} for c in cards]
 
 
-def mission_lines(setup: dict, start: int, count: int) -> list[str]:
-    """Para pedir los lugares: qué posición de la tirada sigue cada mini-misión («situación (dónde estás…)»)."""
+def slot_types(setup: dict) -> list[str]:
+    """Qué tipo de elemento suele salir de cada hueco de esta tirada (SLOT_TYPES)."""
+    return SLOT_TYPES.get(setup.get("duracion", ""), SLOT_TYPES[SPREAD_DEFAULT])
+
+
+def final_card(setup: dict) -> dict | None:
+    """La última carta de la tirada (Lo que está en juego, El corazón o El desenlace): da forma al objetivo final y
+    vuelve en el clímax. None sin tirada."""
     cards = spread(setup)
-    return [f"{c['posicion'].lower()} ({c['sentido']})" for c in cards[start:start + count]]
+    return cards[-1] if cards else None
+
+
+def mission_lines(setup: dict, start: int, count: int, plan: list[str] = ()) -> list[str]:
+    """Para pedir los lugares: de qué va cada mini-misión. Con los elementos de la tirada (world["elementos"]), el que
+    debuta en ella; con el plan del esqueleto (spine.py), además su línea. Si no, el sentido de su hueco."""
+    from fabula.models import elements
+    cards = spread(setup)
+    made = {e.get("n"): e for e in (setup.get("mundo") or {}).get("elementos", []) if isinstance(e, dict)}
+    out = []
+    for k, c in enumerate(cards[start:start + count]):
+        e = made.get(c["n"])
+        line = (f"{c['posicion'].lower()}: entra {elements.story_text(e)}" if e and e.get("nombre")
+                else f"{c['posicion'].lower()} ({c['sentido']})")
+        if start + k < len(plan) and plan[start + k]:
+            line += f"; plan: {plan[start + k]}"
+        out.append(line)
+    return out
 
 
 if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.omens
@@ -242,7 +275,8 @@ if __name__ == "__main__":  # comprobación rápida: python -m fabula.models.ome
     assert len(spread(saved)) == 3
     again = draw_story(saved, rng, only=2)
     assert [k for k, v in again.items() if v] == ["carta_2"]
-    assert act_card(saved, 4).startswith("Acto III") and act_card({}, 2) == ""
+    assert act_card(saved, 1).startswith("Acto I") and act_card({}, 2) == ""
     long = draw_story({"duracion": "larga"}, rng) | {"duracion": "larga"}
-    assert len(spread(long)) == 10 and stored(long)[1]["carta"] == spread(long)[5]["carta"]
+    assert len(spread(long)) == 10 and stored(long)[1]["carta"] == spread(long)[3]["carta"]
+    assert final_card(long)["posicion"] == "El desenlace" and len(slot_types(long)) == 10
     print("ok", label(stored(saved)[0]["carta"], stored(saved)[0]["invertida"]))

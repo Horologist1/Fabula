@@ -219,11 +219,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if draw:
             cards |= omens.draw_story(cards, self.rng, only)
         view = omens.spread_view(cards)
-        dealt = {e["n"]: e for e in elements.from_spread(omens.spread(cards), elements.marked(cards),
-                                                          cards.get("duracion", ""), elements.own(cards))}
+        # nueva estructura: el elemento de cada carta lo inventa la IA al crear el mundo; aquí solo se ven los marcados
+        marks = elements.spread_marks(cards)
         for card in view:
-            e = dealt.get(card["n"], {})
-            card |= {"elemento": elements.name(e) if e else "", "elegido": bool(e.get("elegido"))}
+            key = marks.get(card["n"], "")
+            card |= {"elemento": (elements.own(cards) if key == elements.OWN else elements.NAMES.get(key, "")) if key
+                     else "", "elegido": bool(key)}
         return {"cartas": {k: v for k, v in cards.items() if k.startswith("carta_")}, "tirada": view,
                 "huecos": omens.slots(cards), "nombre": omens.SPREAD_NAMES.get(cards.get("duracion", ""), "")}
 
@@ -472,7 +473,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         names = titles(setup) | DEFINERS  # la tirada del personaje: «Lo que eres», «Lo que te pesa», «Lo que buscas»
         return [{"posicion": c["posicion"], "titulo": names.get(c["posicion"], c["posicion"]),
                  "carta": card_name(c),  # sin palabras clave: se ve cómo la leyó la IA (o, si no lo dijo, su sentido)
-                 "lectura": c.get("lectura") or label(c["carta"], c["invertida"]).partition(" — ")[2]} for c in spread]
+                 # la tirada de la historia: su elemento no se enseña aquí, se destapa al entrar en el relato
+                 "lectura": (c.get("lectura") if "n" not in c else "")
+                 or label(c["carta"], c["invertida"]).partition(" — ")[2]} for c in spread]
 
     @staticmethod
     def _card_name(cards: list[dict], i: int) -> str:
@@ -491,10 +494,15 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         k = missions.index(i) if i in missions else -1
         if 0 <= k < len(spread) and spread[k]["carta"] == card["carta"]:
             same = [e for e in arriving if e["carta"] == card["carta"] and e["invertida"] == card["invertida"]]
-            brings = "".join(f" · Trae {elements.name(e)[0].lower()}{elements.name(e)[1:]}, "
+            # los de la tirada nueva no se nombran aún: se destapan cuando el relato los saca (reveal_line)
+            brings = "".join(f" · Trae algo {elements.side(e)}" if e.get("nombre") else
+                             f" · Trae {elements.name(e)[0].lower()}{elements.name(e)[1:]}, "
                              f"{'en tu contra' if e['invertida'] else 'a tu favor'}" for e in same)
             return (f"**Entra en juego tu carta {spread[k]['n']} ({spread[k]['posicion']}) · {title}** · "
                     f"{shown}{brings}"), same
+        if (i < len(kinds) and kinds[i] == "climax" and spread and spread[-1]["carta"] == card["carta"]
+                and spread[-1]["invertida"] == card["invertida"]):  # el clímax vuelve a leer la carta final
+            return f"**Vuelve tu carta {spread[-1]['n']} ({spread[-1]['posicion']}) · {title}** · {shown}", []
         return f"**El mundo juega una carta · {title}** · {shown}", []
 
     def _played_spread(self, setup: dict, state: dict, spoilers: bool) -> dict | None:
@@ -507,9 +515,16 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         step = state.get("paso", 0)
         played = [c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] < step]
         now = next((c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] == step), 0)
-        dealt = {e["n"]: e for e in elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
-                                                          elements.own(setup))}
-        view = [c | {"elemento": elements.name(dealt[c["n"]]) if c["n"] in dealt else ""}
+        dealt = {e["n"]: e for e in state.get("elementos", []) if e.get("n")} or \
+            {e["n"]: e for e in elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
+                                                     elements.own(setup))}
+        told = state.get("contado", [])
+
+        def shown(e: dict) -> str:  # los de la tirada nueva, solo cuando el relato ya los ha sacado
+            if e.get("nombre") and not (spoilers or e.get("rostro") or elements.tell_key(e) in told):
+                return ""
+            return elements.name(e)
+        view = [c | {"elemento": shown(dealt[c["n"]]) if c["n"] in dealt else ""}
                 for c in omens.spread_view(setup) if spoilers or c["n"] in played or c["n"] == now]
         return {"cartas": view, "huecos": omens.slots(setup), "jugadas": played, "ahora": now,
                 "duracion": setup.get("duracion") or "media"}
@@ -685,7 +700,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "cartas_pasos": self._step_cards(setup, state, spoilers),
                 "tu_tirada": self._played_spread(setup, state, spoilers) if setup.get("mundo") else None,
                 "elementos": elements.panel(state.get("elementos", []), state.get("paso", 0),
-                                            setup.get("elementos_modo", ""), spoilers),
+                                            setup.get("elementos_modo", ""), spoilers, state.get("contado", [])),
                 # «Lo que tienes» (Miguel: los elementos son recursos que puedes usar, no tramas)
                 "recursos": elements.resources(state.get("elementos", []), state.get("paso", 0),
                                                {c.name: c.sections.get(ROLE, "") for c in story.characters.all()
@@ -1242,6 +1257,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         if telling[0]:  # el gran momento o el elemento del paso: contado, o un intento más (TurnPrompt._force_tell)
             if analysis.told:
                 state["contado"] = [*state.get("contado", []), telling[0]]
+                # un elemento de tu tirada ya ha salido en el relato: se destapa (nueva estructura, elements.py)
+                messages += [("tarot", elements.reveal_line(e)) for e in state.get("elementos", [])
+                             if e.get("nombre") and elements.tell_key(e) == telling[0] and not e.get("vuelve")]
             elif self._force_tell(setup, state)[0]:
                 tries = state.setdefault("insistido", {})
                 tries[telling[0]] = tries.get(telling[0], 0) + 1

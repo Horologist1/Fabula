@@ -50,7 +50,34 @@ OWN = "propio"
 OWN_MAX = 120
 ELEMENTS[OWN] = ("Tu elemento", "lo que el jugador pidió que saliera sí o sí", "llega a su favor",
                  "llega torcido o le complica las cosas", "medio")
-NAMES = {key: value[0] for key, value in ELEMENTS.items() if key != OWN}  # para el formulario (las casillas)
+# Los elementos de la tirada (nueva estructura, Miguel, 9 dic): cada carta se convierte en una pieza concreta de esta
+# historia, inventada por la IA al crear el mundo (world.generate, «elementos»). Se guardan como un dict ampliable:
+# {"clave": STORY, "n", "posicion" (el hueco), "carta", "invertida", "tipo", "nombre", "que_es", "lado"} (+ "paso" al
+# repartir). La lista fija de arriba queda solo para lo que marca el jugador
+STORY = "carta"
+ELEMENTS[STORY] = ("Un elemento de tu tirada", "una pieza de esta historia que sale de una carta", "va a tu favor",
+                   "va en tu contra", "cualquiera")
+TYPES = ("persona", "lugar", "objeto", "suceso", "dilema")
+NAMES = {key: value[0] for key, value in ELEMENTS.items() if key not in (OWN, STORY)}  # para el formulario (las casillas)
+
+
+def side(element: dict) -> str:
+    """«a tu favor» o «en tu contra»: lo decide la orientación de su carta (Miguel: la intensidad sigue mandando)."""
+    against = element["invertida"] if "invertida" in element else element.get("lado") == "en contra"
+    return "en tu contra" if against else "a tu favor"
+
+
+def story_text(element: dict) -> str:
+    """«el margrave Oslo (persona: cobra un peaje desesperado), en tu contra» para los prompts."""
+    what = ": ".join(t for t in (element.get("tipo", ""), element.get("que_es", "")) if t)
+    return f"{element.get('nombre', '')}" + (f" ({what})" if what else "") + f", {side(element)}"
+
+
+def tell_key(element: dict) -> str:
+    """La clave con la que se apunta en state "contado" que el elemento ya ha salido en el relato."""
+    if element.get("clave") == STORY or element.get("nombre"):
+        return f"elemento:carta{element.get('n', 0)}"
+    return f"elemento:{element.get('paso', 0)}:{element.get('clave', '')}"
 
 
 def own(setup: dict) -> str:
@@ -59,7 +86,9 @@ def own(setup: dict) -> str:
 
 
 def name(element: dict) -> str:
-    """El nombre de un elemento repartido: el suyo, o lo que escribió el jugador si es el propio."""
+    """El nombre de un elemento repartido: el que le dio la IA (tirada), el suyo, o lo que escribió el jugador."""
+    if element.get("nombre"):
+        return element["nombre"]
     if element.get("clave") == OWN:
         return element.get("texto") or ELEMENTS[OWN][0]
     return NAMES.get(element.get("clave", ""), "")
@@ -83,7 +112,7 @@ CHARACTER_ROLES = {
                   ("rostro_acecho", "depende de ti, y lo que se avecina va a por él")],
 }
 CHARACTERS = tuple(CHARACTER_ROLES)
-TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES and k != OWN)
+TWISTS = tuple(k for k in ELEMENTS if k not in CHARACTER_ROLES and k not in (OWN, STORY))
 NOT_IN_SURPRISE = ("fiesta",)  # salía demasiado (Miguel): en «sorpresa», nunca; se puede marcar con «elegir»
 
 
@@ -134,9 +163,8 @@ def choose(setup: dict, rng: random.Random) -> list[str]:
     """Qué elementos salen en esta aventura: los de la tirada de la historia (con los marcados dentro), o en las
     partidas de antes, sorteados («sorpresa»), los marcados («elegir») o ninguno."""
     from fabula.models.omens import spread
-    if cards := spread(setup):
-        return list(dict.fromkeys(e["clave"] for e in from_spread(cards, marked(setup), setup.get("duracion", ""),
-                                                                 own(setup))))
+    if spread(setup):  # nueva estructura: los de las cartas los inventa la IA; aquí, solo los que marcó el jugador
+        return list(dict.fromkeys(marked(setup)))
     mode = setup.get("elementos_modo", "")
     if mode == "sorpresa":
         count = SURPRISE_COUNT.get(setup.get("duracion", ""), SURPRISE_DEFAULT)
@@ -221,35 +249,68 @@ def element_cards(duration: str, count: int) -> list[int]:
     return [i for i in ACT_CARDS.get(duration, range(count)) if i < count]
 
 
-def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "", own_text: str = "") -> list[dict]:
-    """Un elemento por cada carta de la tirada que lo trae (omens.spread, element_cards), en orden: [{"clave", "n",
-    "carta", "invertida"}]. Los que marcó el jugador ocupan un hueco cada uno (el que mejor le encaja según
-    ELEMENTS[…][4]) y mantienen la carta de ese hueco, que decide si va a favor o en contra; se marcan con "elegido"."""
-    chosen = set(element_cards(duration, len(cards)))
-    out = [{"clave": from_card(c["carta"]), "n": c["n"], "carta": c["carta"], "invertida": c["invertida"]}
-           for i, c in enumerate(cards) if i in chosen]
-    count = len(out)
+def _zones(count: int) -> dict:
     third = max(1, count // 3)
-    zones = {"pronto": range(0, third), "medio": range(third, max(third + 1, count - third)),
-             "tarde": range(count - third, count), "cualquiera": range(count)}
-    taken = set()
-    picked = [k for k in marked if k != OWN or own_text]
+    return {"pronto": range(0, third), "medio": range(third, max(third + 1, count - third)),
+            "tarde": range(count - third, count), "cualquiera": range(count)}
+
+
+def marked_slots(count: int, picked: list[str], own_text: str = "", held: list[str] = ()) -> dict[int, str]:
+    """En qué hueco de la tirada cae cada elemento que marcó el jugador: {índice desde 0: clave}. Cada uno va al que
+    mejor le encaja según ELEMENTS[…][4] (o al que ya lo trae, en las partidas de antes: `held`, la clave de cada
+    hueco). El propio (OWN) va el primero."""
+    zones, taken, out = _zones(count), set(), {}
+    picked = [k for k in picked if k != OWN or own_text]
     for key in list(dict.fromkeys([k for k in picked if k == OWN] + keys_from(picked)))[:count]:
-        if any(e["clave"] == key for e in out if not e.get("elegido")) and key not in taken:  # ya lo trae una carta
-            spot = next(i for i, e in enumerate(out) if e["clave"] == key and i not in taken)
+        if key in held and any(h == key and i not in taken for i, h in enumerate(held)):  # ya lo trae una carta
+            spot = next(i for i, h in enumerate(held) if h == key and i not in taken)
         else:
             free = [i for i in zones[ELEMENTS[key][4]] if i not in taken] or [i for i in range(count) if i not in taken]
             spot = free[0] if ELEMENTS[key][4] != "tarde" else free[-1]
         taken.add(spot)
+        out[spot] = key
+    return out
+
+
+def spread_marks(setup: dict) -> dict[int, str]:
+    """Los elementos marcados en la tirada de esta partida, por número de carta (desde 1): {n: clave}. Para decirle
+    al creador del mundo qué tiene que ser ese hueco."""
+    from fabula.models.omens import spread
+    cards = spread(setup)
+    return {cards[i]["n"]: key for i, key in marked_slots(len(cards), marked(setup), own(setup)).items()}
+
+
+def from_spread(cards: list[dict], marked: list[str] = (), duration: str = "", own_text: str = "",
+                made: list[dict] = ()) -> list[dict]:
+    """Los elementos de la tirada (omens.spread), en orden: [{"clave", "n", "carta", "invertida", …}].
+    Nueva estructura (`made`: world["elementos"], los que inventó la IA): uno por carta, con su tipo, nombre y qué es;
+    si a alguna carta le falta, el de la lista fija que trae (from_card). Partidas de antes: solo las cartas que abren
+    acto (element_cards), con el de la lista fija. Los que marcó el jugador ocupan un hueco cada uno (marked_slots),
+    mantienen la carta de ese hueco (que decide si va a favor o en contra) y se marcan con "elegido"."""
+    by_n = {e.get("n"): e for e in made or () if isinstance(e, dict) and e.get("nombre")}
+    if by_n:
+        out = []
+        for c in cards:
+            base = {"n": c["n"], "carta": c["carta"], "invertida": c["invertida"], "posicion": c.get("posicion", "")}
+            e = by_n.get(c["n"])
+            out.append(base | ({"clave": STORY} | {k: e[k] for k in ("tipo", "nombre", "que_es") if e.get(k)}
+                               if e else {"clave": from_card(c["carta"])}))
+    else:
+        chosen = set(element_cards(duration, len(cards)))
+        out = [{"clave": from_card(c["carta"]), "n": c["n"], "carta": c["carta"], "invertida": c["invertida"]}
+               for i, c in enumerate(cards) if i in chosen]
+    held = [] if by_n else [e["clave"] for e in out]
+    for spot, key in marked_slots(len(out), list(marked), own_text, held).items():
         out[spot] = out[spot] | {"clave": key, "elegido": True} | ({"texto": own_text} if key == OWN else {})
     return out
 
 
-def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
+def deal_spread(dealt: list[dict], kinds: list[str], faces: list[str] = ()) -> list[dict]:
     """Coloca los elementos de la tirada en las mini-misiones, en orden (la carta 1 en la primera…). Si hay más cartas
     que misiones, alguna comparte; si hay menos, se reparten a lo largo (la última carta, en la última). El primero de cada papel de personaje que
     tenga rostro (cast_roles) es ese rostro: en su paso llega su momento. Si un elemento se repite, el segundo
-    «vuelve»: el mismo personaje o lo mismo de antes, con más fuerza (Miguel)."""
+    «vuelve»: el mismo personaje o lo mismo de antes, con más fuerza (Miguel). Los de la tirada nueva (con nombre) son
+    un rostro si se llaman como uno de `faces`, y «vuelven» si otra carta anterior ya los trajo (mismo nombre)."""
     missions = [i for i, kind in enumerate(kinds) if kind == "mision"] or \
         [i for i, kind in enumerate(kinds) if kind in SLOT_KINDS]
     if not missions or not dealt:
@@ -262,6 +323,18 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
         else:
             step = missions[round(i * (len(missions) - 1) / (len(dealt) - 1)) if len(dealt) > 1 else 0]  # la última, al final
         item = {"clave": e["clave"], "paso": step, "carta": e["carta"], "invertida": e["invertida"], "n": e["n"]}
+        item |= {k: e[k] for k in ("posicion", "tipo", "nombre", "que_es") if e.get(k)}
+        if e.get("nombre"):  # de la tirada nueva: rostro por su nombre, «vuelve» si ya salió
+            if is_face(e["nombre"], faces):
+                item["rostro"] = True
+            elif any(_same(o.get("nombre", ""), e["nombre"]) for o in out):
+                item["vuelve"] = True
+            if e.get("elegido"):
+                item["elegido"] = True
+            if e.get("texto"):
+                item["texto"] = e["texto"]
+            out.append(item)
+            continue
         if e.get("elegido"):
             item["elegido"] = True
         if e.get("texto"):
@@ -275,8 +348,22 @@ def deal_spread(dealt: list[dict], kinds: list[str]) -> list[dict]:
     return out
 
 
+def _same(a: str, b: str) -> bool:
+    return bool(a) and a.strip().lower() == b.strip().lower()
+
+
+def is_face(name_: str, faces: list[str]) -> bool:
+    """¿Este nombre es uno de los rostros? «el margrave Oslo» lo es si un rostro se llama «Oslo» (o al revés)."""
+    words = set(name_.lower().replace(",", " ").split())
+    return any(_same(f, name_) or (f.split() and f.split()[0].lower() in words) for f in faces if f)
+
+
 def reveal_line(element: dict) -> str:
-    """Lo que se ve en el chat al llegar a su paso: «**Elemento: Un mentor** · El Ermitaño — …»."""
+    """Lo que se ve en el chat al llegar a su paso: «**Elemento: Un mentor** · El Ermitaño — …». Los de la tirada
+    nueva, cuando el relato ya los ha sacado: «**Tu carta 2 (El antagonista) es el margrave Oslo** · …»."""
+    if element.get("nombre"):
+        return (f"**Tu carta {element.get('n', '')} ({element.get('posicion', '')}) es {element['nombre']}** · "
+                f"{element.get('que_es', '')}{' · ' if element.get('que_es') else ''}{side(element)}")
     return f"**Elemento: {name(element)}** · {label(element['carta'], element['invertida'])}"
 
 
@@ -325,12 +412,41 @@ def resources(dealt: list[dict], step: int, faces: dict[str, str]) -> list[dict]
     return rows
 
 
-def narrator_lines(elements: list[dict], step: int) -> list[str]:
+def _story_line(e: dict) -> str:
+    """La línea del narrador para un elemento de la tirada nueva (con nombre), en la misión en que debuta."""
+    slot = (e.get("posicion") or "").lower()
+    side_ = "en contra del protagonista" if e.get("invertida") else "a favor del protagonista"
+    what = e.get("que_es", "")
+    if e.get("clave") == OWN and e.get("texto"):
+        what = f"{what}; el jugador lo pidió sí o sí: «{e['texto']}»" if what else f"el jugador lo pidió: «{e['texto']}»"
+    if e.get("rostro"):
+        return (f"En esta misión {e['nombre']}, uno de los rostros, toma su papel en la historia: {what} "
+                f"({slot}, {side_}). Es algo que el protagonista puede usar o tiene que superar, no una historia aparte.")
+    if e.get("vuelve"):
+        return (f"Vuelve {e['nombre']} ({what}), que ya salió antes: ahora como {slot}, {side_}, con más fuerza. "
+                "Dentro de esta misión, sin abrir otra historia.")
+    return (f"Entra en esta misión {e['nombre']} ({e.get('tipo', 'elemento')}: {what}), {slot} de esta historia, "
+            f"{side_}. Que cambie el camino hacia el objetivo de la misión (da ventaja, mete prisa o cierra una "
+            "puerta), sin abrir una historia aparte.")
+
+
+def pending(elements: list[dict], step: int, told: list[str] = ()) -> list[dict]:
+    """Los elementos de la tirada de misiones anteriores que aún no han salido en el relato (state "contado"): el
+    juego, no la IA, lleva la cuenta, y entran en la misión siguiente con prioridad. Los rostros ya están en escena."""
+    return [e for e in elements if e.get("nombre") and e.get("paso", 0) < step and not e.get("rostro")
+            and tell_key(e) not in told]
+
+
+def narrator_lines(elements: list[dict], step: int, told: list[str] = ()) -> list[str]:
     """Para el narrador, solo en el paso al que llega cada elemento (uno por acto): qué entra y con qué carta. Después
     no se le recuerda cada turno: el de personaje queda como recurso en la ficha de su rostro (use_line) y el de giro
     ya ha cambiado el camino. Nada de tramas aparte: todo sirve al objetivo de la misión."""
-    lines = []
+    lines = [f"Aún no ha salido {e['nombre']} ({e.get('que_es', '')}), de una misión anterior: que entre ya, en esta, "
+             "con prioridad." for e in pending(elements, step, told)[:1]]
     for e in elements:
+        if e["paso"] == step and e.get("nombre"):
+            lines.append(_story_line(e))
+            continue
         if e["paso"] == step and e["clave"] in ELEMENTS:
             name, what, upright, reversed_, _ = ELEMENTS[e["clave"]]
             # su carta solo decide a favor o en contra: el significado lo pone la del paso (una sola carta tiñe)
@@ -356,13 +472,15 @@ def narrator_lines(elements: list[dict], step: int) -> list[str]:
     return lines
 
 
-def panel(elements: list[dict], step: int, mode: str, spoilers: bool) -> list[dict]:
-    """Para el panel: {"titulo", "carta"}. Los que aún no han llegado van boca abajo; con «sorpresa», ni el nombre."""
+def panel(elements: list[dict], step: int, mode: str, spoilers: bool, told: list[str] = ()) -> list[dict]:
+    """Para el panel: {"titulo", "carta"}. Los que aún no han llegado van boca abajo; con «sorpresa», ni el nombre.
+    Los de la tirada nueva se destapan cuando el relato ya los ha sacado (state "contado")."""
     rows = []
     for e in elements:
         if e["clave"] not in ELEMENTS:
             continue
-        seen = e["paso"] <= step or spoilers
+        seen = (tell_key(e) in told or e.get("rostro") and e["paso"] <= step) if e.get("nombre") else e["paso"] <= step
+        seen = seen or spoilers
         known = seen or e.get("elegido") or mode == "elegir"  # de la tirada o sorteados: se descubren al llegar
         rows.append({"titulo": name(e) if known else "Elemento sorpresa",
                      "carta": label(e["carta"], e["invertida"]) if seen else ""})

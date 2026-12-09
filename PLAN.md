@@ -53,6 +53,8 @@ Cada apartado indica su estado:
 
 ⚠️ **Obsoleto (6 dic):** ya no hay tirada aparte para el mundo, ni la tabla de 9 posiciones de abajo. El mundo sale de **tu tirada** del formulario, según la duración: corta, tres cartas (Pasado, Presente, Futuro); media, la cruz (5); larga, la cruz celta (10) (`omens.SPREADS`). Cada carta es una mini-misión y la que abre cada acto trae un elemento (`elements.py`). La tirada es obligatoria.
 
+🆕 **Nueva estructura (9 dic):** los huecos se llaman por la pieza de historia que crean (corta: El detonante, El obstáculo, Lo que está en juego; media: El aliado, El antagonista, La llave, El precio, El corazón; larga: El detonante, El antagonista, El secreto, La herida, La promesa, La amenaza, Tu carga, Tu gente, La tentación, El desenlace). **Cada carta** se convierte en un elemento de esta historia (persona, lugar, objeto, suceso o dilema) que inventa la IA al crear el mundo (`world.cards_block`, `mundo["elementos"]`); del derecho va a favor, invertida en contra. La carta N debuta en la misión N, el esqueleto escribe una línea por misión (`spine.py`, «plan»), el juego empuja los que no han salido (`elements.pending`) y los destapa cuando el relato los saca. El clímax vuelve a leer la última carta. La lista fija (mentor, rival…) queda solo para lo que marca el jugador. El modo libre aún no usa elementos.
+
 ✅ Al pulsar «Crear mundo», Fábula hace un **ritual de tirada** con el mazo de Visiones y Gemma interpreta cada carta en su posición. **Sustituye a los «ingredientes al azar»**, porque cumple su misma función con más riqueza.
 
 | Posición | Pregunta |

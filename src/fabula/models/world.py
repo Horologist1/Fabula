@@ -164,7 +164,8 @@ def place_names_rule(rng=random) -> str:
             + _sample(PLACE_NAME_FORMS, 3, rng) + ") y sin repetir palabra clave (Faro, Torre, Muelle…) entre ellos.")
 
 
-def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0) -> str:
+def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", start: int = 0,
+                plan: list[str] = ()) -> str:
     """Qué lugares pedir: sin duración, 3 para la misión; con duración, uno por mini-misión, cada uno ligado a su rostro."""
     # «descubrir» a secas salía como objetivo (Miguel, partida de Sael: «no tiene sentido»): frase entera, no un verbo
     goals = (f"objetivo (qué hay que conseguir allí, en una frase que se entienda sola: verbo + qué + con quién o dónde, "
@@ -181,7 +182,7 @@ def places_rule(setup: dict, count: int, roles: dict[str, str], new: str = "", s
         return text
     rotation = setup.get("rotacion") or (setup.get("mundo") or {}).get("rotacion", "")
     faces = mission_faces(duration, rotation)[start:start + count]
-    cards = omens.mission_lines(setup, start, count)  # y sigue una carta de la tirada de la historia (Miguel)
+    cards = omens.mission_lines(setup, start, count, plan)  # y sigue su carta de la tirada (Miguel): su elemento y su plan
     return text + " Cada lugar es una mini-misión que gira en torno a un rostro: " + "; ".join(
         f"el {i + 1}.º, a quien {roles.get(k, k)}" + (f", y va de {cards[i]}" if i < len(cards) else "")
         for i, k in enumerate(faces)) + "."
@@ -196,6 +197,10 @@ _PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "eda
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
            "required": ["nombre", "edad", "oficio", "contigo", "quien", "habla", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
+# el elemento de una carta de la tirada (nueva estructura, elements.py). El modo libre podrá pedir campos de más
+STORY_ELEMENT = {"type": "object", "properties": {"tipo": {"type": "string", "enum": list(elements.TYPES)},
+                                                  "nombre": _TEXT, "que_es": _TEXT},
+                 "required": ["tipo", "nombre", "que_es"]}
 _FEELING = {"type": "object", "properties": {"nombre": _TEXT, "oculto": {"type": "boolean"}},
             "required": ["nombre", "oculto"]}
 
@@ -212,7 +217,8 @@ def needs_cause(setup: dict) -> bool:
             or any("postapocal" in _fold(str(a)) for a in setup.get("ambientacion") or []))
 
 
-def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings: bool = False) -> dict:
+def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings: bool = False,
+           story: bool = False) -> dict:
     """Forma exacta del JSON. Con romance, se pide además el interés romántico; con tirada, una lectura por carta."""
     props = {
         "nombre": _TEXT, "situacion": _TEXT, "amenaza_vigente": _TEXT, "amenaza_acecho": _TEXT,
@@ -242,7 +248,10 @@ def schema(romance: bool, positions: list[str] = (), cause: bool = False, beings
         props["causa"] = _TEXT
     if beings:  # las criaturas que pidió el jugador, con sus reglas en este mundo (creatures.py)
         props["criaturas"] = _TEXT
-    if positions:
+    if positions and story:  # nueva estructura: un elemento por carta (elements.py)
+        props["elementos"] = {"type": "object", "properties": {k: STORY_ELEMENT for k in positions},
+                              "required": list(positions)}
+    elif positions:
         props["lecturas"] = {"type": "object", "properties": {k: _TEXT for k in positions}, "required": list(positions)}
     return {"type": "object", "properties": props, "required": list(props)}
 
@@ -1018,6 +1027,66 @@ STORY_CARDS_RULE = ("La tirada de la historia: cada carta es una misión de la a
                     "su conflicto), sobre todo de las primeras; las últimas son rumbo lejano. ")
 
 
+# Nueva estructura (Miguel, 9 dic): cada carta se convierte además en un elemento concreto de esta historia
+ELEMENTS_RULE = ("Además, cada carta se convierte en un elemento concreto de ESTA historia, que entra en su misión. En "
+                 "elementos, para cada carta: tipo (persona, lugar, objeto, suceso o dilema), nombre (corto y propio de "
+                 "este mundo; si es una persona, mejor uno de los rostros, con su nombre exacto; si una carta trae lo "
+                 "mismo que otra anterior, repite su nombre) y que_es (una frase de menos de 18 palabras: qué es y qué "
+                 "papel tiene). El hueco dice su papel; la carta, cómo es (interprétala de forma concreta y humana, "
+                 "nunca mística, sin nombrarla); a favor o en contra lo dice cada línea. Nada suelto: cada elemento "
+                 "tiene que ver con la idea central y la misión.\n")
+ELEMENT_WORDS = 18
+
+
+def story_mode(setup: dict, spread: list[dict]) -> bool:
+    """¿Esta tirada pide un elemento por carta? Con la tirada de la historia y fuera del modo libre."""
+    return bool(spread) and any("n" in c for c in spread) and not rumors.free(setup)
+
+
+def cards_block(setup: dict, spread: list[dict]) -> str:
+    """Las cartas para el creador del mundo: en el modo libre, rumores; con la tirada de la historia, el mundo sale de
+    ellas y cada una trae su elemento (hueco, tipo que suele salir, a favor o en contra y, si el jugador marcó uno,
+    lo que tiene que ser); en las partidas de antes, una lectura por parte."""
+    if not spread:
+        return ""
+    if rumors.free(setup):
+        return rumors.CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
+                                              for c in spread) + "\n"
+    if not story_mode(setup, spread):
+        return CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
+                                       f"{label(c['carta'], c['invertida'])}" + conflict_hint(c) for c in spread) + "\n"
+    types, marks = omens.slot_types(setup), elements.spread_marks(setup)
+    lines = []
+    for c in spread:
+        n = c["n"]
+        must = ""
+        if key := marks.get(n):  # lo que marcó el jugador ocupa este hueco: el elemento es eso
+            must = (f"; tiene que ser lo que pidió el jugador: «{elements.own(setup)}»" if key == elements.OWN else
+                    f"; tiene que ser {elements.ELEMENTS[key][0].lower()} ({elements.ELEMENTS[key][1]})")
+        if n == len(spread):  # la última: el final de la aventura sale de ella (y vuelve en el clímax)
+            must += "; da forma al objetivo final"
+        lines.append(f"- {c['posicion']} · carta {n}, misión {n}: {c['titulo']} ({c['sentido']}; suele ser "
+                     f"{types[n - 1] if n - 1 < len(types) else 'cualquier tipo'}): {label(c['carta'], c['invertida'])}"
+                     f"; va {'en contra' if c['invertida'] else 'a favor'} del protagonista{must}" + conflict_hint(c))
+    return STORY_CARDS_RULE + ELEMENTS_RULE + "\n".join(lines) + "\n"
+
+
+def story_elements(data: dict, spread: list[dict]) -> list[dict]:
+    """Los elementos que devolvió la IA, uno por carta y limpios: [{"n", "posicion" (el hueco), "tipo", "nombre",
+    "que_es", "lado"}]. Las cartas sin elemento válido no salen (se quedan con el de la lista fija)."""
+    got = data.get("elementos") if isinstance(data.get("elementos"), dict) else {}
+    out = []
+    for c in spread:
+        e = got.get(c["posicion"])
+        if not isinstance(e, dict) or not _text(e.get("nombre", ""), 8):
+            continue
+        kind = str(e.get("tipo", "")).strip().lower()
+        out.append({"n": c["n"], "posicion": c["titulo"], "tipo": kind if kind in elements.TYPES else "",
+                    "nombre": _text(e["nombre"], 8).rstrip("."), "que_es": _text(e.get("que_es", ""), ELEMENT_WORDS),
+                    "lado": "en contra" if c["invertida"] else "a favor"})
+    return out
+
+
 # las posiciones cuya carta decide de qué tipo es el conflicto (las dos tensiones y cómo está el mundo)
 CONFLICT_POSITIONS = ("situacion", "amenaza_vigente", "amenaza_acecho", "acto1", "t2")  # t2: lo que se opone
 
@@ -1492,12 +1561,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         core=central.rule(idea) + (CORE_RULE + "\n" if wished(setup) else "") + (CAUSE_RULE + "\n" if needs_cause(setup) else "")
         + creatures.rule(setup),
         start=starts.world_line(setup.get("comienzo_tipo", ""), festive=not cliches(setup, seeded)),
-        cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
-                else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
-               + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
-                                     f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
-                                       for c in spread) + "\n")
-        if spread else "",
+        cards=cards_block(setup, spread),
         romance=ROMANCE_RULE.format(pref=pref, wish=romance_wish(setup) + " " if romance_wish(setup) else "",
                                     side=ROMANCE_SIDE, age=age_of(setup)) if romance else "",
         ages=age_rule(setup),
@@ -1508,7 +1572,7 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
         **plot_fields(setup))
     # temperatura alta: aquí sí se busca creatividad, y que «Otro mundo» dé algo distinto
     data = client.chat_json([Message("user", prompt)], schema(romance, [c["posicion"] for c in spread], needs_cause(setup),
-                                   bool(creatures.wanted(setup))),
+                                   bool(creatures.wanted(setup)), story_mode(setup, spread)),
                             temperature=0.8, max_tokens=WORLD_TOKENS, **_progress(client, on_progress))
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
@@ -1527,6 +1591,10 @@ def generate(client, setup: dict, spread: list[dict] = (), used: list[str] = (),
     world["localizaciones"] = world["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
     world["lecturas"] = {c["posicion"]: _text(readings.get(c["posicion"], ""), 30) for c in spread}
+    if story_mode(setup, spread):  # la lectura de cada carta es su elemento
+        world["elementos"] = story_elements(data, spread)
+        world["lecturas"] |= {c["posicion"]: f"{e['nombre']}: {e['que_es']}" for c in spread
+                              for e in world["elementos"] if e["n"] == c["n"]}
     world, faces = rename_repeated(client, world, faces, [*BANNED_NAMES, *used])  # renombra también las lecturas
     world["nombres_libres"] = [n for n in world["nombres_libres"] if not _clashes(n.split()[0], [*BANNED_NAMES, *used])]
     for c in spread:
@@ -1605,9 +1673,10 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     pasado; `people`: «Nombre (papel)» de los personajes que ya existen; `change`: la carta de «El mundo cambia».
     Lanza OSError si Ollama falla y ValueError si no responde JSON."""
     old = setup["mundo"]
-    props = schema(False, [c["posicion"] for c in spread])["properties"]
+    by_card = story_mode(setup, spread)
+    props = schema(False, [c["posicion"] for c in spread], story=by_card)["properties"]
     keep = [*ROLES, "arranque", "mision", "localizaciones", "secreto", "objetivo_final", "resumen", "situacion", "amenaza_vigente",
-            "amenaza_acecho", *(["lecturas"] if spread else [])]
+            "amenaza_acecho", *((["elementos"] if by_card else ["lecturas"]) if spread else [])]
     props = {k: props[k] for k in keep} | {"cambio": _TEXT}
     prompt = NEXT_PROMPT.format(
         genres=kinds(setup), tone=tone_line(setup), scale=scale_rule(setup) + " " + seeds(setup),
@@ -1618,12 +1687,7 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
         story=story or "(sin resumen)", people=", ".join(people) or "ninguno", player=player_line(setup),
         change=label(change["carta"], change["invertida"]), names=old.get("estilo_nombres", ""),
         finished=finished_line(old, here),
-        cards=((rumors.CARDS_RULE if rumors.free(setup)  # modo libre: cada carta, un rumor (rumors.py)
-                else (STORY_CARDS_RULE if any("n" in c for c in spread) else "") + CARDS_RULE)
-               + "\n".join(f"- {c['posicion']}{'' if rumors.free(setup) else omens.story_hint(c['posicion'], setup)}: "
-                                     f"{label(c['carta'], c['invertida'])}" + conflict_hint(c)
-                                       for c in spread)
-               + "\n") if spread else "",
+        cards=cards_block(setup, spread),
         banned=", ".join([*BANNED_NAMES, *used]), language=LANGUAGE, ages=age_rule(setup), **names_fields(setup),
         places=places_rule(setup, first_places(setup), plots.main(setup)["roles"], " nuevos"), **plot_fields(setup))
     data = client.chat_json([Message("user", prompt)], {"type": "object", "properties": props, "required": list(props)},
@@ -1633,9 +1697,12 @@ def generate_next(client, setup: dict, story: str, people: list[str], change: di
     fresh, faces = parse(data, plots.main(setup)["roles"])
     fresh["localizaciones"] = fresh["localizaciones"][:first_places(setup)]
     readings = data.get("lecturas") if isinstance(data.get("lecturas"), dict) else {}
+    made = story_elements(data, spread) if by_card else []
     for c in spread:
-        c["lectura"] = _text(readings.get(c["posicion"], ""), 30)
+        c["lectura"] = next((f"{e['nombre']}: {e['que_es']}" for e in made if e["n"] == c["n"]),
+                            _text(readings.get(c["posicion"], ""), 30))
     world = dict(old) | {k: fresh[k] for k in NEXT_FIELDS} | {"tirada": spread_lines(spread, titles(setup))}
+    world["elementos"] = made
     return world, faces, _text(data.get("cambio", ""), 45)
 
 
