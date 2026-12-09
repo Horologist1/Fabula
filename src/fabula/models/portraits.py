@@ -113,7 +113,6 @@ MOODS = {
     "scifi": "Cool blue, turquoise and silver tones with a subtle metallic sheen.",
     "neutro": "Balanced, harmonious natural colors.",
 }
-TINTS = MOODS  # nombre antiguo
 SCIFI_WORDS = ("ciencia ficc", "cyberpunk", "espacial", "futur", "robot", "galax")
 COZY_LOOK = ("cozy", "slice of life", "acogedor", "costumbrista")
 

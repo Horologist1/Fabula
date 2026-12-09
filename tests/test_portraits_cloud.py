@@ -19,7 +19,7 @@ def test_el_prompt_corto_cabe_y_conserva_el_estilo():
 
 def test_la_composicion_es_la_misma_que_con_el_motor_local():
     assert len(portraits.POSES_EN) == len(portraits.POSES) and len(portraits.LIGHTS_EN) == len(portraits.LIGHTS)
-    assert len(portraits.COLORS_EN) == len(portraits.COLORS) and portraits.TINTS_EN.keys() == portraits.TINTS.keys()
+    assert len(portraits.COLORS_EN) == len(portraits.COLORS) and portraits.TINTS_EN.keys() == portraits.MOODS.keys()
     ilo = Character("Ilo", "herrero", {LOOKS: "calvo"})
     assert short_prompt(ilo, DARK) == short_prompt(Character("Ilo", "herrero", {LOOKS: "calvo"}), DARK)
     assert short_prompt(ilo, DARK, seed_value=1) != short_prompt(ilo, DARK)  # otra semilla, otra composición

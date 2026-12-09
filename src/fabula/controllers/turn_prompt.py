@@ -263,17 +263,12 @@ ROMANCE_SHY = 4.0        # desde aquí corresponde a medias; por debajo, reaccio
 
 
 # Cada trama con su peso (Miguel, 7 dic): la charla que es el corazón de la trama principal no es una pausa
-INQUIRY_WORDS = re.compile(plots.INQUIRY, re.IGNORECASE)
 TERROR_CALM = " Es una historia de terror: aunque nada ataque, la inquietud no se va del todo (un ruido, algo fuera de sitio)."
 
 
 def main_plot(setup: dict) -> str:
     """La trama principal de la partida (la primera); "" sin ninguna."""
     return (setup.get("trama") or [""])[0]
-
-
-def is_inquiry(text: str) -> bool:
-    return bool(INQUIRY_WORDS.search(text))
 
 
 def is_romantic(text: str) -> bool:

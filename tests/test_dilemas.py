@@ -1,6 +1,6 @@
 """Cada trama con su dilema y sus plazos (Miguel, 9 dic: «no quiero que haya subsistemas condicionales; quiero que la
 estructura funcione en cualquier escena»). Antes solo Supervivencia tenía una decisión dura por misión."""
-from fabula.controllers.turn_prompt import TERROR_CALM, TurnPrompt, is_inquiry
+from fabula.controllers.turn_prompt import TERROR_CALM, TurnPrompt
 from fabula.models import plots
 from fabula.models.steps import _steps
 from tests.fakes import ARIA, WorldClient, analysis, make, play
@@ -78,8 +78,6 @@ def test_las_decisiones_vuelven_con_el_tono_de_la_trama():
 
 def test_en_un_misterio_interrogar_es_investigar():
     mystery = {"trama": ["misterio"]}
-    assert is_inquiry("¿Dónde estabas anoche?") and is_inquiry("Le pregunto por la llave")
-    assert not is_inquiry("Le sonrío y me siento")
     assert TurnPrompt._core_scene(mystery, "rol", "Le pregunto por la llave")
     assert not TurnPrompt._core_scene(mystery, "rol", "Le sonrío y me siento")
     assert not TurnPrompt._core_scene({"trama": ["aventura"]}, "rol", "Le pregunto por la llave")
