@@ -325,7 +325,8 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                                   + ". Si ninguno, [].") if also_tell else ""),
                            consequence=(f"el jugador acaba de sufrir una consecuencia {consequence}: nómbrala como "
                                         "se ve en la narración, en 2 a 5 palabras («un tobillo torcido», «el gremio "
-                                        "desconfía de ti»)." if consequence else '""'))
+                                        "desconfía de ti», «te has avergonzado», «has herido a alguien»). Nunca vacío: "
+                                        "si no se ve clara, dedúcela del fallo." if consequence else '""'))
     user = f"Acción del jugador:\n{player_text}\n\nNarración:\n{narration}"
     if thinker:  # repetido al final: los modelos pequeños atienden más a lo último que leen
         user += "\n\n" + THOUGHT_REMINDER.format(name=thinker, player_ref=player_ref)

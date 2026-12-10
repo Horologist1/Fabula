@@ -502,7 +502,9 @@ class TurnPrompt:
             line += (" Es el golpe final: la historia llega a un final dramático (muerte, captura o exilio, según lo "
                      "ocurrido). Narra ese final y un breve epílogo, sin dejar nada abierto ni preguntar.")
         elif c:
-            line += f" Le deja una consecuencia {c['gravedad']} y {c['tipo']}: que se vea en lo que ocurre."
+            line += (f" Le deja una consecuencia {c['gravedad']} y {c['tipo']} ({conseq.KIND_HINTS.get(c['tipo'], '')}): "
+                     "que se vea claro en la escena, en cómo reaccionan los demás o en cómo se queda el protagonista; "
+                     "no la pases por alto ni la arregles en el mismo turno.")
         return Message("system", line + " Narra el resultado de lo que intenta el jugador en su último mensaje.")
 
     @staticmethod

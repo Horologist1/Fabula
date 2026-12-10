@@ -26,6 +26,20 @@ def severity(difficulty: str, intensity: str = "media") -> str:
     return SEVERITY.get(intensity, SEVERITY["media"]).get(difficulty, "leve")
 
 
+# Las consecuencias sin nombre (Miguel, 10 dic, partida de Aline: «las sociales muchas veces no tienen nombre;
+# avergonzado, rechazaste a alguien…»): qué puede ser cada tipo, para el narrador y el analista, y un nombre de reserva
+# si el analista no ve ninguno
+KIND_HINTS = {"social": "vergüenza, un desaire, alguien que se ofende, desconfía o se aleja, un rechazo",
+              "física": "un golpe, una herida, agotamiento, algo que se rompe",
+              "mental": "una duda, un miedo, un despiste, la cabeza embotada"}
+FALLBACK = {"social": "metiste la pata", "física": "un golpe que aún duele", "mental": "la cabeza embotada"}
+
+
+def name_for(text: str, kind: str) -> str:
+    """El nombre que le pone el analista o, si no ve ninguno, el de reserva de su tipo."""
+    return " ".join(str(text or "").split()).strip(" .«»\"") or FALLBACK.get(kind, "un mal momento")
+
+
 LASTS = {"leve": "se cura en 5 turnos o al siguiente paso", "moderada": "hasta acabar la aventura",
          "grave": "para siempre"}  # lo que dura cada una, dicho al jugador
 

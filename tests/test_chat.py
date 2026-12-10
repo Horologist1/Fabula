@@ -864,6 +864,7 @@ def test_consecuencias_al_fallar_y_al_aceptar_un_precio(tmp_path):
     controller.analyze_last(conv.id)
     marked = [s for s in story.load_state()["consecuencias"] if s]
     assert marked[0]["texto"] == "Un tobillo torcido"  # el analista le pone nombre
+    assert any(m.content.startswith("Consecuencia: Un tobillo torcido (física, ") for m in store.get(conv.id).messages)  # y se dice
     "".join(controller.send(conv.id, "Sigo"))
     assert "Consecuencias del protagonista" in scene_of(client) and "tobillo" in scene_of(client)
 
@@ -2263,3 +2264,11 @@ def test_solo_el_acogedor_se_recrea_en_lo_de_pueblo():
     assert PLAIN_FOLK in voice_block("clásico", "neutro", "", random.Random(1))
     assert PLAIN_FOLK in voice_block("romántico", "neutro", "", random.Random(1))
     assert PLAIN_FOLK not in voice_block("acogedor", "neutro", "", random.Random(1))
+
+
+def test_una_consecuencia_nunca_se_queda_sin_nombre():
+    """Miguel, 10 dic (partida de Aline): «las consecuencias sociales muchas veces no tienen nombre»."""
+    from fabula.models import consequences as conseq
+    assert conseq.name_for("", "social") == "metiste la pata"
+    assert conseq.name_for(" «te has avergonzado». ", "social") == "te has avergonzado"
+    assert "vergüenza" in conseq.KIND_HINTS["social"]

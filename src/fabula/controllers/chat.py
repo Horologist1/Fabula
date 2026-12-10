@@ -1314,7 +1314,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         pending = state.pop("consecuencia_pendiente", None)
         slots = state.get("consecuencias") or []
         if pending is not None and pending < len(slots) and slots[pending]:
-            slots[pending]["texto"] = analysis.consequence
+            # siempre con nombre, y dicho en el chat tras la narración (Miguel, 10 dic: «consecuencia social leve» a secas)
+            slots[pending]["texto"] = conseq.name_for(analysis.consequence, slots[pending]["tipo"])
+            messages.append(("tarot", f"Consecuencia: {conseq.label(slots[pending])}"))
         if setup.get("nombre"):  # el protagonista nunca tiene ficha de personaje, aunque el analista lo nombre
             analysis.present = [p for p in analysis.present if not same_person(p["nombre"], setup["nombre"])]
         present = self._present_after(analysis, characters, state, turn, story.characters, messages,
