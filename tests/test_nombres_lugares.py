@@ -52,3 +52,17 @@ def test_nombres_usados_sin_descripciones(tmp_path):
     used.add("hombre corpulento", "Guardia 1", "El dueño del taller", "Isabella Santos (Latinoamericana)", "La Grada 9",
              "Doña Elena", "Nela")
     assert used.all() == ["Isabella Santos", "La Grada 9", "Doña Elena", "Nela"]
+
+
+def test_en_fantasia_de_pueblo_los_nombres_no_son_de_pueblo():
+    """Miguel, 10 dic: fantasía + vida rural daba Fresneda, Tejarcillo o Junquera como nombres de persona. Ahora cada
+    mundo inventado sortea cómo suenan sus nombres, y la regla prohíbe palabras del castellano como nombre."""
+    import random
+    from fabula.models import world
+    from fabula.models.ideas import NAME_SOUNDS
+    setup = {"ambientacion": ["Fantasía", "Pueblo o vida rural"], "fantasia": "contenida"}
+    styles = {world.names_fields(setup, random.Random(i))["names_style"] for i in range(30)}
+    assert len(styles) > 5 and all("{" not in s and any(x in s for x in NAME_SOUNDS) for s in styles)
+    rule = world.names_fields(setup)["names_rule"]
+    assert "plantas" in rule and "raros" not in rule
+    assert world.names_fields({"ambientacion": ["Pueblo o vida rural"], "fantasia": "ninguna"}) == world.NAMES["real"]

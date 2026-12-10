@@ -22,7 +22,7 @@ from fabula.models import creatures, elements, persona, omens, plots, romance, r
 from fabula.models import premise as central  # la idea central antes del mundo (world.premise es otra cosa)
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, PLACE_WORN, SETTING_PLACE_FORMS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, NAME_SOUND_MIX, NAME_SOUNDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, PLACE_WORN, SETTING_PLACE_FORMS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -994,8 +994,11 @@ NAMES = {
     },
     "inventado": {
         "world_name": "nombre propio inventado del mundo o la región (una o dos palabras; que no empiece por V).",
-        "names_style": "cómo suenan los nombres de este mundo, con 4 ejemplos.",
-        "names_rule": "Nombres inventados, raros y con personalidad.",
+        "names_style": "cómo suenan los nombres de este mundo, con 4 ejemplos de nombres de persona: {sound}.",
+        # Miguel, 10 dic: en fantasía + pueblo salían Junquera, Alisal o Fresneda como nombres de persona
+        "names_rule": "Nombres de pila inventados que suenen a nombre de persona, con personalidad y fáciles de decir; "
+                      "ninguno es una palabra del castellano ni lo parece (plantas, árboles, terreno, oficios, comida) "
+                      "ni un nombre de pueblo. Los lugares, con el idioma de su gente; que no acaben todos igual.",
         "places_names": "Nombres de lugar inventados",
     },
 }
@@ -1010,8 +1013,19 @@ def realistic(setup: dict) -> bool:
     return setup.get("fantasia") == "ninguna" or any(w in settings for w in REAL_WORDS)
 
 
-def names_fields(setup: dict) -> dict[str, str]:
-    return NAMES["real" if realistic(setup) else "inventado"]
+def name_sound(rng=random) -> str:
+    """El sonido de los nombres de un mundo inventado, sorteado (ideas.NAME_SOUNDS): a veces dos mezclados."""
+    if rng.random() < NAME_SOUND_MIX:
+        a, b = rng.sample(NAME_SOUNDS, 2)
+        return f"la mayoría {a}; algunos, {b}"
+    return rng.choice(NAME_SOUNDS)
+
+
+def names_fields(setup: dict, rng=random) -> dict[str, str]:
+    if realistic(setup):
+        return NAMES["real"]
+    fields = NAMES["inventado"]
+    return fields | {"names_style": fields["names_style"].format(sound=name_sound(rng))}
 
 
 def is_minor(setup: dict) -> bool:

@@ -154,6 +154,20 @@ SETTING_PLACE_FORMS = {
                "por lo que pasó allí en la guerra", "por el bando que lo ocupa"],
 }
 
+# Cómo suenan los nombres de un mundo inventado: se sortea uno por mundo (Miguel, 10 dic: en fantasía + pueblo los
+# nombres salían «demasiado de pueblo»: Fresneda, Tejarcillo, Acebuchal, Junquera… porque la IA tomaba lo rural como
+# estilo y usaba plantas y terreno como nombres de persona). Sin nombres de ejemplo: Gemma los copiaba tal cual
+NAME_SOUNDS = [
+    "con aire mediterráneo antiguo (italiano, occitano o catalán de otra época), suaves y cantarines",
+    "con aire celta o galés, cortos y redondos", "con aire nórdico, suaves y de pocas sílabas",
+    "con aire eslavo, cálidos, con diminutivos cariñosos", "con aire griego antiguo, claros y sonoros",
+    "con aire provenzal o francés antiguo", "con aire persa o del Mediterráneo oriental, musicales",
+    "con aire vasco o de montaña", "con aire latino clásico, breves", "con aire gallego o portugués antiguo, dulces",
+    "con aire germánico antiguo, suavizados", "inventados, de dos o tres sílabas, con vocales abiertas y fáciles de decir",
+]
+NAME_SOUND_MIX = 0.3  # a veces dos sonidos mezclados, como un pueblo con gente de dos orígenes
+
+
 # Palabras de lugar que Gemma repite en casi todos los mundos (nombres_usados.json de Miguel, 9 dic: Viejo/Vieja/Antigua
 # x9, Gris x3, «de los Suspiros» x2…). Se suman a las que más se repiten en las últimas partidas (world.worn_words)
 PLACE_WORN = ["Viejo", "Vieja", "Antiguo", "Antigua", "Gris", "Silencio", "Silenciosa", "Silencioso", "Suspiros",

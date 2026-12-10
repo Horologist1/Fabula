@@ -1375,10 +1375,10 @@ def test_en_una_ambientacion_realista_los_nombres_son_reales(tmp_path):
     conv = controller.create()
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Contemporánea urbana"]})
     controller.create_world(conv.id)
-    assert "reales y corrientes" in client.world_prompt and "Nombres inventados, raros" not in client.world_prompt
+    assert "reales y corrientes" in client.world_prompt and "Nombres de pila inventados" not in client.world_prompt
     controller.start_story(conv.id, ARIA | {"ambientacion": ["Fantasía"]})
     controller.create_world(conv.id)
-    assert "Nombres inventados, raros" in client.world_prompt
+    assert "Nombres de pila inventados" in client.world_prompt
     ilo = Character("Ilo", "herrero", {LOOKS: "calvo"})
     assert portraits.prompt(ilo, {"ambientacion": ["Contemporánea urbana"]}).startswith("A character portrait as")
     assert portraits.prompt(ilo, {"ambientacion": ["Fantasía"]}).startswith("A fantasy character portrait")
