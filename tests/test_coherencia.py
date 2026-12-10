@@ -108,7 +108,8 @@ def test_ningun_turno_se_queda_sin_llegar_ni_entero_ni_resumido(tmp_path):
 # Ortografía (9 dic, hilo de misiones y clímax): diálogos con raya y dos americanismos más, ~95 caracteres: 9.588.
 # Sin partidas de antes (9 dic): el personaje de prueba hace la tirada de la historia, como todas las partidas; con
 # eso cambia el azar de cada semilla (otros papeles, plazos y voces), no lo que se envía: 9.883.
-FIXED_CHARS_MAX = 9900
+# Sin costumbrismo (10 dic, partida de Aline: «todo demasiado de pueblo»), salvo el acogedor, ~150: 10.040.
+FIXED_CHARS_MAX = 10050
 SEEDS = range(6)
 
 

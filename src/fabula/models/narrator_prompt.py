@@ -72,6 +72,11 @@ NARRATOR_STYLES = {
                   "cursilería. Tono de tensión que se acumula poco a poco: réplicas afiladas, chispa, lo que se desea y "
                   "no se dice, y lo que está en juego pesa sobre el vínculo. Sin comodidad doméstica. En presente."),
 }
+# Sin estampa de pueblo (Miguel, 10 dic, partida de Aline: «todo demasiado de pueblo» con narrador clásico): solo el
+# acogedor puede recrearse en lo costumbrista; los demás, ni frases hechas ni postales, y lo que está en juego se nota
+PLAIN_FOLK = ("Sin costumbrismo: ni frases hechas, ni exclamaciones castizas, ni estampas de pueblo que no importen; "
+              "la gente habla como cualquiera y lo que está en juego pesa.")
+NO_FOLK_STYLES = ("acogedor",)
 # Los recursos propios de cada voz: daban manierismos cuando se pedían siempre (Miguel). Solo con intensidad «intensa»,
 # y como mucho uno por turno (ver voice_block)
 STYLE_TOUCHES = {
@@ -230,6 +235,8 @@ def voice_block(style: str, register: str, intensity: str, rng, epilogue: bool =
         if style in STYLE_EXAMPLES:
             parts.append(f"Así suena (no lo copies): «{STYLE_EXAMPLES[style]}»")
         parts.append("Mantenla aunque tus turnos anteriores suenen distinto.")
+    if style not in NO_FOLK_STYLES:
+        parts.append(PLAIN_FOLK)
         if strong and style in STYLE_TOUCHES:
             parts.append(f"Como mucho, un recurso de esta voz, distinto del anterior: {STYLE_TOUCHES[style]}.")
     parts.append(DIALOGUE_VOICES)

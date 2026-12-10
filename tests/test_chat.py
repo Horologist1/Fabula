@@ -2254,3 +2254,12 @@ def test_con_14_a_17_anos_el_mundo_se_crea_ya_para_tu_edad(tmp_path):
     assert "El protagonista es menor de edad" in client.world_prompt
 
 
+
+
+def test_solo_el_acogedor_se_recrea_en_lo_de_pueblo():
+    """Miguel, 10 dic (partida de Aline): con narrador clásico todo sonaba «demasiado de pueblo»."""
+    import random
+    from fabula.models.narrator_prompt import PLAIN_FOLK, voice_block
+    assert PLAIN_FOLK in voice_block("clásico", "neutro", "", random.Random(1))
+    assert PLAIN_FOLK in voice_block("romántico", "neutro", "", random.Random(1))
+    assert PLAIN_FOLK not in voice_block("acogedor", "neutro", "", random.Random(1))
