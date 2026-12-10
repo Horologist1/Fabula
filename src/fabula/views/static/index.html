@@ -35,24 +35,26 @@
     </div>
   </header>
   <section id="presetPanel" hidden aria-label="Configuraciones guardadas">
-    <div class="preset-head"><b id="presetTitle">Configuraciones</b><button type="button" id="presetClose" aria-label="Cerrar" title="Cerrar">×</button></div>
-    <!-- una sola configuración con todo (Miguel, 10 dic): tu historia, tu personaje y, si quieres, la tirada -->
-    <p id="presetNone"></p>
-    <div class="preset-bar">
+    <!-- una sola configuración con todo (Miguel, 10 dic): tu historia, tu personaje y, si quieres, la tirada.
+         Compacto (Miguel, 10 dic: «comprimir un poco»): cargar en la línea del título; guardar, exportar e importar debajo -->
+    <div class="preset-row">
+      <b id="presetTitle">Configuraciones</b>
       <select id="presetPick" aria-label="Configuraciones guardadas"></select>
       <button type="button" class="ghost" id="presetLoad" disabled>Cargar</button>
       <button type="button" class="link" id="presetDelete" disabled>Borrar</button>
+      <button type="button" id="presetClose" aria-label="Cerrar" title="Cerrar">×</button>
     </div>
-    <div class="preset-bar">
+    <div class="preset-row">
       <input type="text" id="presetName" maxlength="60" placeholder="Nombre para guardarla" aria-label="Nombre para guardar la configuración">
       <label class="check preset-spread" title="Si no, al usarla echas otra tirada"><input type="checkbox" id="presetSpread"> Con la tirada</label>
       <button type="button" class="ghost" id="presetSave">Guardar</button>
+      <span class="preset-files">
+        <button type="button" class="link" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar</button>
+        <label class="link-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      </span>
     </div>
+    <p id="presetNone" hidden></p>  <!-- su texto va de globo en el título -->
     <p id="presetStatus" class="preset-status" role="status" hidden></p>
-    <div class="preset-files">
-      <button type="button" class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar a un fichero</button>
-      <label class="ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar un fichero<input type="file" id="importFile" accept=".json,application/json" hidden></label>
-    </div>
   </section>
   <section id="viewPanel" class="top-panel" hidden aria-label="Visualización">
     <div class="preset-head"><b>Visualización</b><button type="button" id="viewClose" aria-label="Cerrar" title="Cerrar">×</button></div>
@@ -77,7 +79,6 @@
         <label><input type="radio" name="viewTheme" value="dark">Oscuro</label>
       </div></div>
     <label class="check"><input type="checkbox" id="viewNames"><span>Resaltar nombres en el relato <small>(pasa el ratón para un resumen; haz clic para abrir su ficha)</small></span></label>
-    <p class="view-sample">Alguien te espera en tu puerta bajo la lluvia. No llama: solo mira la ventana, como si supiera que estás despierta, y en la mano lleva algo envuelto en un paño.</p>
   </section>
   <div id="log"></div>
   <form id="story" class="msg assistant story" hidden autocomplete="off">

@@ -1191,6 +1191,7 @@ function showPresetPanel() {
   $("presetNone").textContent = game
     ? "Guarda la de esta partida (tu historia con su tirada y tu personaje) para crear otra igual: el mundo se vuelve a escribir con las mismas cartas. «Cargar» empieza una partida nueva."
     : "Guarda lo que llevas elegido (tu historia y tu personaje) para empezar otra partida igual. «Cargar» lo pone todo en el formulario, desde el principio.";
+  $("presetTitle").title = $("presetNone").textContent;  // compacto: la explicación, en un globo
   presetSpread.parentElement.hidden = game || !formStory.carta_1;  // jugando, siempre con la tirada
   presetName.placeholder = game ? "Nombre (si lo dejas vacío, el de la partida)" : "Nombre para guardarla";
 }
