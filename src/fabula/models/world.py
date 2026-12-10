@@ -22,7 +22,7 @@ from fabula.models import creatures, elements, persona, omens, plots, romance, r
 from fabula.models import premise as central  # la idea central antes del mundo (world.premise es otra cosa)
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
-from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, NAME_SOUND_MIX, NAME_SOUNDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, PLACE_WORN, SETTING_PLACE_FORMS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
+from fabula.models.ideas import (DEFINER_SEEDS, DEFINER_TONES, EGO_KINDS, ENDING_SEEDS, FEELING_SEEDS, MISSION_SEEDS, NAME_SOUND_MIX, NAME_SOUNDS, SETTING_NAME_SOUNDS, OBJECTIVE_VERBS, PLACE_NAME_FORMS, PLACE_SEEDS, PLACE_WORN, SETTING_PLACE_FORMS, SETTING_SEEDS, QUIRK_SEEDS, SECRET_SEEDS, SEEDS, SPEECH_SEEDS, THREAT_SEEDS, _sample, ideas)
 
 
 BANNED_NAMES = ["Eldoria", "Elara", "Aelar", "Kael", "Lyra", "Seraphina", "Thorne", "Valoria", "Aetheria",
@@ -984,7 +984,7 @@ NAMES = {
         # ambientación (su país, su época, su cultura) y nadie lleva la nacionalidad puesta
         "names_style": "de dónde y de cuándo son los nombres de esta historia, con 4 ejemplos: los del lugar, la época "
                        "y la cultura de la ambientación (si no fija un país, elige el que mejor le encaje, no "
-                       "siempre España, y que la gente sea de allí).",
+                       "siempre España, y que la gente sea de allí).{sound}",
         "names_rule": "Nombres de personas reales y corrientes para el lugar y la época, como los de cualquier vecino "
                       "(nada de nombres de fantasía), del lugar, la época y la cultura de la ambientación, variados en sonido y "
                       "generación; no digas la nacionalidad ni el origen de nadie salvo que importe en la historia; "
@@ -1013,19 +1013,39 @@ def realistic(setup: dict) -> bool:
     return setup.get("fantasia") == "ninguna" or any(w in settings for w in REAL_WORDS)
 
 
-def name_sound(rng=random) -> str:
-    """El sonido de los nombres de un mundo inventado, sorteado (ideas.NAME_SOUNDS): a veces dos mezclados."""
-    if rng.random() < NAME_SOUND_MIX:
-        a, b = rng.sample(NAME_SOUNDS, 2)
+def _sound_pool(setup: dict, real: bool) -> list[str]:
+    """Los sonidos de la primera ambientación elegida que sea del tipo del mundo (realista o inventado): en fantasía +
+    pueblo mandan los de fantasía, no un pueblo de Galicia."""
+    for setting in setup.get("ambientacion") or []:
+        setting = str(setting).lower()
+        for key, pool in SETTING_NAME_SOUNDS.items():
+            if key in setting and any(w in key for w in UNREAL_WORDS) != real:
+                return pool
+    return [] if real else NAME_SOUNDS
+
+
+def name_sound(setup: dict | None = None, rng=random) -> str:
+    """Cómo suenan los nombres de este mundo, sorteado según su ambientación (ideas.SETTING_NAME_SOUNDS). En los
+    inventados, a veces dos mezclados; en los realistas, «» si la ambientación no tiene bolsa (una escrita a mano)."""
+    setup = setup or {}
+    real = realistic(setup)
+    pool = _sound_pool(setup, real)
+    if not pool:
+        return ""
+    if not real and len(pool) > 1 and rng.random() < NAME_SOUND_MIX:
+        a, b = rng.sample(pool, 2)
         return f"la mayoría {a}; algunos, {b}"
-    return rng.choice(NAME_SOUNDS)
+    return rng.choice(pool)
 
 
 def names_fields(setup: dict, rng=random) -> dict[str, str]:
+    sound = name_sound(setup, rng)
     if realistic(setup):
-        return NAMES["real"]
+        fields = NAMES["real"]
+        extra = f" Si la idea del jugador no fija otro sitio ni otra época, que sean {sound}." if sound else ""
+        return fields | {"names_style": fields["names_style"].format(sound=extra)}
     fields = NAMES["inventado"]
-    return fields | {"names_style": fields["names_style"].format(sound=name_sound(rng))}
+    return fields | {"names_style": fields["names_style"].format(sound=sound)}
 
 
 def is_minor(setup: dict) -> bool:

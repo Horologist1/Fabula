@@ -65,4 +65,23 @@ def test_en_fantasia_de_pueblo_los_nombres_no_son_de_pueblo():
     assert len(styles) > 5 and all("{" not in s and any(x in s for x in NAME_SOUNDS) for s in styles)
     rule = world.names_fields(setup)["names_rule"]
     assert "plantas" in rule and "raros" not in rule
-    assert world.names_fields({"ambientacion": ["Pueblo o vida rural"], "fantasia": "ninguna"}) == world.NAMES["real"]
+
+
+def test_cada_ambientacion_sortea_su_sonido_de_nombres():
+    """Miguel, 10 dic: «lo adaptamos a las demás ambientaciones»."""
+    import random
+    from fabula.models import world
+    from fabula.models.ideas import SETTING_NAME_SOUNDS
+    cases = {"Ciencia ficción": "ciencia ficci", "Cuento de hadas": "cuento", "Postapocalíptica": "postapocal",
+             "Cyberpunk": "cyberpunk", "Histórica": "histór", "Contemporánea urbana": "urbana",
+             "Pueblo o vida rural": "rural", "Instituto o universidad": "instituto", "Guerra": "guerra"}
+    for setting, key in cases.items():
+        style = world.names_fields({"ambientacion": [setting]}, random.Random(1))["names_style"]
+        assert "{" not in style and any(x in style for x in SETTING_NAME_SOUNDS[key]), setting
+    # fantasía + pueblo: mandan los de fantasía, nunca «un pueblo de Galicia»
+    rural = SETTING_NAME_SOUNDS["rural"]
+    for i in range(30):
+        style = world.names_fields({"ambientacion": ["Pueblo o vida rural", "Fantasía"]}, random.Random(i))["names_style"]
+        assert not any(x in style for x in rural)
+    # una ambientación escrita a mano sigue como antes
+    assert world.names_fields({"ambientacion": ["Madrid, 1990"], "fantasia": "ninguna"})["names_style"].endswith("de allí).")

@@ -167,6 +167,45 @@ NAME_SOUNDS = [
 ]
 NAME_SOUND_MIX = 0.3  # a veces dos sonidos mezclados, como un pueblo con gente de dos orígenes
 
+# Lo mismo para cada ambientación (Miguel, 10 dic: «lo adaptamos a las demás»). Clave como en SETTING_SEEDS. En las
+# realistas es de dónde y de cuándo es la gente, solo si la idea del jugador no fija otro sitio o época
+SETTING_NAME_SOUNDS = {
+    "fantas": NAME_SOUNDS,
+    "ciencia ficci": ["de una colonia donde se mezclan orígenes de toda la Tierra (nombre de un sitio, apellido de otro)",
+                      "cortos y prácticos, como se dicen por radio", "con aire japonés o coreano de un futuro lejano",
+                      "con aire ruso o eslavo de tripulación espacial", "con aire indio o del sur de Asia, de un futuro lejano",
+                      "con aire africano (yoruba, swahili) de un futuro lejano", "nombres de la Tierra desgastados por siglos de colonia",
+                      "inventados, limpios y de dos sílabas"],
+    "cuento": ["de cuento clásico europeo, cortos y con diminutivo", "de cuento nórdico, de bosque y nieve",
+               "de cuento eslavo, con diminutivos cariñosos", "de cuento oriental, musicales", "de cuento italiano, cantarines",
+               "inventados, que suenan a canción infantil"],
+    "postapocal": ["nombres de antes, acortados", "un nombre de pila corriente y un apodo por lo que hace cada uno",
+                   "de varios países mezclados, como en un campamento de refugiados",
+                   "nombres corrientes y alguno sacado de cosas de antes (una marca, un cartel)",
+                   "con aire del norte de México o del sur de Estados Unidos", "con aire de Europa del este"],
+    "cyberpunk": ["un nombre de pila corriente y un alias de la red", "con aire japonés y coreano mezclado con apellidos ingleses",
+                  "con aire chino de Hong Kong o Shanghái, con un nombre occidental adoptado",
+                  "con aire latinoamericano de una megaciudad", "con aire indio de Bombay o Bangalore",
+                  "con aire ruso o de Europa del este", "con aire africano de Lagos o Nairobi"],
+    "histór": ["de la Castilla del Siglo de Oro", "de la Italia del Renacimiento", "del Japón de la era Edo",
+               "de la Inglaterra victoriana", "de la Francia del siglo XVIII", "de al-Ándalus", "de la Roma imperial",
+               "del Imperio otomano", "de Flandes en el siglo XVII", "de la Rusia de los zares"],
+    "urbana": ["de una ciudad de España de hoy, de varias generaciones", "de una ciudad de Italia de hoy",
+               "de Buenos Aires o Ciudad de México de hoy", "de una ciudad de Francia de hoy", "de Lisboa o Río de Janeiro de hoy",
+               "de Londres o Dublín de hoy", "de Nueva York de hoy, de barrios distintos", "de Berlín o Viena de hoy",
+               "de una ciudad de Japón de hoy", "de Seúl de hoy"],
+    "rural": ["de un pueblo de Galicia o Asturias", "de un pueblo de Andalucía", "de un pueblo de Italia",
+              "de la campiña francesa", "de un pueblo de Irlanda o Escocia", "de una aldea de Portugal",
+              "de un pueblo de Noruega o Suecia", "de un pueblo de los Andes", "de un pueblo de México", "de un pueblo de Japón"],
+    "instituto": ["de un instituto de España de hoy, nombres de su generación", "de un instituto de Estados Unidos",
+                  "de un instituto de Japón", "de un instituto de Francia", "de un instituto de Italia",
+                  "de una universidad con gente de muchos países", "de un instituto de México o Argentina",
+                  "de un instituto del Reino Unido"],
+    "guerra": ["de la Guerra Civil española", "de la Primera Guerra Mundial en Francia", "de la Segunda Guerra Mundial en Italia",
+               "de la Segunda Guerra Mundial en Polonia", "de la guerra de los Balcanes", "de la guerra de Vietnam",
+               "de las guerras napoleónicas", "de la guerra de Secesión estadounidense"],
+}
+
 
 # Palabras de lugar que Gemma repite en casi todos los mundos (nombres_usados.json de Miguel, 9 dic: Viejo/Vieja/Antigua
 # x9, Gris x3, «de los Suspiros» x2…). Se suman a las que más se repiten en las últimas partidas (world.worn_words)
