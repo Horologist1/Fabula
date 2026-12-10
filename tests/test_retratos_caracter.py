@@ -49,3 +49,18 @@ def test_tinta_y_grabado_sin_color():
     short = portraits.short_prompt(nela, setup, 5)
     assert "ink engraving" in short and not any(t in short for t in portraits.TINTS_EN.values()) and "tones" not in short
     assert "dominant color" not in text
+
+
+def test_libro_infantil_sin_aire_de_3d():
+    """«Que no tenga NADA de Pixar» (10 dic): técnica de libro ilustrado a mano, sin «animated film», sin fondo
+    desenfocado ni brillos, y lo que no se quiere escrito al final (con CFG 1 no hay negativos)."""
+    from fabula.models import portraits
+    from fabula.models.characters import LOOKS, PRONOUNS, Character
+    c = Character(name="Nara", description="Curiosa y terca", sections={LOOKS: "Mujer joven, trenza", PRONOUNS: "ella"})
+    setup = {"estilo_retratos": "libro infantil", "ambientacion": ["Cuento de hadas"], "nombre": "Nara"}
+    text = portraits.prompt(c, setup, 3)
+    assert "animated" not in text and "softly blurred" not in text and "glow" not in text
+    assert "paper" in text and text.endswith(portraits.FINISH["libro infantil"])
+    assert "3D" in portraits.art_style_en(setup) and "smooth" not in portraits.art_style_en(setup)
+    otro = portraits.prompt(c, setup | {"estilo_retratos": "óleo"}, 3)
+    assert "softly blurred" in otro and "Not a 3D render" not in otro

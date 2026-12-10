@@ -55,11 +55,13 @@ ART_STYLES = {
     "fotorrealista": "A {f}character portrait, photorealistic, like a cinematic film still shot on location with an "
                      "85mm lens: natural skin texture, sharp eyes, soft natural light, shallow depth of field and "
                      "subtle film grain.",
-    # entre el cuento ilustrado clásico de animalitos del campo y la animación japonesa pintada a mano (Miguel, 9 dic),
-    # sin nombrar a nadie: con nombres, el modelo copia
-    "libro infantil": "A {f}character portrait as a classic storybook illustration: delicate watercolor and fine pen "
-                      "lines with naturalist detail, soft countryside colors, gentle hand-painted light like a warm "
-                      "animated film, a tender, expressive face and lush painted greenery in the background.",
+    # libro ilustrado clásico, hecho a mano sobre papel (Miguel, 10 dic: «que no tenga NADA de Pixar»; antes decía
+    # «like a warm animated film» y «tender, expressive face» y salía en 3D). Solo técnicas, sin nombrar a nadie: con
+    # nombres, el modelo copia
+    "libro infantil": "A {f}character portrait as a hand-painted page from an old illustrated picture book: loose, "
+                      "transparent watercolor washes over fine, slightly irregular pen-and-ink lines, on cream paper "
+                      "whose grain and texture show through, soft muted natural colors, simple naturalistic "
+                      "proportions and a small, gentle face drawn with a few delicate lines.",
     # para terror, noir o histórico (Miguel, 9 dic). En blanco y negro: sin la paleta de la historia (MONOCHROME)
     "tinta y grabado": "A {f}character portrait as a black and white ink engraving: fine cross-hatching and "
                        "stippling build the shadows, crisp etched lines, strong contrast, aged paper tone, a carefully "
@@ -76,6 +78,18 @@ BEAUTY = {"ella": "She is strikingly beautiful, with an elegant face and captiva
           "él": "He is strikingly handsome, with a well-defined face and captivating eyes.",
           "elle": "They are strikingly attractive, with an elegant androgynous face and captivating eyes."}
 BEAUTY_DEFAULT = "Strikingly attractive, with an elegant face and captivating eyes."
+# Con CFG 1 el motor no tiene canal negativo: lo que no se quiere va escrito en el propio prompt, al final
+FINISH = {"libro infantil": "Flat two-dimensional artwork made by hand with brush, pen and ink on paper: matte "
+                            "pigment, visible brush marks, uneven edges. Not a 3D render, not CGI, no glossy "
+                            "highlights, no smooth digital shading, no plastic skin, no oversized eyes."}
+# el fondo borroso es desenfoque de cámara (foto o 3D): en el libro infantil, pintado suelto sobre el papel
+BACKGROUNDS = {"libro infantil": "Background: {}, sketched loosely in pale watercolor washes on the paper, so the "
+                                 "character stands out."}
+# lo que en APPEAL y BEAUTY suena a render (caras pulidas, ojos enormes), dicho como dibujo
+DRAWN = {"libro infantil": (("carefully rendered face", "face drawn with care"),
+                            ("captivating eyes", "gentle, lively eyes"), ("expressive eyes", "lively eyes"),
+                            # el brillo mágico y los destellos del cuento de hadas también tiraban al 3D
+                            ("soft magical glow", "quiet touches of magic"), (" with soft sparkles", ""))}
 HANDS = "Their hands are empty or hold only what their appearance mentions. Just the illustration, without frame or lettering."
 
 # --- la ambientación manda en el aspecto: no es lo mismo cyberpunk que cozy ---
@@ -359,7 +373,7 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
     mind = personality(character, looks)
     expression = (f"Their facial expression, gesture and posture clearly show their personality (in Spanish): "
                   f"{mind}." if mind else f"Expression: {_pick(EXPRESSIONS, n, 13)}.")
-    return " ".join(filter(None, [
+    text = " ".join(filter(None, [
         # el aspecto de la ficha, antes que lo sorteado: lo que dice tu descripción es lo que tiene que salir
         art_style(setup), subject(character, setup),
         # sin aspecto en la ficha (tu personaje, si no lo escribiste), lo que es: no es su aspecto
@@ -372,8 +386,13 @@ def prompt(character: Character, setup: dict, seed_value: int = 0) -> str:
         # una criatura (creatures.py): el detalle que la delata; tú, si lo eres, aunque tu ficha no lo diga
         creatures.look(setup, f"{looks} {mind} {character.sections.get(ROLE, '')}",
                        setup.get("criatura", "") if setup.get("nombre") and same_person(character.name, setup["nombre"]) else ""),
-        f"Background: {background}, softly blurred and painterly, so the character stands out.", HANDS,
-        GENDER_EN.get(character.sections.get(PRONOUNS, ""), "")]))  # el género, otra vez al final: si no, se perdía
+        BACKGROUNDS.get(chosen, "Background: {}, softly blurred and painterly, so the character stands out.").format(
+            background), HANDS,
+        GENDER_EN.get(character.sections.get(PRONOUNS, ""), ""),  # el género, otra vez al final: si no, se perdía
+        FINISH.get(chosen, "")]))
+    for said, drawn in DRAWN.get(chosen, ()):
+        text = text.replace(said, drawn)
+    return text
 
 
 FANTASY_LOOKS = ("Fantasy world", "Fairy-tale world")
@@ -444,18 +463,21 @@ ART_STYLES_EN = {  # los mismos estilos, cortos y en inglés para FLUX ({f}: «f
                         "exaggerated proportions, bold outlines, flat bright colors",
     "cómic": "Waist-up {f}portrait, modern comic book, bold ink of varied weight, hatching, halftone, strong contrast",
     "fotorrealista": "Waist-up {f}portrait, photorealistic cinematic film still, 85mm, natural skin, soft natural light, film grain",
-    "libro infantil": "Waist-up {f}portrait, classic storybook illustration, delicate watercolor and pen, naturalist detail, "
-                      "soft countryside colors, warm hand-painted animation light",
+    "libro infantil": "Waist-up {f}portrait, hand-painted old picture book page, loose watercolor washes over fine pen "
+                      "and ink, textured cream paper, muted natural colors, flat 2D, not 3D or CGI",
     "tinta y grabado": "Waist-up {f}portrait, black and white ink engraving, fine cross-hatching, stippling, strong "
                        "contrast, aged paper",
 }
 BACKGROUND_EN = ", clean plain single-color background, empty and smooth."
+# en el libro infantil, «smooth» lo dejaba liso de render: el papel, con un par de aguadas
+BACKGROUNDS_EN = {"libro infantil": ", plain cream paper background with a few light watercolor washes."}
 
 
 def art_style_en(setup: dict) -> str:
     chosen = (setup.get("estilo_retratos") or "").strip()
     if not chosen or chosen in ART_STYLES_EN:
-        return ART_STYLES_EN[chosen or DEFAULT_ART].format(f=_fantasy(setup, False)) + BACKGROUND_EN
+        return (ART_STYLES_EN[chosen or DEFAULT_ART].format(f=_fantasy(setup, False))
+                + BACKGROUNDS_EN.get(chosen, BACKGROUND_EN))
     # escrito por el jugador: va tal cual (FLUX entiende algo de castellano), recortado para no comerse el aspecto
     return f"Waist-up {_fantasy(setup, False)}portrait in this style: {_cut(chosen, 80)}" + BACKGROUND_EN
 TINTS_EN = {"oscuro": "Muted dark palette.", "cozy": "Warm pastel palette.", "scifi": "Cool blue and silver palette.",
