@@ -240,6 +240,10 @@ class Adventure:
                 story.add_log(state.get("aventura", 1), f"Cierre de la parte {n - 1}: {part['cierre']}")
             if part.get("objetivo"):
                 state.setdefault("partes", {})[str(n)] = tidy_goal(part["objetivo"])
+                # el objetivo pasa a ser el de la parte que empieza (partida de Dario: volvía la misión del mundo,
+                # «agua y un cargador», con el agua ya conseguida)
+                if state.get("paso") == step:
+                    state["objetivo"] = state["partes"][str(n)]
             if part.get("hito"):  # el jugador se salió del plan: el hito de esta parte, al día (el final no cambia)
                 spine.set_hito(story.folder, setup, n, part["hito"])
         if not new:
@@ -444,7 +448,7 @@ class Adventure:
         if setup.get("intensidad") == "suave":  # en suave, ni las graves se quedan para siempre (Miguel)
             healed += conseq.heal(state.get("consecuencias") or [], "grave")
         for key in ("fin_aventura", "reloj", "climax_resuelto", "prueba", "turnos_en_paso", "momentos", "partes", "tema", "amenaza", "arcos", "probado", "tentado",
-                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace",
+                    "tejer", "repaso", "halladas", "plazo", "opuesto", "objetos", "reto", "pide_cierre", "objetivos_paso", "claves_paso", "desenlace", "atascado", "dejar_paso", "misiones_pendientes",
                     "objetivo_oculto", "contado", "insistido", "logrado_hace", "objetivos_hechos"):
             state.pop(key, None)
         state |= {"mazos": decks, "tirada": spread, "cartas_pasos": steps, "paso": 0,

@@ -29,7 +29,13 @@ MAX_ABSENT = 6           # personajes fuera de escena que se le recuerdan (los v
 RECENT_TURNS = 6         # turnos que el narrador recibe enteros; los anteriores, resumidos
 LOG_SENT = 12            # líneas del registro de la aventura que recibe el narrador (una por paso terminado)
 SUMMARY_SENT = 15        # trozos de resumen que se envían (~40 tokens cada uno)
-MAX_STEP_TURNS = 6       # si en estos turnos no se cumple el paso, se cierra igualmente (con un desenlace, ver _pulse)
+MAX_STEP_TURNS = 6       # tope de turnos de un suceso o de un clímax sin reloj (las misiones no tienen tope: ver abajo)
+# las misiones no se cierran por tiempo (Miguel, 10 dic, partida de Dario: las dos misiones se cerraron a los 6 turnos,
+# una con Berta recién aparecida y otra delante de la furgoneta). Cuentan los turnos ATASCADOS (state "atascado": el
+# analista no ve avance, la charla no cuenta): a STUCK_HELP el mundo echa una mano (pulso «empuje»); a STUCK_ASK se
+# pregunta al jugador si sigue o lo deja atrás (y si lo deja, queda pendiente: state "misiones_pendientes")
+STUCK_HELP = 3
+STUCK_ASK = 6
 # el ritmo da forma a las misiones (Miguel): (turnos mínimos, máximos) de cada mini-misión. Tranquilo: más largas y
 # empiezan con un respiro; trepidante: cortas y empiezan con tensión. Antes 3-12 / 2-10 / 1-7: en la tanda 3 la
 # primera misión duraba 11-14 turnos y una partida corta no pasaba del paso 3 de 7 en 20 turnos; así cabe en unos 25
@@ -363,7 +369,7 @@ class TurnPrompt:
         # lo que no cuadra (el juez de hechos), también aquí: en medio de la escena Gemma lo pasaba por alto (tanda 4)
         mismatch = facts.narrator_line(state["no_cuadra_ahora"]) if state.get("no_cuadra_ahora") else ""
         if move := " ".join(filter(None, [mismatch, travel_line(text), stuck, self._new_goal_line(setup, state),
-                                         self._done_line(state)])):
+                                         self._done_line(state), self._pending_line(setup, state)])):
             tail.append(Message("system", move))
         epilogue = state.get("final") == "epilogo"
         if epilogue:
@@ -670,6 +676,14 @@ class TurnPrompt:
         return (f"Empieza una parte nueva y el jugador aún no sabe qué toca: que alguien de la escena o algo que pase "
                 f"le plantee con claridad, con palabras de la historia, lo que hay que hacer ahora y por qué ({goal}). "
                 "Que se entienda sin mirar el panel.")
+
+    def _pending_line(self, setup: dict, state: dict) -> str:
+        """Lo que se quedó pendiente de misiones anteriores: el jugador puede retomarlo (y el analista lo reconoce)."""
+        i, kinds, pending = state.get("paso", 0), self._kinds(setup), state.get("misiones_pendientes") or []
+        if not pending or i >= len(kinds) or kinds[i] != "mision":
+            return ""
+        return ("Pendiente de antes, por si el jugador lo retoma (no lo fuerces ni lo des por hecho): "
+                + "; ".join(p["texto"] for p in pending) + ".")
 
     def _step_line(self, setup: dict, state: dict, pulse: str = "", sp: dict | None = None) -> str:
         steps = self._steps(setup, state)
@@ -1054,20 +1068,16 @@ class TurnPrompt:
             return ""
         if "resultado" in state.get("prueba", {}):  # la prueba ya trae tensión; si ya hubo de sobra, sin más
             return "prueba_suave" if last == "tension" and streak >= max_tension else ""
+        # el jugador ha elegido «Dejarlo atrás»: en vez de pasar en silencio, el juego escribe lo que ocurre (outcome_line)
+        if kinds[i] == "mision" and state.get("dejar_paso") == i:
+            return "desenlace"
         if self._echo(setup, state):  # la decisión que vuelve ya es el suceso del turno
             return ""
-        most = step_turns(setup)[1]
-        stalled = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - PUSH_TURNS
-                                           or self._step_age(state) >= most)  # charlas incluidas
-        # el último turno de la misión: en vez de pasar en silencio, el juego escribe lo que ocurre (outcome_line)
-        last_turn = kinds[i] == "mision" and (state.get("turnos_en_paso", 0) >= most - 1
-                                              or self._step_age(state) >= most + PUSH_TURNS)
+        stalled = kinds[i] == "mision" and state.get("atascado", 0) >= STUCK_HELP
         # con mucha atracción, la escena romántica se rolea aunque la misión lleve rato parada (Miguel)
         romance = story is not None and self._romance(story, setup, state, text)[1] >= ROMANCE_FREE
         if is_roleplay(text) and (not stalled or romance):  # charla o rol: se le acompaña, sin empujar ni complicar
             return "rol"
-        if last_turn:
-            return "desenlace"
         if stalled:
             return "empuje"
         if (kinds[i] == "mision" and state.get("turnos_en_paso", 0) == DILEMMA_AT and plots.main(setup).get("dilema")

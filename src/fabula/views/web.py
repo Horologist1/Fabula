@@ -613,6 +613,7 @@ def get_conversation(conversation_id: int):
             "mision": controller.mission(conversation_id),
             "libre": bool((controller.sheets(conversation_id) or {}).get("libre")),
             "mejora": controller.improvement(conversation_id),
+            "atasco": controller.stuck(conversation_id),
             "messages": [{"role": m.role, "content": m.content} for m in conversation.messages]}
 
 
@@ -626,6 +627,19 @@ def improve(conversation_id: int, body: Improvement):
     result = controller.improve(conversation_id, body.palo)
     if result is None:
         raise HTTPException(409, "No hay mejora pendiente o esa aptitud ya está al máximo")
+    return result
+
+
+class StuckChoice(BaseModel):
+    seguir: bool
+
+
+@app.post("/conversations/{conversation_id}/atasco")
+def stuck_choice(conversation_id: int, body: StuckChoice):
+    """La misión lleva varios turnos sin avanzar: seguir con ella o dejarla atrás (queda pendiente)."""
+    result = controller.stuck_choice(conversation_id, body.seguir)
+    if result is None:
+        raise HTTPException(409, "No hay ninguna misión atascada")
     return result
 
 

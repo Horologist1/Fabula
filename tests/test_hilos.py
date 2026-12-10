@@ -69,6 +69,8 @@ def test_cada_parte_tiene_su_objetivo_escrito_al_llegar_con_el_cierre_de_la_ante
     controller._prepare_missions(story, setup, link, state)
     assert "Le debes un favor a Mira" in client.prompt and "objetivo_parte" in client.schema["properties"]
     assert state["partes"] == {"2": "Averiguar quién paga a Brenn"}
+    # y es el objetivo desde ya (partida de Dario, 10 dic: volvía la misión del mundo, ya hecha a medias)
+    assert state["objetivo"] == "Averiguar quién paga a Brenn"
     assert story.load_log()[-1].startswith("- Cierre de la parte 1: Aria salvó a Brenn")
     assert "objetivo de esta parte (parte 2): Averiguar quién paga a Brenn." in \
         controller._scene_message(story, state, "").content
@@ -115,14 +117,16 @@ def test_una_decision_vuelve_unos_turnos_despues_con_su_carta(tmp_path):
 
 
 def test_el_pulso_sigue_lo_que_pide_la_escena(tmp_path):
-    from fabula.controllers.turn_prompt import MAX_STEP_TURNS, PUSH_TURNS
+    from fabula.controllers.turn_prompt import MAX_STEP_TURNS, STUCK_HELP
     controller, _ = make(tmp_path, StoryClient([]))
     story = Story(tmp_path / "p")
     setup = ARIA | {"mundo": world(), "duracion": "corta"}
     mission = controller._kinds(setup).index("mision")
     controller.rng.random = lambda: 0.99  # a suertes saldría respiro
-    # el paso lleva demasiado sin avanzar: empuja hacia él antes de cortarlo
-    assert controller._pulse(setup, {"paso": mission, "turnos_en_paso": MAX_STEP_TURNS - PUSH_TURNS}) == "empuje"
+    # la misión lleva varios turnos sin avanzar: el mundo echa una mano
+    assert controller._pulse(setup, {"paso": mission, "atascado": STUCK_HELP}) == "empuje"
+    # muchos turnos, pero avanzando: sin empuje (partida de Dario, 10 dic: las misiones ya no tienen tope de tiempo)
+    assert controller._pulse(setup, {"paso": mission, "turnos_en_paso": MAX_STEP_TURNS + 3}) == "respiro"
     # un hilo olvidado vuelve, y no otra vez hasta pasados unos turnos
     threads.save(story.threads_path, {threads.OPEN: ["(Turno 1) Le debes un favor a Mira."], threads.CLOSED: []})
     state = {"paso": mission, "turno": 9, "inicio_paso": 7}
@@ -409,9 +413,10 @@ def test_la_mision_tiene_su_respuesta_y_se_cierra_con_un_desenlace(tmp_path):
     assert "Ya toca" in clue_line(key, MAX_STEP_TURNS // 2, MAX_STEP_TURNS)  # a media misión, la clave entera
     # el analista la da por cumplida en cuanto se sepa
     assert key["clave"] in controller._step_goal(setup, state, controller._steps(setup, state), mission)
-    # el último turno de la misión: el juego escribe lo que pasa
+    # el jugador la deja atrás: el juego escribe lo que pasa
     controller.rng.random = lambda: 0.99
-    last = state | {"turnos_en_paso": MAX_STEP_TURNS - 1}
+    assert controller._pulse(setup, state | {"turnos_en_paso": MAX_STEP_TURNS - 1}) != "desenlace"  # sin tope de tiempo
+    last = state | {"dejar_paso": mission}
     assert controller._pulse(setup, last) == "desenlace"
     text = controller._scene_message(story, last, "Miro el libro", "desenlace").content
     assert "ESTE TURNO" in text and key["clave"] in text

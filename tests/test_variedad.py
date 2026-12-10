@@ -322,15 +322,14 @@ def test_lugares_y_genero_del_protagonista_fijos():
 
 def test_la_charla_no_atasca_el_paso_para_siempre():
     import random
-    from fabula.controllers.turn_prompt import TurnPrompt, step_turns
+    from fabula.controllers.turn_prompt import TurnPrompt, STUCK_HELP
     tp = TurnPrompt.__new__(TurnPrompt)
     tp.rng = random.Random(1)
     setup = {"mundo": {}}
     tp._kinds = lambda s: ["prologo", "mision", "mision"]
-    most = step_turns(setup)[1]
     calm = {"paso": 1, "turno": 3, "inicio_paso": 2, "turnos_en_paso": 0}
     assert tp._pulse(setup, calm, None, "«¿Qué tal estás, Bram?»") == "rol"
-    stuck = calm | {"turno": 2 + most}
+    stuck = calm | {"atascado": STUCK_HELP}  # turnos sin avanzar (también los de charla)
     assert tp._pulse(setup, stuck, None, "«¿Qué tal estás, Bram?»") == "empuje"
 
 
@@ -659,7 +658,8 @@ def test_mision_de_sirea_conseguido_solo_si_se_logra_y_el_objetivo_nuevo_sale_en
     story = controller.story(conv.id)
     play(controller, conv.id, "¿Ya está? ¿Qué falta?")  # a la segunda, el paso se da por pasado sin lograrlo
     notes = [m["content"] for m in play(controller, conv.id, "¿Ya está?")["messages"] if m["role"] == "note"]
-    assert any(n.startswith("Se queda sin hacer: ") for n in notes) and not any("Conseguido" in n for n in notes)
+    assert any(n.startswith("Queda pendiente: ") for n in notes) and not any("Conseguido" in n for n in notes)
+    assert story.load_state()["misiones_pendientes"]  # se puede conseguir más tarde (partida de Dario)
 
 
 def test_tanda_4_preguntas_repetidas_nombres_sin_presentar_y_lo_que_no_cuadra_junto_a_la_accion(tmp_path):
@@ -793,3 +793,49 @@ def test_el_narrador_local_piensa_salvo_que_se_apague(monkeypatch):
     monkeypatch.setenv("FABULA_SIN", "piensa")
     assert "".join(client.stream_chat([Message("user", "hola")])) == "hola"
     assert [b["think"] for b in sent] == [True, False]
+
+
+def test_partida_de_dario_las_misiones_no_se_cierran_por_tiempo(tmp_path):
+    """Partida de Dario (10 dic): las dos misiones se cerraron a los 6 turnos («Se queda sin hacer») mientras las
+    estaba haciendo, y el agua que consiguió después no contó. Ahora solo cuentan los turnos sin avanzar: a los
+    STUCK_ASK se pregunta; si la deja atrás, queda pendiente y se reconoce si la consigue más tarde."""
+    from fabula.controllers.turn_prompt import STUCK_ASK, STUCK_HELP
+    from tests.fakes import WorldClient
+    class Client(WorldClient):  # solo el analista gasta la lista; lo demás (juez, revisión…), vacío
+        def chat_json(self, messages, schema, temperature=0, max_tokens=500):
+            if "paso_cumplido" in schema.get("properties", {}) or "Diseñas el mundo" in messages[0].content:
+                return super().chat_json(messages, schema, temperature, max_tokens)
+            return {}
+
+    moving = analysis() | {"avanza": True}
+    client = Client([analysis()] + [moving] * 9 + [analysis()] * STUCK_ASK
+                    + [analysis(), analysis(), analysis() | {"logra_pendiente": [1]}] + [analysis()] * 4)
+    controller, _ = make(tmp_path, client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA | {"mecanicas": "no"})
+    controller.create_world(conv.id)
+    play(controller, conv.id, "Empieza")  # ya en la primera mini-misión
+    story = controller.story(conv.id)
+    step = story.load_state()["paso"]
+    for _ in range(9):  # avanzando, aunque pasen muchos turnos, la misión sigue
+        result = play(controller, conv.id, "Sigo con lo mío")
+        assert not result["atasco"] and not result["cerrado"]
+    assert story.load_state()["paso"] == step
+    for k in range(STUCK_ASK):  # sin avanzar: a los STUCK_ASK, la pregunta
+        result = play(controller, conv.id, "Doy vueltas")
+    assert result["atasco"] and story.load_state()["atascado"] == STUCK_ASK
+    assert controller.stuck_choice(conv.id, True)["mensaje"] == "Sigues con la misión."
+    assert story.load_state()["atascado"] == STUCK_HELP and not controller.stuck(conv.id)
+    story.save_state(story.load_state() | {"atascado": STUCK_ASK})
+    assert controller.stuck_choice(conv.id, False)["dejar"]
+    assert controller._pulse(story.load_setup(), story.load_state()) == "desenlace"
+    result = play(controller, conv.id, "Lo dejo estar por ahora y sigo adelante.")
+    state = story.load_state()
+    assert state["paso"] == step + 1 and result["cerrado"].startswith("Queda pendiente: ")
+    assert state["misiones_pendientes"] and "atascado" not in state
+    play(controller, conv.id, "Sigo")
+    assert any("Pendiente de antes" in m.content for m in client.received if m.role == "system")
+    notes = [m["content"] for m in play(controller, conv.id, "Al final consigo lo de antes")["messages"]]
+    assert any(n.startswith("Conseguido, aunque se había quedado pendiente: ") for n in notes)
+    assert "misiones_pendientes" not in story.load_state()
+

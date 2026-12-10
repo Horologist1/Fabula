@@ -1776,6 +1776,7 @@ async function openConversation(id, restarted = false) {  // restarted: reinicia
   if (conv.terminada) endStory();
   else if (conv.mejora) showImprovement(conv.mejora, conv.fin_aventura);
   else if (conv.fin_aventura) showAdventureEnd();
+  else if (conv.atasco) showStuck();
   try { ratings = { id, ...(await (await api("GET", "/conversations/" + id + "/valoraciones")).json()) }; }
   catch { ratings = { id, turnos: {}, final: null }; }
   if (currentId !== id) return;  // mientras tanto se abrió otra partida
@@ -2419,6 +2420,34 @@ async function improve(suit, thenEnd) {
   if (openNext && !thenEnd) showContinue();  // la mejora ya está: aviso de fin de escena y «Continuar»
 }
 
+// Las misiones no se cierran por tiempo (Miguel, 10 dic): si llevas varios turnos sin avanzar, tú decides si sigues o
+// lo dejas atrás. Al dejarlo, el narrador cierra la escena y la misión queda pendiente (si la consigues luego, cuenta).
+const LEAVE_TEXT = "Lo dejo estar por ahora y sigo adelante.";
+function showStuck() {
+  const keep = actionButton("Seguir intentándolo", () => stuckChoice(true));
+  const leave = actionButton("Dejarlo atrás", () => stuckChoice(false), true);
+  keep.classList.add("go");
+  showTrial(el("p", null, "Esta misión lleva un rato sin avanzar. ¿Qué haces?"),
+    el("small", null, "Si sigues, la historia te echará una mano. Si la dejas atrás, la escena se cierra y la misión "
+                      + "queda pendiente: si la consigues más adelante, también cuenta."),
+    actions(keep, leave));
+  keep.focus();
+}
+
+async function stuckChoice(keep) {
+  trialBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  let r = null;
+  try {
+    r = await (await api("POST", "/conversations/" + currentId + "/atasco", { seguir: keep })).json();
+    bubble("note", r.mensaje);
+  } catch (err) {
+    bubble("note", "No se pudo guardar tu elección (" + err.message + ").");
+  }
+  hideTrial();
+  if (r && r.dejar && !ended) playTurn(LEAVE_TEXT);
+  else text.focus();
+}
+
 function showAdventureEnd() {
   showTrial(el("p", null, "La aventura ha terminado. ¿Qué quieres hacer?"),
     el("small", null, "Con «Otra aventura», el mundo cambia por lo que ha pasado y empieza una nueva, con los mismos "
@@ -2617,9 +2646,9 @@ function showContinue() {
   const c = closedScene || {};
   const go = actionButton("Continuar la historia ›", () => { hideTrial(); openScene(); });
   go.classList.add("go");
-  const what = (c.texto || "").replace(/^(Conseguido|Se queda sin hacer):\s*/, "").replace(/\.$/, "");
+  const what = (c.texto || "").replace(/^(Conseguido|Queda pendiente|Se queda sin hacer):\s*/, "").replace(/\.$/, "");
   showTrial(el("p", c.logrado ? "win" : null, c.logrado ? "¡Misión cumplida!" : "Termina esta parte de la historia"),
-    what ? el("small", null, (c.logrado ? "Has conseguido " : "Se queda sin hacer: ") + what.charAt(0).toLowerCase() + what.slice(1) + ".") : null,
+    what ? el("small", null, (c.logrado ? "Has conseguido " : "Queda pendiente: ") + what.charAt(0).toLowerCase() + what.slice(1) + ".") : null,
     c.carta ? el("small", "closed-card", "Tu carta, " + c.carta + (c.logrado ? ", se ha cumplido." : ", queda atrás.")) : null,
     el("small", null, "Al continuar, Fábula recuerda lo que ha pasado y te presenta la escena siguiente."),
     actions(go));
@@ -2725,6 +2754,7 @@ async function updateCharacters(turn) {  // turn: la burbuja del turno, por si l
     progress = result.progreso || null;
     if (result.mejora) showImprovement(result.mejora, result.fin_aventura);
     else if (result.fin_aventura) showAdventureEnd();
+    else if (result.atasco) showStuck();
     hintReady = !!result.pista;
     if (result.mision !== undefined) mission = result.mision;  // lleva rato sin avanzar: «Pedir pista» junto al objetivo
     if (result.influencia) influence = result.influencia;  // una misión cumplida da Influencia

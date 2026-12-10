@@ -30,7 +30,7 @@ from fabula.models import premise as central
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, PROTAGONIST_LOOKS, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE, EARNED_TURNS,
+from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE, EARNED_TURNS, STUCK_ASK, STUCK_HELP,
                                             TurnPrompt, is_roleplay)
 from fabula.models.world import (player_line, player_aptitudes, APTITUDE_SEP, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
@@ -80,6 +80,7 @@ KNOWN_AFTER = 3  # escenas con un rostro para que su ficha diga lo que quiere y 
 WORLD_CHARS = 5500       # lo que suele ocupar el JSON de un mundo: para enseñar el avance en porcentaje
 SLOW_WORLD = ("La IA de este ordenador ha tardado demasiado en crear el mundo. Prueba el modelo Ligero o, mejor, "
               "una IA de internet: pulsa «Cambiar» junto al modelo y elige «En internet, con tu clave».")
+PENDING_MAX = 3         # misiones dejadas atrás que se recuerdan (y se reconocen si las consigues luego)
 EVENT_TURNS = (1, 2)    # turnos mínimos y máximos de un paso que mueve el mundo (Q3, Q5, Q6): un golpe, no una escena
 
 
@@ -1315,11 +1316,22 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                                    story_items=self._story_items(state),
                                    to_tell=(telling := ((queue := self._tell_queue(state)) or [("", "")])[0])[1],
                                    past=self._past_open(setup, state, turn),
+                                   pending=[p["texto"] for p in state.get("misiones_pendientes") or []],
                                    also_tell=[what for _, what in queue[1:1 + ALSO_TELL]])
         except (OSError, ValueError) as e:  # el turno ya está guardado: solo se pierde la actualización
             return {"messages": [], "error": f"No se pudieron actualizar los personajes: {e}"}
 
         messages, changed = [], set()
+        pending_missions = state.get("misiones_pendientes") or []
+        for n in sorted(analysis.pending_done, reverse=True):  # lo que dejaste atrás y ahora consigues (partida de Dario)
+            if n <= len(pending_missions):
+                messages.append(("note", f"Conseguido, aunque se había quedado pendiente: {pending_missions.pop(n - 1)['texto']}."))
+                if setup.get("mecanicas") != "no" and (gained := self._gain_influence(state)):
+                    messages.append(("tarot", gained))
+        if pending_missions:
+            state["misiones_pendientes"] = pending_missions
+        else:
+            state.pop("misiones_pendientes", None)
         if gained := self._face_past(setup, state, turn, analysis.faced):
             messages.append(("tarot", gained))
         pending = state.pop("consecuencia_pendiente", None)
@@ -1489,7 +1501,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 if state.get("fallo_en") == turn and not beaten:
                     achieved = False
                 closed = state.pop("desenlace", None) == step  # el desenlace escrito por el juego ya se narró
-                done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
+                if kind == "mision":
+                    # sin tope de tiempo (Miguel, 10 dic): se cierra al lograrla o al dejarla atrás (tras su desenlace);
+                    # mientras, se cuentan los turnos sin avance para echar una mano y preguntar
+                    # (la charla también cuenta: rolear está bien, pero si no avanza se te pregunta; nada se cierra solo)
+                    state["atascado"] = 0 if analysis.advanced or achieved else state.get("atascado", 0) + 1
+                    done = achieved or closed
+                else:
+                    done = achieved or closed or in_step >= most or self._step_age(state) >= most + PUSH_TURNS
                 # «Conseguido» solo si se ha conseguido: el cierre forzado no lo es si el analista no lo ve hecho
                 # (partidas completas, 9 dic: «Conseguido: Localizar a Sara» sin Sara; en el clímax, el cierre vale)
                 won = bool(achieved or closed and kind == "climax" and state.get("objetivos_hechos"))
@@ -1503,6 +1522,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 if (gone := (state.get("objetivo") or self._step_goal(setup, state, steps, step) or "").rstrip(". ")) \
                         and kind == "mision":  # lo logrado (o pasado), para no volver a pedirlo (partida de Sanae)
                     state["objetivos_hechos"] = [*state.get("objetivos_hechos", []), gone][-8:]
+                    if not won:  # dejada atrás: queda pendiente y se reconoce si la consigues luego (partida de Dario)
+                        state["misiones_pendientes"] = [*(state.get("misiones_pendientes") or []),
+                                                        {"texto": condition(gone), "paso": step}][-PENDING_MAX:]
+                for key in ("atascado", "dejar_paso", "atasco_preguntado"):
+                    state.pop(key, None)
                     if won:  # y quien lo concedió cumple ya, sin condiciones nuevas (TurnPrompt._done_line)
                         state["logrado_hace"] = {"texto": gone, "turno": turn}
                 # el punto de ficha, solo si la misión ha costado: una prueba o EARNED_TURNS turnos (Miguel, 10 dic,
@@ -1617,7 +1641,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
             # «Conseguido» solo si se logró (partida de Sirea: salía también al pasar el paso por tiempo). El aviso
             # va antes que los demás del cambio de paso (lugar, elemento, «Mientras tanto»…), que lo tapaban
             left = before.split(', porque')[0].rstrip('. ')
-            done_line = (f"{'Conseguido' if won else 'Se queda sin hacer'}: {left}."
+            done_line = (f"{'Conseguido' if won else 'Queda pendiente'}: {left}."
                          if step < len(kinds_now) and kinds_now[step] == "mision" and left else "")
             if done_line:
                 messages.insert(change_at, ("note", done_line))
@@ -1645,7 +1669,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 # parte nueva: la página pide al narrador que abra la escena (OPENING_ASK) sin esperar al jugador
                 # (no al salir del prólogo, Miguel 8 dic: tras un solo turno, «Termina esta parte» no tenía sentido;
                 # sigues respondiendo y el narrador plantea la primera misión en el turno siguiente)
-                "cerrado": closed, "logrado": bool(won),
+                "cerrado": closed, "logrado": bool(won), "atasco": self._stuck_ask(setup, state),
                 # la carta de la escena que se cierra: «se ha cumplido» o «queda atrás» (Miguel, 9 dic)
                 "carta_cerrada": self._card_name(state.get("cartas_pasos", []), step) if now != step else "",
                 "abrir": (now != step and step > 0 and now < len(kinds_now) and kinds_now[now] in OPENING_KINDS and not free
@@ -1718,6 +1742,33 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _mission(setup: dict) -> str:
         """La misión de la aventura (la que se ve en la tarjeta del mundo): a qué sirve el objetivo de ahora."""
         return ((setup.get("mundo") or {}).get("mision") or "").rstrip(". ")
+
+    def _stuck_ask(self, setup: dict, state: dict) -> bool:
+        """¿Toca preguntar al jugador si sigue con la misión o la deja atrás? (STUCK_ASK turnos sin avanzar)"""
+        i, kinds = state.get("paso", 0), self._kinds(setup)
+        return (i < len(kinds) and kinds[i] == "mision" and state.get("atascado", 0) >= STUCK_ASK
+                and state.get("dejar_paso") is None and not rumors.free(setup))
+
+    def stuck(self, conversation_id: int) -> bool:
+        story = self.story(conversation_id)
+        return self._stuck_ask(story.load_setup() or {}, story.load_state())
+
+    def stuck_choice(self, conversation_id: int, keep: bool) -> dict | None:
+        """La respuesta del jugador a la misión atascada: seguir (se le vuelve a preguntar si sigue sin avanzar) o
+        dejarla atrás (el turno siguiente narra su desenlace y queda pendiente). None si no tocaba preguntar."""
+        story = self.story(conversation_id)
+        setup, state = story.load_setup() or {}, story.load_state()
+        if not self._stuck_ask(setup, state):
+            return None
+        if keep:
+            state["atascado"] = STUCK_HELP
+            message = "Sigues con la misión."
+        else:
+            state["dejar_paso"] = state.get("paso", 0)
+            message = "Lo dejas atrás: la escena se cierra y la misión queda pendiente, por si puedes retomarla."
+        story.save_state(state)
+        self.store.add_message(conversation_id, "note", message)
+        return {"mensaje": message, "dejar": not keep}
 
     def mission(self, conversation_id: int) -> str:
         return self._mission(self.story(conversation_id).load_setup() or {})

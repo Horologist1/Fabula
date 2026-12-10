@@ -44,6 +44,8 @@ SCHEMA = {
         "cronica": {"type": "string"},
         "lugar": {"type": "string"},
         "paso_cumplido": {"type": "boolean"},
+        "avanza": {"type": "boolean"},  # da un paso hacia el objetivo: sin él, la misión cuenta como atascada
+        "logra_pendiente": {"type": "array", "items": {"type": "integer"}},  # misiones que quedaron pendientes
         "objetivo": {"type": "string"},
         "consecuencia": {"type": "string"},
         "tema": {"type": "string"},
@@ -73,7 +75,7 @@ SCHEMA = {
         "nombrados": {"type": "array", "items": {"type": "object", "properties": {
             "nombre": {"type": "string"}, "dicho": {"type": "string"}}, "required": ["nombre", "dicho"]}},
     },
-    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "objetivo", "consecuencia", "tema",
+    "required": ["presentes", "pensamiento", "cronica", "lugar", "paso_cumplido", "avanza", "logra_pendiente", "objetivo", "consecuencia", "tema",
                  "hilos_nuevos", "hilos_cerrados", "decision", "caracter", "pista_secreto", "contado", "pasado",
                  "lazos", "consigues", "especial", "pierdes", "en_manos", "se_van", "mueren", "pistas", "objetos", "plazo", "momento", "nombrados"],
 }
@@ -95,6 +97,8 @@ se va) o que cambia la relación entre el jugador y algún personaje (una promes
 un secreto...), cuéntalo en una frase en segunda persona de menos de 15 palabras, nombrando a quien toque. Si no, "".
 - lugar: dónde termina la escena, en pocas palabras.{places}
 - paso_cumplido: {step}
+- avanza: {advance}
+- logra_pendiente: {pending}
 - objetivo: lo que el jugador intenta conseguir ahora mismo, según lo que él sabe (nada que no haya descubierto), \
 en menos de 15 palabras y empezando por un verbo en infinitivo; un resultado que se pueda comprobar (llegar a…, \
 hacerte con…, averiguar quién…), no un proceso (convencer, investigar, pedir). Si sigue siendo el mismo, cópialo: «{goal}».
@@ -192,6 +196,8 @@ class Analysis:
     told: bool = False                   # ha salido en el relato lo que el paso tenía que contar (TurnPrompt._to_tell)
     also_told: list[int] = field(default_factory=list)  # cuáles de `also_tell` también han salido (desde 1)
     faced: bool = False                  # afronta su pasado, que acaba de volver (Influencia: ChatController)
+    advanced: bool = False               # se acerca al objetivo de la misión (si no, cuenta como atascada)
+    pending_done: list[int] = field(default_factory=list)  # misiones pendientes conseguidas ahora (desde 1)
 
 
 def _clean_name(value) -> str:
@@ -213,7 +219,7 @@ def _whole_cut(text, words: int) -> str:
     return _text(str(text).strip(" «»\""), words)
 
 
-def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
+def parse(data: dict, thinker: str | None, also: int = 0, pending: int = 0) -> Analysis:
     """Convierte la respuesta en datos fiables: el modelo puede devolver campos vacíos, raros o de más."""
     present = []
     for item in (data.get("presentes") or [])[:10]:
@@ -229,7 +235,7 @@ def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
     if thinker and isinstance(raw, dict) and (text := _whole_cut(raw.get("texto", ""), THOUGHT_WORDS)):
         thought = (raw.get("tono") if raw.get("tono") in ("+", "-", "=") else "=", text)
     place = " ".join(str(data.get("lugar") or "").split())[:60].strip(" .")
-    return Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
+    analysis = Analysis(present, thought, _cut(data.get("cronica") or "", CHRONICLE_WORDS), place,
                     data.get("paso_cumplido") is True, _whole_cut(data.get("objetivo") or "", GOAL_WORDS).rstrip("."),
                     _cut(data.get("consecuencia") or "", 6).rstrip("."),
                     _cut(data.get("tema") or "", THEME_WORDS).rstrip("."),
@@ -261,6 +267,11 @@ def parse(data: dict, thinker: str | None, also: int = 0) -> Analysis:
                     if isinstance(data.get("en_manos"), list) else [], data.get("contado") is True,
                     sorted({n for n in (data.get("tambien") or []) if isinstance(n, int) and 1 <= n <= also})
                     if isinstance(data.get("tambien"), list) else [], data.get("pasado") is True)
+    analysis.advanced = data.get("avanza") is True
+    analysis.pending_done = (sorted({n for n in data.get("logra_pendiente") or [] if isinstance(n, int)
+                                     and not isinstance(n, bool) and 1 <= n <= pending})
+                             if isinstance(data.get("logra_pendiente"), list) else [])
+    return analysis
 
 
 def _strings(value, words: int, most: int = 3) -> list[str]:
@@ -277,7 +288,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
             compasses: list[tuple[str, str]] = (), known: list[str] = (), deadline: str = "",
             moment: str = "", hands: str = "", last_thought: str = "", to_tell: str = "",
             also_tell: list[str] = (), thought: "ThoughtAsk | None" = None,
-            story_items: list[str] = (), past: str = "") -> Analysis:
+            story_items: list[str] = (), past: str = "", pending: list[str] = ()) -> Analysis:
     """Lanza OSError si Ollama no responde y ValueError si la respuesta no es JSON."""
     pronoun = {"él": "«él»", "ella": "«ella»", "elle": "«elle»"}.get(pronouns, "«él» o «ella»")
     player_ref = f"{player_name} o {pronoun}" if player_name else pronoun
@@ -292,9 +303,17 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
                  "También true si ya no tiene sentido por lo ocurrido (ya está hecho, ya no hace falta o ya no se "
                  "puede). Si no, false."
                  if step else "false.")
+    # misiones sin límite de tiempo (Miguel, 10 dic, partida de Dario): lo que se atasca es lo que no avanza, y lo
+    # que se quedó pendiente se puede conseguir después (el agua de Berta, en la misión siguiente)
+    advance = (f"true si en este turno el protagonista da un paso real hacia «{step}»: consigue algo que le sirve, "
+               "averigua algo útil, llega adonde hace falta, cierra un trato o logra que alguien le ayude. Charlar "
+               "sin más, dudar, esperar o dar vueltas no cuenta. Si no, false." if step else "false.")
+    pending_rule = ("estas misiones se quedaron pendientes: " + "; ".join(f"{k}) «{w}»" for k, w in enumerate(pending, 1))
+                    + ". Los números de las que el protagonista consigue del todo en este turno (da igual cómo). "
+                    "Casi siempre []." if pending else "[].")
     feelings = list(feelings) or list(BASE_FEELINGS)
     system = PROMPT.format(thought_rule=rule, player=f", {player_name}," if player_name else "", places=known_places,
-                           step=step_rule, language=LANGUAGE, feelings=", ".join(feelings),
+                           step=step_rule, advance=advance, pending=pending_rule, language=LANGUAGE, feelings=", ".join(feelings),
                            deadline=(f"ya hay uno en marcha («{deadline}»): \"\" salvo que cambie." if deadline else
                                      "si en este turno queda fijado un plazo para lo que busca el jugador (una hora, "
                                      "un día, antes de que pase algo), dilo en menos de 10 palabras; si no, \"\"."),
@@ -333,7 +352,7 @@ def analyze(client, player_text: str, narration: str, thinker: str | None,
     data = client.chat_json([Message("system", system), Message("user", user)], schema(feelings), max_tokens=1050)
     if not isinstance(data, dict):
         raise ValueError("la respuesta no es un objeto JSON")
-    return parse(data, thinker, len(also_tell))
+    return parse(data, thinker, len(also_tell), len(pending))
 
 
 # --- resumen de turnos antiguos ---
