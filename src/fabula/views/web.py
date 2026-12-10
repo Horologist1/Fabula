@@ -73,7 +73,7 @@ def pick_painter():
 
 
 controller.painter = pick_painter()
-presets = Presets(config.DATA_DIR / "configuraciones")  # «Guardar como…» / «Cargar» del formulario y de «Tu personaje»
+presets = Presets(config.DATA_DIR / "configuraciones")  # «Guardar como…» / «Cargar» del panel Configuraciones
 feedback = Feedback(config.DATA_DIR / "valoraciones.jsonl")  # pulgares por turno y valoración final (feedback.py)
 
 
@@ -361,14 +361,13 @@ def save_player(conversation_id: int, sheet: PlayerSheet):
     return {"ok": True}
 
 
-PresetKind = Literal["mundo", "personaje"]
 PresetName = Annotated[str, Field(min_length=1, max_length=60)]
 
 
-@app.get("/configuraciones/{kind}")
-def list_presets(kind: PresetKind):
-    """Los nombres de las configuraciones guardadas de ese tipo."""
-    return {"nombres": presets.names(kind)}
+@app.get("/configuraciones")
+def list_presets():
+    """Los nombres de las configuraciones guardadas."""
+    return {"nombres": presets.names()}
 
 
 class ShareMessage(BaseModel):
@@ -404,7 +403,6 @@ def share_story(conversation_id: int, body: ShareBody):
 
 
 class PresetExport(BaseModel):
-    tipo: Literal["mundo", "personaje", "partida"]
     nombre: str = Field(default="", max_length=60)
     datos: dict
 
@@ -412,8 +410,8 @@ class PresetExport(BaseModel):
 @app.get("/conversations/{conversation_id}/configuracion")
 def game_preset(conversation_id: int):
     """La configuración de una partida ya empezada (Miguel, 8 dic: «para poder recrearlas»): lo elegido en el
-    formulario, con su tirada, y el personaje tal como empezó. La página lo pasa a configuraciones de mundo y de
-    personaje. Sin el mundo escrito ni sus secretos: al recrearla, el mundo se vuelve a crear con las mismas cartas."""
+    formulario, con su tirada, y el personaje tal como empezó. La página lo guarda como una configuración más.
+    Sin el mundo escrito ni sus secretos: al recrearla, el mundo se vuelve a crear con las mismas cartas."""
     setup = controller.story(conversation_id).load_setup()
     if not setup:
         raise HTTPException(404, "Partida no encontrada o sin historia")
@@ -438,7 +436,7 @@ def export_preset(body: PresetExport):
     """«Exportar» de la barra de arriba: deja la configuración en un fichero (en Descargas) y lo enseña en el
     Explorador. La ventana de la app no descarga ficheros por sí sola, por eso lo escribe el servidor."""
     try:
-        path = export(body.tipo, body.nombre, body.datos, export_folder())
+        path = export(body.nombre, body.datos, export_folder())
     except ValueError as err:
         raise HTTPException(422, str(err))
     if hasattr(os, "startfile"):  # solo Windows: abre el Explorador con el fichero marcado
@@ -447,10 +445,10 @@ def export_preset(body: PresetExport):
     return {"ruta": str(path)}
 
 
-@app.get("/configuraciones/{kind}/{name}")
-def load_preset(kind: PresetKind, name: PresetName):
+@app.get("/configuraciones/{name}")
+def load_preset(name: PresetName):
     try:
-        data = presets.load(kind, name)
+        data = presets.load(name)
     except ValueError as err:
         raise HTTPException(422, str(err))
     if data is None:
@@ -458,19 +456,19 @@ def load_preset(kind: PresetKind, name: PresetName):
     return data
 
 
-@app.put("/configuraciones/{kind}/{name}")
-def save_preset(kind: PresetKind, name: PresetName, data: dict):
+@app.put("/configuraciones/{name}")
+def save_preset(name: PresetName, data: dict):
     try:
-        presets.save(kind, name, data)
+        presets.save(name, data)
     except ValueError as err:
         raise HTTPException(422, str(err))
     return {"ok": True}
 
 
-@app.delete("/configuraciones/{kind}/{name}")
-def delete_preset(kind: PresetKind, name: PresetName):
+@app.delete("/configuraciones/{name}")
+def delete_preset(name: PresetName):
     try:
-        found = presets.delete(kind, name)
+        found = presets.delete(name)
     except ValueError as err:
         raise HTTPException(422, str(err))
     if not found:

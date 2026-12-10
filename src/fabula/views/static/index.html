@@ -22,7 +22,7 @@
     <div class="actions left-actions">
       <button class="ghost" id="menu" aria-label="Mostrar u ocultar las partidas" title="Mostrar u ocultar las partidas">☰</button>
       <!-- un solo botón (Miguel, 7 dic): abre arriba el panel con guardar, cargar, exportar e importar -->
-      <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar la configuración de lo que tienes delante: el formulario, «Tu personaje» o la partida">Configuraciones</button>
+      <button class="ghost" id="presetsBtn" aria-expanded="false" aria-controls="presetPanel" title="Guardar, cargar, exportar o importar configuraciones: tu historia y tu personaje, juntos">Configuraciones</button>
       <button class="ghost" id="shareBtn" title="Elige qué mensajes compartir (un turno, una escena o toda la partida) y cópialos o guárdalos como página" hidden>Compartir</button>
       <button class="ghost danger" id="clear" title="Vuelve a empezar desde el prólogo, con el mismo mundo, personaje y configuración (pide confirmación)" aria-label="Reiniciar partida" hidden>↺</button>
     </div>
@@ -36,12 +36,19 @@
   </header>
   <section id="presetPanel" hidden aria-label="Configuraciones guardadas">
     <div class="preset-head"><b id="presetTitle">Configuraciones</b><button type="button" id="presetClose" aria-label="Cerrar" title="Cerrar">×</button></div>
-    <p id="presetNone" hidden>Las configuraciones se guardan desde el formulario (tu historia) o desde «Tu personaje».</p>
-    <div id="presetBars"></div>
-    <div id="presetGame" class="preset-bar" hidden>
-      <input type="text" id="presetGameName" maxlength="60" placeholder="Nombre para guardarla" aria-label="Nombre para guardar la configuración de esta partida">
-      <button type="button" class="ghost" id="presetGameSave">Guardar en mis configuraciones</button>
+    <!-- una sola configuración con todo (Miguel, 10 dic): tu historia, tu personaje y, si quieres, la tirada -->
+    <p id="presetNone"></p>
+    <div class="preset-bar">
+      <select id="presetPick" aria-label="Configuraciones guardadas"></select>
+      <button type="button" class="ghost" id="presetLoad" disabled>Cargar</button>
+      <button type="button" class="link" id="presetDelete" disabled>Borrar</button>
     </div>
+    <div class="preset-bar">
+      <input type="text" id="presetName" maxlength="60" placeholder="Nombre para guardarla" aria-label="Nombre para guardar la configuración">
+      <label class="check preset-spread" title="Si no, al usarla echas otra tirada"><input type="checkbox" id="presetSpread"> Con la tirada</label>
+      <button type="button" class="ghost" id="presetSave">Guardar</button>
+    </div>
+    <p id="presetStatus" class="preset-status" role="status" hidden></p>
     <div class="preset-files">
       <button type="button" class="ghost" id="exportBtn" title="Guarda en un fichero (en Descargas) esta configuración, para pasarla a otro ordenador">Exportar a un fichero</button>
       <label class="ghost-file" id="importBtn" title="Carga una configuración desde un fichero exportado">Importar un fichero<input type="file" id="importFile" accept=".json,application/json" hidden></label>

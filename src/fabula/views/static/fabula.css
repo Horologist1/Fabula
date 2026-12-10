@@ -711,6 +711,9 @@ body:not(.creating):not(.in-game) #presetsBtn, body:not(.creating):not(.in-game)
   border-radius: 8px; font: 600 .8125rem system-ui; white-space: nowrap; }
 #presetPanel select, #presetPanel input[type="text"] { min-height: 32px; box-sizing: border-box; }
 .preset-files { padding-top: 8px; border-top: 1px dashed var(--line); }
+#presetPanel .preset-spread { display: inline-flex; align-items: center; gap: 4px; font-size: .875rem; white-space: nowrap; }
+#presetPanel .preset-spread[hidden] { display: none; }
+#presetPanel .preset-status { color: var(--fg); }
 #exportBtn, #importBtn { background: transparent; border: 1px solid var(--btn); color: var(--fg); cursor: pointer; }
 #exportBtn:hover, #importBtn:hover { background: color-mix(in srgb, var(--btn) 35%, transparent); filter: none; }
 #exportBtn:disabled { opacity: .5; cursor: default; }

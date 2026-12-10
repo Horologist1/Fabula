@@ -21,7 +21,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
 - `src/fabula/models/condense.py`: Ideas largas en el formulario (Miguel, 9 dic: «¿hay máximo en "De qué va tu historia"? por si alguien pega un prompt hecho en otro sitio»).
   - Funciones: `full()`, `cut()`, `long_fields()`, `apply()`
 - `src/fabula/models/consequences.py`: Consecuencias: las marcas que dejan los fallos y los precios (PLAN.md, apartado 5). Python las lleva; la IA las cuenta.
-  - Funciones: `severity()`, `lasts()`, `empty()`, `add()`, `heal()`, `label()`
+  - Funciones: `severity()`, `name_for()`, `lasts()`, `empty()`, `add()`, `heal()`
 - `src/fabula/models/conversation.py`
   - Clases: `Message`, `Conversation`
 - `src/fabula/models/conversation_store.py`: Guarda las conversaciones en un archivo SQLite (sqlite3 viene con Python).
@@ -68,7 +68,7 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
   - Clases: `ImageClient`, `CloudPainter`
 - `src/fabula/models/premise.py`: La idea central, antes de crear el mundo (Miguel, 7 dic: «antes de generar el mundo y la quest, debería coger los elementos y darle una pasada a ver si la propuesta es coherente»).
   - Funciones: `choices()`, `generate()`, `base()`, `save_base()`, `load_base()`, `view()`
-- `src/fabula/models/presets.py`: Configuraciones guardadas (Miguel, 7 dic): lo elegido en el formulario («mundo») o en «Tu personaje» («personaje»), con un nombre, para cargarlo en otra partida. Un fichero JSON por configuración, en…
+- `src/fabula/models/presets.py`: Configuraciones guardadas: todo lo elegido para crear una partida, con un nombre, para empezar otra igual. Antes (7 dic) había dos clases, «mundo» (el formulario) y «personaje» (Tu personaje), cada una en su paso;…
   - Clases: `Presets`
 - `src/fabula/models/relics.py`: Objetos clave (Miguel, 9 dic: «solo objetos clave y Recursos»): lo único que llevas que pesa en el juego. Lo demás que consigues solo se apunta en «Lo que llevas» (facts.py) para que el relato no se contradiga, sin…
   - Funciones: `rule()`, `parse()`, `update()`, `used()`, `narrator_line()`
