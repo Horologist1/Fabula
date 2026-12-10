@@ -243,6 +243,7 @@ DONE_ASK = re.compile(r"(qu[eé] (m[aá]s )?(falta|necesit\w*|hace falta|queda p
                       r"todo (resuelto|hecho|listo)|hemos (terminado|acabado|cumplido)|"
                       r"(podemos|puedo|podremos) (volver|irnos|irme|marcharnos|ir a casa|salir))", re.IGNORECASE)
 ASKS_TO_CLOSE = 2
+EARNED_TURNS = 3  # turnos que tiene que durar una misión sin pruebas para dar un punto de ficha (chat)
 
 
 def asks_done(text: str) -> bool:

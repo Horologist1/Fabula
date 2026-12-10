@@ -370,7 +370,7 @@ Ya conseguido o entregado (no lo pidas otra vez, ni con otras palabras): {done}
 infinitivo + qué + con quién o dónde, de 5 a 14 palabras. Tiene que ser {result}. Si lo planeado \
 aún tiene sentido, déjalo igual o retócalo. Si ya se ha hecho, ya no hace falta o choca con lo ocurrido, escribe el \
 siguiente paso de verdad hacia la misión desde donde está la historia (lo que los personajes ya han decidido hacer, si \
-lo han dicho). Solo nombres que ya salen aquí.
+lo han dicho). Nunca un simple desplazamiento (ir, salir, llegar o volver a un sitio): tiene que haber algo que superar o conseguir. Solo nombres que ya salen aquí.
 - porque: por qué ese objetivo acerca a la misión, de 4 a 12 palabras, en minúscula y sin la palabra «porque», con su verbo («es la única que conoce la ruta», no «necesario para la ruta»).
 - clave: lo que el protagonista descubre o consigue al cumplir ese objetivo, concreto y ya decidido (qué es, quién lo \
 sabe o lo tiene, dónde está), de 8 a 25 palabras. Si el objetivo es averiguar o descifrar algo, aquí va la respuesta \
@@ -430,6 +430,18 @@ def condition(goal: str) -> str:
     return re.sub(r",?\s+porque\s[^(;]*?(?=\s\(en\s|;|$)", "", goal, count=1).strip(" .,")
 
 
+# Partida de Aline (Miguel, 10 dic: «avanza muy rápido y me da puntos»): el objetivo al día salió «Salir del zaguán
+# de Jara con las telas hacia El Secadero» y luego «Llegar al interior de El Secadero», y cada uno se cumplió en un turno
+TRAVEL_VERBS = ("ir", "irte", "salir", "llegar", "volver", "regresar", "caminar", "dirigirte", "acudir", "reunirte",
+                "acompañar", "seguir", "bajar", "subir", "pasar")
+
+
+def travel_goal(goal: str) -> bool:
+    """¿El objetivo es solo ir de un sitio a otro («Salir de…», «Llegar a…», «Volver a…»)?"""
+    first = goal.lower().strip(" ¿¡«").split(" ")[0] if goal.strip() else ""
+    return first in TRAVEL_VERBS
+
+
 def refresh_goal(client, mission: str, title: str, planned: str, story: str, facts_text: str = "",
                  done: list[str] = (), names: list[str] = (), toward: str = "", kinds: str = "") -> dict:
     """Al llegar a una mini-misión, una sola llamada: {"objetivo": «X, porque y» al día con lo que ha pasado ("" si
@@ -450,8 +462,8 @@ def refresh_goal(client, mission: str, title: str, planned: str, story: str, fac
     if not isinstance(data, dict):
         return {}
     goal = tidy_goal(_text(data.get("objetivo", ""), 24).replace(".", ","), names)
-    if process_goal(goal):  # «Convencer a…», «Investigar…»: un proceso no se sabe cuándo acaba; se queda el planeado
-        goal = ""
+    if process_goal(goal) or travel_goal(goal):  # un proceso no se sabe cuándo acaba, y un desplazamiento no tiene
+        goal = ""  # nada que superar: en los dos casos se queda el planeado
     why = re.sub(r"^porque\s+", "", _text(data.get("porque", ""), 14).strip(" ."), flags=re.IGNORECASE).replace(".", ",")
     clues = data.get("pistas") if isinstance(data.get("pistas"), list) else []
     return {"objetivo": tidy_goal(f"{goal}, porque {why}" if why else goal, names) if goal_ok(goal) else "",

@@ -30,7 +30,7 @@ from fabula.models import premise as central
 from fabula.controllers.adventure import Adventure
 from fabula.controllers.painting import PROTAGONIST_FILE, PROTAGONIST_LOOKS, Painting
 from fabula.controllers.trials import Trials
-from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE,
+from fabula.controllers.turn_prompt import (PAST_WINDOW, ALSO_TELL, CLIMAX_TURN_LIMIT, main_plot, step_turns, RECENT_TURNS, PUSH_TURNS, asks_done, ASKS_TO_CLOSE, EARNED_TURNS,
                                             TurnPrompt, is_roleplay)
 from fabula.models.world import (player_line, player_aptitudes, APTITUDE_SEP, world_card, face_ages, face_name, new_shape, roll_definers, is_minor, minor_safe, describe_protagonist, suggest_concepts, suggest_names, APTITUDES, DEFINERS, ROMANCE_ROLE, aptitude_lines, aptitudes, card_name, custom_feelings, definers, generate as generate_world, kinds, public_view, scale_rule, titles, wants_romance)
 from fabula.models.steps import step_faces, step_goal, mission_index, refresh_goal, repeats_goal, tidy_goal, goal_ok, condition
@@ -43,10 +43,14 @@ KEEP_MESSAGES = 5        # el mensaje del jugador y los dos turnos anteriores va
 HINT_AFTER = 4           # turnos de una misión sin avanzar (sin contar los de charla) para ofrecer «Pedir pista»
 # Al acabar una parte (Miguel, 8 dic): en vez de esperar a que escribas, el narrador abre la escena siguiente con un
 # breve «Hasta ahora…». Es lo que recibe en lugar de tu acción; en la partida queda OPENING_SHOWN
+# Sin salto de tiempo (Miguel, 10 dic, partida de Aline: acababa de anochecer, iba a pasar la noche preparando los
+# adornos con Tomillo, y la escena siguiente empezó ya de día)
 OPENING_ASK = ("(El jugador no actúa: abre tú la escena siguiente. Empieza con «Hasta ahora…» y dos o tres frases que "
                "recuerden lo que importa: qué ha logrado el protagonista, qué ha cambiado con quién y qué queda "
-               "pendiente. Después, en un párrafo aparte y con un salto de tiempo o de lugar si hace falta, presenta la "
-               "situación nueva: dónde estás, quién está y qué pasa, y que alguien en escena plantee lo que toca ahora. "
+               "pendiente. Después, en un párrafo aparte, sigue en el mismo momento y lugar en que acabó la escena: sin "
+               "saltar el tiempo (de la noche a la mañana) ni lo que el protagonista iba a hacer o con quién estaba, "
+               "salvo que él lo haya dicho. Presenta la situación: dónde estás, quién está y qué pasa, y que alguien "
+               "en escena plantee lo que toca ahora. "
                "Termina en un momento que pida reaccionar, sin decidir, hablar ni actuar por el protagonista.)")
 OPENING_SHOWN = "(Sigue la historia)"
 OPENING_KINDS = ("mision", "suceso", "climax")  # al llegar a estos pasos; no al «Después» ni al final
@@ -1494,7 +1498,12 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     state["objetivos_hechos"] = [*state.get("objetivos_hechos", []), gone][-8:]
                     if won:  # y quien lo concedió cumple ya, sin condiciones nuevas (TurnPrompt._done_line)
                         state["logrado_hace"] = {"texto": gone, "turno": turn}
-                if kind == "mision" and achieved and (offer := self._offer_improvement(setup, state)):
+                # el punto de ficha, solo si la misión ha costado: una prueba o EARNED_TURNS turnos (Miguel, 10 dic,
+                # partida de Aline: tres misiones de un turno, tres puntos); la carta de Influencia, siempre
+                earned = bool(state.get("usadas")) or turn - state.get("inicio_paso", turn) + 1 >= EARNED_TURNS
+                if kind == "mision" and not earned:
+                    state["usadas"] = {}
+                if kind == "mision" and achieved and earned and (offer := self._offer_improvement(setup, state)):
                     messages.append(("tarot", offer))  # cumplida (no pasada por tiempo): un punto de ficha
                 if kind == "mision" and achieved and setup.get("mecanicas") != "no" \
                         and (gained := self._gain_influence(state)):  # y una carta de Influencia

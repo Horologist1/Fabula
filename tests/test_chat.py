@@ -2096,22 +2096,40 @@ def test_mision_cumplida_da_un_punto_de_ficha(tmp_path):
 
 
 def test_los_puntos_se_ganan_al_cumplir_no_por_tiempo(tmp_path):
+    """Y solo si la misión ha costado (Miguel, 10 dic, partida de Aline): una prueba o EARNED_TURNS turnos."""
     done = analysis() | {"paso_cumplido": True}
     client = WorldClient([analysis(), done] + [analysis()] * 40)
-    controller, _ = make(tmp_path, client)
+    controller, _ = make(tmp_path / "corta", client)
     conv = controller.create()
     controller.start_story(conv.id, ARIA)
     controller.create_world(conv.id)
     story = controller.story(conv.id)
     play(controller, conv.id, "prólogo")
     kinds = controller._kinds(story.load_setup())
-    play(controller, conv.id, "uno")  # cumplida al primer turno: pasa ya
+    play(controller, conv.id, "uno")  # cumplida al primer turno y sin pruebas: pasa ya, pero sin punto
     assert kinds[1] == "mision"
+    assert story.load_state()["paso"] == 2 and story.load_state().get("mejora") is None
+
+    client = WorldClient([analysis(), analysis(), analysis(), done] + [analysis()] * 40)
+    controller, _ = make(tmp_path / "larga", client)
+    conv = controller.create()
+    controller.start_story(conv.id, ARIA)
+    controller.create_world(conv.id)
+    story = controller.story(conv.id)
+    for text in ("prólogo", "uno", "dos", "tres"):  # tres turnos: punto de ficha
+        play(controller, conv.id, text)
     assert story.load_state()["paso"] == 2 and story.load_state().get("mejora") is not None
     assert controller.improve(conv.id, "Bastos")
     for i in range(12):  # sin cumplir: pasa por tiempo y no da punto
         play(controller, conv.id, f"vuelta {i}")
     assert story.load_state().get("mejora") is None
+
+
+def test_un_objetivo_que_solo_es_ir_a_un_sitio_no_vale():
+    from fabula.models.steps import travel_goal
+    assert travel_goal("Salir del zaguán de Jara con las telas hacia El Secadero")
+    assert travel_goal("Llegar al interior de El Secadero con Tomillo")
+    assert not travel_goal("Conseguir la libreta de Nela sin que lo sepa")
 
 
 def test_objeto_especial_da_una_carta_mas_y_se_pierde(tmp_path):
