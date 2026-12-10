@@ -1121,3 +1121,45 @@ hay código para partidas o configuraciones de antes (d7c4591).
 - **Sin costumbrismo** (10 dic, partida de Aline): `narrator_prompt.PLAIN_FOLK` en la voz de cada turno (ni frases hechas, ni exclamaciones castizas, ni estampas de pueblo), salvo el narrador acogedor (`NO_FOLK_STYLES`).
 - **Consecuencias siempre con nombre** (10 dic, partida de Aline): `consequences.KIND_HINTS` (qué puede ser cada tipo) para el narrador y el analista, `name_for` con nombre de reserva (`FALLBACK`), y aviso «Consecuencia: … (tipo, gravedad)» en el chat tras la narración.
 - **Misiones que cuestan** (10 dic, partida de Aline: tres misiones de un turno, tres puntos): `steps.travel_goal`/`TRAVEL_VERBS` (el objetivo al día no puede ser solo ir, salir o llegar: se queda el planeado), punto de ficha solo con una prueba o `EARNED_TURNS` turnos (la Influencia, siempre), y `OPENING_ASK` sin salto de tiempo.
+
+## Lo que cambió el 10 de diciembre (resumen para ponerse al día)
+
+Lo que sustituye a algo de los resúmenes anteriores lo dice.
+
+### Crear la partida
+- **Configuraciones, una sola** (94695fb, 1ffa695): tu historia, tu personaje y, si quieres, la tirada, en cualquier
+  paso del creador y jugando. Cargar rellena el formulario desde el principio y tu personaje espera a su ficha;
+  jugando, Guardar guarda la de la partida (con su tirada) y Cargar empieza otra. Panel compacto: cargar en la línea
+  del título; guardar, exportar e importar debajo. Sustituye a las dos configuraciones (formulario y «Tu personaje»).
+- **Nombres según el sitio** (b0328a0, a8d5724): cada mundo inventado sortea cómo suenan sus nombres (aire
+  mediterráneo, celta, nórdico…) y cada ambientación real (histórica, urbana, rural, instituto, guerra; ciencia
+  ficción, cuento, postapocalíptica, cyberpunk con su sonido) de dónde y de cuándo es su gente, salvo que la idea fije
+  otro sitio. Ningún nombre es una palabra del castellano (fantasía + pueblo ya no da Fresneda o Junquera).
+- **Retratos «libro infantil» sin aire de 3D** (6a7c985): técnica de libro ilustrado a mano, fondo en aguadas, sin
+  brillos ni ojos grandes; lo que no se quiere va al final del prompt.
+- **Historia libre nueva** (b570a5d, `models/libre.py`, antes `rumors.py`): ya no es una duración sino una casilla
+  («Historia libre», `#freeMode`, setup `libre`); la duración elige la tirada como siempre. El mundo sale de la misma
+  tirada con sus elementos (`libre.CARDS_RULE`/`ELEMENTS_RULE`, sin «misión N»). Sustituye al modo libre del 7 dic
+  (rumores, encargos, `cartas_rumor`).
+
+### Jugar
+- **Misiones sin límite de tiempo** (8ac8669, partida de Dario): una misión se cierra al lograrla o al dejarla atrás.
+  State `atascado` (turnos sin avance según el analista, la charla también cuenta): a `STUCK_HELP` (3) pulso
+  «empuje»; a `STUCK_ASK` (6) la página pregunta si sigues o lo dejas (`ChatController.stuck_choice`, state
+  `dejar_paso`, que trae el pulso «desenlace»). Lo dejado atrás va a `misiones_pendientes` (hasta `PENDING_MAX` = 3),
+  se recuerda al narrador (`_pending_line`) y, si el analista lo ve conseguido (`pending_done`), «Conseguido, aunque
+  se había quedado pendiente» y una carta de Influencia. El aviso al cambiar de paso es «Conseguido» o «Queda
+  pendiente». `MAX_STEP_TURNS` queda solo para sucesos y clímax sin reloj. Sustituye al cierre de misión por tope de
+  turnos.
+- **Fichas** (6e13a16): «Tú y el mundo» primero y tu tirada a lo ancho; el lateral de partidas en dos líneas (nombre
+  y tipo de historia).
+- **Historia libre** (b570a5d): pasos [prólogo, «Historia libre»] con `libre.guide` (el conflicto del mundo). Los
+  elementos se reparten como si cada uno tuviera su misión y `libre.schedule` los pone todos en el paso libre con su
+  «turno» de juego (uno cada `ELEMENT_EVERY` = 4); entran por la cola de siempre (`TurnPrompt._due`,
+  `_tell_queue`, `_force_tell`, línea `elements._free_line`), y el de un rostro se recuerda solo hasta el siguiente.
+  Capítulo cada `CHAPTER_TURNS` (8, hasta 4 más si lo que persigues no cambia): repaso, persigue, «Lo que es
+  cierto», lo que acecha avanza con `offscreen.pace` y al tope pone `estalla` (suceso `libre.BURST_LINE`, y la
+  amenaza vuelve a 0), un rostro mueve ficha. Dilema de la trama una vez por capítulo (`_dilemma_turn`,
+  `dilemma_key`). «Cerrar la historia» (a los 10 turnos en «Más…») con el clímax de la trama y la última carta
+  (`TurnPrompt._ending`). «¿Qué podría hacer?»: seguir algo abierto, una travesura o tu pasado.
+
