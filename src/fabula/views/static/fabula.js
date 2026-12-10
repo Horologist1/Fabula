@@ -59,11 +59,16 @@ async function refreshList() {
     const li = document.createElement("li");
     li.classList.toggle("active", c.id === currentId);
     const open = document.createElement("button");
-    open.className = "open"; open.textContent = c.title; open.title = c.title;
+    open.className = "open";
+    // dos líneas (Miguel, 10 dic): arriba tu personaje, debajo el tipo de historia («Supervivencia urbana»)
+    const head = c.nombre || (c.tipo ? "Sin protagonista aún" : c.title);
+    open.append(el("span", "conv-name", head));
+    if (c.tipo) open.append(el("span", "conv-kind", c.tipo));
+    open.title = [head, c.tipo].filter(Boolean).join(" · ");
     open.onclick = () => openConversation(c.id);
     const del = document.createElement("button");
-    del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", "Borrar «" + c.title + "»");
-    del.onclick = () => removeConversation(c.id, c.title);
+    del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", "Borrar «" + open.title + "»");
+    del.onclick = () => removeConversation(c.id, open.title);
     li.append(open, del);
     return li;
   }));
@@ -2755,7 +2760,7 @@ async function weaveStory(id) {
 
 
 // --- panel de fichas: lo mismo que hay en la carpeta, pero bonito y sin salir de Fábula ---
-let sheetsTab = "personajes";
+let sheetsTab = "mundo";  // «Tú y el mundo», la primera pestaña (Miguel, 10 dic)
 const TONES = { "+": "le agradas", "-": "le desagradas", "=": "neutral" };
 
 // crea un elemento con texto (textContent: nunca HTML, así nada de lo que escriba el modelo se ejecuta)
@@ -2970,7 +2975,8 @@ function consequenceSlots(slots) {  // las seis casillas: 1-2 leves, 3-4 moderad
 }
 
 function worldCards(data) {
-  const p = data.protagonista, w = data.mundo, cards = [];
+  // primero «Tú» y «El mundo» (Miguel, 10 dic); luego tu forma de ser, lo que sabes y, al final y a lo ancho, tu tirada
+  const p = data.protagonista, w = data.mundo, cards = [], rest = [];
   if (p) {
     const h = el("h3", null, p.nombre);
     if (p.pronombres) h.append(el("span", "badge", p.pronombres));
@@ -3004,28 +3010,30 @@ function worldCards(data) {
       field("Tu Influencia", (p.influencia || []).join(" · ")), consequenceSlots(p.consecuencias),
       field("Historia", [[...(p.generos || []), ...(p.ambientacion || [])].join(", "),
         p.registro && "tono " + p.registro.replace("melancolico", "melancólico"), p.tono, p.intensidad && "intensidad " + p.intensidad].filter(Boolean).join(" · "))));
-    if (mine) cards.push(card(el("h3", null, "Tu forma de ser"), mine));
+    if (mine) rest.push(card(el("h3", null, "Tu forma de ser"), mine));
     // en un misterio, las pistas que has encontrado (Miguel, 7 dic: «cada trama con su peso»)
     if ((p.pistas || []).length) {
       const clues = el("ul");
       clues.append(...p.pistas.map((t) => el("li", null, t)));
-      cards.push(card(el("h3", null, "Lo que sabes"), clues));
+      rest.push(card(el("h3", null, "Lo que sabes"), clues));
     }
   }
-  if (data.tu_tirada) cards.push(card(el("h3", null, "Tu tirada"),
-    el("p", "empty-sheet", "Boca arriba, las cartas ya jugadas; destacada, la de ahora; boca abajo, las que faltan."),
-    ...playedSpread(data.tu_tirada)));
-  if (!w) {
-    cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
-    return cards;
-  }
-  cards.push(card(el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion), field("Qué pasó", w.causa),
+  if (w) cards.push(card(el("span", "label", "El mundo"), el("h3", null, w.nombre), w.situacion && el("p", null, w.situacion), field("Qué pasó", w.causa),
     field((data.etiquetas || {}).amenaza_vigente || "Amenaza vigente", w.amenaza_vigente),
     field((data.etiquetas || {}).amenaza_acecho || "Amenaza al acecho", w.amenaza_acecho, "secret"),
     field("Lo que acecha", data.amenaza, "secret"),
     field("Empezaste en", [(w.ubicacion || "").replace(/[.\s]+$/, ""), w.objetivo].filter(Boolean).join(": ")), field("Misión", w.mision), field("Objetivo final", w.objetivo_final, "secret"),
     field("Objetivo de esta parte", data.objetivo_parte, "secret"), field(data.libre ? "Lo que persigues" : "Tu objetivo ahora", data.objetivo), field("Ahora estás en", data.lugar), field("Secreto", w.secreto, "secret"),
     field("Paso de la aventura", data.paso, "secret")));
+  else cards.push(el("p", "empty-sheet", "Esta partida no tiene mundo creado."));
+  cards.push(...rest);
+  if (data.tu_tirada) {
+    const spread = card(el("h3", null, "Tu tirada"),
+      el("p", "empty-sheet", "Boca arriba, las cartas ya jugadas; destacada, la de ahora; boca abajo, las que faltan."),
+      ...playedSpread(data.tu_tirada));
+    spread.classList.add("sheet-spread");
+    cards.push(spread);
+  }
   return cards;
 }
 

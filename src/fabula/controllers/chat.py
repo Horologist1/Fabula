@@ -127,7 +127,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     # --- partidas ---
 
     def list_conversations(self) -> list[dict]:
-        return self.store.list()
+        """Cada partida con su protagonista («nombre») y su tipo de historia («tipo»: «Supervivencia urbana»), para
+        el lateral en dos líneas (Miguel, 10 dic). Sin historia elegida, los dos vacíos."""
+        items = self.store.list()
+        for item in items:
+            setup = self.story(item["id"]).load_setup() or {}
+            item["nombre"] = setup.get("nombre", "")
+            item["tipo"] = plots.kind_label(setup)
+        return items
 
     def create(self) -> Conversation:
         conversation = self.store.create()

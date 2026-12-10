@@ -404,6 +404,41 @@ def story_label(setup: dict) -> str:
     return text + (f", con {plot_types.label(keys[1]).lower()}" if len(keys) > 1 else "")
 
 
+# --- el tipo de historia en dos palabras, para la lista de partidas (Miguel, 10 dic: «Supervivencia urbana»,
+# «Thriller de fantasía»): la trama da el nombre y la ambientación la acompaña, concordando con ella ---
+
+# cómo se nombra cada trama en la lista, y su género y número (m, f, mp) para concordar
+KIND_NOUNS = {"aventura": ("Aventura", "f"), "romance": ("Romance", "m"), "misterio": ("Misterio", "m"),
+              "terror": ("Terror", "m"), "thriller": ("Thriller", "m"), "cozy / slice of life": ("Historia tranquila", "f"),
+              "venganza": ("Venganza", "f"), "golpe o atraco": ("Golpe", "m"),
+              "secretos de familia": ("Secretos de familia", "mp"), "intriga política": ("Intriga política", "f"),
+              "supervivencia": ("Supervivencia", "f"), "competición": ("Competición", "f")}
+# la ambientación detrás de la trama: un adjetivo (m, f, mp) o un complemento que no cambia
+KIND_SETTINGS = {"fantasía": "de fantasía", "ciencia ficción": "de ciencia ficción", "cuento de hadas": "de cuento de hadas",
+                 "postapocalíptica": ("postapocalíptico", "postapocalíptica", "postapocalípticos"),
+                 "cyberpunk": "cyberpunk", "histórica": ("histórico", "histórica", "históricos"),
+                 "contemporánea urbana": ("urbano", "urbana", "urbanos"),
+                 "pueblo o vida rural": ("rural", "rural", "rurales"), "instituto o universidad": "en el instituto",
+                 "guerra": "en la guerra"}
+_AGREE = {"m": 0, "f": 1, "mp": 2}
+
+
+def kind_label(setup: dict) -> str:
+    """«Supervivencia urbana», «Thriller de fantasía», «Misterio en el instituto»; la segunda trama, detrás
+    («…, con romance»). Lo escrito a mano va tal cual. Vacío si aún no hay nada elegido."""
+    plots = [g.strip() for g in setup.get("generos") or [] if g.strip()]
+    settings = [s.strip() for s in setup.get("ambientacion") or [] if s.strip()]
+    noun, gender = KIND_NOUNS.get(plots[0].lower(), (plots[0], "m")) if plots else ("", "m")
+    after = []
+    for setting in settings:
+        form = KIND_SETTINGS.get(setting.lower(), setting.lower()) if noun else setting  # sin trama, la ambientación sola
+        after.append(form[_AGREE[gender]] if isinstance(form, tuple) else form)
+    text = " ".join(x for x in (noun, " y ".join(after)) if x)
+    if len(plots) > 1:
+        text += ", con " + KIND_NOUNS.get(plots[1].lower(), (plots[1],))[0].lower()
+    return text[:1].upper() + text[1:]
+
+
 # --- tramas libres: las inventa la IA con la forma de las plantillas ---
 
 # la forma de una plantilla (romance tiene todos los títulos); «palabras» no se pide

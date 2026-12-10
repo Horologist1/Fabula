@@ -31,14 +31,18 @@ body { margin: 0; height: 100dvh; display: flex; background-color: var(--bg); ba
 #theme svg { width: 1.15rem; height: 1.15rem; }
 .size { padding: 6px 9px; min-width: 2.2rem; }
 
-aside { width: calc(200px * min(var(--fs, 1), 1.5)); flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+aside { width: calc(230px * min(var(--fs, 1), 1.5));  /* algo más ancho: cada partida va en dos líneas (Miguel, 10 dic) */
+   flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 aside .top { padding: 12px; display: flex; }
 #new { flex: 1; padding: 8px 12px; }
 #list { list-style: none; margin: 0; padding: 0 8px 12px; overflow-y: auto; flex: 1; }
 #list li { display: flex; align-items: center; border-radius: 8px; }
 #list li.active { background: var(--bot); }
 #list li:hover { background: var(--bot); }
-#list .open { flex: 1; min-width: 0; text-align: left; background: none; color: var(--fg); font: 0.875rem system-ui; padding: 8px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .open { flex: 1; min-width: 0; text-align: left; background: none; color: var(--fg); font: 0.875rem system-ui; padding: 7px 10px; display: grid; gap: 1px; }
+#list .conv-name, #list .conv-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .conv-name { font-weight: 600; }
+#list .conv-kind { font-size: 0.78rem; color: var(--muted); }
 #list .del { background: none; color: var(--muted); padding: 4px 10px; font-size: 1rem; visibility: hidden; }
 #list li:hover .del, #list li.active .del { visibility: visible; }
 #list .empty { color: var(--muted); font-size: 0.8125rem; padding: 8px 10px; }
@@ -944,3 +948,16 @@ aside #deleteAll:hover { color: #9b2c1f; }
 .char-count { display: block; opacity: .75; font-size: .85em; margin-top: 2px; }
 .char-count.over { color: var(--accent); opacity: 1; }
 .sheet-box .hint { display: block; margin-top: 6px; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+
+/* «Tu tirada» en las fichas (Miguel, 10 dic: «no coge bien el espacio»): la mesa ocupa todo el ancho de la ficha y las
+   cartas crecen con él (columnas flexibles en lugar de 92px fijos, que en la cruz celta se salían por la derecha) */
+.card.sheet-spread { padding-inline: 10px; }
+.sheet-spread .story-spread { justify-content: stretch; gap: 12px 8px; padding: 18px 10px; }
+.sheet-spread .story-spread.corta, .sheet-spread .story-spread.media { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sheet-spread .story-spread.larga { grid-template-columns: repeat(3, minmax(0, 1fr)) 2px minmax(0, 1fr); }
+.sheet-spread .story-slot .tarot-img, .sheet-spread .slot-empty { width: min(100%, 92px); }
+.sheet-spread .story-spread.larga .story-slot .tarot-img, .sheet-spread .story-spread.larga .slot-empty { width: min(82%, 80px); }
+.sheet-spread .story-slot small, .sheet-spread .story-slot .tcard > small { font-size: 0.72rem; }
+.sheet-spread .slot-element { font-size: 0.74rem; }
+.sheet-spread .tcard { width: 100%; }
+.sheet-spread .story-spread.larga .s2 .tarot-img, .sheet-spread .story-spread.larga .s2 .slot-empty { width: min(54%, 46px); }
