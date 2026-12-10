@@ -121,7 +121,7 @@ def test_el_prologo_juega_tu_primera_carta():
     import fabula.models.omens as omens, fabula.models.elements as elements, fabula.controllers.turn_prompt as tp
     from unittest import mock
     from fabula.models.tarot import new_decks
-    with mock.patch.object(omens, "spread", lambda s: cards), mock.patch.object(tp.rumors, "free", lambda s: False), \
+    with mock.patch.object(omens, "spread", lambda s: cards), mock.patch.object(tp.libre, "free", lambda s: False), \
          mock.patch.object(elements, "deal_spread", lambda *a, **k: []), \
          mock.patch.object(elements, "from_spread", lambda *a, **k: []):
         steps, _ = TurnPrompt._deal_steps(fake, {"mundo": {}}, new_decks(random.Random(2)))

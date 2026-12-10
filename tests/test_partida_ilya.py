@@ -2,7 +2,7 @@
 import pytest
 
 from fabula.controllers.turn_prompt import GOAL_STALL, goal_line, goes_for_goal
-from fabula.models import rumors
+from fabula.models import libre
 
 
 def test_ir_directo_al_objetivo_no_inventa_trabas_y_el_atasco_se_resuelve():
@@ -15,21 +15,21 @@ def test_ir_directo_al_objetivo_no_inventa_trabas_y_el_atasco_se_resuelve():
 
 
 def test_el_capitulo_espera_a_que_cambie_lo_que_persigues():
-    base = {"turno": rumors.CHAPTER_TURNS, "capitulo_turno": 0}
-    assert not rumors.chapter_due(base | {"objetivo_turnos": 3})
-    assert rumors.chapter_due(base | {"objetivo_turnos": 0})
-    assert rumors.chapter_due(base | {"turno": rumors.CHAPTER_TURNS + rumors.CHAPTER_WAIT, "objetivo_turnos": 9})
+    base = {"turno": libre.CHAPTER_TURNS, "capitulo_turno": 0}
+    assert not libre.chapter_due(base | {"objetivo_turnos": 3})
+    assert libre.chapter_due(base | {"objetivo_turnos": 0})
+    assert libre.chapter_due(base | {"turno": libre.CHAPTER_TURNS + libre.CHAPTER_WAIT, "objetivo_turnos": 9})
 
 
-def test_los_rumores_del_capitulo_saben_el_genero_del_protagonista():
+def test_el_capitulo_sabe_el_genero_del_protagonista():
     sent = []
 
     class Fake:
         def chat_json(self, messages, schema, **kw):
             sent.append(messages[0].content)
-            return {"repaso": "", "persigue": "", "rumores": []}
+            return {"repaso": "", "persigue": "", "cierto": []}
 
-    rumors.chapter(Fake(), "memoria", 1, [], [], "Ilya", pronouns="ella")
+    libre.chapter(Fake(), "memoria", 1, "Ilya", pronouns="ella")
     assert "Ilya, en femenino (ella)" in sent[0]
 
 

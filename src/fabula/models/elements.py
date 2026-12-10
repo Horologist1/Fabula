@@ -410,6 +410,23 @@ def _story_line(e: dict) -> str:
             "puerta), sin abrir una historia aparte.")
 
 
+def _free_line(e: dict) -> str:
+    """La línea del narrador para un elemento de la historia libre, cuando le toca entrar (libre.schedule)."""
+    if e.get("nombre"):
+        what, slot = e.get("que_es", ""), (e.get("posicion") or "").lower()
+        if e.get("clave") == OWN and e.get("texto"):
+            what = f"{what}; el jugador lo pidió sí o sí: «{e['texto']}»" if what else f"el jugador lo pidió: «{e['texto']}»"
+        head = (f"Ahora {e['nombre']}, uno de los rostros, toma su papel en la historia" if e.get("rostro") else
+                f"Vuelve {e['nombre']}, que ya salió antes, con más fuerza" if e.get("vuelve") else
+                f"Entra ahora en la historia {e['nombre']} ({e.get('tipo', 'elemento')})")
+        return (f"{head}: {what} ({slot}, {side(e)}). Que llegue de forma natural y cambie algo en el mundo del "
+                "protagonista, sin empujarle hacia ello: lo que haga con ello lo decide él.")
+    name_, what = ELEMENTS.get(e["clave"], ("Algo", "", "", "", ""))[:2]
+    text = e.get("texto", "") if e["clave"] == OWN else f"{name_.lower()} ({what})"
+    return (f"Entra ahora en la historia {text}; {side(e)}. Que llegue de forma natural, sin empujar al protagonista "
+            "hacia ello.")
+
+
 def pending(elements: list[dict], step: int, told: list[str] = ()) -> list[dict]:
     """Los elementos de la tirada de misiones anteriores que aún no han salido en el relato (state "contado"): el
     juego, no la IA, lleva la cuenta, y entran en la misión siguiente con prioridad. Los rostros ya están en escena."""
@@ -424,6 +441,9 @@ def narrator_lines(elements: list[dict], step: int, told: list[str] = ()) -> lis
     lines = [f"Aún no ha salido {e['nombre']} ({e.get('que_es', '')}), de una misión anterior: que entre ya, en esta, "
              "con prioridad." for e in pending(elements, step, told)[:1]]
     for e in elements:
+        if e["paso"] == step and "turno" in e:  # historia libre (libre.schedule): entra ahora, sin misión a la que servir
+            lines.append(_free_line(e))
+            continue
         if e["paso"] == step and e.get("nombre"):
             lines.append(_story_line(e))
             continue

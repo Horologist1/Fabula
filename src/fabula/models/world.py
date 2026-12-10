@@ -18,7 +18,7 @@ import zlib
 
 from fabula.models.conversation import Message
 from fabula.models.feelings import BASE as BASE_FEELINGS
-from fabula.models import creatures, elements, persona, omens, plots, romance, rumors, starts
+from fabula.models import creatures, elements, persona, omens, plots, romance, libre, starts
 from fabula.models import premise as central  # la idea central antes del mundo (world.premise es otra cosa)
 from fabula.models.narrator_prompt import LANGUAGE, NARRATOR_STYLES
 from fabula.models.tarot import conflict, label
@@ -247,7 +247,7 @@ _PERSON = {"type": "object", "properties": {**{k: _TEXT for k in ("nombre", "eda
                                             "pronombres": {"type": "string", "enum": PRONOUN_VALUES}},
            # el aspecto, obligatorio: gemma4:26b lo dejaba vacío, y sin él no hay retrato
            "required": ["nombre", "edad", "oficio", "contigo", "quien", "habla", "aspecto", "aparenta", "quiere", "oculta", "brujula", "pronombres"]}
-# el elemento de una carta de la tirada (nueva estructura, elements.py). El modo libre podrá pedir campos de más
+# el elemento de una carta de la tirada (nueva estructura, elements.py)
 STORY_ELEMENT = {"type": "object", "properties": {"tipo": {"type": "string", "enum": list(elements.TYPES)},
                                                   "nombre": _TEXT, "que_es": _TEXT},
                  "required": ["tipo", "nombre", "que_es"]}
@@ -1183,23 +1183,20 @@ ELEMENT_WORDS = 18
 
 
 def story_mode(setup: dict, spread: list[dict]) -> bool:
-    """¿Esta tirada pide un elemento por carta? Con la tirada de la historia y fuera del modo libre."""
-    return bool(spread) and any("n" in c for c in spread) and not rumors.free(setup)
+    """¿Esta tirada pide un elemento por carta? Con la tirada de la historia (también en la historia libre)."""
+    return bool(spread) and any("n" in c for c in spread)
 
 
 def cards_block(setup: dict, spread: list[dict]) -> str:
-    """Las cartas para el creador del mundo: en el modo libre, rumores; con la tirada de la historia, el mundo sale de
-    ellas y cada una trae su elemento (hueco, tipo que suele salir, a favor o en contra y, si el jugador marcó uno,
-    lo que tiene que ser); en las partidas de antes, una lectura por parte."""
+    """Las cartas para el creador del mundo: con la tirada de la historia, el mundo sale de ellas y cada una trae su
+    elemento (hueco, tipo que suele salir, a favor o en contra y, si el jugador marcó uno, lo que tiene que ser; en la
+    historia libre, sin «misión N»: van entrando por el camino); en las partidas de antes, una lectura por parte."""
     if not spread:
         return ""
-    if rumors.free(setup):
-        return rumors.CARDS_RULE + "\n".join(f"- {c['posicion']}: {label(c['carta'], c['invertida'])}" + conflict_hint(c)
-                                              for c in spread) + "\n"
     if not story_mode(setup, spread):
         return CARDS_RULE + "\n".join(f"- {c['posicion']}{omens.story_hint(c['posicion'], setup)}: "
                                        f"{label(c['carta'], c['invertida'])}" + conflict_hint(c) for c in spread) + "\n"
-    types, marks = omens.slot_types(setup), elements.spread_marks(setup)
+    types, marks, free = omens.slot_types(setup), elements.spread_marks(setup), libre.free(setup)
     lines = []
     for c in spread:
         n = c["n"]
@@ -1208,12 +1205,13 @@ def cards_block(setup: dict, spread: list[dict]) -> str:
             must = (f"; tiene que ser lo que pidió el jugador: «{elements.own(setup)}»" if key == elements.OWN else
                     f"; tiene que ser {elements.ELEMENTS[key][0].lower()} ({elements.ELEMENTS[key][1]})")
         if n == len(spread):  # la última: el final de la aventura sale de ella (y vuelve en el clímax)
-            must += "; da forma al objetivo final"
-        lines.append(f"- {c['posicion']} · carta {n}, misión {n}: {c['titulo']} ({c['sentido']}; suele ser "
+            must += "; marca cómo puede acabar la historia" if free else "; da forma al objetivo final"
+        lines.append(f"- {c['posicion']} · carta {n}{'' if free else f', misión {n}'}: {c['titulo']} ({c['sentido']}; suele ser "
                      f"{types[n - 1] if n - 1 < len(types) else 'cualquier tipo'}): {label(c['carta'], c['invertida'])}"
                      f"; {omens.slot_side(c['titulo'], c['invertida']) or ('va en contra' if c['invertida'] else 'va a favor')}"
                      f" ({'invertida' if c['invertida'] else 'del derecho'}){must}" + conflict_hint(c))
-    return STORY_CARDS_RULE + ELEMENTS_RULE + "\n".join(lines) + "\n"
+    rules = libre.CARDS_RULE + libre.ELEMENTS_RULE if free else STORY_CARDS_RULE + ELEMENTS_RULE
+    return rules + "\n".join(lines) + "\n"
 
 
 def story_elements(data: dict, spread: list[dict]) -> list[dict]:

@@ -10,7 +10,7 @@ from fabula.models.story import Story
 from fabula.models.tarot import draw_vision, label, new_decks
 from fabula.models import consequences as conseq
 from fabula.models import arcs, decisions, elements, memory, offscreen, omens, plots, threads
-from fabula.models import plot_types, review, romance, rumors, spine, starts, tidy
+from fabula.models import plot_types, review, romance, libre, spine, starts, tidy
 from fabula.controllers.turn_prompt import CLIMAX_CLOCK, LOG_SENT, SUMMARY_SENT
 from fabula.models.world import (new_shape, generate_next, ROMANCE_ROLE, custom_feelings, wants_romance, DURATIONS)
 from fabula.models.steps import mission_index, prepare_event, tidy_goal
@@ -34,7 +34,7 @@ class Adventure:
         state = story.load_state()
         step = state.pop("tejer", None)
         setup = story.load_setup() or {}
-        if step is not None and setup.get("mundo") and rumors.free(setup):  # modo libre: no hay partes, capítulos
+        if step is not None and setup.get("mundo") and libre.free(setup):  # historia libre: no hay partes, capítulos
             return self._chapter(conversation_id, story, setup, state)
         kinds = self._kinds(setup)
         if step is None or not setup.get("mundo") or step >= len(kinds):
@@ -65,41 +65,36 @@ class Adventure:
         return self._announce(conversation_id, setup, state, messages)
 
     def _chapter(self, conversation_id: int, story: Story, setup: dict, state: dict) -> dict:
-        """El cierre de capítulo del modo libre (rumors.py): la IA lee TODA la memoria, escribe el repaso (lo que
-        persigue el protagonista, lo que pesa, las contradicciones y la versión que vale) y saca rumores nuevos de lo
-        vivido y de las cartas que quedan de la tirada. Fuera de escena, un rostro mueve ficha. Si la IA falla, el
-        capítulo se cierra igual, sin repaso ni rumores."""
+        """El cierre de capítulo de la historia libre (libre.py): la IA lee TODA la memoria y escribe el repaso (lo
+        que persigue el protagonista, lo que pesa, las contradicciones y la versión que vale) y «Lo que es cierto».
+        Fuera de escena, lo que acecha se acerca al ritmo de la trama (al tope, estalla) y un rostro mueve ficha. Si
+        la IA falla, el capítulo se cierra igual, sin repaso."""
         n, turn = state.get("capitulo", 0) + 1, state.get("turno", 0)
-        hilos = threads.load(story.threads_path)
-        count = max(0, min(rumors.PER_CHAPTER, rumors.MAX_ACTIVE - len(rumors.live(state))))
         if not state.get("mazos"):
             state["mazos"] = new_decks(self.rng)
-        rest = state.get("cartas_rumor", [])
-        cards = rest[:count] + [draw_vision(state["mazos"], self.rng) for _ in range(count - len(rest[:count]))]
         out = {}
         try:
             with self._measure(story, "capitulo"):
                 text = review.fit(self.client, review.digest(self._memory_sections(story, setup, state)),
                                   setup.get("nombre", ""))
-                out = rumors.chapter(self.client, text, n, [label(c["carta"], c["invertida"]) for c in cards],
-                                     [r["texto"] for r in rumors.live(state)], setup.get("nombre", ""), count,
-                                     state.get("cierto", []), setup.get("pronombres", ""))
+                out = libre.chapter(self.client, text, n, setup.get("nombre", ""), state.get("cierto", []),
+                                    setup.get("pronombres", ""))
         except (OSError, ValueError):
             pass
         state |= {"capitulo": n, "capitulo_turno": turn}
         if out.get("repaso"):
             state["capitulo_repaso"] = out["repaso"]
         if out.get("cierto"):  # «Lo que es cierto»: lo que ya había se queda; si algo choca, vale lo más antiguo
-            state["cierto"] = rumors.merge_canon(state.get("cierto", []), out["cierto"])
+            state["cierto"] = libre.merge_canon(state.get("cierto", []), out["cierto"])
         if out.get("persigue"):
             state["objetivo"] = tidy_goal(out["persigue"])
-        items = [r | {"carta": c["carta"], "invertida": c["invertida"]} for r, c in zip(out.get("rumores", []), cards)]
-        state["cartas_rumor"] = rest[min(len(items), len(rest)):]
-        heard = rumors.add(state, hilos, items, turn)
-        threads.save(story.threads_path, hilos)
         messages = [("tarot", f"**Fin del capítulo {n}**"
                      + (f" · Lo que persigues: {state['objetivo'].rstrip('.')}." if out.get("persigue") else ""))]
-        messages += [("tarot", m) for m in heard]
+        # lo que acecha se acerca, como al pasar cada misión en la aventura; al tope, estalla (lo cuenta el narrador)
+        state["amenaza"] = offscreen.advance(state.get("amenaza", 0),
+                                             offscreen.pace(plots.main(setup).get("amenaza", ""), n - 1))
+        if state["amenaza"] >= offscreen.THREAT_SLOTS:
+            state["estalla"] = True
         # fuera de escena, un rostro mueve ficha (como al empezar cada mini-misión en la aventura)
         faces = [c.name for c in story.characters.all() if c.sections.get(ROLE)]
         if mover := offscreen.pick_mover(faces, state.get("presentes", []), state.get("movimientos", [])):
@@ -155,9 +150,6 @@ class Adventure:
                 ("Decisiones del protagonista", [d["texto"] for d in state.get("decisiones", [])]),
                 ("Los rostros", faces),
                 ("Fuera de escena", moves),
-                ("Rumores que corren", [threads.text_of(r["hilo"]) + f" ({r['estado']}"
-                                        + ("" if r.get("oido", True) else ", aún no ha salido en la historia") + ")"
-                                        for r in rumors.live(state)]),
                 ("Dónde estamos", situation),
                 # lo último, para que el repaso no sitúe al protagonista donde estaba hace tres turnos (pruebas)
                 ("Ahora mismo (lo que vale para saber dónde está y con quién)", [
@@ -296,7 +288,7 @@ class Adventure:
         llama ya tiene la tarjeta (la pausa entre partes); `keep`: si ya hay uno de este mundo, se queda aunque
         hayan cambiado las frases (ya se está jugando). Si la IA falla, {} y todo sigue como antes."""
         setup = story.load_setup() or {}
-        if not setup.get("mundo") or rumors.free(setup) or not self._kinds(setup):
+        if not setup.get("mundo") or libre.free(setup) or not self._kinds(setup):
             return {}
         have = self._spine(story, setup)
         if have and (keep or have.get("firma") == spine.signature(setup)):
@@ -362,7 +354,7 @@ class Adventure:
         """Por dónde va la aventura, sin spoilers (solo números): {"aventura", "paso", "total"} o, tras el clímax,
         {"aventura", "terminada": True}. None si la partida no tiene pasos."""
         steps = self._steps(setup)
-        if not steps or rumors.free(setup):  # el modo libre no tiene pasos que contar
+        if not steps or libre.free(setup):  # el modo libre no tiene pasos que contar
             return None
         i, n = min(state.get("paso", 0), len(steps) - 1), state.get("aventura", 1)
         return {"aventura": n, "terminada": True} if i == len(steps) - 1 else {"aventura": n, "paso": i + 1,
@@ -377,7 +369,7 @@ class Adventure:
         epílogo; después la partida se cierra (como «Terminar aquí»). False si no es una partida libre en juego."""
         story = self.story(conversation_id)
         setup, state = story.load_setup() or {}, story.load_state()
-        if (self.store.get(conversation_id) is None or not rumors.free(setup) or state.get("paso", 0) < 1
+        if (self.store.get(conversation_id) is None or not libre.free(setup) or state.get("paso", 0) < 1
                 or "cierre" in state or state.get("final") or state.get("terminada")):
             return False
         state["cierre"] = 0

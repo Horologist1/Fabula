@@ -4,7 +4,7 @@ import re
 import zlib
 
 from fabula.models.conversation import Message
-from fabula.models import plots, romance, starts
+from fabula.models import libre, plots, romance, starts
 from fabula.models.narrator_prompt import LANGUAGE
 from fabula.models.world import (_stems, RESULT_RULE, process_goal, BANNED_NAMES, BANNED_WORDS, DEFAULT_DURATION, DURATIONS, act_sizes, EVENT_TOKENS, REVELATIONS, _TEXT, _clashes, _place_names, _places, _text, ending_hint, fix_objectives, face_name, kinds, mission_faces, names_fields, narrator_view, places_rule, player_line, plot_fields, premise, scale_rule, titles, tone_line)
 
@@ -103,10 +103,7 @@ def prologue(world: dict, player: str, style: str = "") -> str:
 # una decisión dura por misión, la de cada trama (su «dilema»): en todas igual (Miguel, 9 dic: «no quiero que haya
 # subsistemas condicionales»). Antes solo la tenía Supervivencia
 DILEMMA = " Una vez en esta parte, {dilema}"
-FREE = "libre"  # la «duración» de las partidas en modo libre (TurnPrompt._duration)
-FREE_GUIDE = ("Historia libre: no hay misión ni final que alcanzar. Sigue lo que persigue el jugador y lo que ha "
-              "quedado abierto; el mundo reacciona a lo que hace, con consecuencias. Los rumores son puertas que el "
-              "jugador puede abrir o no: no lo empujes hacia ninguno.")
+FREE = "libre"  # la «duración» de las partidas libres (TurnPrompt._duration): sin misiones (libre.py)
 
 
 def adventure_steps(world: dict, player: str, romance_name: str = "", plot_keys: list = (),
@@ -188,8 +185,8 @@ def _steps(world, player, romance_name, plot_keys, cards, duration, style="") ->
                         "nuevos rumbos.", "despues")
     places = world.get("localizaciones", [])
 
-    if duration == FREE:  # modo libre (rumors.py): sin misión, actos ni final; la historia va donde la lleve el jugador
-        return [steps[0], ("Historia libre", FREE_GUIDE, "despues")]
+    if duration == FREE:  # historia libre (libre.py): sin misiones; la historia va donde la lleve el jugador
+        return [steps[0], ("Historia libre", libre.guide(world), "despues")]
 
     def road(card_index: int) -> str:
         card = cards[card_index] if card_index < len(cards) else None

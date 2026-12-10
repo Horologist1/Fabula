@@ -930,8 +930,8 @@ corto de dónde vive cada cosa; el porqué de cada una está en el docstring de 
 - **Tramas y sus tipos** (`plot_types.py`, `plot_types_more.py`, `romance.py`): cada trama tiene varios tipos con su
   meta; como mucho 2 tramas (la segunda tiñe). Arranque sorteado (`starts.py`). Supervivencia con provisiones
   (`supplies.py`).
-- **Tu tirada** (`omens.SPREADS`): corta 3 cartas, media la cruz (5), larga la cruz celta (10); libre, rumores
-  (`rumors.py`). Cada carta es una mini-misión; las de acto traen un **elemento** (`elements.py`), que es un recurso
+- **Tu tirada** (`omens.SPREADS`): corta 3 cartas, media la cruz (5), larga la cruz celta (10); también en la
+  historia libre (`libre.py`), donde los elementos van entrando sin misiones. Cada carta es una mini-misión; las de acto traen un **elemento** (`elements.py`), que es un recurso
   que puedes usar, no una trama. Se pueden marcar elementos o escribir uno propio (`elements.OWN`).
 - **Esqueleto de la aventura** (`spine.py`): hitos, la respuesta del secreto, cómo lograr el final, objetos y lazos,
   escritos una vez al empezar.

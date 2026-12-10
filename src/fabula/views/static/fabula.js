@@ -242,21 +242,20 @@ $("age").addEventListener("change", showAges);
 let formStory = {}, formSpread = [], formSlots = [], lastStory = null;
 $("storyAgain").onclick = () => drawStory();
 $("duration").addEventListener("change", () => { formStory = {}; formSpread = []; drawStory(false); });  // otra tirada, vacía
-// Modo libre (Miguel, como Old Greg's): sin misión ni final; la tirada (tres cartas) son rumores (rumors.py).
-// Es la cuarta opción de la duración (Miguel: no es una regla, es la forma de la partida); se juega con tres cartas
-const isFree = () => picked("duration", "media") === "libre";
-const pickedDuration = () => (isFree() ? "corta" : picked("duration", "media"));
+// Historia libre (Miguel, 10 dic, mirando Old Greg's): sin misiones ni objetivos; la misma tirada (la de la
+// duración), con sus elementos, que van entrando por el camino (libre.py). Una casilla aparte de la duración
+const isFree = () => !!$("freeMode")?.checked;
+const pickedDuration = () => picked("duration", "media");
 const DRAW_HELP = {
   false: "Haz tu tirada para continuar. Cada carta se convertirá en una pieza de tu historia (una persona, un lugar, un objeto, un suceso o un dilema) que descubrirás jugando. Si sale del derecho, juega a tu favor; si sale invertida, en tu contra.",
-  true: "Haz tu tirada para continuar. En el modo libre, cada carta es un rumor que correrá por tu mundo: lo sigues si quieres.",
+  true: "Haz tu tirada para continuar. Cada carta se convertirá en una pieza de tu historia (una persona, un lugar, un objeto, un suceso o un dilema) que irá entrando por el camino, sin misiones. Si sale del derecho, juega a tu favor; si sale invertida, en tu contra.",
 };
 function showFree() {
   const free = isFree();
-  $("elementsFold").hidden = free;
   storyForm.classList.toggle("free", free);
   $("storyDrawHelp").textContent = DRAW_HELP[free];
 }
-$("duration").addEventListener("change", showFree);
+$("freeMode").addEventListener("change", showFree);
 $("elements").addEventListener("change", () => { if (formSpread.length) drawStory(false); });  // el marcado ocupa un hueco
 let freeGame = false;  // partida en modo libre: no hay objetivo fijo, sino lo que persigues (lo deduce la IA)
 // (Miguel, 9 dic) los actos y las misiones son estructura interna: la tirada ya no los nombra
@@ -266,14 +265,14 @@ const spreadCard = (c) => ({ ...c, puesto: c.titulo, significado: c.lectura, tit
                              lectura: c.sentido + ". " + c.lectura + (c.elemento ? " Trae: " + c.elemento.toLowerCase()
                              + (/invertida/i.test(c.carta) ? ", en tu contra." : ", a tu favor.") : "") });
 const pickedMarked = () => [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value);
-const ownElement = () => (isFree() ? "" : $("ownElement").value.trim());  // el elemento escrito: ocupa un hueco (elements.OWN)
+const ownElement = () => $("ownElement").value.trim();  // el elemento escrito: ocupa un hueco (elements.OWN)
 async function drawStory(draw = true) {  // draw=false: no saca cartas (huecos vacíos, o pone al día los elementos)
   try {
     // al tirar, como en una mesa de verdad (Miguel, 9 dic): se recogen las cartas de antes, se reparten una a una
     // boca abajo, se les da la vuelta y luego sale la lectura. Sin animaciones si el sistema las pide reducidas
     const motion = draw && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const gathered = motion && formSpread.length ? gatherSpread() : null;
-    const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: isFree() ? [] : pickedMarked(), elemento_propio: ownElement(), tirar: draw, ...(draw ? {} : formStory) };
+    const body = { duracion: pickedDuration(), intensidad: picked("intensity", "media"), elementos: pickedMarked(), elemento_propio: ownElement(), tirar: draw, ...(draw ? {} : formStory) };
     const result = await (await api("POST", "/tirada", body)).json();
     await gathered;
     formStory = result.cartas;
@@ -408,13 +407,10 @@ function spreadReading(cards) {
     head.append(el("span", "reading-num", String(c.n)), el("b", null, c.puesto), el("span", "reading-card", c.carta));
     const meaning = el("p", "reading-meaning", c.significado ? c.significado.charAt(0).toUpperCase() + c.significado.slice(1) + "." : "");
     const what = [];
-    if (freeSpread()) what.push("Un rumor que corre por el mundo: " + c.sentido + ".");
-    else {
-      // (Miguel, 9 dic) sin «Misión N» ni actos: cada carta será una pieza de tu historia (elements.py)
-      what.push(c.sentido.charAt(0).toUpperCase() + c.sentido.slice(1) + (c.n === last ? "; marca cómo acaba tu aventura." : "."));
-      what.push((c.elemento ? "Será «" + c.elemento + "»" + (c.elegido ? " (el que elegiste)" : "") : "Será una pieza de tu historia")
-                + (reversed ? ", en tu contra porque sale invertida." : ", a tu favor porque sale del derecho."));
-    }
+    // (Miguel, 9 dic) sin «Misión N» ni actos: cada carta será una pieza de tu historia (elements.py)
+    what.push(c.sentido.charAt(0).toUpperCase() + c.sentido.slice(1) + (c.n === last ? "; marca cómo acaba tu " + (freeSpread() ? "historia" : "aventura") + "." : "."));
+    what.push((c.elemento ? "Será «" + c.elemento + "»" + (c.elegido ? " (el que elegiste)" : "") : "Será una pieza de tu historia")
+              + (reversed ? ", en tu contra porque sale invertida." : ", a tu favor porque sale del derecho."));
     row.append(head, meaning, el("p", "reading-effect", what.join(" ")));
     return row;
   });
@@ -547,7 +543,7 @@ const showRomance = () => {  // «Sin romance» apaga el interés romántico
 };
 $("noRomance").addEventListener("change", showRomance);
 $("suitors").addEventListener("change", showRomance);
-chips($("duration"), "radio", "duration", ["corta", "media", "larga", "libre"], ["media"]);
+chips($("duration"), "radio", "duration", ["corta", "media", "larga"], ["media"]);
 
 // en el orden en que se marcan: el primero de trama (Romance, Misterio…) da la estructura; el resto, hilos (plots.py)
 let genreOrder = [];
@@ -644,7 +640,7 @@ storyForm.addEventListener("submit", async (e) => {
     duracion: pickedDuration(),
     libre: isFree() ? "sí" : "no",
     elementos_modo: "tirada",
-    elementos: isFree() ? [] : [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
+    elementos: [...storyForm.querySelectorAll('input[name="element"]:checked')].map((i) => i.value),
     elemento_propio: ownElement(),
     concepto: $("concept").value.trim(),
     ideas: $("ownIdeas").value.trim(),
@@ -1114,7 +1110,7 @@ function setupToStoryPreset(h) {
     genreOther: genres.find((g) => !GENRES.includes(g)) || h.trama_matiz || "",
     settingOther: places.find((g) => !SETTINGS.includes(g)) || h.ambientacion_matiz || "",
     wSituation: h.situacion || "", wThreat: h.amenaza_vigente || "", ownIdeas: h.ideas || "", ownElement: h.elemento_propio || "",
-    mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no",
+    mechanics: yes(h.mecanicas), death: yes(h.muerte), noRomance: h.romance === "no", freeMode: yes(h.libre),
     interest: h.interes || "", interestPron: h.interes_pronombres || "",
     suitors: yes(h.pretendientes), suitorsWho: h.pretendientes_quien || "",
     obsession: (h.obsesion || "nunca") !== "nunca",  // las de antes con «a veces», marcada
@@ -1124,7 +1120,7 @@ function setupToStoryPreset(h) {
   const opciones = {
     narrator: [h.narrador || "clásico"], register: [h.registro || "neutro"],
     intensity: [h.intensidad || "media"], fantasy: [h.fantasia || "contenida"], rhythm: [h.ritmo || "equilibrado"],
-    duration: [yes(h.libre) ? "libre" : h.duracion || "media"],
+    duration: [h.duracion || "media"],
     genre: known, setting: places.filter((g) => SETTINGS.includes(g)), element: h.elementos || [],
   };
   const tirada = Object.fromEntries(Object.entries(h).filter(([k, v]) => /^carta_\d+$/.test(k) && v));
@@ -1308,7 +1304,7 @@ function applyWorld(result) {
     lastStart = result.mundo?.comienzo || "";
     lastPartida = up1(result.mundo?.partida || "");
     lastMundo = result.mundo || null;
-    lastActs = result.mundo?.rumores ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion));  // libre: sin actos
+    lastActs = result.mundo?.libre ? [] : (result.tirada || []).filter((c) => STORY_POSITIONS.includes(c.posicion));  // libre: sin actos
     if (result.world) {
       lastWorldKey = worldKey();  // el personaje con el que se creó: si cambia, hace falta otro
       lastSpread = result.tirada || [];
@@ -1420,11 +1416,11 @@ function showTuMundo() {
   const p2 = tmPanel(2, "Historia", { change: () => backToForm(2) });
   p2.append(tmList([["Tu idea", s.concepto], ["Trama", withNuance(s.generos, s.trama_matiz)],
                     ["Ambientación", withNuance(s.ambientacion, s.ambientacion_matiz)], ["Fantasía", cap(s.fantasia)],
-                    ["Ritmo", cap(s.ritmo)], ["Duración", s.libre === "sí" ? "Libre" : cap(s.duracion)], ["Evitar", s.evitar]]),
+                    ["Ritmo", cap(s.ritmo)], ["Duración", cap(s.duracion) + (s.libre === "sí" ? ", historia libre" : "")], ["Evitar", s.evitar]]),
             el("small", "tm-note", "Cambiar esto vuelve a «Tu historia» y rehace el mundo."));
   const p3 = tmPanel(3, "Reglas y elementos", { change: () => backToForm(3) });
   p3.append(tmList([["Mecánicas", yesNo(s.mecanicas)], ["Puede morir", s.mecanicas === "sí" ? yesNo(s.muerte) : ""],
-                    ["Elemento tuyo", s.libre === "sí" ? "" : s.elemento_propio],
+                    ["Elemento tuyo", s.elemento_propio],
                     ["Criaturas", (s.criaturas || []).join(", ")]]));
   const p4 = tmPanel(4, "Romance e imágenes", { change: () => backToForm(4) });
   const pictures = s.imagenes === "sí" ? cap(s.estilo_retratos || "óleo") + ", pintados aquí"
@@ -1451,11 +1447,6 @@ function showTuMundo() {
                          ["Lo primero", up1(m.primero)],
                          ["Luego, la misión", m.mision ? up1(m.mision) + (m.quien_propone ? " (te la traerá " + m.quien_propone + ")" : "") : ""]]));
     p5.append(start);
-    if (m.rumores?.length) {
-      const heard = el("ul", "wv-rumors");
-      for (const r of m.rumores) heard.append(el("li", null, r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : "")));
-      p5.append(el("b", "wv-rumors-title", "Rumores que corren"), heard);
-    }
     p5.append(el("small", "tm-note", "Algo más acecha, y el narrador guarda un secreto sobre este mundo: lo descubrirás jugando."));
   } else p5.append(el("p", null, lastWorld ? "" : "Sin mundo."));
   view.append(p5);
@@ -1464,10 +1455,10 @@ function showTuMundo() {
     const p6 = tmPanel(6, "Tu tirada", { tag: lastStory?.nombre || "" });
     if (lastStory?.tirada?.length) p6.append(spreadOnly(lastStory.tirada.map(spreadCard), lastStory.huecos, s.duracion || "media"));
     if (lastActs.length) p6.append(actsView(lastActs));
-    const shape = m?.forma === "3" && !m.rumores && STORY_SHAPES[s.duracion];  // cómo va la historia (forma 3)
+    const shape = m?.forma === "3" && !m.libre && STORY_SHAPES[s.duracion];  // cómo va la historia (forma 3)
     if (shape) { const h = el("p", "wv-shape"); h.append(el("b", null, shape[0] + ": "), shape[1]); p6.append(h); }
-    p6.append(el("small", "tm-note", m?.rumores ? "Cada carta se ha convertido en un rumor."
-                                                : "Cada carta es una pieza de tu historia: la descubrirás jugando."));
+    p6.append(el("small", "tm-note", m?.libre ? "Cada carta es una pieza de tu historia: irá entrando por el camino, sin misiones."
+                                              : "Cada carta es una pieza de tu historia: la descubrirás jugando."));
     view.append(p6);
   }
   // 7: tu personaje (Miguel, 9 dic): la carta de personalidad a la izquierda; tu retrato a su lado solo si ya está
@@ -1517,7 +1508,7 @@ function showTuMundo() {
   }
   inWorld("worldText").replaceChildren(view);
   // la línea de la barra de abajo: el mundo, la historia y si tu retrato aún se pinta
-  const story = [cap((s.generos || [])[0]), s.libre === "sí" ? "libre" : s.duracion].filter(Boolean).join(" ");
+  const story = [cap((s.generos || [])[0]), s.duracion, s.libre === "sí" ? "libre" : ""].filter(Boolean).join(" ");
   inWorld("worldSum").textContent = [m?.nombre, story,
     pcPainting ? "tu retrato aún se está pintando: saldrá en la partida" : ""].filter(Boolean).join(" · ");
 }
@@ -2098,7 +2089,7 @@ let influence = [];
 function setMechanics(on) { mechanics = !!on; $("risk").hidden = !mechanics; showInfluence(influence); }
 let mission = "";  // la misión de la aventura: el objetivo de ahora es un paso de ella
 let hintReady = false;  // «Pedir pista»: tras varios turnos sin avanzar en la misión (sin contar la charla)
-const FREE_HELP_AFTER = 5, FREE_CLOSE_AFTER = 20;  // modo libre: turnos narrados antes de «Más…» y de «Cerrar la historia»
+const FREE_HELP_AFTER = 5, FREE_CLOSE_AFTER = 10;  // historia libre: turnos narrados antes de «Más…» y de «Cerrar la historia»
 let moreOpen = false;  // «Más…» desplegado
 let goal = "", hurts = [], clock = null, progress = null, ended = false;  // hurts: las seis casillas (null si libre)
 // el objetivo nuevo aún no lo ha planteado la historia (partida de Sanae: la barra lo contaba antes que el relato)
@@ -2131,7 +2122,7 @@ function showInfluence(cards) {
   if (goalLine && hintReady && !ended && !pending) {  // la pista, de un objetivo que ya conoces
     const ask = el("button", "hint-btn", freeGame ? "¿Qué podría hacer?" : "Pedir pista");
     ask.type = "button";
-    ask.title = freeGame ? "Tres ideas: seguir un rumor, una travesura o algo de tu pasado (eliges y la cambias si quieres)"
+    ask.title = freeGame ? "Tres ideas: seguir algo abierto, una travesura o algo de tu pasado (eliges y la cambias si quieres)"
                          : "Llevas un rato sin avanzar: te propone una acción en la caja de escribir (la mandas o la cambias)";
     ask.onclick = askHint;
     // modo libre: las ayudas van plegadas tras «Más…» y tardan unos turnos en salir (Miguel: que no se pulsen por
@@ -3192,19 +3183,6 @@ function carriedCard(entries) {  // lo que llevas (los hechos): el narrador lo t
   box.append(add);
   return box;
 }
-// modo libre: los rumores que te han llegado (rumor → encargo → resuelto); los que aún no has oído, solo con «Ver secretos»
-function rumorsCard(rumores) {
-  if (!rumores.length) return null;
-  const STATES = { rumor: "Rumor", encargo: "Encargo", cerrado: "Resuelto" };
-  const list = el("ul", "rumors");
-  for (const r of rumores) {
-    const li = el("li", "rumor-" + r.estado + (r.oido === false ? " secret" : ""));
-    li.append(el("span", "label", r.oido === false ? "Aún no lo has oído" : STATES[r.estado] || r.estado),
-              r.texto + (r.quien ? " (sabe más: " + r.quien + ")" : ""));
-    list.append(li);
-  }
-  return card(el("h3", null, "Rumores"), el("p", "hint", "Lo que se oye por ahí. Síguelos si quieres: nada te obliga."), list);
-}
 function historyCards(data) {
   const d = data.diario || {};
   const pinned = card(el("h3", null, "Siempre presente"),
@@ -3226,7 +3204,7 @@ function historyCards(data) {
     canon.append(addCanon);
   }
   // primero tu historia (lo pendiente, lo que llevas, lo vivido); luego lo que controla la memoria del narrador
-  const story = [rumorsCard(data.rumores || []),
+  const story = [
     diaryCard("Pendiente", "Promesas, preguntas y asuntos abiertos. Llegan al narrador cuando vienen al caso.", "hilos", d.hilos || [], ["fijar", "corregir", "archivar"]),
     carriedCard(d.llevas || []),
     diaryCard("Momentos clave", "Lo que ha pasado, lo último arriba.", "momentos", d.momentos || [], ["fijar", "corregir", "archivar"]),

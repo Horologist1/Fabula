@@ -1,131 +1,131 @@
-"""El modo libre (rumors.py): sin misión ni final; la tirada son rumores y cada pocos turnos se cierra un capítulo."""
-from fabula.models import rumors, threads
-from tests.fakes import ARIA, WorldClient, analysis, make, play
-
-READINGS = ["Un barco llega sin tripulación — lo sabe Orsk", "Pagan oro por subir a la Abadía — lo sabe Tieva",
-            "Alguien deja velas encendidas en las tumbas"]
+"""La historia libre (libre.py, Miguel 10 dic): la misma partida de siempre (tirada con elementos, punto de partida y
+conflicto) pero sin misiones; los elementos van entrando por el camino y la cierras cuando quieras."""
+from fabula.models import elements, libre, offscreen, threads
+from tests.fakes import ARIA, WORLD_JSON, WorldClient, analysis, make, play
+from tests.test_tirada_elementos import CARDS, MADE
 
 
 class FreeClient(WorldClient):
-    def stream_chat(self, messages):  # el narrador habla del primer rumor (si no, no cuenta: rumors.touches)
-        self.received = messages
-        yield "El barco llega sin tripulación al muelle."
-
     def chat_json(self, messages, schema, temperature=0, max_tokens=500):
         if "Diseñas el mundo" in messages[0].content:
-            data = super().chat_json(messages, schema, temperature, max_tokens)
-            keys = list(schema["properties"]["lecturas"]["properties"])
-            return data | {"lecturas": dict(zip(keys, READINGS))}
+            super().chat_json(messages, schema, temperature, max_tokens)
+            return WORLD_JSON | {"elementos": MADE}
         if "Termina el capítulo" in messages[0].content:
             self.chapter_prompt = messages[0].content
-            return {"repaso": "Aria busca al dueño del barco; Orsk la evita.", "persigue": "averiguar de quién es el barco",
-                    "rumores": [{"texto": "El campanero ha vuelto a tocar a muerto", "quien": "Bram"},
-                                {"texto": "Otro rumor que no cabe", "quien": ""}]}
+            return {"repaso": "Aria busca a Maren; Orsk la evita.", "persigue": "averiguar quién sube la luz",
+                    "cierto": ["El faro se llama la Garza", "Orsk es primo de Tieva"]}
+        if "qué podría hacer" in messages[0].content:
+            return {"sigue": "Voy a ver a Orsk", "travesura": "Toco la campana a medianoche",
+                    "pasado": "Le cuento a Maren lo de mi gremio"}
         return super().chat_json(messages, schema, temperature, max_tokens)
 
 
-def test_modo_libre_rumores_y_capitulos(tmp_path):
-    client = FreeClient([analysis(), analysis(presentes=[{"nombre": "Orsk"}])] + [analysis()] * 20)
-    controller, store = make(tmp_path, client)
+def free_game(tmp_path, client=None):
+    client = client or FreeClient([analysis()] * 60)
+    controller, _ = make(tmp_path, client)
     client.controller = controller
     conv = controller.create()
-    cards = controller.draw_story({"duracion": "corta"})["cartas"]
-    assert controller.start_story(conv.id, ARIA | cards | {"duracion": "corta", "libre": "sí", "elementos_modo": "tirada"})
-    result = controller.create_world(conv.id)
-    assert "Modo libre" in client.world_prompt and "(misión 1" not in client.world_prompt
-    story = controller.story(conv.id)
+    assert controller.start_story(conv.id, ARIA | CARDS | {"duracion": "media", "libre": "sí"})
+    controller.create_world(conv.id)
+    return client, controller, conv, controller.story(conv.id)
+
+
+def scene(client) -> str:
+    return "".join(m.content for m in client.received)
+
+
+def test_la_historia_libre_usa_la_tirada_normal_sin_misiones(tmp_path):
+    client, controller, conv, story = free_game(tmp_path)
+    # el mundo sale de la misma tirada con sus elementos, pero sin «misión N»
+    assert "En elementos, para cada carta" in client.world_prompt and "misión 1" not in client.world_prompt
+    assert "esta historia es libre, sin misiones" in client.world_prompt
+    assert "marca cómo puede acabar la historia" in client.world_prompt
     setup, state = story.load_setup(), story.load_state()
-    # sin misión, meta ni pasos: prólogo y juego libre
     assert setup["mundo"]["mision"] == "" and not setup["mundo"].get("objetivo_final")
-    assert controller._kinds(setup) == ["prologo", "despues"] and state["elementos"] == []
-    assert [r["quien"] for r in state["rumores"]] == ["Orsk", "Tieva", ""]
-    assert [r["texto"] for r in result["mundo"]["rumores"]][0] == "Un barco llega sin tripulación"
+    assert controller._kinds(setup) == ["prologo", "despues"]
+    # los cinco elementos de la tirada, todos en el juego libre, uno cada ELEMENT_EVERY turnos
+    dealt = state["elementos"]
+    assert [e["n"] for e in dealt] == [1, 2, 3, 4, 5] and {e["paso"] for e in dealt} == {1}
+    assert [e["turno"] for e in dealt] == [i * libre.ELEMENT_EVERY for i in range(5)]
+    assert next(e for e in dealt if e["nombre"] == "Orsk").get("rostro")
+    assert state["cartas_pasos"][0] == {"carta": "La Estrella", "invertida": False}  # el prólogo, con el detonante
+    assert "rumores" not in state and controller.sheets(conv.id)["libre"]
     hilos = threads.load(story.threads_path)[threads.OPEN]
     assert "conseguir aceite" in hilos[0]  # el gancho del arranque, como hilo: no se olvida
-    assert hilos[1].endswith("Rumor: Un barco llega sin tripulación (lo sabe Orsk).")
-    # sin oírlos aún, los rumores son un secreto: ni en el panel ni entre los hilos del Diario (Miguel)
-    sheets = controller.sheets(conv.id)
-    assert sheets["rumores"] == [] and not any("Rumor:" in h["texto"] for h in sheets["diario"]["hilos"])
-    assert [r["oido"] for r in controller.sheets(conv.id, spoilers=True)["rumores"]] == [False] * 3
 
+
+def test_los_elementos_entran_uno_a_uno_sin_mision(tmp_path):
+    client, controller, conv, story = free_game(tmp_path)
+    setup, state = story.load_setup(), story.load_state()
+    now = state | {"paso": 1, "turno": 0, "inicio_paso": 1}
+    line = controller._step_line(setup, now)
+    assert "Historia libre: no hay misión" in line and "Entra ahora en la historia Maren" in line
+    assert "misión" not in line.partition("Entra ahora")[2]
+    assert "Orsk" not in line  # el segundo aún no ha llegado
+    assert controller._to_tell(now)[0] == "elemento:carta1"
+    key, _, forced = controller._force_tell(setup, now)
+    assert key == "elemento:carta1" and "no le empujes" in forced
+    later = now | {"turno": libre.ELEMENT_EVERY, "contado": ["elemento:carta1"]}
+    line = controller._step_line(setup, later)
+    assert "Maren" not in line and "Ahora Orsk, uno de los rostros, toma su papel" in line
+    # en «Tu tirada»: jugadas las que ya han entrado; ahora, la que está entrando
+    view = controller._played_spread(setup, later, False)
+    assert view["jugadas"][0] == 1 and 3 not in view["jugadas"]
+    assert [c["n"] for c in view["cartas"]][:2] == [1, 2]
+
+
+def test_jugar_capitulo_amenaza_y_cerrar_la_historia(tmp_path):
+    client, controller, conv, story = free_game(tmp_path)
+    assert not controller.close_story(conv.id)  # aún en el prólogo
     play(controller, conv.id, "Empiezo")  # prólogo
-    narrated = client.received[-3].content + client.received[-2].content
-    assert "Misión:" not in "".join(m.content for m in client.received) and "Rumbo:" not in narrated
+    assert "Misión:" not in scene(client)
     state = story.load_state()
     assert state["paso"] == 1 and not state.get("fin_aventura")
-    out = play(controller, conv.id, "Busco a Orsk en el muelle")  # el rumor llega a la historia y das con quien sabe
-    assert "a oídos del protagonista" in "".join(m.content for m in client.received)
-    assert any("Has dado con quien sabe más" in m["content"] for m in out["messages"])
-    assert story.load_state()["rumores"][0]["estado"] == rumors.TASK
-    assert controller._progress_view(setup, story.load_state()) is None
-    assert controller.sheets(conv.id)["libre"] and controller.sheets(conv.id)["rumores"][0]["estado"] == "encargo"
+    assert controller._progress_view(story.load_setup(), state) is None
+    play(controller, conv.id, "Miro alrededor")
+    assert "Entra ahora en la historia Maren" in scene(client)
+    assert controller.hint_ready(conv.id) and controller.hint(conv.id)["ideas"][1] == "Toco la campana a medianoche"
 
-    for i in range(rumors.CHAPTER_TURNS - 2 + rumors.CHAPTER_WAIT):  # espera a que cambie lo que persigues
-        out = play(controller, conv.id, f"Sigo {i}")
-        if out.get("tejer"):
+    for i in range(libre.CHAPTER_TURNS + libre.CHAPTER_WAIT):
+        if (out := play(controller, conv.id, f"Sigo {i}")).get("tejer"):
             break
-    assert out["tejer"] and i >= rumors.CHAPTER_TURNS - 3
+    assert out["tejer"]
     woven = controller.weave(conv.id)
     state = story.load_state()
-    assert state["capitulo"] == 1 and "tejer" not in state and state["objetivo"] == "Averiguar de quién es el barco"
+    assert state["capitulo"] == 1 and "tejer" not in state and state["objetivo"] == "Averiguar quién sube la luz"
     assert woven["mensajes"][0]["content"].startswith("**Fin del capítulo 1**")
-    assert len(rumors.live(state)) == rumors.MAX_ACTIVE  # 3 + 1: el segundo ya no cabe
-    assert "Un barco llega sin tripulación" in client.chapter_prompt  # los que ya corren, para no repetirlos
-    play(controller, conv.id, "Voy a la Abadía")
-    scene = "".join(m.content for m in client.received)
-    assert "Repaso del capítulo anterior" in scene and "Lo que persigue ahora" in scene
+    assert state["cierto"] == ["El faro se llama la Garza", "Orsk es primo de Tieva"]
+    assert state["amenaza"] >= 1  # lo que acecha se acerca con cada capítulo
+    assert "rumores" not in client.chapter_prompt
+    play(controller, conv.id, "Voy al faro")
+    assert "Repaso del capítulo anterior" in scene(client) and "Ya es cierto en esta historia" in scene(client)
 
-
-class IdeasClient(FreeClient):
-    def chat_json(self, messages, schema, temperature=0, max_tokens=500):
-        if "qué podría hacer" in messages[0].content:
-            return {"sigue": "Voy al muelle a ver el barco", "travesura": "Toco la campana a medianoche",
-                    "pasado": "Le cuento a Orsk lo de mi hermano"}
-        if "Termina el capítulo" in messages[0].content:
-            data = super().chat_json(messages, schema, temperature, max_tokens)
-            self.canon_prompt = messages[0].content
-            return data | {"cierto": ["El barco se llama la Garza", "Orsk es primo de Tieva"]}
-        return super().chat_json(messages, schema, temperature, max_tokens)
-
-
-def free_game(tmp_path, client):
-    controller, store = make(tmp_path, client)
-    client.controller = controller
-    conv = controller.create()
-    cards = controller.draw_story({"duracion": "corta"})["cartas"]
-    controller.start_story(conv.id, ARIA | cards | {"duracion": "corta", "libre": "sí", "elementos_modo": "tirada"})
-    controller.create_world(conv.id)
-    return controller, conv, controller.story(conv.id)
-
-
-def test_lo_que_es_cierto_ideas_y_cerrar_la_historia(tmp_path):
-    client = IdeasClient([analysis()] * 30)
-    controller, conv, story = free_game(tmp_path, client)
-    assert not controller.close_story(conv.id)  # aún en el prólogo
-    play(controller, conv.id, "Empiezo")
-    assert controller.hint_ready(conv.id)  # «¿Qué podría hacer?», siempre en el modo libre
-    assert controller.hint(conv.id)["ideas"][1] == "Toco la campana a medianoche"
-    for i in range(rumors.CHAPTER_TURNS - 1 + rumors.CHAPTER_WAIT):
-        if play(controller, conv.id, f"Sigo {i}").get("tejer"):
-            break
-    controller.weave(conv.id)
+    # al tope, lo que acecha estalla (una vez) y vuelve a empezar
     state = story.load_state()
-    assert state["cierto"] == ["El barco se llama la Garza", "Orsk es primo de Tieva"]
-    # el jugador corrige: lo suyo manda, y lo que ya era cierto se queda en el siguiente capítulo
-    diary = controller.diary_action(conv.id, "cierto", 0, "corregir", "El barco se llama la Grulla")
-    assert diary["cierto"][0]["texto"] == "El barco se llama la Grulla"
-    assert rumors.merge_canon(["El barco se llama la Grulla"], ["el barco se llama la grulla", "Nuevo"]) == [
-        "El barco se llama la Grulla", "Nuevo"]
-    play(controller, conv.id, "Pregunto por el barco")
-    assert "Ya es cierto en esta historia (no lo contradigas): El barco se llama la Grulla." in "".join(
-        m.content for m in client.received)
+    story.save_state(state | {"estalla": True, "amenaza": offscreen.THREAT_SLOTS})
+    play(controller, conv.id, "Espero")
+    assert "lo que acechaba estalla" in scene(client)
+    state = story.load_state()
+    assert "estalla" not in state and state["amenaza"] == 0
 
     assert controller.close_story(conv.id) and not controller.close_story(conv.id)
     play(controller, conv.id, "Voy a por Orsk")
-    assert "Este turno empieza el desenlace" in "".join(m.content for m in client.received)
+    assert "Este turno empieza el desenlace" in scene(client)
     play(controller, conv.id, "Le planto cara")
-    assert "Clímax del cierre" in "".join(m.content for m in client.received)
+    climax = scene(client)
+    assert "Clímax del cierre" in climax and "Cómo puede acabar" in climax and "la campana o Nela" in climax
     state = story.load_state()
     assert state["final"] == "epilogo" and "cierre" not in state
     play(controller, conv.id, "Me despido")
-    assert "epílogo" in "".join(m.content for m in client.received) and story.load_state()["terminada"]
+    assert "epílogo" in scene(client) and story.load_state()["terminada"]
+
+
+def test_el_dilema_de_la_trama_llega_una_vez_por_capitulo(tmp_path):
+    client, controller, conv, story = free_game(tmp_path)
+    setup = story.load_setup()
+    half = libre.CHAPTER_TURNS // 2
+    state = story.load_state() | {"paso": 1, "turno": half, "capitulo_turno": 0}
+    assert controller._dilemma_turn(setup, state)
+    assert not controller._dilemma_turn(setup, state | {"turno": 1})
+    assert controller.dilemma_key(setup, state | {"capitulo": 2}) == [1, 1, 2]
+    assert elements.tell_key(state["elementos"][0]) == "elemento:carta1"

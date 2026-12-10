@@ -44,6 +44,8 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
   - Funciones: `ideas()`
 - `src/fabula/models/layers.py`: Capas opcionales del narrador que se pueden apagar para medir si ayudan (Miguel, 7 dic: «¿empezamos a simplificar?»).
   - Funciones: `off()`, `on()`, `extra()`
+- `src/fabula/models/libre.py`: La historia libre (Miguel, 10 dic, mirando Old Greg's Tavern): la misma partida de siempre (tirada con sus elementos, idea central, prólogo con el punto de partida y el conflicto), pero sin misiones ni objetivos que…
+  - Funciones: `free()`, `guide()`, `schedule()`, `chapter_due()`, `chapter()`, `merge_canon()`
 - `src/fabula/models/llm_client.py`
   - Clases: `OllamaClient`
 - `src/fabula/models/memory.py`: La memoria de la partida, por prioridades, y el Diario donde el jugador la ve y la corrige.
@@ -80,8 +82,6 @@ Las dependencias deben ir en un solo sentido: **Vista → Controlador → Modelo
   - Funciones: `context()`, `review()`, `adds_facts()`, `apply()`, `correct()`, `dialogue_draft()`
 - `src/fabula/models/romance.py`: Tipos de trama romántica (Miguel: «en romántico, ¿qué tramas pueden darse?»). Antes el romance era una sola plantilla (plots.PLOTS["romance"]) y todas las historias de amor seguían el mismo arco. Ahora cada partida…
   - Funciones: `detect()`, `choose()`, `overlay()`, `phase()`, `is_main()`, `stage()`
-- `src/fabula/models/rumors.py`: El modo libre (Miguel, al estilo de Old Greg's Tavern): sin misión, actos ni final. La historia va donde la lleve el jugador, y lo que la mueve son los rumores y lo que va quedando fijado por el camino.
-  - Funciones: `free()`, `parse_reading()`, `from_spread()`, `thread_text()`, `live()`, `add()`
 - `src/fabula/models/settings.py`: Preferencias del usuario guardadas en un JSON (por ahora, solo el modelo elegido).
   - Clases: `Settings`
 - `src/fabula/models/share.py`: Compartir (Miguel, 7 dic): un trozo de la partida (un turno, una escena o toda) en una página HTML que se abre en cualquier navegador o móvil, con los retratos de quien sale, para mandarla por mensaje. Todo va…
@@ -170,26 +170,26 @@ flowchart LR
     n15["files.py"]
     n16["ideas.py"]
     n17["layers.py"]
-    n18["llm#95;client.py"]
-    n19["memory.py"]
-    n20["model#95;catalog.py"]
-    n21["narrator#95;prompt.py"]
-    n22["offscreen.py"]
-    n23["omens.py"]
-    n24["persona.py"]
-    n25["plot#95;types.py"]
-    n26["plot#95;types#95;more.py"]
-    n27["plots.py"]
-    n28["plots#95;more.py"]
-    n29["portraits.py"]
-    n30["premise.py"]
-    n31["presets.py"]
-    n32["relics.py"]
-    n33["repeats.py"]
-    n34["review.py"]
-    n35["revise.py"]
-    n36["romance.py"]
-    n37["rumors.py"]
+    n18["libre.py"]
+    n19["llm#95;client.py"]
+    n20["memory.py"]
+    n21["model#95;catalog.py"]
+    n22["narrator#95;prompt.py"]
+    n23["offscreen.py"]
+    n24["omens.py"]
+    n25["persona.py"]
+    n26["plot#95;types.py"]
+    n27["plot#95;types#95;more.py"]
+    n28["plots.py"]
+    n29["plots#95;more.py"]
+    n30["portraits.py"]
+    n31["premise.py"]
+    n32["presets.py"]
+    n33["relics.py"]
+    n34["repeats.py"]
+    n35["review.py"]
+    n36["revise.py"]
+    n37["romance.py"]
     n38["settings.py"]
     n39["share.py"]
     n40["spine.py"]
@@ -227,8 +227,8 @@ flowchart LR
   end
   n0 --> n7
   n0 --> n14
-  n0 --> n21
-  n0 --> n32
+  n0 --> n22
+  n0 --> n33
   n0 --> n46
   n0 --> n52
   n1 --> n7
@@ -237,68 +237,67 @@ flowchart LR
   n4 --> n15
   n4 --> n3
   n5 --> n7
-  n5 --> n21
+  n5 --> n22
   n8 --> n7
   n10 --> n45
   n11 --> n45
-  n11 --> n23
+  n11 --> n24
   n12 --> n7
-  n12 --> n21
-  n18 --> n17
+  n12 --> n22
+  n18 --> n47
   n18 --> n7
-  n19 --> n15
-  n22 --> n45
+  n18 --> n22
+  n19 --> n17
+  n19 --> n7
+  n20 --> n15
   n23 --> n45
-  n23 --> n11
   n24 --> n45
-  n25 --> n26
-  n27 --> n11
-  n27 --> n25
-  n27 --> n28
-  n27 --> n36
-  n27 --> n7
-  n27 --> n45
-  n29 --> n4
-  n29 --> n9
-  n29 --> n52
-  n29 --> n7
-  n29 --> n1
-  n30 --> n15
-  n30 --> n7
-  n30 --> n21
-  n30 --> n11
-  n30 --> n23
-  n30 --> n27
-  n30 --> n36
-  n30 --> n41
-  n30 --> n45
-  n30 --> n52
-  n30 --> n5
+  n24 --> n11
+  n25 --> n45
+  n26 --> n27
+  n28 --> n11
+  n28 --> n26
+  n28 --> n29
+  n28 --> n37
+  n28 --> n7
+  n28 --> n45
+  n30 --> n4
   n30 --> n9
+  n30 --> n52
+  n30 --> n7
+  n30 --> n1
   n31 --> n15
-  n32 --> n12
-  n32 --> n52
-  n34 --> n7
-  n34 --> n21
+  n31 --> n7
+  n31 --> n22
+  n31 --> n11
+  n31 --> n24
+  n31 --> n28
+  n31 --> n37
+  n31 --> n41
+  n31 --> n45
+  n31 --> n52
+  n31 --> n5
+  n31 --> n9
+  n32 --> n15
+  n33 --> n12
+  n33 --> n52
   n35 --> n7
-  n35 --> n21
-  n36 --> n25
-  n37 --> n47
-  n37 --> n7
-  n37 --> n21
-  n37 --> n19
-  n37 --> n4
+  n35 --> n22
+  n36 --> n7
+  n36 --> n22
+  n37 --> n26
   n38 --> n15
   n40 --> n7
-  n40 --> n21
+  n40 --> n22
   n40 --> n15
   n40 --> n52
   n41 --> n15
   n42 --> n7
-  n42 --> n27
-  n42 --> n36
+  n42 --> n18
+  n42 --> n28
+  n42 --> n37
   n42 --> n41
-  n42 --> n21
+  n42 --> n22
   n42 --> n52
   n43 --> n4
   n43 --> n15
@@ -306,15 +305,15 @@ flowchart LR
   n44 --> n52
   n46 --> n4
   n47 --> n15
-  n47 --> n19
+  n47 --> n20
   n48 --> n7
-  n48 --> n21
-  n48 --> n19
-  n48 --> n34
+  n48 --> n22
+  n48 --> n20
+  n48 --> n35
   n49 --> n12
-  n49 --> n32
+  n49 --> n33
   n49 --> n7
-  n49 --> n21
+  n49 --> n22
   n49 --> n45
   n49 --> n52
   n50 --> n15
@@ -323,14 +322,14 @@ flowchart LR
   n52 --> n14
   n52 --> n9
   n52 --> n11
+  n52 --> n25
   n52 --> n24
-  n52 --> n23
-  n52 --> n27
-  n52 --> n36
+  n52 --> n28
   n52 --> n37
+  n52 --> n18
   n52 --> n41
-  n52 --> n30
-  n52 --> n21
+  n52 --> n31
+  n52 --> n22
   n52 --> n45
   n52 --> n16
   n53 --> n4
@@ -341,15 +340,15 @@ flowchart LR
   n53 --> n2
   n53 --> n10
   n53 --> n11
-  n53 --> n19
-  n53 --> n22
+  n53 --> n20
   n53 --> n23
-  n53 --> n27
+  n53 --> n24
+  n53 --> n28
   n53 --> n47
-  n53 --> n25
-  n53 --> n34
-  n53 --> n36
+  n53 --> n26
+  n53 --> n35
   n53 --> n37
+  n53 --> n18
   n53 --> n40
   n53 --> n41
   n53 --> n48
@@ -358,48 +357,48 @@ flowchart LR
   n53 --> n42
   n54 --> n1
   n54 --> n7
-  n54 --> n18
-  n54 --> n20
+  n54 --> n19
+  n54 --> n21
   n54 --> n38
   n55 --> n0
   n55 --> n4
   n55 --> n7
-  n55 --> n21
+  n55 --> n22
   n55 --> n5
   n55 --> n9
   n55 --> n17
-  n55 --> n37
+  n55 --> n18
   n55 --> n14
   n55 --> n8
-  n55 --> n18
+  n55 --> n19
   n55 --> n43
   n55 --> n45
   n55 --> n12
-  n55 --> n33
-  n55 --> n35
+  n55 --> n34
+  n55 --> n36
   n55 --> n16
   n55 --> n6
   n55 --> n2
   n55 --> n3
   n55 --> n10
   n55 --> n11
-  n55 --> n19
-  n55 --> n22
+  n55 --> n20
   n55 --> n23
   n55 --> n24
-  n55 --> n27
-  n55 --> n47
   n55 --> n25
-  n55 --> n32
+  n55 --> n28
+  n55 --> n47
+  n55 --> n26
+  n55 --> n33
   n55 --> n46
-  n55 --> n36
+  n55 --> n37
   n55 --> n40
   n55 --> n41
   n55 --> n44
   n55 --> n50
   n55 --> n48
   n55 --> n51
-  n55 --> n30
+  n55 --> n31
   n55 --> n53
   n55 --> n56
   n55 --> n57
@@ -408,8 +407,8 @@ flowchart LR
   n55 --> n42
   n56 --> n4
   n56 --> n43
-  n56 --> n24
-  n56 --> n29
+  n56 --> n25
+  n56 --> n30
   n56 --> n52
   n57 --> n7
   n57 --> n43
@@ -417,8 +416,8 @@ flowchart LR
   n57 --> n49
   n57 --> n12
   n57 --> n6
-  n57 --> n22
-  n57 --> n32
+  n57 --> n23
+  n57 --> n33
   n57 --> n58
   n57 --> n52
   n58 --> n4
@@ -433,23 +432,23 @@ flowchart LR
   n58 --> n10
   n58 --> n11
   n58 --> n12
-  n58 --> n19
-  n58 --> n22
-  n58 --> n24
-  n58 --> n27
-  n58 --> n32
-  n58 --> n47
-  n58 --> n21
-  n58 --> n17
+  n58 --> n20
+  n58 --> n23
+  n58 --> n25
+  n58 --> n28
   n58 --> n33
+  n58 --> n47
+  n58 --> n22
+  n58 --> n17
+  n58 --> n34
   n58 --> n16
   n58 --> n52
   n58 --> n42
-  n58 --> n36
   n58 --> n37
+  n58 --> n18
   n58 --> n40
   n58 --> n44
-  n58 --> n23
+  n58 --> n24
   n59 --> n62
   n59 --> n55
   n59 --> n54
@@ -460,20 +459,20 @@ flowchart LR
   n59 --> n63
   n59 --> n8
   n59 --> n1
-  n59 --> n18
-  n59 --> n20
+  n59 --> n19
+  n59 --> n21
   n59 --> n9
   n59 --> n11
-  n59 --> n24
+  n59 --> n25
   n59 --> n39
   n59 --> n45
-  n59 --> n21
-  n59 --> n29
-  n59 --> n31
+  n59 --> n22
+  n59 --> n30
+  n59 --> n32
   n59 --> n52
   n60 --> n62
   n60 --> n64
-  n60 --> n18
+  n60 --> n19
   n60 --> n38
   n60 --> n59
   n61 --> n62
@@ -482,11 +481,12 @@ flowchart LR
   n61 --> n13
   n61 --> n59
   n63 --> n62
-  n63 --> n29
+  n63 --> n30
   n65 --> n62
   n65 --> n64
-  n65 --> n24
-  n65 --> n33
+  n65 --> n11
+  n65 --> n25
+  n65 --> n34
   n65 --> n7
   n65 --> n59
   n65 --> n54

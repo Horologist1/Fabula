@@ -1,13 +1,13 @@
 """Partida de prueba automática: `python -m fabula.playtest` (con la IA que tengas elegida en Fábula).
 
 Crea una partida, deja que la IA juegue también de jugador (con un perfil: el que charla, el impulsivo, el que intenta
-romper la historia, el que ignora los rumores…) y escribe un informe en la carpeta de datos de Fábula (pruebas/…md)
+romper la historia, el que ignora lo que le proponen…) y escribe un informe en la carpeta de datos de Fábula (pruebas/…md)
 con lo que hace el narrador: longitud, si repite arranques o palabras, si cambia de tiempo verbal, el pulso de cada
 turno y cuándo avanza la aventura. Junto al informe queda un .json con todo lo jugado, que lee la tanda de pruebas
 (bench.py) para juzgar y comparar versiones. La partida queda guardada: se puede abrir en Fábula.
 
 Opciones: --modelo gemma4:e4b (si no, el elegido en Fábula) --turnos 30 --narrador bardo --intensidad media --ritmo equilibrado
-          --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro --libre (modo libre: rumores y capítulos)
+          --trama "Aventura" --ambientacion "Fantasía medieval" --tono neutro --libre (historia libre: sin misiones, con capítulos)
           --perfil charla|impulsivo|rompe|ignora|ronda --mecanicas (con pruebas de cartas: el jugador juega una al azar)
 """
 import argparse
@@ -20,7 +20,7 @@ from collections import Counter
 from datetime import datetime
 
 from fabula import config, ollama_setup
-from fabula.models import persona, repeats
+from fabula.models import elements, persona, repeats
 from fabula.models.conversation import Message
 
 # lo que hace el jugador simulado en cada turno, en ronda (para ver cómo responde el narrador a cada cosa)
@@ -167,7 +167,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--trama", default="Aventura")
     p.add_argument("--ambientacion", default="Fantasía medieval")
     p.add_argument("--tono", default="neutro")
-    p.add_argument("--libre", action="store_true", help="modo libre: sin misión ni final (rumors.py)")
+    p.add_argument("--libre", action="store_true", help="historia libre: sin misiones (libre.py)")
     p.add_argument("--mecanicas", action="store_true", help="con pruebas de cartas (el jugador juega una al azar)")
     p.add_argument("--perfil", default="ronda", choices=sorted(PROFILES), help="cómo juega el jugador simulado")
     p.add_argument("--modelo", default="", help="un modelo de Ollama para esta prueba (gemma4:e4b…), sin "
@@ -315,9 +315,11 @@ def play(args) -> dict | None:
     state = controller.story(conv.id).load_state()
     game = {"titulo": title, "partida": conv.id, "modelo": client.model, "codigo": commit(), "opciones": vars(args),
             "protagonista": names[0], "filas": rows, "narraciones": narrations, "capitulos": chapters,
-            "rumores": state.get("rumores", []), "objetivo": state.get("objetivo", ""),
+            "elementos": state.get("elementos", []), "contado": state.get("contado", []), "objetivo": state.get("objetivo", ""),
             "mundo": (controller.story(conv.id).load_setup() or {}).get("mundo", {})}
-    report = write_report(args, title, rows, narrations, client.model, chapters, game["rumores"])
+    told = set(game["contado"])
+    report = write_report(args, title, rows, narrations, client.model, chapters,
+                          [e | {"contado": elements.tell_key(e) in told} for e in game["elementos"]])
     report.with_suffix(".json").write_text(json.dumps(game, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     game["informe"] = str(report)
     print(f"\nInforme: {report}\nLa partida está guardada en Fábula: «{title}».")
@@ -349,7 +351,7 @@ def commit() -> str:
     return out[:80] or "?"
 
 
-def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str, chapters=(), heard=()):
+def write_report(args, title: str, rows: list[dict], narrations: list[str], model: str, chapters=(), dealt=()):
     from pathlib import Path
     folder = Path(args.carpeta) if getattr(args, "carpeta", "") else config.DATA_DIR / "pruebas"
     folder.mkdir(parents=True, exist_ok=True)
@@ -394,10 +396,10 @@ def write_report(args, title: str, rows: list[dict], narrations: list[str], mode
         cells = [str(r["n"]), f"{r['tipo']}: {r['jugador'][:80]}", r["pulso"], r["longitud"], str(r["palabras"]),
                  r["arranque"], str(r["paso"]), r["tema"][:60]]
         lines.append("| " + " | ".join(c.replace("|", "/") for c in cells) + " |")
-    if getattr(args, "libre", False):  # modo libre: qué rumores corrieron y qué dijo cada capítulo
-        lines += ["", "## Modo libre", "", "Rumores (estado al final):"]
-        lines += [f"- [{r['estado']}] (turno {r.get('turno', 0)}) {r['texto']}" + (f" — sabe más: {r['quien']}" if r.get("quien") else "")
-                  for r in heard] or ["- ninguno"]
+    if getattr(args, "libre", False):  # historia libre: qué elementos entraron y qué dijo cada capítulo
+        lines += ["", "## Historia libre", "", "Elementos de la tirada (al final):"]
+        lines += [f"- [{'contado' if e['contado'] else 'sin salir'}] (turno de juego {e.get('turno', 0)}) "
+                  f"{e.get('nombre') or e.get('clave', '')}" for e in dealt] or ["- ninguno"]
         lines += ["", "Capítulos:"]
         lines += [f"- Tras el turno {c['n']}: persigue «{c['persigue']}». {c['repaso']}" for c in chapters] or ["- ninguno"]
         lines += ["", "Avisos del juego, turno a turno:"]

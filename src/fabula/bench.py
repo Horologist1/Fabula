@@ -132,7 +132,7 @@ def judge(client, game: dict, temperature: float = 0) -> dict:
         faults="\n".join(f"- {k}: {v}" for k, v in FAULTS.items()), me=game.get("protagonista", "?"),
         kind=f"{o['trama']} en {o['ambientacion']}, tono {o['tono']}, narrador {o['narrador']}",
         mode="libre" if o.get("libre") else "guiado",
-        mode_note="sin misión: rumores que la jugadora puede seguir o no" if o.get("libre") else
+        mode_note="sin misiones: la historia va donde la lleve la jugadora" if o.get("libre") else
                   "con una misión y pasos que avanzan",
         profile=PROFILE_NOTES.get(o.get("perfil", "ronda"), ""))
     verdict = client.chat_json([Message("system", system), Message("user", transcript(game))], SCHEMA,

@@ -12,7 +12,7 @@ from fabula.models.characters import (VOICE, CLASH, COMPASS, FOR_YOU, HIDES, JOB
                                       mentioned, same_person, slug)
 from fabula.models.conversation import CHARS_PER_TOKEN, CHARS_PER_TOKEN_MAX, Conversation, Message
 from fabula.models.narrator_prompt import LANGUAGE
-from fabula.models import condense, creatures, layers, rumors, feelings as feel
+from fabula.models import condense, creatures, layers, libre, feelings as feel
 from fabula.models.conversation_store import ConversationStore
 from fabula.models.llm_client import OllamaClient
 from fabula.models.story import Story
@@ -436,8 +436,8 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         setup.pop("estructura_ambiente", None)
         starts.remember(self.recent_starts, world["comienzo"])
         setup["aptitudes"] = APTITUDE_SEP.join(world["aptitudes"])
-        free = rumors.free(setup)
-        if free:  # modo libre: ni misión ni meta final; la tirada son rumores (rumors.py)
+        free = libre.free(setup)
+        if free:  # historia libre: ni misión ni meta final (libre.py)
             world |= {"mision": "", "rostro_mision": "", "objetivo_final": ""}
         story.save_setup(setup | {"mundo": world})
         story.save_plots(setup["tramas_libres"])
@@ -490,12 +490,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                  "elementos": dealt}
         hilos = {threads.OPEN: [], threads.CLOSED: []}
         if free:
-            first, rest = rumors.from_spread(spread)
-            state["cartas_rumor"] = rest
             if world.get("objetivo"):  # el gancho del arranque, como hilo (en las pruebas se olvidaba a los 6 turnos)
                 hilos[threads.OPEN].append(f"(Turno 0) {world['objetivo'].rstrip('. ')}"
                                            + (f", porque {world['motivo'].rstrip('. ')}." if world.get("motivo") else "."))
-            rumors.add(state, hilos, first, 0)
         threads.save(story.threads_path, hilos)  # «Otro mundo»: sin los hilos del anterior
         story.save_state(state | ({"obsesivos": [obsessive]} if obsessive else {})
                          | ({"pretendientes": wooers} if wooers else {}))
@@ -503,7 +500,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                             *(p.partition(":")[0] for p in world["localizaciones"]))
         return {"world": public_view(world, faces, titles(setup)),
                 "mundo": world_card(world, faces, titles(setup)) | {"tipo": plots.story_label(setup)}
-                         | ({"rumores": rumors.view(state)} if free else {}),
+                         | ({"libre": True} if free else {}),
                 "tirada": self._spread_view(spread, setup),
                 "historia": self.draw_story(setup, draw=False),  # tu tirada, con el elemento de cada carta
                 "prologo": label(steps[0]["carta"], steps[0]["invertida"]) if steps else ""}
@@ -613,14 +610,21 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     def _played_spread(self, setup: dict, state: dict, spoilers: bool) -> dict | None:
         """Tu tirada en «Tú y el mundo» (Miguel, 9 dic): las jugadas boca arriba, la de ahora destacada y las que
-        faltan boca abajo (salvo con spoilers). None sin tirada o en modo libre."""
+        faltan boca abajo (salvo con spoilers). En la historia libre, jugadas las que ya han entrado en el relato y,
+        ahora, la que está entrando. None sin tirada."""
         cards = omens.spread(setup)
-        if not cards or rumors.free(setup):
+        if not cards:
             return None
         missions = [k for k, kind in enumerate(self._kinds(setup)) if kind == "mision"]
         step = state.get("paso", 0)
         played = [c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] < step]
         now = next((c["n"] for k, c in enumerate(cards) if k < len(missions) and missions[k] == step), 0)
+        if libre.free(setup):
+            told = state.get("contado", [])
+            out = [e for e in state.get("elementos", []) if e.get("n")]
+            played = [e["n"] for e in out if elements.tell_key(e) in told or e.get("rostro") and e["paso"] <= step]
+            now = next((e["n"] for e in out if e["n"] not in played and e["paso"] <= step
+                        and self._step_age(state) >= e.get("turno", 0)), 0)
         dealt = {e["n"]: e for e in state.get("elementos", []) if e.get("n")} or \
             {e["n"]: e for e in elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
                                                      elements.own(setup))}
@@ -780,7 +784,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 "fin_aventura": bool(state.get("fin_aventura")),
                 "objetivo_parte": self._part(setup, state)[1] if spoilers else "",
                 "hilos": [threads.text_of(t) for t in threads.load(story.threads_path)[threads.OPEN]],
-                "libre": rumors.free(setup), "rumores": rumors.view(state, spoilers) if rumors.free(setup) else [],
+                "libre": libre.free(setup),
                 # el plazo que corre, ya contado en el relato (para «En escena»)
                 "plazo": "" if (state.get("plazo") or {}).get("nuevo") else (state.get("plazo") or {}).get("texto", ""),
                 "decisiones": decisions.panel(state.get("decisiones", [])),
@@ -793,16 +797,14 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
 
     @staticmethod
     def _diary_view(story: Story, state: dict) -> dict:
-        """Cada sección con sus entradas ({"i": índice para diary_action, "texto"}). Los rumores no salen entre los
-        hilos: tienen su apartado (sheets "rumores"), y los que aún no has oído son un secreto (Miguel)."""
+        """Cada sección con sus entradas ({"i": índice para diary_action, "texto"})."""
         rows = lambda items: [{"i": i, "texto": t} for i, t in enumerate(items)]
         diary, hilos = memory.load(story.diary_path), threads.load(story.threads_path)
         archived = {memory.without_turn(t).lower() for t in diary[memory.ARCHIVE]}
         moments = [{"i": i, "texto": memory.without_turn(t)} for i, t in enumerate(story.load_chronicle())
                    if memory.without_turn(t).lower() not in archived]
-        return {"siempre": rows(diary[memory.ALWAYS]), "hilos": [r for r in rows([threads.text_of(t) for t in hilos[threads.OPEN]])
-                          if not r["texto"].startswith(rumors.TAG)],
-                "cierto": rows(state.get("cierto", [])),  # modo libre: lo que ya no puede contradecirse
+        return {"siempre": rows(diary[memory.ALWAYS]), "hilos": rows([threads.text_of(t) for t in hilos[threads.OPEN]]),
+                "cierto": rows(state.get("cierto", [])),  # historia libre: lo que ya no puede contradecirse
                 "decisiones": rows([d["texto"] for d in state.get("decisiones", [])]), "momentos": moments[::-1],
                 "resumen": rows(story.load_summary()), "archivo": rows([memory.without_turn(t) for t in diary[memory.ARCHIVE]]),
                 "resueltos": rows([threads.text_of(t) for t in hilos[threads.CLOSED]])[::-1][:15],
@@ -1041,17 +1043,18 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         state["pulso"] = [kind, streak + 1 if kind == last else 1] if kind else ["", 0]
         if pulse == "retomar":
             state["retomado"] = state.get("turno", 0) + 1
-        if pulse == "dilema":  # una vez por misión
-            state["dilema_paso"] = [state.get("aventura", 1), state.get("paso", 0)]
+        if pulse == "dilema":  # una vez por misión (en la historia libre, por capítulo)
+            state["dilema_paso"] = self.dilemma_key(setup_now, state)
         if "resultado" in state.get("prueba", {}):  # la prueba ya está narrada
             state.pop("prueba")
         if state.get("final"):  # el final dramático ya está contado: la partida se cierra
             state["terminada"] = True
-        if event == "rumor" and (rumor := rumors.to_hear(state)):  # modo libre: el rumor ya ha llegado a la historia
-            rumors.heard(state, rumor, state.get("turno", 0) + 1, "".join(reply))
+        if event == "estalla":  # historia libre: lo que acechaba ya ha estallado; vuelve a empezar a acercarse
+            state.pop("estalla", None)
+            state["amenaza"] = 0
         if event == "cierre":  # «Cerrar la historia»: tras el desenlace y el clímax, el epílogo (y se cierra)
             state["cierre"] = state.get("cierre", 0) + 1
-            if state["cierre"] >= len(rumors.CLOSE_LINES):
+            if state["cierre"] >= len(libre.CLOSE_LINES):
                 state.pop("cierre")
                 state["final"] = "epilogo"
         state.pop("nota_ahora", None)  # la nota del jugador ya ha mandado en este turno (sigue fijada en el Diario)
@@ -1371,13 +1374,9 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                     and a is not b and arcs.set_link(a, b.name, link):
                 changed.add(a.name)
 
-        free = rumors.free(setup)
+        free = libre.free(setup)
         if analysis.new_threads or analysis.closed_threads:
             threads.update(open_threads, analysis.new_threads, analysis.closed_threads, turn)
-            threads.save(story.threads_path, open_threads)
-        if free and state.get("rumores"):  # modo libre: rumor → encargo (das con quien sabe) → cerrado (rumors.py)
-            told = rumors.sync(state, open_threads, [c.name for c in present], turn, f"{player_text} {narration}")
-            messages += [("tarot", m) for m in told]
             threads.save(story.threads_path, open_threads)
         # cuántos turnos lleva la escena con lo mismo (en las pruebas con Gemma, 8-10 turnos con la misma exigencia)
         theme = analysis.theme or state.get("tema", "")
@@ -1627,11 +1626,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
                 new = tidy_goal(self._stage_goal(setup, state, now), self._names(story, setup))
             state["objetivo"] = new if goal_ok(new) else tidy_goal(self._goal(setup, state), self._names(story, setup))
         # cuántos turnos lleva el mismo objetivo: para no inventar trabas sin fin (TurnPrompt._goal_line) y para que
-        # el capítulo del modo libre no corte a mitad (rumors.chapter_due)
+        # el capítulo del modo libre no corte a mitad (libre.chapter_due)
         same_goal = facts.same_item(state.get("objetivo", ""), before) if before else False
         state["objetivo_turnos"] = state.get("objetivo_turnos", 0) + 1 if same_goal else 0
         if free and state.get("paso", 0) > 0 and "cierre" not in state and not state.get("final") \
-                and rumors.chapter_due(state):  # modo libre: cierre de capítulo
+                and libre.chapter_due(state):  # modo libre: cierre de capítulo
             state["tejer"] = len(self._steps(setup, state)) - 1  # se hace en la pausa (weave → _chapter), tras leer toda la memoria
         if now != step and state.get("objetivo") and now < len(kinds_now) \
                 and kinds_now[now] in ("mision", "suceso", "climax"):
@@ -1747,7 +1746,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         """¿Toca preguntar al jugador si sigue con la misión o la deja atrás? (STUCK_ASK turnos sin avanzar)"""
         i, kinds = state.get("paso", 0), self._kinds(setup)
         return (i < len(kinds) and kinds[i] == "mision" and state.get("atascado", 0) >= STUCK_ASK
-                and state.get("dejar_paso") is None and not rumors.free(setup))
+                and state.get("dejar_paso") is None and not libre.free(setup))
 
     def stuck(self, conversation_id: int) -> bool:
         story = self.story(conversation_id)
@@ -1780,7 +1779,7 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
     def _hint_ready(self, setup: dict, state: dict) -> bool:
         """¿Se ofrece «Pedir pista»? En una misión, tras HINT_AFTER turnos sin avanzar (charlar no cuenta). En el modo
         libre, «¿Qué podría hacer?», siempre que se esté jugando."""
-        if rumors.free(setup):
+        if libre.free(setup):
             return state.get("paso", 0) >= 1 and not state.get("final") and not state.get("terminada")
         kinds = self._kinds(setup)
         i = state.get("paso", 0)
@@ -1798,11 +1797,11 @@ class ChatController(Trials, Painting, Adventure, TurnPrompt):
         steps = self._steps(setup, state)
         if not steps:
             return {"error": "Esta partida no tiene objetivo ahora."}
-        if rumors.free(setup):  # modo libre: tres ideas en vez de una acción hacia un objetivo
+        if libre.free(setup):  # historia libre: tres ideas en vez de una acción hacia un objetivo
             hilos = threads.load(story.threads_path)
             try:
                 with self._text_turn(), self._measure(story, "pista"):
-                    found = rumors.ideas(self.client, self._goal(setup, state),
+                    found = libre.ideas(self.client, self._goal(setup, state),
                                          [threads.text_of(t) for t in hilos[threads.OPEN]][:6], player_line(setup),
                                          state.get("lugar", ""), state.get("presentes", []),
                                          "\n".join(m.content for m in conversation.turns()[-4:])[-2000:])

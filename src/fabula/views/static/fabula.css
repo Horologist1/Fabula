@@ -664,14 +664,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .spread-caption { margin: 6px 0 0; text-align: center; font-size: 0.8rem; opacity: .85; }
 
-/* modo libre (rumors.py): rumores en el paso Mundo y en las fichas */
-form.free .slot-element { display: none; }
-.wv-rumors-title { display: block; margin-top: 10px; }
-.wv-rumors, .rumors { margin: 4px 0 0; padding-left: 1.2em; }
-.rumors li { margin: 4px 0; }
-.rumors .label { margin-right: 6px; }
-.rumors .rumor-cerrado { opacity: .6; }
-.rumors li.secret { list-style: none; margin-left: -1.2em; }
+/* historia libre (libre.py): las ideas de «¿Qué podría hacer?» */
 .free-ideas { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 4px; }
 .free-ideas .link { text-align: left; }
 /* Enviar, el botón principal; a su derecha, apilados, «Tirar» (con mecánicas) y «Corregir» (nota al narrador). Los
@@ -800,8 +793,7 @@ body.creating #clear { display: none; }
 .reading-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: #c9a227; color: #22172b; font: 700 .72rem system-ui; }
 .reading-row.lit { background: color-mix(in srgb, var(--accent) 12%, var(--bot)); border-color: var(--accent); }
 .story-slot.lit .tarot-img, .story-slot.lit .slot-empty { outline: 2px solid #e0b25a; outline-offset: 2px; border-radius: 5px; }
-/* Modo libre, con color propio: la opción «libre» y la tirada de rumores en azul noche */
-#duration label:has(input[value="libre"]:checked) { background: var(--alt); color: #fff; border-color: var(--alt); }
+/* Historia libre, con color propio: la tirada en azul noche */
 form.free #drawFold { --panel: var(--alt); }
 form.free #drawFold > h3.step::before { background: var(--alt); }
 form.free .story-spread { background: radial-gradient(ellipse at 40% 45%, #5a3470, #22122c 75%); }

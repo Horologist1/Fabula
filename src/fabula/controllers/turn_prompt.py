@@ -21,7 +21,7 @@ from fabula.models import layers, repeats
 from fabula.models.ideas import CLOSING_SEEDS, ENDING_SEEDS, ODD_SEEDS, ideas
 from fabula.models.world import (definers, MINOR_LOVE, face_name, is_minor, age_rule, APTITUDES, intensities, fantasy_rule, ROMANCE_ROLE, aptitudes, custom_feelings, free_names, spare_line, narrator_view, place_line, kinds, setting_turn, player_line, scale_rule, titles, romance_wish)
 from fabula.models.steps import FREE, adventure_kinds, adventure_steps, clue_line, goal_title, outcome_line, step_faces
-from fabula.models import romance, rumors, spine, suitors
+from fabula.models import romance, libre, spine, suitors
 
 
 MAX_PRESENT = 3          # personajes en escena con ficha completa para el narrador
@@ -134,8 +134,8 @@ COMPANY = re.compile(r"\b((?i:vamos|nos \w+|viajamos|caminamos|partimos|regresam
 
 
 def step_duration(setup: dict) -> str:
-    """La duración que decide los pasos: «libre» en el modo libre (solo prólogo y juego libre, rumors.py)."""
-    return FREE if rumors.free(setup) else setup.get("duracion", "")
+    """La duración que decide los pasos: «libre» en el modo libre (solo prólogo y juego libre, libre.py)."""
+    return FREE if libre.free(setup) else setup.get("duracion", "")
 
 
 def leaves_alone(text: str) -> bool:
@@ -475,7 +475,7 @@ class TurnPrompt:
         """Las casillas llenas del reloj del clímax si estamos en el clímax y se juega con mecánicas; si no, None."""
         steps = self._steps(setup)
         if (len(steps) < 2 or state.get("paso", 0) != len(steps) - 2 or setup.get("mecanicas") == "no"
-                or rumors.free(setup)  # el modo libre no tiene clímax
+                or libre.free(setup)  # el modo libre no tiene clímax
                 or not aptitudes(setup.get("mundo"))):
             return None
         return state.get("reloj", 0)
@@ -640,15 +640,17 @@ class TurnPrompt:
         kinds = self._kinds(setup)
         steps = [draw_vision(decks, self.rng) for _ in self._steps(setup)[:-1]]
         cards = omens.spread(setup)
-        if rumors.free(setup):  # modo libre: las cartas son rumores, no hay pasos que repartir
-            return steps, []
         if not cards:
             return steps, []
         world = setup.get("mundo") or {}
         faces = [r.partition(":")[0].strip() for r in world.get("rostros", [])]
-        dealt = elements.deal_spread(elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""),
-                                                          elements.own(setup), world.get("elementos", [])),
-                                     kinds, faces)
+        made = elements.from_spread(cards, elements.marked(setup), setup.get("duracion", ""), elements.own(setup),
+                                    world.get("elementos", []))
+        if libre.free(setup):  # historia libre: sin misiones, los elementos van entrando uno a uno (libre.schedule)
+            dealt = libre.schedule(elements.deal_spread(made, ["prologo", *["mision"] * len(made)], faces),
+                                   len(kinds) - 1)
+        else:
+            dealt = elements.deal_spread(made, kinds, faces)
         missions = [i for i, kind in enumerate(kinds) if kind == "mision"]
         for step, card in zip(missions, cards):  # una sola carta tiñe cada misión: la suya de la tirada
             if step < len(steps):
@@ -714,18 +716,18 @@ class TurnPrompt:
         plan = (sp or {}).get("plan") or []  # la línea de esta misión en el plan del esqueleto (nueva estructura)
         if i < len(kinds) and kinds[i] == "mision" and (k := kinds[:i].count("mision")) < len(plan) and plan[k]:
             guide += f" Lo previsto para esta misión, si aún encaja con lo vivido: {plan[k]}."
-        if i < len(kinds) and kinds[i] == "mision" and not rumors.free(setup):  # la respuesta escrita de la misión
+        if i < len(kinds) and kinds[i] == "mision" and not libre.free(setup):  # la respuesta escrita de la misión
             if clue := clue_line((state.get("claves_paso") or {}).get(str(i), {}), self._step_age(state),
                                  step_turns(setup)[1], guide.partition("Objetivo: ")[2].partition(".")[0]):
                 guide += " " + clue
         if ((reto := state.get("reto")) and reto.get("paso") == i and not reto.get("superado")
                 and state.get("turno", 0) - reto.get("turno", 0) < CHALLENGE_FRESH):  # recién puesto, que no lo resuelva
             guide += " Su obstáculo solo cae si el protagonista lo supera."
-        head = (f"{title}:" if rumors.free(setup) and i else  # libre: sin «paso 2/2», que suena a final
+        head = (f"{title}:" if libre.free(setup) and i else  # libre: sin «paso 2/2», que suena a final
                 f"Paso de la aventura ({i + 1}/{len(steps)}), {title}:")
         return " ".join([f"{head} {guide}{card} "
                          "Llévalo con naturalidad, sin anunciarlo ni ponerlo en boca de nadie.",
-                         *(elements.narrator_lines(state.get("elementos", []), i,
+                         *(elements.narrator_lines(self._due(state), i,
                                                   [*state.get("contado", []), *self._dropped(state)])
                            if layers.on("elementos") else [])])
 
@@ -816,7 +818,7 @@ class TurnPrompt:
         if not kinds:
             return []
         n, parts = self._part(setup, state)[0], kinds.count("suceso") + 1
-        step = min(1, state.get("capitulo", 0)) if rumors.free(setup) else arcs.stage(n, parts)  # libre: sin final
+        step = min(1, state.get("capitulo", 0)) if libre.free(setup) else arcs.stage(n, parts)  # libre: sin final
         return [arcs.arc_line(c.name, step, state.get("arcos", {}).get(c.name)) for c in present if c.sections.get(ROLE)]
 
     def _landmarks(self, setup: dict) -> tuple[int, int]:
@@ -857,6 +859,20 @@ class TurnPrompt:
                 "pero tiene un coste claro: algo que pierde, alguien a quien falla o una regla que rompe. Que se vea "
                 "lo que gana y lo que cuesta, y no lo decidas tú: deja al jugador aceptar o rechazar.")
 
+    @staticmethod
+    def _ending(setup: dict) -> str:
+        """Cómo puede acabar, según tu última carta («El desenlace»): su sentido y lo que se convirtió en la historia.
+        "" sin tirada."""
+        from fabula.models import omens
+        cards = omens.spread(setup)
+        if not cards:
+            return ""
+        last = cards[-1]
+        made = next((e for e in (setup.get("mundo") or {}).get("elementos", []) if e.get("n") == last["n"]), {})
+        side = omens.slot_side(last["posicion"], last["invertida"]) or ("en contra" if last["invertida"] else "a favor")
+        return (f"{side} (carta {label(last['carta'], last['invertida'])}, sin nombrarla)"
+                + (f"; en esta historia es {made['nombre']}: {made.get('que_es', '').rstrip('. ')}" if made.get("nombre") else ""))
+
     def _event(self, story: Story, setup: dict, state: dict, pulse: str) -> tuple[str, str]:
         """El director del turno: de todo lo que quiere entrar en la escena, elige UNO y el resto espera a otro
         turno. Antes podían llegar hasta 9 encargos juntos (la decisión que vuelve, el rostro que mueve ficha, la
@@ -870,8 +886,13 @@ class TurnPrompt:
             return "", ""
         if self._odd_event(setup, state, state.get("paso", 0)):  # lo extraño del acto I ya es lo nuevo del turno
             return "", ""
-        if "cierre" in state:  # modo libre, «Cerrar la historia»: el desenlace y el clímax mandan (rumors.py)
-            return "cierre", rumors.close_line(state, threads.load(story.threads_path))
+        if "cierre" in state:  # historia libre, «Cerrar la historia»: el desenlace y el clímax mandan (libre.py)
+            return "cierre", libre.close_line(state, threads.load(story.threads_path),
+                                              plots.fill(plots.main(setup)["climax"], self._romance_name(setup)),
+                                              self._ending(setup))
+        if state.get("estalla") and pulse != "rol":  # historia libre: lo que acechaba llega al tope (libre.py)
+            return "estalla", libre.BURST_LINE.format(
+                threat=((setup.get("mundo") or {}).get("amenaza_acecho") or "lo que amenaza").rstrip(". "))
         if (deadline := state.get("plazo")) and state.get("turno", 0) + 1 - deadline["turno"] >= DEADLINE_TURNS:
             return "plazo", (f"Suceso de este turno: llega el plazo ({deadline['texto']}). Que pase lo anunciado, con "
                              "sus consecuencias, haya llegado a tiempo el protagonista o no.")
@@ -884,9 +905,6 @@ class TurnPrompt:
         if moves and moves[-1]["paso"] == i and not moves[-1].get("contado"):
             who = CharacterBook.find(moves[-1]["nombre"], story.characters.all())
             return "movimiento", offscreen.narrator_line(moves[-1], who.sections.get(WANTS, "") if who else "")
-        if (rumors.free(setup) and i >= 1 and pulse != "rol"  # modo libre: que los rumores lleguen a la historia
-                and (rumor := rumors.to_hear(state))):
-            return "rumor", rumors.hear_line(rumor)
         if self._challenge_due(setup, state, pulse):  # el reto de la misión: el paso clave se consigue tirando
             return "reto", challenge_line(state.get("objetivo", ""))
         if line := self._past_line(setup, state):  # «Lo que te pesa» vuelve de vez en cuando (Miguel, 9 dic)
@@ -905,7 +923,7 @@ class TurnPrompt:
         if i < reveal and state.get("pistas", 0) < offscreen.CLUES_NEEDED and (setup.get("mundo") or {}).get("secreto"):
             # con esqueleto, la respuesta del secreto: así todas las pistas apuntan a lo mismo (spine.py)
             return "pista", offscreen.CLUE_LINE + spine.clue_line(spine.current(story.folder, setup))
-        if i < twist and (threat := offscreen.threat_line(state.get("amenaza", 0))):
+        if (i < twist or libre.free(setup)) and (threat := offscreen.threat_line(state.get("amenaza", 0))):
             return "amenaza", threat
         if ahead := self._ahead_line(setup, state):
             return "avecina", ahead
@@ -929,6 +947,16 @@ class TurnPrompt:
         return [k for k, n in (state.get("insistido") or {}).items() if n >= MUST_TELL_TRIES]
 
     @classmethod
+    def _due(cls, state: dict) -> list[dict]:
+        """Los elementos repartidos que ya pueden salir: todos, salvo los de la historia libre cuyo «turno» de juego
+        (libre.schedule) aún no ha llegado y, de ellos, los ya contados (no hace falta recordarlos turno tras turno).
+        El de un rostro no se cuenta (ya está en escena): se le recuerda solo hasta que toca el siguiente."""
+        age, told = cls._step_age(state), {*state.get("contado", []), *cls._dropped(state)}
+        return [e for e in state.get("elementos", []) if "turno" not in e or (
+            age >= e["turno"] and (age < e["turno"] + libre.ELEMENT_EVERY if e.get("rostro")
+                                   else elements.tell_key(e) not in told))]
+
+    @classmethod
     def _tell_queue(cls, state: dict) -> list[tuple[str, str]]:
         """[(clave, qué)] de lo que este paso tiene que contar y aún no ha salido en el relato, por orden: el gran
         momento escrito al llegar («momento:3»), los elementos de misiones anteriores que no salieron y los que entran
@@ -941,7 +969,7 @@ class TurnPrompt:
             out.append((f"momento:{i}", happens.rstrip(". ")))
         for e in elements.pending(state.get("elementos", []), i, told):  # de antes, que no salieron
             out.append((elements.tell_key(e), f"{e['nombre']} ({e.get('que_es', '')})".rstrip(". ")))
-        for e in state.get("elementos", []):
+        for e in cls._due(state):
             key = elements.tell_key(e)
             if e.get("paso") != i or e.get("rostro") or key in told:
                 continue
@@ -968,8 +996,11 @@ class TurnPrompt:
         """(clave, qué, línea para el narrador) si toca exigir que salga: el momento, desde el primer turno de su paso;
         el elemento, si va por la mitad de la misión sin salir. Como mucho MUST_TELL_TRIES turnos cada uno."""
         key, what = self._to_tell(state)
-        if not key or rumors.free(setup) or state.get("insistido", {}).get(key, 0) >= MUST_TELL_TRIES:
+        if not key or state.get("insistido", {}).get(key, 0) >= MUST_TELL_TRIES:
             return "", "", ""
+        if libre.free(setup):  # historia libre: el elemento entra cuando le toca, sin empujar hacia nada
+            return key, what, (f"Suceso de este turno: que entre en la historia, de forma natural y en escena, {what}. "
+                               "Es algo que pasa en el mundo del protagonista: no le empujes hacia ello.")
         if key.startswith("momento"):
             return key, what, (f"Suceso de este turno, lo principal: {what}. Que ocurra en escena y se entienda en este "
                                "turno; no lo dejes para luego ni lo cambies por otra conversación.")
@@ -994,8 +1025,8 @@ class TurnPrompt:
         y del paso). Pide además que lo que pase en la escena se ate al rumbo, sin nada suelto (idea de Miguel).
         Con esqueleto (`sp`, spine.py), también el hito con que acaba esta parte (en las misiones llega a través de
         su objetivo, que se escribe hacia él: ahí sigue habiendo un solo objetivo a la vista)."""
-        if rumors.free(setup):  # modo libre: sin rumbo fijo, lo que persigue y el repaso del capítulo
-            return rumors.narrator_line(state)
+        if libre.free(setup):  # modo libre: sin rumbo fijo, lo que persigue y el repaso del capítulo
+            return libre.narrator_line(state)
         kinds, i = self._kinds(setup), state.get("paso", 0)
         if i < len(kinds) and kinds[i] == "mision":  # un solo objetivo a la vista: el del paso (auditoría, tanda 3:
             return ""  # llegaban a la vez el de la parte, el final y el del paso, y Gemma no sabía cuál perseguir)
@@ -1080,8 +1111,8 @@ class TurnPrompt:
             return "rol"
         if stalled:
             return "empuje"
-        if (kinds[i] == "mision" and state.get("turnos_en_paso", 0) == DILEMMA_AT and plots.main(setup).get("dilema")
-                and state.get("dilema_paso") != [state.get("aventura", 1), i]):
+        if (self._dilemma_turn(setup, state) and plots.main(setup).get("dilema")
+                and state.get("dilema_paso") != self.dilemma_key(setup, state)):
             return "dilema"
         if kinds[i] == "mision" and not state.get("turnos_en_paso") and setup.get("ritmo") in ("tranquilo", "trepidante"):
             return "respiro" if setup["ritmo"] == "tranquilo" else "tension"  # cómo arranca cada misión
@@ -1096,6 +1127,20 @@ class TurnPrompt:
                 and self._comeback(story, state):
             return "retomar"
         return "tension" if self.rng.random() < self._rising(chance, i, len(kinds)) else "respiro"
+
+    def _dilemma_turn(self, setup: dict, state: dict) -> bool:
+        """¿Es el turno del dilema de la trama? Una vez por misión (en su turno DILEMMA_AT); en la historia libre, una
+        vez por capítulo, a mitad."""
+        if libre.free(setup):
+            return state.get("paso", 0) >= 1 and \
+                state.get("turno", 0) + 1 - state.get("capitulo_turno", 0) >= libre.CHAPTER_TURNS // 2
+        i, kinds = state.get("paso", 0), self._kinds(setup)
+        return i < len(kinds) and kinds[i] == "mision" and state.get("turnos_en_paso", 0) == DILEMMA_AT
+
+    @staticmethod
+    def dilemma_key(setup: dict, state: dict) -> list[int]:
+        """Lo que ya tuvo su dilema: la misión ([aventura, paso]) o, en la historia libre, el capítulo."""
+        return [state.get("aventura", 1), state.get("paso", 0)] + ([state.get("capitulo", 0)] if libre.free(setup) else [])
 
     def _climax_last(self, setup: dict, state: dict) -> int:
         """El turno del clímax (contando desde 0) en que se decide: con reloj, el anterior al tope; sin él, el último
@@ -1277,7 +1322,7 @@ class TurnPrompt:
         reto = state.get("reto") or {}  # con un reto pendiente, lo decide la prueba (trials.py), no el narrador
         if not (reto.get("paso") == state.get("paso", 0) and not reto.get("superado")) and \
                 (line := goal_line(text, state.get("objetivo", ""), state.get("objetivo_turnos", 0),
-                                   rumors.free(setup))):
+                                   libre.free(setup))):
             parts.append(line)
         parts += [line for line in [self._addressee_line(present, text, pulse),
                                     self._ellipsis_line(state, pulse) if calm else "",
